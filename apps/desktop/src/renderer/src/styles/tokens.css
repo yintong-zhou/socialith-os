@@ -1,0 +1,58 @@
+/* Source of truth: docs/design/brand-guidelines.md §12.1 (verbatim). Update the guide first. */
+:root {
+  --bg: #F7F8FC;
+  --surface: #FFFFFF;
+  --surface-raised: #F0F2F7;
+  --border: #DCE0EA;
+  --border-control: #778196;
+  --text: #151926;
+  --text-secondary: #515C72;
+  --text-muted: #626D83;
+  --primary: #6541CF;
+  --primary-hover: #5432B9;
+  --on-primary: #FFFFFF;
+  --primary-soft: #EEE8FF;
+  --focus: #6541CF;
+  --success: #087A55;
+  --warning: #875800;
+  --danger: #B42340;
+  --info: #215DB0;
+  --shadow-overlay: 0 8px 24px #15192612;
+
+  --radius-input: 6px;
+  --radius-button: 8px;
+  --radius-card: 12px;
+  --radius-dialog: 16px;
+
+  --font-sans: Geist, Inter, system-ui, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, monospace;
+
+  --ease: cubic-bezier(.2, .8, .2, 1);
+  --duration-fast: 150ms;
+  --duration-panel: 220ms;
+}
+
+[data-theme="dark"] {
+  --bg: #0B0D12;
+  --surface: #11151D;
+  --surface-raised: #181D28;
+  --border: #2A3040;
+  --border-control: #626D83;
+  --text: #F1F3FA;
+  --text-secondary: #A2ABBF;
+  --text-muted: #818CA3;
+  --primary: #A78BFA;
+  --primary-hover: #B9A5FF;
+  --on-primary: #151027;
+  --primary-soft: #29213F;
+  --focus: #C4B5FD;
+  --success: #49D6A5;
+  --warning: #F4C66A;
+  --danger: #FF8496;
+  --info: #79B8FF;
+  --shadow-overlay: 0 12px 32px #00000040;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --duration-fast: 0ms; --duration-panel: 0ms; }
+}

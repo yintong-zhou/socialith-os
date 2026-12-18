@@ -1,0 +1,118 @@
+@import 'tailwindcss';
+@import './tokens.css';
+
+/* Self-hosted Geist (OFL) under the family names used by --font-sans / --font-mono. Latin only. */
+@font-face {
+  font-family: 'Geist';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('@fontsource-variable/geist/files/geist-latin-wght-normal.woff2') format('woff2-variations');
+}
+@font-face {
+  font-family: 'Geist Mono';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('@fontsource-variable/geist-mono/files/geist-mono-latin-wght-normal.woff2') format('woff2-variations');
+}
+
+@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
+
+/* Semantic tokens -> Tailwind utilities (bg-surface, text-text-secondary, border-border-control, ...). */
+@theme inline {
+  --color-*: initial;
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-raised: var(--surface-raised);
+  --color-border: var(--border);
+  --color-border-control: var(--border-control);
+  --color-text: var(--text);
+  --color-text-secondary: var(--text-secondary);
+  --color-text-muted: var(--text-muted);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-on-primary: var(--on-primary);
+  --color-primary-soft: var(--primary-soft);
+  --color-focus: var(--focus);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+  --color-info: var(--info);
+
+  /* shadcn/ui bridge: components added with `shadcn add` land on brand tokens. */
+  --color-background: var(--bg);
+  --color-foreground: var(--text);
+  --color-card: var(--surface);
+  --color-card-foreground: var(--text);
+  --color-popover: var(--surface-raised);
+  --color-popover-foreground: var(--text);
+  --color-primary-foreground: var(--on-primary);
+  --color-secondary: var(--surface-raised);
+  --color-secondary-foreground: var(--text);
+  --color-muted: var(--surface-raised);
+  --color-muted-foreground: var(--text-muted);
+  --color-accent: var(--surface-raised);
+  --color-accent-foreground: var(--text);
+  --color-destructive: var(--danger);
+  --color-input: var(--border-control);
+  --color-ring: var(--focus);
+
+  --ease-brand: var(--ease);
+}
+
+/* Same names as tokens.css: utilities read var(--radius-*) and tokens.css (unlayered) wins at runtime. */
+@theme {
+  --radius-input: 6px;
+  --radius-button: 8px;
+  --radius-card: 12px;
+  --radius-dialog: 16px;
+
+  --breakpoint-xl: 75rem; /* 1200px desktop shell, brand guide §6 */
+
+  /* Type scale, brand guide §5 (Hero/Marketing display are marketing-only, not defined here). */
+  --text-kpi: 30px;
+  --text-kpi--line-height: 36px;
+  --text-kpi--letter-spacing: -0.03em;
+  --text-kpi--font-weight: 600;
+  --text-page-title: 28px;
+  --text-page-title--line-height: 36px;
+  --text-page-title--letter-spacing: -0.03em;
+  --text-page-title--font-weight: 600;
+  --text-section-title: 20px;
+  --text-section-title--line-height: 28px;
+  --text-section-title--letter-spacing: -0.02em;
+  --text-section-title--font-weight: 600;
+  --text-card-title: 16px;
+  --text-card-title--line-height: 24px;
+  --text-card-title--letter-spacing: -0.01em;
+  --text-card-title--font-weight: 600;
+  --text-body: 14px;
+  --text-body--line-height: 22px;
+  --text-label: 13px;
+  --text-label--line-height: 20px;
+  --text-label--font-weight: 500;
+  --text-caption: 12px;
+  --text-caption--line-height: 18px;
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+  }
+  [data-theme='dark'] {
+    color-scheme: dark;
+  }
+  *,
+  ::before,
+  ::after {
+    border-color: var(--border);
+  }
+  body {
+    @apply bg-bg font-sans text-body text-text antialiased;
+  }
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+}

@@ -175,7 +175,7 @@ Store monetary amounts as integer minor units or decimal values.
 - Application: English primary, Italian secondary.
 - Generated content: workspace-configured language.
 - Update both translations when changing user-facing features.
-- Follow [`brand-guidelines.md`] when available.
+- Follow [`docs/design/brand-guidelines.md`](docs/design/brand-guidelines.md) when available.
 - Reuse design tokens and components.
 - Respect accessibility and reduced-motion preferences.
 
