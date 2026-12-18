@@ -1,0 +1,187 @@
+import { useEffect, useState, type FormEvent } from 'react'
+import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import { NativeSelect } from '@/components/ui/native-select'
+import { intlLocale, useI18n } from '@/i18n'
+import { MCP_TOOLS, type McpAuditEvent, type McpSettings, type McpTool } from '../../../../shared/mcp'
+
+export function McpSettingsPage() {
+  const { locale, m } = useI18n()
+  const labels = m.mcp
+  const [settings, setSettings] = useState<McpSettings | null>(null)
+  const [selected, setSelected] = useState('')
+  const [name, setName] = useState('')
+  const [tools, setTools] = useState<McpTool[]>([])
+  const [events, setEvents] = useState<McpAuditEvent[]>([])
+  const [busy, setBusy] = useState(false)
+  const [notice, setNotice] = useState<'copied' | 'error' | undefined>()
+  const workspaceId = settings?.listener?.workspaceId || selected || settings?.workspaces[0]?.id || ''
+  const listener = settings?.listener
+  const date = new Intl.DateTimeFormat(intlLocale[locale], { dateStyle: 'short', timeStyle: 'short' })
+
+  useEffect(() => {
+    let active = true
+    void window.socialith.inspectMcp().then((value) => {
+      if (active) setSettings(value)
+    }).catch(() => { if (active) setNotice('error') })
+    return () => { active = false }
+  }, [])
+
+  useEffect(() => {
+    let active = true
+    if (workspaceId) {
+      void window.socialith.readMcpAudit(workspaceId).then((value) => {
+        if (active) setEvents(value)
+      }).catch(() => { if (active) setNotice('error') })
+    }
+    return () => { active = false }
+  }, [workspaceId, listener])
+
+  async function run(operation: () => Promise<void>): Promise<void> {
+    setBusy(true)
+    setNotice(undefined)
+    try {
+      await operation()
+    } catch {
+      setNotice('error')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  function createWorkspace(event: FormEvent): void {
+    event.preventDefault()
+    void run(async () => {
+      setSettings(await window.socialith.createMcpWorkspace(name))
+      setName('')
+    })
+  }
+
+  function grant(): void {
+    void run(async () => {
+      if (await window.socialith.grantMcpClient(workspaceId, tools, locale)) {
+        setNotice('copied')
+        setTools([])
+        setSettings(await window.socialith.inspectMcp())
+      }
+    })
+  }
+
+  function revoke(clientId: string): void {
+    void run(async () => {
+      await window.socialith.revokeMcpClient(workspaceId, clientId)
+      setSettings(await window.socialith.inspectMcp())
+    })
+  }
+
+  function selectTool(tool: McpTool, add: boolean): void {
+    setTools((current) => add ? [...current, tool] : current.filter((entry) => entry !== tool))
+  }
+
+  return (
+    <div className="mx-auto grid max-w-3xl gap-5">
+      <Card className="grid gap-4">
+        <h1 className="text-xl font-semibold">{labels.title}</h1>
+        {notice && (
+          <p role={notice === 'error' ? 'alert' : 'status'} className="text-sm text-text-secondary">
+            {labels[notice]}
+          </p>
+        )}
+        {settings && (
+          <>
+            {settings.workspaces.length === 0 ? (
+              <form className="flex flex-wrap items-end gap-3" onSubmit={createWorkspace}>
+                <label className="grid gap-1 text-label">
+                  {labels.workspaceName}
+                  <Input value={name} onChange={(event) => setName(event.target.value)} maxLength={100} disabled={busy} />
+                </label>
+                <Button type="submit" disabled={busy || name.trim().length === 0}>{labels.createWorkspace}</Button>
+              </form>
+            ) : (
+              <div className="flex flex-wrap items-end gap-3">
+                <label className="grid gap-1 text-label">
+                  {labels.workspace}
+                  <NativeSelect value={workspaceId} onChange={(event) => { setEvents([]); setSelected(event.target.value) }}
+                    disabled={busy || listener !== null}>
+                    {settings.workspaces.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                  </NativeSelect>
+                </label>
+                <Button variant={listener ? 'secondary' : 'primary'} disabled={busy} onClick={() => {
+                  void run(async () => {
+                    setSettings(await window.socialith.setMcpWorkspace(listener ? null : workspaceId))
+                    setSelected(workspaceId)
+                    setTools([])
+                  })
+                }}>{listener ? labels.stop : labels.start}</Button>
+                {listener && (
+                  <code className="self-center text-sm text-text-secondary">
+                    {'http://127.0.0.1:' + listener.port + '/mcp'}
+                  </code>
+                )}
+              </div>
+            )}
+            {listener?.environmentToken && <p className="text-sm text-text-secondary">{labels.environmentClient}</p>}
+          </>
+        )}
+      </Card>
+
+      {listener && (
+        <Card className="grid gap-4">
+          <h2 className="text-base font-semibold">{labels.clients}</h2>
+          <fieldset className="grid gap-2 sm:grid-cols-2" disabled={busy}>
+            <legend className="mb-2 text-label">{labels.tools}</legend>
+            {MCP_TOOLS.map((tool) => (
+              <label className="flex items-center gap-2 text-sm" key={tool}>
+                <input type="checkbox" className="accent-primary" checked={tools.includes(tool)}
+                  onChange={(event) => selectTool(tool, event.target.checked)} />
+                {labels.actions[tool]}
+              </label>
+            ))}
+          </fieldset>
+          <Button className="justify-self-start" disabled={busy || tools.length === 0} onClick={grant}>
+            {labels.grant}
+          </Button>
+          {listener.clients.length > 0 && (
+            <ul className="divide-y divide-border">
+              {listener.clients.map((client) => (
+                <li className="flex flex-wrap items-center justify-between gap-3 py-3" key={client.id}>
+                  <div className="grid gap-1 text-sm">
+                    <code>{client.id.slice(0, 8)}</code>
+                    <span className="text-text-secondary">{client.tools.map((tool) => labels.actions[tool]).join(', ')}</span>
+                    <span className="text-text-secondary">{labels.expires} {date.format(client.expiresAt)}</span>
+                  </div>
+                  <Button variant="danger" disabled={busy} onClick={() => revoke(client.id)}>{labels.revoke}</Button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      )}
+
+      {workspaceId && (
+        <Card className="grid gap-4">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-base font-semibold">{labels.audit}</h2>
+            <Button variant="secondary" disabled={busy} onClick={() => {
+              void run(async () => setEvents(await window.socialith.readMcpAudit(workspaceId)))
+            }}>{labels.refresh}</Button>
+          </div>
+          {events.length === 0 ? <p className="text-sm text-text-secondary">{labels.emptyAudit}</p> : (
+            <ul className="divide-y divide-border">
+              {events.map((event) => (
+                <li key={event.id} className="grid gap-1 py-2 text-sm sm:grid-cols-3">
+                  <span>{labels.actions[event.operation as keyof typeof labels.actions] ?? event.operation}</span>
+                  <span>{labels.outcomes[event.outcome]} · {labels.actors[event.actorType]} {event.actorId.slice(0, 8)}</span>
+                  <time className="text-text-secondary" dateTime={new Date(event.createdAt).toISOString()}>
+                    {date.format(event.createdAt)}
+                  </time>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      )}
+    </div>
+  )
+}

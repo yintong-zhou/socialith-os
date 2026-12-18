@@ -5,6 +5,8 @@ import {
   ProtocolError,
   ResourceNotFoundError,
   ResourceTemplate,
+  type ListToolsResult,
+  type ListResourcesResult,
   type ReadResourceResult,
   type ToolAnnotations,
   type ToolErrorResult,
@@ -12,6 +14,7 @@ import {
 } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 import { version } from '../../../package.json'
+import type { McpTool } from '../../shared/mcp'
 import {
   ServiceError,
   archiveDraft,
@@ -28,6 +31,7 @@ import {
 } from '../services/drafts'
 import { listAssets } from '../storage/assets'
 import type { Store } from '../storage/store'
+import { auditAgent, mcpTool, type McpPrincipal } from './access'
 
 const emptyInput = z.strictObject({})
 const assetSchema = z.strictObject({
@@ -67,6 +71,13 @@ const archiveWrite: ToolAnnotations = {
 const jsonMimeType = 'application/json'
 const workspaceUri = 'socialith://workspace'
 const draftsUri = 'socialith://drafts'
+const writeTools = new Set<McpTool>(['create_draft', 'update_draft', 'archive_draft'])
+const noAccess: McpPrincipal = { id: 'unidentified', tools: [] }
+
+function canUse(principal: McpPrincipal, tool: McpTool): boolean {
+  return principal.tools.includes(tool) && (principal.expiresAt === undefined || principal.expiresAt > Date.now()) &&
+    (principal.isActive?.() ?? true)
+}
 
 function safeMessage(error: unknown): string {
   return error instanceof ServiceError ? error.message : 'Request failed'
@@ -155,7 +166,18 @@ function registerReadTools(server: McpServer, store: Store, workspaceId: string)
   )
 }
 
-function registerWriteTools(server: McpServer, store: Store, workspaceId: string): void {
+function registerWriteTools(server: McpServer, store: Store, workspaceId: string, principal: McpPrincipal): void {
+  type WriteDraft = (scopedStore: Parameters<typeof createDraft>[0]) => ReturnType<typeof createDraft>
+
+  const write = (operation: McpTool, run: WriteDraft) => toolResult(draftSchema, () =>
+    store.db.transaction((tx) => {
+      if (!canUse(principal, operation)) throw new ServiceError('INVALID_INPUT', 'Action not permitted')
+      const draft = draftSchema.parse(run({ db: tx }))
+      auditAgent(tx, workspaceId, principal.id, operation, 'succeeded', draft.id)
+      return draft
+    }, { behavior: 'immediate' })
+  )
+
   server.registerTool(
     'create_draft',
     {
@@ -164,7 +186,7 @@ function registerWriteTools(server: McpServer, store: Store, workspaceId: string
       outputSchema: draftSchema,
       annotations: versionWrite
     },
-    (input) => toolResult(draftSchema, () => createDraft(store, workspaceId, input))
+    (input) => write('create_draft', (scopedStore) => createDraft(scopedStore, workspaceId, input))
   )
   server.registerTool(
     'update_draft',
@@ -174,7 +196,7 @@ function registerWriteTools(server: McpServer, store: Store, workspaceId: string
       outputSchema: draftSchema,
       annotations: versionWrite
     },
-    (input) => toolResult(draftSchema, () => reviseDraft(store, workspaceId, input))
+    (input) => write('update_draft', (scopedStore) => reviseDraft(scopedStore, workspaceId, input))
   )
   server.registerTool(
     'archive_draft',
@@ -184,17 +206,18 @@ function registerWriteTools(server: McpServer, store: Store, workspaceId: string
       outputSchema: draftSchema,
       annotations: archiveWrite
     },
-    ({ draftId }) => toolResult(draftSchema, () => archiveDraft(store, workspaceId, draftId))
+    ({ draftId }) => write('archive_draft', (scopedStore) => archiveDraft(scopedStore, workspaceId, draftId))
   )
 }
 
-function registerResources(server: McpServer, store: Store, workspaceId: string): void {
+function registerResources(server: McpServer, store: Store, workspaceId: string, principal: McpPrincipal): void {
   server.registerResource('workspace', workspaceUri, { mimeType: jsonMimeType }, (uri) =>
     jsonResource(uri, () => workspaceSchema.parse(getWorkspace(store, workspaceId)))
   )
 
   const drafts = new ResourceTemplate(`${draftsUri}/{draftId}`, {
     list: () => {
+      if (!canUse(principal, 'list_drafts') || !canUse(principal, 'get_draft')) return { resources: [] }
       try {
         return {
           resources: listDrafts(store, workspaceId).map(({ id }) => ({
@@ -214,7 +237,84 @@ function registerResources(server: McpServer, store: Store, workspaceId: string)
   })
 }
 
-export function createMcpServer(store: Store, workspaceId: string): McpServer {
+function installPermissions(server: McpServer, store: Store, workspaceId: string, principal: McpPrincipal): void {
+  function audit(operation: Parameters<typeof auditAgent>[3], outcome: Parameters<typeof auditAgent>[4]): boolean {
+    try {
+      auditAgent(store.db, workspaceId, principal.id, operation, outcome)
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  const toolError = (text: string): ToolErrorResult => ({ isError: true, content: [{ type: 'text', text }] })
+
+  server.server.use('tools/list', async (request, ctx, next) => {
+    const result = await next(request, ctx) as ListToolsResult
+    return { ...result, tools: result.tools.filter(({ name }) => {
+      const parsed = mcpTool.safeParse(name)
+      return parsed.success && canUse(principal, parsed.data)
+    }) }
+  })
+  server.server.use('tools/call', async (request, ctx, next) => {
+    const parsed = mcpTool.safeParse(request.params?.['name'])
+    if (!parsed.success || !canUse(principal, parsed.data)) {
+      audit(parsed.success ? parsed.data : 'unknown_tool', 'denied')
+      return toolError('Action not permitted')
+    }
+
+    const tool = parsed.data
+    let result: Awaited<ReturnType<typeof next>>
+    try {
+      result = await next(request, ctx)
+    } catch (error) {
+      audit(tool, 'failed')
+      if (error instanceof ProtocolError) throw error
+      return toolError('Request failed')
+    }
+    if (result['isError'] === true) return audit(tool, 'failed') ? result : toolError('Request failed')
+    if (!writeTools.has(tool)) {
+      if (!canUse(principal, tool)) {
+        audit(tool, 'denied')
+        return toolError('Action not permitted')
+      }
+      if (!audit(tool, 'succeeded')) return toolError('Request failed')
+    }
+    return result
+  })
+  server.server.use('resources/list', async (request, ctx, next) => {
+    const result = await next(request, ctx) as ListResourcesResult
+    return { ...result, resources: result.resources.filter(({ uri }) => uri !== workspaceUri || canUse(principal, 'get_workspace')) }
+  })
+  server.server.use('resources/templates/list', (request, ctx, next) =>
+    canUse(principal, 'get_draft') ? next(request, ctx) : Promise.resolve({ resourceTemplates: [] })
+  )
+  server.server.use('resources/read', async (request, ctx, next) => {
+    const uri = request.params?.['uri']
+    const tool = uri === workspaceUri ? 'get_workspace' :
+      typeof uri === 'string' && uri.startsWith(draftsUri + '/') ? 'get_draft' : undefined
+    if (!tool || !canUse(principal, tool)) {
+      audit(tool ?? 'unknown_resource', 'denied')
+      throw new ProtocolError(-32001, 'Action not permitted')
+    }
+    let result: Awaited<ReturnType<typeof next>>
+    try {
+      result = await next(request, ctx)
+    } catch (error) {
+      audit(tool, 'failed')
+      if (error instanceof ProtocolError) throw error
+      throw new ProtocolError(INTERNAL_ERROR, 'Request failed')
+    }
+    if (!canUse(principal, tool)) {
+      audit(tool, 'denied')
+      throw new ProtocolError(-32001, 'Action not permitted')
+    }
+    if (!audit(tool, 'succeeded')) throw new ProtocolError(INTERNAL_ERROR, 'Request failed')
+    return result
+  })
+}
+
+export function createMcpServer(store: Store, workspaceId: string, principal = noAccess): McpServer {
   const server = new McpServer(
     { name: 'SocialithOS', version },
     {
@@ -224,7 +324,8 @@ export function createMcpServer(store: Store, workspaceId: string): McpServer {
     }
   )
   registerReadTools(server, store, workspaceId)
-  registerWriteTools(server, store, workspaceId)
-  registerResources(server, store, workspaceId)
+  registerWriteTools(server, store, workspaceId, principal)
+  registerResources(server, store, workspaceId, principal)
+  installPermissions(server, store, workspaceId, principal)
   return server
 }

@@ -4,6 +4,7 @@ import { Sidebar } from '@/components/layout/sidebar'
 import { Topbar } from '@/components/layout/topbar'
 import { EmptyState } from '@/components/patterns/empty-state'
 import { OverviewPage } from '@/features/overview/overview-page'
+import { McpSettingsPage } from '@/features/settings/mcp-settings'
 import { useTheme } from '@/hooks/use-theme'
 import { useI18n } from '@/i18n'
 import { fade } from '@/lib/motion'
@@ -29,6 +30,8 @@ export function App() {
             <motion.div key={active} {...fade}>
               {active === 'overview' ? (
                 <OverviewPage onNavigate={setActive} />
+              ) : active === 'settings' ? (
+                <McpSettingsPage />
               ) : (
                 <EmptyState
                   icon={activeModule.icon}
