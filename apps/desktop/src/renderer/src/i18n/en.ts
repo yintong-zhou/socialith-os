@@ -76,6 +76,47 @@ export const en = {
       status: 'Status'
     }
   },
+  mcp: {
+    title: 'MCP access',
+    workspace: 'Local workspace',
+    workspaceName: 'Workspace name',
+    createWorkspace: 'Create workspace',
+    start: 'Start MCP',
+    stop: 'Stop MCP',
+    clients: 'Client access',
+    tools: 'Allowed tools',
+    grant: 'Grant access',
+    revoke: 'Revoke',
+    expires: 'Expires',
+    audit: 'Recent audit events',
+    refresh: 'Refresh',
+    copied: 'Access token copied. Paste it into the local MCP client.',
+    error: 'The MCP request could not be completed.',
+    emptyAudit: 'No audit events for this workspace.',
+    environmentClient: 'The environment-configured client is active for this workspace.',
+    actions: {
+      get_workspace: 'Read workspace',
+      list_assets: 'List assets',
+      list_drafts: 'List drafts',
+      get_draft: 'Read drafts',
+      create_draft: 'Create drafts',
+      update_draft: 'Revise drafts',
+      archive_draft: 'Archive drafts',
+      grant_client: 'Grant client access',
+      revoke_client: 'Revoke client access',
+      unknown_tool: 'Unrecognized tool',
+      unknown_resource: 'Unrecognized resource'
+    },
+    actors: {
+      agent: 'Agent',
+      human: 'User'
+    },
+    outcomes: {
+      succeeded: 'Succeeded',
+      denied: 'Denied',
+      failed: 'Failed'
+    }
+  },
   empty: {
     title: (module: string): string => `${module} isn't available yet`,
     body: 'This module is planned. Nothing here is connected to your accounts.',

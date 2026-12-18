@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { sql } from 'drizzle-orm'
-import { check, foreignKey, integer, primaryKey, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
+import { check, foreignKey, index, integer, primaryKey, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
 
 /** RFC 9562 UUIDv7: 48-bit Unix milliseconds, then random bits. Text ids sort by creation time (ARCHITECTURE §5). */
 export function uuidv7(now = Date.now()): string {
@@ -94,5 +94,24 @@ export const contentVersionAssets = sqliteTable(
     // No cascade: an asset used by a version cannot be deleted. NO ACTION is checked at the end of the statement,
     // so deleting a whole workspace still works (its versions go in the same statement).
     foreignKey({ columns: [table.assetId, table.workspaceId], foreignColumns: [assets.id, assets.workspaceId] })
+  ]
+)
+
+export const agentAuditEvents = sqliteTable(
+  'agent_audit_events',
+  {
+    id: text('id').primaryKey().$defaultFn(() => uuidv7()),
+    workspaceId: text('workspace_id').notNull(),
+    actorType: text('actor_type', { enum: ['agent', 'human'] }).notNull(),
+    actorId: text('actor_id').notNull(),
+    operation: text('operation').notNull(),
+    targetId: text('target_id'),
+    outcome: text('outcome', { enum: ['succeeded', 'denied', 'failed'] }).notNull(),
+    createdAt: createdAt()
+  },
+  (table) => [
+    index('agent_audit_workspace_date').on(table.workspaceId, table.createdAt),
+    check('agent_audit_actor_type', sql`${table.actorType} in ('agent', 'human')`),
+    check('agent_audit_outcome', sql`${table.outcome} in ('succeeded', 'denied', 'failed')`)
   ]
 )

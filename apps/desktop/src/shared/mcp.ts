@@ -1,0 +1,24 @@
+export const MCP_TOOLS = [
+  'get_workspace',
+  'list_assets',
+  'list_drafts',
+  'get_draft',
+  'create_draft',
+  'update_draft',
+  'archive_draft'
+] as const
+
+export type McpTool = (typeof MCP_TOOLS)[number]
+
+export type McpClient = { id: string; tools: McpTool[]; expiresAt: number }
+export type McpWorkspace = { id: string; name: string }
+export type McpListener = { workspaceId: string; port: number; clients: McpClient[]; environmentToken: boolean }
+export type McpSettings = { workspaces: McpWorkspace[]; listener: McpListener | null }
+export type McpAuditEvent = {
+  id: string
+  actorType: 'agent' | 'human'
+  actorId: string
+  operation: string
+  outcome: 'succeeded' | 'denied' | 'failed'
+  createdAt: number
+}

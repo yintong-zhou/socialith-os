@@ -11,11 +11,12 @@ import {
   type CallToolResult
 } from '@modelcontextprotocol/client'
 import { createMcpHandler } from '@modelcontextprotocol/server'
-import { describe, expect, it, type TestContext } from 'vitest'
+import { describe, expect, it, vi, type TestContext } from 'vitest'
+import { MCP_TOOLS, type McpTool } from '../../shared/mcp'
 import { draftSchema } from '../services/drafts'
 import { importAsset } from '../storage/assets'
-import { uuidv7, workspaces } from '../storage/schema'
-import { openStore, type Store } from '../storage/store'
+import { agentAuditEvents, contents, uuidv7, workspaces } from '../storage/schema'
+import { openStore, reconnect, type Store } from '../storage/store'
 import { readMcpConfig, startMcpServer } from './http'
 import { createMcpServer } from './server'
 
@@ -63,7 +64,9 @@ async function connect({ onTestFinished }: TestContext, mode: Mode, transport: S
 }
 
 function connectInProcess(context: TestContext, store: Store, workspaceId: string, mode: Mode = 'auto') {
-  const handler = createMcpHandler(() => createMcpServer(store, workspaceId), { legacy: 'stateless', logger: {} })
+  const handler = createMcpHandler(() => createMcpServer(store, workspaceId, { id: 'test-client', tools: MCP_TOOLS }), {
+    legacy: 'stateless', logger: {}
+  })
   context.onTestFinished(handler.close)
   const transport = new StreamableHTTPClientTransport(new URL('http://127.0.0.1/mcp'), {
     fetch: (url, init) => handler.fetch(new Request(url, init))
@@ -259,11 +262,11 @@ describe('MCP protocol', () => {
   })
 })
 
-async function listen(context: TestContext) {
+async function listen(context: TestContext, tools: readonly McpTool[] = MCP_TOOLS) {
   const { store, workspace } = fixture(context)
-  const listener = await startMcpServer({ store, workspaceId: workspace.id, token, port: 0 })
+  const listener = await startMcpServer({ store, workspaceId: workspace.id, token, tools, port: 0 })
   context.onTestFinished(listener.close)
-  return { ...listener, workspace }
+  return { ...listener, workspace, store }
 }
 
 function postStatus(port: number, path: string, headers: RequestOptions['headers'], body: Buffer[] = []) {
@@ -331,8 +334,10 @@ describe('readMcpConfig', () => {
   it('defaults to disabled and reads the workspace, bearer token and port when enabled', () => {
     expect(readMcpConfig({})).toBeUndefined()
     expect(readMcpConfig({ SOCIALITH_MCP_TOKEN: token })).toBeUndefined()
-    expect(readMcpConfig(env)).toEqual({ workspaceName: 'Test Studio', token, port: 47821 })
-    expect(readMcpConfig({ ...env, SOCIALITH_MCP_PORT: '49112' })).toEqual({ workspaceName: 'Test Studio', token, port: 49112 })
+    expect(readMcpConfig(env)).toEqual({ workspaceName: 'Test Studio', token, port: 47821, tools: [] })
+    expect(readMcpConfig({ ...env, SOCIALITH_MCP_PORT: '49112', SOCIALITH_MCP_TOOLS: 'get_workspace, list_drafts' }))
+      .toEqual({ workspaceName: 'Test Studio', token, port: 49112, tools: ['get_workspace', 'list_drafts'] })
+    expect(() => readMcpConfig({ ...env, SOCIALITH_MCP_TOOLS: 'publish' })).toThrow('SOCIALITH_MCP_TOOLS')
   })
 
   it('rejects missing, short or malformed tokens when enabled', () => {
@@ -343,5 +348,92 @@ describe('readMcpConfig', () => {
 
   it.each(['', '0', '-1', '65536', '1.5', 'not-a-port'])('rejects invalid port %j', (port) => {
     expect(() => readMcpConfig({ ...env, SOCIALITH_MCP_PORT: port })).toThrow('SOCIALITH_MCP_PORT')
+  })
+})
+
+function connectBearer(context: TestContext, port: number, bearer: string, mode: Mode = 'auto') {
+  const transport = new StreamableHTTPClientTransport(new URL(`http://127.0.0.1:${port}/mcp`), {
+    requestInit: { headers: { authorization: `Bearer ${bearer}` } }
+  })
+  return connect(context, mode, transport)
+}
+
+describe('MCP grants and audit', () => {
+  it.for(protocols)('defaults to no access and hides ungranted tools and resources in the $era era', async ({ mode }, context) => {
+    const listener = await listen(context, [])
+    const client = await connectBearer(context, listener.port, token, mode)
+
+    expect((await client.listTools()).tools).toEqual([])
+    expect((await client.listResources()).resources).toEqual([])
+    expect((await client.listResourceTemplates()).resourceTemplates).toEqual([])
+    expectToolError(await client.callTool({ name: 'create_draft', arguments: { caption: 'Unapproved draft' } }), 'Action not permitted')
+    await expect(client.readResource({ uri: workspaceUri })).rejects.toThrow('Action not permitted')
+    expect(listener.store.db.select().from(contents).all()).toEqual([])
+    expect(listener.store.db.select().from(agentAuditEvents).all()).toMatchObject([
+      { actorId: 'environment', workspaceId: listener.workspace.id, operation: 'create_draft', outcome: 'denied' },
+      { actorId: 'environment', workspaceId: listener.workspace.id, operation: 'get_workspace', outcome: 'denied' }
+    ])
+  })
+
+  it('audits a scoped draft write and denies external operations without retaining inputs or tokens', async (context) => {
+    const listener = await listen(context, [])
+    const { client: grant, token: bearer } = listener.grant(['create_draft', 'get_workspace'])
+    const client = await connectBearer(context, listener.port, bearer)
+    const caption = 'Synthetic private payload'
+    const unknown = 'publish-secret-looking-input'
+
+    expect((await client.listTools()).tools.map(({ name }) => name).sort()).toEqual(['create_draft', 'get_workspace'])
+    const draft = draftSchema.parse(await call(client, 'create_draft', { caption }))
+    expectToolError(await client.callTool({ name: unknown, arguments: { caption } }), 'Action not permitted')
+    expectToolError(await client.callTool({ name: 'archive_draft', arguments: { draftId: draft.id } }), 'Action not permitted')
+
+    const audit = listener.store.db.select().from(agentAuditEvents).all()
+    expect(audit).toMatchObject([
+      { actorType: 'human', operation: 'grant_client', outcome: 'succeeded', targetId: grant.id },
+      { actorId: grant.id, operation: 'create_draft', outcome: 'succeeded', targetId: draft.id, workspaceId: listener.workspace.id },
+      { actorId: grant.id, operation: 'unknown_tool', outcome: 'denied', targetId: null },
+      { actorId: grant.id, operation: 'archive_draft', outcome: 'denied', targetId: null }
+    ])
+    for (const secret of [bearer, caption, unknown, token]) expect(JSON.stringify(audit)).not.toContain(secret)
+    expect(() => listener.store.client.exec('UPDATE agent_audit_events SET outcome = \'failed\'')).toThrow('append-only')
+    expect(() => listener.store.client.exec('DELETE FROM agent_audit_events')).toThrow('append-only')
+  })
+
+  it('does not commit a draft when the success audit insert fails', async (context) => {
+    const listener = await listen(context, ['create_draft'])
+    const client = await connectBearer(context, listener.port, token)
+    listener.store.client.exec(`
+      CREATE TRIGGER reject_successful_audit BEFORE INSERT ON agent_audit_events
+      WHEN NEW.operation = 'create_draft' AND NEW.outcome = 'succeeded'
+      BEGIN SELECT RAISE(ABORT, 'Synthetic audit failure'); END
+    `)
+    expectToolError(await client.callTool({ name: 'create_draft', arguments: { caption: 'Rollback' } }), 'Request failed')
+    expect(listener.store.db.select().from(contents).all()).toEqual([])
+    expect(listener.store.db.select().from(agentAuditEvents).all()).toMatchObject([
+      { actorId: 'environment', operation: 'create_draft', outcome: 'failed' }
+    ])
+  })
+
+  it('revokes and expires credentials, and excludes tokens from a replaced store connection', async (context) => {
+    const listener = await listen(context, [])
+    const revoked = listener.grant(['get_workspace'])
+    const client = await connectBearer(context, listener.port, revoked.token)
+    expect(await call(client, 'get_workspace')).toMatchObject({ id: listener.workspace.id })
+
+    listener.revoke(revoked.client.id)
+    expect(await postStatus(listener.port, '/mcp', { authorization: 'Bearer ' + revoked.token })).toBe(401)
+
+    const expired = listener.grant(['get_workspace'])
+    const time = vi.spyOn(Date, 'now').mockReturnValue(expired.client.expiresAt)
+    try {
+      expect(await postStatus(listener.port, '/mcp', { authorization: 'Bearer ' + expired.token })).toBe(401)
+    } finally {
+      time.mockRestore()
+    }
+
+    const beforeRestore = listener.grant(['get_workspace'])
+    listener.store.close()
+    reconnect(listener.store)
+    expect(await postStatus(listener.port, '/mcp', { authorization: 'Bearer ' + beforeRestore.token })).toBe(401)
   })
 })

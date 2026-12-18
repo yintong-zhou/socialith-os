@@ -1,4 +1,3 @@
-import { createHash, timingSafeEqual } from 'node:crypto'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
@@ -8,15 +7,18 @@ import {
   validateHostHeader,
   type McpHttpHandler
 } from '@modelcontextprotocol/server'
+import type { McpTool } from '../../shared/mcp'
+import { getWorkspace } from '../services/drafts'
+import { agentAuditEvents } from '../storage/schema'
 import type { Store } from '../storage/store'
+import { BEARER_CREDENTIAL, createMcpAccess, mcpTool, type McpPrincipal } from './access'
 import { createMcpServer } from './server'
 
 const LOOPBACK = '127.0.0.1'
 const ENDPOINT = '/mcp'
-const DEFAULT_PORT = 47821
+export const DEFAULT_MCP_PORT = 47821
 const MAX_BODY_BYTES = 1024 * 1024
 const ALLOWED_HOSTS = localhostAllowedHostnames()
-const BEARER_CREDENTIAL = /^[A-Za-z0-9._~+/-]{32,}=*$/
 
 export class McpStartupError extends Error {}
 
@@ -30,28 +32,37 @@ export function readMcpConfig(env: NodeJS.ProcessEnv) {
   }
 
   const portSetting = env['SOCIALITH_MCP_PORT']
-  const port = portSetting === undefined ? DEFAULT_PORT : Number(portSetting)
+  const port = portSetting === undefined ? DEFAULT_MCP_PORT : Number(portSetting)
   if ((portSetting !== undefined && !/^\d+$/.test(portSetting)) || port < 1 || port > 65535) {
     throw new McpStartupError('SOCIALITH_MCP_PORT must be an integer from 1 to 65535')
   }
-  return { workspaceName, token, port }
+  const tools: McpTool[] = []
+  for (const name of env['SOCIALITH_MCP_TOOLS']?.split(',') ?? []) {
+    if (!name.trim()) continue
+    const tool = mcpTool.safeParse(name.trim())
+    if (!tool.success) throw new McpStartupError('SOCIALITH_MCP_TOOLS contains an unknown tool')
+    if (!tools.includes(tool.data)) tools.push(tool.data)
+  }
+  return { workspaceName, token, port, tools }
 }
 
 interface McpServerOptions {
   store: Store
   workspaceId: string
-  token: string
+  token?: string
+  tools?: readonly McpTool[]
   port: number
 }
 
-const digest = (value: string): Buffer => createHash('sha256').update(value).digest()
-
-function isAuthorized(request: IncomingMessage, tokenDigest: Buffer): boolean {
+function bearerToken(request: IncomingMessage): string | undefined {
   const authorization = request.headersDistinct.authorization
   const [header] = authorization ?? []
-  if (!header || authorization?.length !== 1) return false
-  const token = /^Bearer ([^ ]+)$/i.exec(header)?.[1]
-  return token !== undefined && timingSafeEqual(digest(token), tokenDigest)
+  if (!header || authorization?.length !== 1) return
+  return /^Bearer ([^ ]+)$/i.exec(header)?.[1]
+}
+
+function unauthorized(response: ServerResponse): void {
+  response.writeHead(401, { 'WWW-Authenticate': 'Bearer' }).end()
 }
 
 async function readBody(request: IncomingMessage): Promise<Buffer<ArrayBuffer> | undefined> {
@@ -71,7 +82,8 @@ async function readBody(request: IncomingMessage): Promise<Buffer<ArrayBuffer> |
 async function forward(
   request: IncomingMessage,
   response: ServerResponse,
-  handler: McpHttpHandler
+  handler: McpHttpHandler,
+  authorize: () => McpPrincipal | undefined
 ): Promise<void> {
   const abort = new AbortController()
   response.once('close', () => abort.abort())
@@ -82,6 +94,11 @@ async function forward(
     return
   }
   if (abort.signal.aborted) return
+  const principal = authorize()
+  if (!principal) {
+    unauthorized(response)
+    return
+  }
 
   const method = request.method
   if (method !== 'GET' && method !== 'POST' && method !== 'DELETE') {
@@ -103,7 +120,13 @@ async function forward(
     headers,
     body: body.length > 0 ? body : undefined,
     signal: abort.signal
-  }))
+  }), { authInfo: {
+    token: '',
+    clientId: principal.id,
+    scopes: [...principal.tools],
+    expiresAt: principal.expiresAt === undefined ? undefined : principal.expiresAt / 1000,
+    extra: { isActive: () => authorize()?.id === principal.id }
+  } })
   if (abort.signal.aborted) {
     await result.body?.cancel()
     return
@@ -113,10 +136,18 @@ async function forward(
   else response.end()
 }
 
-export async function startMcpServer({ store, workspaceId, token, port }: McpServerOptions) {
-  if (!BEARER_CREDENTIAL.test(token)) throw new McpStartupError('Invalid MCP bearer token')
-  const tokenDigest = digest(token)
-  const handler = createMcpHandler(() => createMcpServer(store, workspaceId), {
+export async function startMcpServer({ store, workspaceId, token, port, tools }: McpServerOptions) {
+  if (token !== undefined && !BEARER_CREDENTIAL.test(token)) throw new McpStartupError('Invalid MCP bearer token')
+  getWorkspace(store, workspaceId)
+  const access = createMcpAccess(token, tools)
+  const storeConnection = store.client
+  let closing: Promise<void> | undefined
+  const handler = createMcpHandler(({ authInfo }) => createMcpServer(store, workspaceId, authInfo ? {
+    id: authInfo.clientId,
+    tools: mcpTool.array().parse(authInfo.scopes),
+    expiresAt: authInfo.expiresAt === undefined ? undefined : authInfo.expiresAt * 1000,
+    isActive: typeof authInfo.extra?.['isActive'] === 'function' ? authInfo.extra['isActive'] as () => boolean : undefined
+  } : undefined), {
     legacy: 'stateless',
     maxRequestBodySize: MAX_BODY_BYTES,
     logger: {}
@@ -128,10 +159,14 @@ export async function startMcpServer({ store, workspaceId, token, port }: McpSer
       response.writeHead(403).end()
     } else if (request.url !== ENDPOINT) {
       response.writeHead(404).end()
-    } else if (!isAuthorized(request, tokenDigest)) {
-      response.writeHead(401, { 'WWW-Authenticate': 'Bearer' }).end()
     } else {
-      void forward(request, response, handler).catch(() => {
+      const bearer = bearerToken(request)
+      const authorize = () => !closing && bearer && store.client === storeConnection ? access.authenticate(bearer) : undefined
+      if (!authorize()) {
+        unauthorized(response)
+        return
+      }
+      void forward(request, response, handler, authorize).catch(() => {
         if (response.destroyed) return
         if (response.headersSent) response.destroy()
         else response.writeHead(500).end('Request failed')
@@ -153,8 +188,8 @@ export async function startMcpServer({ store, workspaceId, token, port }: McpSer
     throw new McpStartupError(code === 'EADDRINUSE' ? 'The MCP port is already in use' : 'Could not open the MCP listener')
   }
 
-  let closing: Promise<void> | undefined
   function close(): Promise<void> {
+    access.clear()
     closing ??= Promise.all([
       new Promise<void>((resolve) => server.close(() => resolve())),
       handler.close()
@@ -167,5 +202,29 @@ export async function startMcpServer({ store, workspaceId, token, port }: McpSer
     console.error('MCP listener failed')
     void close().catch(() => console.error('Could not close the MCP listener'))
   })
-  return { port: (server.address() as { port: number }).port, close }
+  function auditClient(operation: 'grant_client' | 'revoke_client', clientId: string): void {
+    store.db.insert(agentAuditEvents).values({
+      workspaceId, actorType: 'human', actorId: 'local-user', operation, targetId: clientId, outcome: 'succeeded'
+    }).run()
+  }
+
+  function grant(permitted: readonly McpTool[]) {
+    if (closing || store.client !== storeConnection) throw new McpStartupError('MCP listener is unavailable')
+    const grant = access.grant(permitted)
+    try {
+      auditClient('grant_client', grant.client.id)
+      return grant
+    } catch (error) {
+      access.revoke(grant.client.id)
+      throw error
+    }
+  }
+
+  function revoke(clientId: string): void {
+    if (closing || store.client !== storeConnection || !access.list().some(({ id }) => id === clientId)) return
+    auditClient('revoke_client', clientId)
+    access.revoke(clientId)
+  }
+
+  return { port: (server.address() as { port: number }).port, close, grant, revoke, clients: access.list }
 }

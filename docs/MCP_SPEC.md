@@ -1,6 +1,6 @@
 # SocialithOS: MCP Server
 
-- **Status:** Implemented for YIN-26. Read-only tools for the workspace and its assets, and tools for drafts. Off by default.
+- **Status:** Workspace and draft tools, per-client grants, and audit history. Off by default.
 - **Date:** 2026-12-18
 - **Inputs:** [ADR 0002](adr/0002-mcp-transport.md) (transport and SDK), [SECURITY.md](SECURITY.md) (T6, T7, T8, T9, T12), [DATABASE.md](DATABASE.md) (draft tables), [ARCHITECTURE.md](ARCHITECTURE.md) (boundary B4).
 - **Code:** `apps/desktop/src/main/mcp/` (`server.ts` tools and resources, `http.ts` configuration and listener), `apps/desktop/src/main/services/drafts.ts`, startup in `apps/desktop/src/main/index.ts`.
@@ -11,17 +11,20 @@ The desktop app can run a local MCP server inside its main process. An MCP clien
 
 - The server is bound to **one workspace**. No tool takes a workspace id, so a client cannot name another workspace.
 - Tools and resources call the application services in `src/main/services/`. They never query the database themselves.
-- A client can read the workspace and its assets, and create, revise and archive drafts. It cannot approve, schedule, publish or message.
+- A client's grant determines which workspace, asset and draft tools it can use. Publishing, scheduling, messaging and approval have no MCP operation.
 
 ## 2. Turn it on
 
-The server is off by default. YIN-28 adds a switch in the UI. Until then, environment variables turn it on:
+In **Settings → MCP access**, select a local workspace and start the listener. If the store is empty, create a workspace there first. Select the tools for each client and confirm in the native dialog to copy a new bearer token. Paste it into the local MCP client. The app keeps only its hash in memory. A grant expires after one hour. Revoke a client to invalidate its token immediately, or stop the listener to invalidate all tokens issued by the UI. A new app session starts with fresh grants. Reconnecting the database during restore also invalidates the listener's grants.
+
+The existing environment startup is available for scripted setup:
 
 | Variable | Required | Meaning |
 | --- | --- | --- |
-| `SOCIALITH_MCP_WORKSPACE` | Yes | The workspace **name**. Unset means the server is off. The workspace with exactly this name is used. If none exists, it is created. If more than one has this name, the server does not start. |
+| `SOCIALITH_MCP_WORKSPACE` | Yes | The workspace **name**. An unset value disables environment startup. A missing workspace is created. An ambiguous name prevents startup. |
 | `SOCIALITH_MCP_TOKEN` | Yes | The bearer credential clients must send. Use at least 32 characters from the bearer token alphabet. The main process removes the variable from its environment before creating the window. |
 | `SOCIALITH_MCP_PORT` | No | An integer from 1 to 65535. Default `47821`. |
+| `SOCIALITH_MCP_TOOLS` | No | Comma-separated tool names from section 4. Defaults to an empty grant. Unknown names prevent startup. |
 
 The endpoint is `http://127.0.0.1:47821/mcp`. Always write `127.0.0.1`, not `localhost`: the listener is IPv4 only, and on Windows `localhost` can resolve to `::1` first.
 
@@ -38,6 +41,7 @@ Set the variables in the shell that starts the app. PowerShell:
 ```powershell
 $env:SOCIALITH_MCP_TOKEN = "<your-token>"
 $env:SOCIALITH_MCP_WORKSPACE = "Demo"
+$env:SOCIALITH_MCP_TOOLS = "get_workspace,list_drafts"
 pnpm dev
 ```
 
@@ -46,6 +50,7 @@ bash:
 ```bash
 export SOCIALITH_MCP_TOKEN="<your-token>"
 export SOCIALITH_MCP_WORKSPACE="Demo"
+export SOCIALITH_MCP_TOOLS="get_workspace,list_drafts"
 pnpm dev
 ```
 
@@ -129,19 +134,21 @@ Every HTTP request is checked in this order. The first failure ends the request:
 | `Host` is `localhost`, `127.0.0.1` or `[::1]` (blocks DNS rebinding) | `403` |
 | No `Origin` header. MCP clients are not browsers, so this closes CSRF and DNS rebinding from web pages. | `403` |
 | The path is `/mcp` | `404` |
-| `Authorization: Bearer <token>` matches, compared in constant time | `401` |
+| `Authorization: Bearer <token>` matches an active credential, compared in constant time | `401` |
 | The body is at most 1 MiB | `413` |
 
 Inside a tool or resource, a service error with a safe message reaches the client as is: an unknown draft, an archived draft, or an asset outside the workspace. Any other error becomes `Request failed`, with no stack trace, path or SQL.
 
+An authenticated client sees only its granted tools. Resource discovery and reads use the equivalent tool grants. For example, reading `socialith://drafts/{draftId}` needs `get_draft`. Listing draft resource IDs needs both `list_drafts` and `get_draft`. A direct attempt to call an unavailable tool or read an unavailable resource is denied and audited.
+
 ## 7. Security
 
 - **T7 (loopback exposure):** bound to `127.0.0.1`, with the checks in section 6. Off by default.
-- **T6 (secrets):** the token comes from the user's environment. No table has a secret column, so no tool or resource can return one.
+- **T6 (secrets):** a token comes from the caller's environment or is copied by the native app after confirmation. The renderer receives only client IDs, tools, and expiry.
 - **T12 (workspace isolation):** one workspace per server, no workspace id in any input. The service checks that every draft and asset belongs to it, and composite foreign keys enforce the same rule in the database (DATABASE §4).
 - **T8 (approval):** no tool approves, schedules, publishes or messages.
 - **T9 (prompt injection):** stored captions and asset names are returned as data. The strongest write archives a draft, and nothing is deleted.
-- **Not built yet:** per-tool grants, token management and the audit trail of tool calls (YIN-28, T20). Any client with the token can call every tool.
+- **T20 (audit):** SQLite stores append-only outcomes for tool calls, resource reads, and client grant changes. The workspace's Settings page shows the 50 newest events. Mutations and their success records share one transaction. Records contain operation names and IDs, with unknown names replaced by a fixed label. The app excludes bearer tokens, prompts, tool arguments, resource URLs, results and error text.
 
 ## 8. Not exposed
 
@@ -150,10 +157,9 @@ Inside a tool or resource, a service error with a safe message reaches the clien
 | Analytics and metrics | There is no metric source yet. An agent must never write metrics (SECURITY §2, metric honesty). | YIN-35 |
 | Approve, schedule, publish, message | Human actions only (T8). Approval is bound to the version hash. | YIN-31, YIN-33 |
 | Asset file bytes as resources | Comes with file-type validation (T19). | YIN-30, YIN-48 |
-| Per-tool grants, audit, UI switch, token management | Not built. The server stays off by default meanwhile. | YIN-28 |
 | Optimistic concurrency on `update_draft` | Two agents editing one draft each add a version. Add a version check if that becomes a real case. | — |
 | Deleting drafts or assets | Archive only. | — |
 
 ## 9. Testing
 
-`apps/desktop/src/main/mcp/mcp.test.ts` runs the official SDK client against both the in-process handler and an IPv4 loopback listener. It verifies modern and legacy negotiation, draft operations, workspace scope and HTTP checks with synthetic data. Run it with `pnpm test`.
+`apps/desktop/src/main/mcp/mcp.test.ts` runs the official SDK client against both the in-process handler and an IPv4 loopback listener. It verifies modern and legacy negotiation, workspace scope, permission denial, credential expiry and revocation, redaction, and rollback when the audit insert fails. Run it with `pnpm test`.

@@ -78,6 +78,47 @@ export const it: Messages = {
       status: 'Stato'
     }
   },
+  mcp: {
+    title: 'Accesso MCP',
+    workspace: 'Workspace locale',
+    workspaceName: 'Nome del workspace',
+    createWorkspace: 'Crea workspace',
+    start: 'Avvia MCP',
+    stop: 'Arresta MCP',
+    clients: 'Accesso dei client',
+    tools: 'Strumenti consentiti',
+    grant: 'Concedi accesso',
+    revoke: 'Revoca',
+    expires: 'Scade',
+    audit: 'Eventi di audit recenti',
+    refresh: 'Aggiorna',
+    copied: 'Token copiato. Incollalo nel client MCP locale.',
+    error: 'Impossibile completare la richiesta MCP.',
+    emptyAudit: 'Nessun evento di audit per questo workspace.',
+    environmentClient: 'Il client configurato tramite ambiente è attivo per questo workspace.',
+    actions: {
+      get_workspace: 'Leggi workspace',
+      list_assets: 'Elenca asset',
+      list_drafts: 'Elenca bozze',
+      get_draft: 'Leggi bozze',
+      create_draft: 'Crea bozze',
+      update_draft: 'Modifica bozze',
+      archive_draft: 'Archivia bozze',
+      grant_client: 'Concedi accesso al client',
+      revoke_client: 'Revoca accesso al client',
+      unknown_tool: 'Strumento sconosciuto',
+      unknown_resource: 'Risorsa sconosciuta'
+    },
+    actors: {
+      agent: 'Agente',
+      human: 'Utente'
+    },
+    outcomes: {
+      succeeded: 'Riuscito',
+      denied: 'Negato',
+      failed: 'Fallito'
+    }
+  },
   empty: {
     title: (module: string): string => `${module}: non ancora disponibile`,
     body: 'Questo modulo è in programma. Qui non c’è nulla collegato ai tuoi account.',

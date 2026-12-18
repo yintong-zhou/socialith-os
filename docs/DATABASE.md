@@ -70,6 +70,10 @@ Versions are immutable. Every revision inserts a new `content_versions` row with
 
 Other entities in ARCHITECTURE §3 get their tables in the issues that build them, each with its own migration.
 
+### Agent audit events
+
+`agent_audit_events` stores the workspace ID, actor type and ID, operation, outcome, optional target ID and UTC timestamp. SQLite triggers reject updates and deletes. The table keeps workspace identifiers as historical values. Deleting a workspace does not cascade to the audit trail. Draft mutations insert their success event in the same transaction. The database backup contains this history. MCP client grants and credential hashes remain in memory, so a backup carries no active bearer credentials.
+
 ## 5. Migrations
 
 - Change `src/main/storage/schema.ts`, then run `pnpm --filter @socialith/desktop db:generate` (add `--name <what>`). It writes `drizzle/<timestamp>_<name>/migration.sql` and a snapshot.

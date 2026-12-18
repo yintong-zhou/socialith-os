@@ -29,6 +29,7 @@ type VersionRow = typeof contentVersions.$inferSelect
 
 type Reader = Pick<Database, 'select'>
 type Writer = Pick<Database, 'select' | 'insert'>
+type DraftStore = { db: Pick<Database, 'transaction'> }
 
 export class ServiceError extends Error {
   constructor(public readonly code: 'NOT_FOUND' | 'INVALID_INPUT', message: string) {
@@ -57,6 +58,11 @@ function toWorkspace({ id, name, createdAt }: typeof workspaces.$inferSelect): W
 
 export function getWorkspace(store: Store, workspaceId: string): Workspace {
   return toWorkspace(requireWorkspace(store.db, workspaceId))
+}
+
+export function listWorkspaces(store: Store): { id: string; name: string }[] {
+  return store.db.select({ id: workspaces.id, name: workspaces.name })
+    .from(workspaces).orderBy(asc(workspaces.name), asc(workspaces.id)).all()
 }
 
 export function ensureWorkspace(store: Store, name: string): Workspace {
@@ -136,7 +142,7 @@ function insertVersion(db: Writer, values: typeof contentVersions.$inferInsert, 
   return toVersion(version, assetIds)
 }
 
-export function createDraft(store: Store, workspaceId: string, input: z.input<typeof createDraftInput>): Draft {
+export function createDraft(store: DraftStore, workspaceId: string, input: z.input<typeof createDraftInput>): Draft {
   const { caption, assetIds = [] } = parseDraftInput(createDraftInput, input)
   return store.db.transaction((tx) => {
     requireWorkspace(tx, workspaceId)
@@ -146,7 +152,7 @@ export function createDraft(store: Store, workspaceId: string, input: z.input<ty
   }, { behavior: 'immediate' })
 }
 
-export function reviseDraft(store: Store, workspaceId: string, input: z.input<typeof updateDraftInput>): Draft {
+export function reviseDraft(store: DraftStore, workspaceId: string, input: z.input<typeof updateDraftInput>): Draft {
   const { draftId, caption, assetIds } = parseDraftInput(updateDraftInput, input)
   return store.db.transaction((tx) => {
     const draft = readDraft(tx, workspaceId, draftId)
@@ -170,7 +176,7 @@ export function listDrafts(store: Store, workspaceId: string): Draft[] {
   return readDrafts(store.db, workspaceId, isNull(contents.archivedAt))
 }
 
-export function archiveDraft(store: Store, workspaceId: string, draftId: string): Draft {
+export function archiveDraft(store: DraftStore, workspaceId: string, draftId: string): Draft {
   parseDraftInput(draftIdInput, { draftId })
   return store.db.transaction((tx) => {
     const draft = readDraft(tx, workspaceId, draftId)
