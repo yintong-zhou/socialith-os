@@ -17,10 +17,10 @@ Give SocialithOS operators access to their own local agents while keeping accoun
 
 - PR #5 merged into `origin/main` at `48b74b4`. YIN-26 is Done. The MCP server serves one workspace over IPv4 loopback and exposes workspace, asset and draft tools.
 - YIN-16 and YIN-17 are Done. The Windows compatibility matrix and accepted ADR are in the local YIN-27 working tree. Linear records the evidence and the decision.
-- YIN-27 remains In Progress by owner request. Its changes are local and uncommitted in `D:\DEVS\socialith-os-sha1`, on `zhouyintong96/yin-27-implement-supported-local-agent` based on `48b74b4`. The workspace-scoped main process service launches Codex App Server over stdio with a dedicated keyring-backed Codex home. It handles streamed text, cancellation, timeout, and optional per-turn MCP.
+- YIN-27 remains In Progress by owner request. Its changes are committed locally as `b858765` in `D:\DEVS\socialith-os-sha1`, on `zhouyintong96/yin-27-implement-supported-local-agent`, rebased on `9d77796` (YIN-28 merged). Not pushed. The workspace-scoped main process service launches Codex App Server over stdio with a dedicated keyring-backed Codex home. It handles streamed text, cancellation, timeout, and per-turn MCP. A turn gets MCP only when the caller passes `mcpTools`, the operator-approved tool list. Each turn gets its own audited client grant.
 - Codex CLI 0.178.0 read a synthetic workspace by direct MCP RPC in an ephemeral read-only thread. Claude Code 2.1.348 connected with `claude mcp list`. The signed-out probe confirmed that the adapter blocks turn startup before inference. Streaming, cancellation and timeout pass with a mock process.
-- The model-driven smoke test remains pending. The separate keyring profile needed an official CLI sign-in. The owner paused that attempt, and the callback listener was stopped. No prompt ran and no extra credits were spent.
-- Last verification passed `pnpm lint` with six existing chart warnings, `pnpm typecheck`, `pnpm test` with 106 passing tests, and `pnpm build`. The focused MCP and agent suite ran 32 tests with both native executables enabled, including the three opt-in smoke tests.
+- The model-driven smoke test remains pending. The dedicated profile `%LOCALAPPDATA%\SocialithOS\codex-smoke` is now signed in with ChatGPT (Team plan). On 2026-12-18, `account/rateLimits/read` reported the 5-hour window at 100%, `ordinaryUsageAllowed: false` and `workspace_owner_credits_depleted`, with extra credits capped at 0. No prompt has run. `.tmp/rate-limits.mjs` reads the limits without starting a thread.
+- Last verification, after the rebase, passed `pnpm lint` with six existing chart warnings, `pnpm typecheck`, `pnpm test` with 111 passing tests, and `pnpm build`. The focused MCP and agent suite ran 37 tests with Codex CLI 0.179.0 and Claude Code enabled. The live model test was skipped because it is opt-in.
 
 ## Approaches that failed
 
@@ -49,14 +49,13 @@ Give SocialithOS operators access to their own local agents while keeping accoun
 
 ## Where to go next
 
-Start [YIN-28](https://linear.app/yintong/issue/YIN-28/add-agent-permissions-and-audit-trail) on an isolated checkout of the merged MCP baseline. Read SECURITY T7–T9, T12 and T20, ARCHITECTURE B4/B5, and ADRs 0002 and 0003. Enforce least privilege at the MCP dispatch boundary and persist redacted audit events. Verify denied actions and audit records through the real loopback path. YIN-31 owns content approval.
-
-The YIN-28 worktree is `D:\DEVS\socialith-os-yin-28` on `zhouyintong96/yin-28-add-agent-permissions-and-audit-trail`. Its MCP listener defaults to an empty tool grant, even when started with an environment bearer. When combining the branches, pass the operator-approved tool list to the Codex session listener. A request to use MCP alone does not grant tool access.
-
-Resume YIN-27 when requested. Complete official keyring sign-in, check included-only usage on that profile, and run a single model-driven synthetic workspace read. Keep the issue open until that test passes.
+1. Re-read the rate limits with `node .tmp/rate-limits.mjs <codex.exe> "%LOCALAPPDATA%\SocialithOS\codex-smoke"`. If `ordinaryUsageAllowed` is still false after the 5-hour window, the binding limit is the workspace cap (reset 2027-01-01). Report it and leave the free reset credit to the owner.
+2. With owner approval, run the live test: set `SOCIALITH_TEST_CODEX_BIN` and `SOCIALITH_TEST_CODEX_LIVE_HOME` to the dedicated home, then run `pnpm --filter @socialith/desktop exec vitest run src/main/agents`. It passes only if the reply contains the random workspace name and the audit trail has a successful `get_workspace` row for the turn grant.
+3. If the turn completes without that audit row, check the adapter first. App Server may send a server-to-client request (tool approval or elicitation) that `onMessage` rejects with -32601.
+4. When it passes, push the branch on request. The owner opens the PR. Then close YIN-27.
 
 ## Before editing
 
-- Use `D:\DEVS\socialith-os-sha1` for the YIN-27 working tree. Check branch and status before edits. The initial local baseline is the merged PR #5.
+- Use `D:\DEVS\socialith-os-sha1` for the YIN-27 working tree. Check branch and status before edits. The branch is based on the merged PR #6.
 - For native smoke tests, set `SOCIALITH_TEST_CODEX_BIN` and `SOCIALITH_TEST_CLAUDE_BIN` to the installed native executables. Run `pnpm --filter @socialith/desktop exec vitest run src/main/agents src/main/mcp`.
 - Commits, pushes, new dependencies and destructive operations require the owner's approval.
