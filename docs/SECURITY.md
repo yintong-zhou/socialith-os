@@ -1,0 +1,98 @@
+# SocialithOS: Threat Model
+
+- **Status:** Draft for review (YIN-19)
+- **Date:** 2026-12-18
+- **Inputs:** [ARCHITECTURE.md](ARCHITECTURE.md) (trust boundaries B1 to B8), [ADR 0001](adr/0001-electron-desktop-shell.md), `AGENTS.md` (security and data rules).
+
+## 1. Method and status vocabulary
+
+Threats are listed per trust boundary using the STRIDE categories: **S**poofing, **T**ampering, **R**epudiation, **I**nformation disclosure, **D**enial of service, **E**levation of privilege.
+
+Every mitigation has one of three states. Nothing is called mitigated unless the code exists.
+
+| Status | Meaning |
+| --- | --- |
+| **Implemented** | The code exists today. The file is named. |
+| **Planned** | Not built. The issue that owns it is named. |
+| **Accepted risk** | Not mitigated by design. The reason is written down. |
+
+## 2. What we protect
+
+1. **Credentials and tokens** for social accounts and AI providers.
+2. **Workspace data**: drafts, assets, metrics, history. User data stays local and private.
+3. **Approval integrity**: nothing public happens without a valid human approval.
+4. **Account standing**: a wrong, duplicate or spammy publication harms a real account.
+5. **Metric honesty**: results are never fabricated or silently zero.
+
+## 3. Untrusted inputs
+
+- Anything rendered in the renderer.
+- Research content, comments and DMs from external sources.
+- Output from AI models.
+- Tool calls from any MCP client.
+- Third-party skills and their files.
+- Other local processes and web pages able to reach the loopback interface.
+- npm dependencies.
+- Media files imported or generated for rendering.
+
+## 4. Current baseline
+
+What exists in `apps/desktop` today, verified in the code:
+
+- **Implemented** (`src/main/index.ts`): `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`; new windows denied with `setWindowOpenHandler`; navigation away from the loaded page blocked in `will-navigate`.
+- **Implemented** (`src/renderer/index.html`): Content Security Policy with `default-src 'self'` and `script-src 'self'`.
+- **Implemented** (CI and lockfile): `pnpm install --frozen-lockfile` runs in CI, and the lockfile passes pnpm's supply-chain policies.
+
+Known gaps in the current main process, all **Planned** under YIN-25:
+
+- No preload script and no IPC surface yet. There is nothing for the renderer to call.
+- `style-src` allows `'unsafe-inline'`.
+- No `session.setPermissionRequestHandler`. Electron's documented default approves permission requests, so this needs an explicit deny-by-default handler.
+- No Electron fuses (for example disabling `RunAsNode`, `NODE_OPTIONS` and inspect arguments, and asar integrity). They are set at packaging time with electron-builder.
+- The production renderer loads from `file://`, where every origin is `"null"`. A custom protocol is the usual replacement.
+
+## 5. Threats and mitigations
+
+| ID | Boundary | STRIDE | Threat | Mitigation | Status | Owner |
+| --- | --- | --- | --- | --- | --- | --- |
+| T1 | B1 | E | Script injected in the renderer reaches Node or the filesystem. | Context isolation, no Node integration, sandbox, CSP. Remove `'unsafe-inline'` from `style-src`. | Implemented; tightening Planned | YIN-25 |
+| T2 | B1 | T | The renderer navigates away or opens a window to hostile content. | Window opening denied, navigation blocked. External links get an explicit, validated IPC path. | Implemented; link path Planned | YIN-25 |
+| T3 | B1 | E | A page requests camera, notifications or other permissions and Electron approves by default. | Deny-by-default permission handler on the session. | Planned | YIN-25 |
+| T4 | B1 | T, E | The packaged Electron runtime is abused (`RunAsNode`, `NODE_OPTIONS`, inspect flags, a modified asar). | Electron fuses set at packaging. Keep Electron on a supported major (ADR 0001). | Planned | YIN-25 |
+| T5 | B1 | E, T | The renderer calls a privileged operation, or sends malformed input. | One typed, allowlisted IPC channel per operation. Validate every message with Zod in main. See section 6. | Planned | YIN-25 |
+| T6 | B1, B3, B4 | I | A secret leaks to the renderer, logs, prompts or MCP responses. | Secrets live in the OS keychain and are read in main at the moment of use. No secret field in any object that crosses B1 or B4. Redact in logs. | Planned | YIN-24, YIN-25, YIN-26 |
+| T7 | B4 | S, E, I | The loopback API or MCP server is reached by a web page (DNS rebinding, CSRF) or by another local process. | Bind to 127.0.0.1. Validate the `Host` and `Origin` headers. Require a per-session token. Prefer stdio for external MCP clients, which removes the network surface. The transport choice is open. | Planned | YIN-26 |
+| T8 | B4, B5 | E, R | An agent approves its own action, or publishes without a valid approval. | There is no tool, IPC channel or API that creates an approval, only a human UI action. The approval is bound to the version hash and re-checked in the publish job. | Planned | YIN-28, YIN-31 |
+| T9 | B4, B5, B7 | E, T | Prompt injection through research content, comments, DMs or a skill steers an agent toward a public or destructive action. | External content is treated as untrusted data. Least-privilege grants with default no access. Approval gate on anything public. Audit of tool calls. | Planned | YIN-26, YIN-28 |
+| T10 | B5 | E | The embedded Codex or Claude Code CLI runs under `node-pty` with the user's full privileges and can read files or run commands outside the app's tools. | Only official CLIs, started by the user, in a visible terminal, with the workspace as the working directory and no secrets in the environment. SocialithOS can only constrain what goes through its own MCP tools. | **Accepted risk** | YIN-46, YIN-27 |
+| T11 | B7 | T, E | A third-party skill carries malicious instructions or code. | Pinned versions, audit before use, never executed unreviewed. Licenses checked. | Planned | YIN-47, YIN-40 |
+| T12 | B2, B4 | I | Data crosses between workspaces. | Every application service takes a workspace id and a grant. Queries are filtered by workspace. A test proves isolation. | Planned | YIN-24, YIN-28 |
+| T13 | B6 | T, D | A retry or a replay publishes the same post twice. | Idempotency key per job. The external identifier is stored before the publish call. The status is checked before any retry. Bounded retries. The exact Meta publish flow is verified, not assumed, in YIN-32 and YIN-33. | Planned | YIN-33, YIN-34 |
+| T14 | B6 | R | The app reports success that did not happen, or a metric is invented or shown as zero. | Publication needs a recorded confirmation and its source. Metrics carry source and quality. A missing value is not zero. | Planned | YIN-33, YIN-35 |
+| T15 | B2 | T | Approved content is changed between approval and publication. | The approval is bound to the version hash. The publish job recomputes the hash and refuses on mismatch. | Planned | YIN-31 |
+| T16 | B6, B3 | S, I | An OAuth token is stolen or used beyond its purpose. | Tokens in the keychain. Least-privilege scopes. The exact OAuth flow and scopes are verified in YIN-32. | Planned | YIN-32, YIN-33 |
+| T17 | build | T | A compromised or malicious npm package. | Frozen lockfile in CI and pnpm supply-chain policies are in place. Dependency and license audit still to do. | Partly Implemented; audit Planned | YIN-40, YIN-42 |
+| T18 | B2 | I | Another local user or malware reads the database or assets on disk. | Real data is kept outside the repository. No encryption at rest is planned. | **Accepted risk** (**[TBD]** revisit) | YIN-24 |
+| T19 | B2 | D, E | A malformed media file attacks FFmpeg, Remotion or Playwright during import or rendering. | Validate file types on import. Run renderers as subprocesses limited to the workspace directory. | Planned | YIN-30, YIN-48 |
+| T20 | B4, B5 | R | Actions cannot be traced to an actor, or the log is altered. | Append-only audit events with actor, action, target and result. | Planned | YIN-28 |
+
+## 6. Rules for the preload and IPC (to apply when they are built)
+
+1. The preload exposes a small, named API through `contextBridge`. It never exposes `ipcRenderer` itself, a generic `invoke(channel, ...)` or Node modules.
+2. One IPC channel per operation. Channels are listed in one place and are an allowlist.
+3. Main validates every payload with a Zod schema before doing anything, and validates the sender frame.
+4. Operations carry a workspace id and are authorized in main, never decided in the renderer.
+5. Responses contain data for display only: no secrets, no file handles, no raw errors with internals.
+6. Anything that touches the filesystem, a subprocess or the network happens in main, through an application service.
+
+## 7. Accepted and residual risks
+
+- **T10:** an embedded AI CLI is as powerful as the user. This is inherent to running the user's own CLI. The user must understand it, and the UI should say so.
+- **T18:** local data is not encrypted at rest. Revisit if the product holds more sensitive data than draft content and metrics.
+- **Judgment still needed:** an agent can still write a misleading or off-brand draft. The approval step is the control, and it relies on a person reading what they approve.
+- **No cloud threat model yet.** B8 is not built. YIN-44 repeats this analysis for sync, tenancy and remote workers.
+
+## 8. Review points
+
+- Re-run this review when the first IPC channel, the local MCP server and the first publishing adapter land.
+- YIN-42 (security and privacy release review) checks every **Planned** row against the code.

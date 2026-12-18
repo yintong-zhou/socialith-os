@@ -1,10 +1,10 @@
 # SocialithOS — Claude Code
 
-@[AGENTS.md](http://AGENTS.md)
+@AGENTS.md
 
 ## Claude-specific instructions
 
-- Follow the shared project instructions in [AGENTS.md](http://AGENTS.md).
+- Follow the shared project instructions in [AGENTS.md](AGENTS.md).
 - Use available MCP integrations for Linear and project operations.
 - Read task-specific documentation only when needed.
 - Prefer existing directives, scripts, and skills.
@@ -14,4 +14,4 @@
 - Never bypass provider restrictions or security controls.
 - Keep context focused on the current task.
 
-[AGENTS.md](http://AGENTS.md) is the canonical shared instruction set. Do not duplicate its rules here.
+[AGENTS.md](AGENTS.md) is the canonical shared instruction set. Do not duplicate its rules here.
