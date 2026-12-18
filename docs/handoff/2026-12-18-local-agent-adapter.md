@@ -1,7 +1,7 @@
 ---
 type: handoff
 date: 2026-12-18
-status: in progress
+status: committed, awaiting push and PR
 seq: 1
 prev: null
 tags: [socialithos, yin-16, yin-17, yin-27, yin-28, codex, mcp]
@@ -19,7 +19,7 @@ Give SocialithOS operators access to their own local agents while keeping accoun
 - YIN-16 and YIN-17 are Done. The Windows compatibility matrix and accepted ADR are in the local YIN-27 working tree. Linear records the evidence and the decision.
 - YIN-27 remains In Progress by owner request. Its changes are committed locally as `b858765` in `D:\DEVS\socialith-os-sha1`, on `zhouyintong96/yin-27-implement-supported-local-agent`, rebased on `9d77796` (YIN-28 merged). Not pushed. The workspace-scoped main process service launches Codex App Server over stdio with a dedicated keyring-backed Codex home. It handles streamed text, cancellation, timeout, and per-turn MCP. A turn gets MCP only when the caller passes `mcpTools`, the operator-approved tool list. Each turn gets its own audited client grant.
 - Codex CLI 0.178.0 read a synthetic workspace by direct MCP RPC in an ephemeral read-only thread. Claude Code 2.1.348 connected with `claude mcp list`. The signed-out probe confirmed that the adapter blocks turn startup before inference. Streaming, cancellation and timeout pass with a mock process.
-- The model-driven smoke test remains pending. The dedicated profile `%LOCALAPPDATA%\SocialithOS\codex-smoke` is now signed in with ChatGPT (Team plan). On 2026-12-18, `account/rateLimits/read` reported the 5-hour window at 100%, `ordinaryUsageAllowed: false` and `workspace_owner_credits_depleted`, with extra credits capped at 0. No prompt has run. `.tmp/rate-limits.mjs` reads the limits without starting a thread.
+- The model-driven smoke test passed on 2026-12-18, with owner approval, after the 5-hour usage window reset. One turn on the dedicated profile `%LOCALAPPDATA%\SocialithOS\codex-smoke` (ChatGPT Team, extra credits capped at 0) streamed the random workspace name, and the audit trail recorded a successful `get_workspace` call by the per-turn grant. It took about 10 seconds. The free rate-limit reset credit was not used.
 - Last verification, after the rebase, passed `pnpm lint` with six existing chart warnings, `pnpm typecheck`, `pnpm test` with 111 passing tests, and `pnpm build`. The focused MCP and agent suite ran 37 tests with Codex CLI 0.179.0 and Claude Code enabled. The live model test was skipped because it is opt-in.
 
 ## Approaches that failed
@@ -49,10 +49,9 @@ Give SocialithOS operators access to their own local agents while keeping accoun
 
 ## Where to go next
 
-1. Re-read the rate limits with `node .tmp/rate-limits.mjs <codex.exe> "%LOCALAPPDATA%\SocialithOS\codex-smoke"`. If `ordinaryUsageAllowed` is still false after the 5-hour window, the binding limit is the workspace cap (reset 2027-01-01). Report it and leave the free reset credit to the owner.
-2. With owner approval, run the live test: set `SOCIALITH_TEST_CODEX_BIN` and `SOCIALITH_TEST_CODEX_LIVE_HOME` to the dedicated home, then run `pnpm --filter @socialith/desktop exec vitest run src/main/agents`. It passes only if the reply contains the random workspace name and the audit trail has a successful `get_workspace` row for the turn grant.
-3. If the turn completes without that audit row, check the adapter first. App Server may send a server-to-client request (tool approval or elicitation) that `onMessage` rejects with -32601.
-4. When it passes, push the branch on request. The owner opens the PR. Then close YIN-27.
+1. Push the branch when the owner asks. The owner opens the PR.
+2. After merge, move YIN-27 to Done and record the PR in Linear.
+3. Live interrupt and timeout remain covered by mock tests only. YIN-46 wires the adapter into the desktop UI, including the operator's tool selection.
 
 ## Before editing
 
