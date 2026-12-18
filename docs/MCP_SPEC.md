@@ -59,7 +59,7 @@ If the server cannot start, the main process logs a diagnostic and the desktop a
 ## 3. Connect a client
 
 > [!NOTE]
-> Claude Code reports the server as connected with `claude mcp list`. That check only validates the connection. The Codex setup follows the CLI documentation and still needs an end-to-end check.
+> Claude Code reported a connection with `claude mcp list`. Codex App Server read a synthetic workspace with a direct MCP tool call. Both checks ran without inference. See the [CLI compatibility matrix](AGENT_RUNTIME.md#cli-compatibility-matrix).
 
 **Claude Code:**
 

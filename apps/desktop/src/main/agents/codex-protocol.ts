@@ -1,0 +1,280 @@
+import type { ChildProcessWithoutNullStreams } from 'node:child_process'
+import { z } from 'zod'
+
+export type CodexTurnStatus =
+  | 'completed'
+  | 'ready'
+  | 'failed'
+  | 'cancelled'
+  | 'timed_out'
+  | 'authentication_required'
+  | 'configuration_rejected'
+  | 'unavailable'
+  | 'protocol_error'
+
+const MAX_LINE_LENGTH = 1024 * 1024
+const STOP_GRACE_MS = 1_000
+
+export const DISABLED_FEATURES = [
+  'apps', 'plugins', 'hooks', 'shell_tool', 'shell_snapshot', 'view_image',
+  'browser_use', 'in_app_browser', 'computer_use', 'skill_mcp_dependency_install', 'fast_mode'
+]
+export const MCP_TOKEN_VARIABLE = 'SOCIALITH_AGENT_MCP_TOKEN'
+
+const messageSchema = z.object({
+  id: z.union([z.number(), z.string()]).optional(),
+  method: z.string().optional(),
+  params: z.unknown().optional(),
+  result: z.unknown().optional(),
+  error: z.unknown().optional()
+})
+const accountSchema = z.object({ account: z.object({ type: z.string() }).nullable() })
+const configSchema = z.object({ config: z.object({
+  model_provider: z.literal('openai'),
+  forced_login_method: z.literal('chatgpt'),
+  cli_auth_credentials_store: z.literal('keyring'),
+  features: z.record(z.string(), z.unknown()),
+  mcp_servers: z.record(z.string(), z.unknown()).nullish()
+}) })
+const mcpServerSchema = z.object({
+  url: z.string(),
+  bearer_token_env_var: z.literal(MCP_TOKEN_VARIABLE),
+  enabled: z.literal(true),
+  required: z.literal(true)
+})
+const threadSchema = z.object({
+  thread: z.object({ id: z.string().min(1), ephemeral: z.literal(true), modelProvider: z.literal('openai') }),
+  approvalPolicy: z.literal('never'),
+  approvalsReviewer: z.literal('user'),
+  sandbox: z.object({ type: z.literal('readOnly') })
+})
+const turnSchema = z.object({ turn: z.object({ id: z.string().min(1) }) })
+const turnEventSchema = turnSchema.extend({ threadId: z.string() })
+const completedSchema = turnEventSchema.extend({
+  turn: z.object({ id: z.string(), status: z.enum(['completed', 'failed', 'interrupted']) })
+})
+const deltaSchema = z.object({ threadId: z.string(), turnId: z.string(), delta: z.string() })
+
+type StopStatus = 'cancelled' | 'timed_out'
+
+interface TurnOptions {
+  cwd: string
+  mcpUrl?: string
+  prompt?: string
+  signal?: AbortSignal
+  timeoutMs: number
+  onText: (delta: string) => void
+}
+
+export function runCodexProtocol(child: ChildProcessWithoutNullStreams, options: TurnOptions): Promise<CodexTurnStatus> {
+  return new Promise((resolve) => new CodexTurn(child, options, resolve).run())
+}
+
+class CodexTurn {
+  private readonly pending = new Map<number, (result: unknown) => void>()
+  private requestId = 0
+  private buffer = ''
+  private threadId: string | undefined
+  private turnId: string | undefined
+  private turnRequested = false
+  private interruptSent = false
+  private stopped: StopStatus | undefined
+  private finished: CodexTurnStatus | undefined
+  private deadline: NodeJS.Timeout | undefined
+  private stopTimer: NodeJS.Timeout | undefined
+  private killTimer: NodeJS.Timeout | undefined
+
+  constructor(
+    private readonly child: ChildProcessWithoutNullStreams,
+    private readonly options: TurnOptions,
+    private readonly complete: (status: CodexTurnStatus) => void
+  ) {}
+
+  run(): void {
+    this.child.once('close', (code) => this.onClose(code))
+    this.child.on('error', () => this.finish('unavailable'))
+    this.child.stdin.on('error', () => this.finish('failed'))
+    this.child.stdout.on('error', () => this.finish('protocol_error'))
+    this.child.stderr.on('error', () => this.finish('failed'))
+    this.child.stderr.resume()
+    this.child.stdout.setEncoding('utf8').on('data', (chunk: string) => this.onData(chunk))
+
+    this.options.signal?.addEventListener('abort', this.onAbort, { once: true })
+    if (this.options.signal?.aborted) this.onAbort()
+
+    if (!this.finished) {
+      this.deadline = setTimeout(() => this.stop('timed_out'), this.options.timeoutMs)
+      this.request('initialize', { clientInfo: { name: 'socialithos', version: '0.1.0' } }, () => this.checkConfiguration())
+    }
+  }
+
+  private onClose(code: number | null): void {
+    clearTimeout(this.deadline)
+    clearTimeout(this.stopTimer)
+    clearTimeout(this.killTimer)
+    this.options.signal?.removeEventListener('abort', this.onAbort)
+    this.pending.clear()
+    const status = this.stopped ?? this.finished ?? 'failed'
+    this.finished = status
+    const successful = status === 'completed' || status === 'ready'
+    this.complete(successful && code !== 0 ? 'failed' : status)
+  }
+
+  private onData(chunk: string): void {
+    if (this.finished) return
+    this.buffer += chunk
+    let newline: number
+    while (!this.finished && (newline = this.buffer.indexOf('\n')) !== -1) {
+      if (newline > MAX_LINE_LENGTH) {
+        this.finish('protocol_error')
+        return
+      }
+      const line = this.buffer.slice(0, newline).trim()
+      this.buffer = this.buffer.slice(newline + 1)
+      if (!line) continue
+
+      try {
+        this.onMessage(JSON.parse(line))
+      } catch {
+        this.finish('protocol_error')
+      }
+    }
+    if (!this.finished && this.buffer.length > MAX_LINE_LENGTH) this.finish('protocol_error')
+  }
+
+  private onMessage(value: unknown): void {
+    const message = messageSchema.parse(value)
+    if (message.method && message.id !== undefined) {
+      // The adapter never grants interactive approvals or supplies client-side tool results.
+      this.send({ id: message.id, error: { code: -32601, message: 'Client request unsupported' } })
+    } else if (typeof message.id === 'number') {
+      const receive = this.pending.get(message.id)
+      this.pending.delete(message.id)
+      if (!receive) return
+      if (message.error !== undefined) this.finish('failed')
+      else receive(message.result)
+    } else if (message.method) {
+      this.onNotification(message.method, message.params)
+    }
+  }
+
+  private checkConfiguration(): void {
+    this.send({ method: 'initialized' })
+    this.request('config/read', { cwd: this.options.cwd, includeLayers: false }, (result) => {
+      const parsed = configSchema.safeParse(result)
+      if (!parsed.success || DISABLED_FEATURES.some((feature) => parsed.data.config.features[feature] !== false)) {
+        this.finish('configuration_rejected')
+        return
+      }
+      const servers = Object.entries(parsed.data.config.mcp_servers ?? {})
+      const [server] = servers
+      const mcp = mcpServerSchema.safeParse(server?.[1])
+      const matches = this.options.mcpUrl === undefined
+        ? servers.length === 0
+        : servers.length === 1 && server?.[0] === 'socialith' && mcp.success && mcp.data.url === this.options.mcpUrl
+      if (matches) this.initializeAccount()
+      else this.finish('configuration_rejected')
+    })
+  }
+
+  private initializeAccount(): void {
+    this.request('account/read', { refreshToken: false }, (result) => {
+      const { account } = accountSchema.parse(result)
+      if (account?.type !== 'chatgpt') {
+        this.finish('authentication_required')
+        return
+      }
+      const { prompt } = this.options
+      if (prompt === undefined) {
+        this.finish('ready')
+        return
+      }
+      this.request('thread/start', {
+        cwd: this.options.cwd,
+        ephemeral: true,
+        approvalPolicy: 'never',
+        approvalsReviewer: 'user',
+        sandbox: 'read-only'
+      }, (result) => {
+        const thread = threadSchema.safeParse(result)
+        if (!thread.success) {
+          this.finish('configuration_rejected')
+          return
+        }
+        this.threadId = thread.data.thread.id
+        this.turnRequested = true
+        this.request('turn/start', {
+          threadId: this.threadId,
+          input: [{ type: 'text', text: prompt }]
+        }, (result) => this.acceptTurn(turnSchema.parse(result).turn.id))
+      })
+    })
+  }
+
+  private onNotification(method: string, value: unknown): void {
+    if (!this.turnRequested) return
+    if (method === 'turn/started') {
+      const event = turnEventSchema.parse(value)
+      if (event.threadId === this.threadId) this.acceptTurn(event.turn.id)
+    } else if (method === 'item/agentMessage/delta') {
+      const event = deltaSchema.parse(value)
+      if (event.threadId === this.threadId && this.acceptTurn(event.turnId) && !this.stopped) {
+        this.options.onText(event.delta)
+      }
+    } else if (method === 'turn/completed') {
+      const event = completedSchema.parse(value)
+      if (event.threadId === this.threadId && this.acceptTurn(event.turn.id)) {
+        this.finish(event.turn.status === 'interrupted' ? 'cancelled' : event.turn.status)
+      }
+    }
+  }
+
+  private acceptTurn(id: string): boolean {
+    if (this.turnId !== undefined && this.turnId !== id) return false
+    this.turnId = id
+    if (this.stopped && !this.interruptSent) {
+      this.interruptSent = true
+      this.request('turn/interrupt', { threadId: this.threadId, turnId: id }, () => {})
+    }
+    return true
+  }
+
+  private onAbort = (): void => this.stop('cancelled')
+
+  private stop(status: StopStatus): void {
+    if (this.finished || this.stopped) return
+    this.stopped = status
+    if (!this.turnRequested) {
+      this.finish(status)
+      return
+    }
+    if (this.turnId !== undefined) this.acceptTurn(this.turnId)
+    this.stopTimer = setTimeout(() => this.finish(status), STOP_GRACE_MS)
+  }
+
+  private request(method: string, params: object, receive: (result: unknown) => void): void {
+    const id = ++this.requestId
+    this.pending.set(id, receive)
+    this.send({ id, method, params })
+  }
+
+  private send(message: object): void {
+    this.child.stdin.write(JSON.stringify(message) + '\n')
+  }
+
+  private finish(status: CodexTurnStatus): void {
+    if (this.finished) return
+    this.finished = status
+    clearTimeout(this.deadline)
+    clearTimeout(this.stopTimer)
+    this.pending.clear()
+    this.buffer = ''
+    this.child.stdin.end()
+    this.killTimer = setTimeout(() => {
+      this.child.kill('SIGKILL')
+      this.child.stdin.destroy()
+      this.child.stdout.destroy()
+      this.child.stderr.destroy()
+    }, STOP_GRACE_MS)
+  }
+}
