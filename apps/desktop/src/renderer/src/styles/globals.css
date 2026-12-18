@@ -58,7 +58,47 @@
   --color-input: var(--border-control);
   --color-ring: var(--focus);
 
+  /* Bklit charts (components/charts) utilities. */
+  --color-chart-label: var(--chart-label);
+  --color-chart-tooltip-background: var(--chart-tooltip-background);
+  --color-chart-tooltip-foreground: var(--chart-tooltip-foreground);
+  --color-chart-tooltip-muted: var(--chart-tooltip-muted);
+
   --ease-brand: var(--ease);
+}
+
+/* Bklit charts read shadcn and --chart-* variables directly. Brand tokens already switch per theme.
+   Series order is brand guide §4.2. Charts sit on cards, so "background" is the card surface. */
+:root {
+  --foreground: var(--text);
+  --muted-foreground: var(--text-muted);
+  --background: var(--surface);
+  --chart-1: var(--primary);
+  --chart-2: var(--success);
+  --chart-3: var(--info);
+  --chart-4: var(--warning);
+  --chart-5: var(--danger);
+  --chart-line-primary: var(--chart-1);
+  --chart-line-secondary: var(--chart-2);
+  --chart-background: var(--surface);
+  --chart-foreground: var(--text);
+  --chart-foreground-muted: var(--text-muted);
+  --chart-label: var(--text-muted);
+  --chart-grid: var(--border);
+  --chart-crosshair: var(--border-control);
+  --chart-indicator-color: var(--border-control);
+  --chart-indicator-secondary-color: var(--border);
+  --chart-tooltip-background: var(--surface-raised);
+  --chart-tooltip-foreground: var(--text);
+  --chart-tooltip-muted: var(--text-muted);
+  --chart-brush-border: var(--border);
+  --chart-segment-line: var(--border-control);
+  --chart-segment-background: var(--surface-raised);
+  --chart-marker-background: var(--surface-raised);
+  --chart-marker-border: var(--border);
+  --chart-marker-foreground: var(--text);
+  --chart-marker-badge-background: var(--text);
+  --chart-marker-badge-foreground: var(--surface);
 }
 
 /* Same names as tokens.css: utilities read var(--radius-*) and tokens.css (unlayered) wins at runtime. */

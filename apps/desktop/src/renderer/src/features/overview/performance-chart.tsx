@@ -1,11 +1,16 @@
+import { curveLinear } from 'd3-shape'
 import { Table2 } from 'lucide-react'
+import { AnimatePresence, motion } from 'motion/react'
 import { useState } from 'react'
-import { CartesianGrid, Line, LineChart, Tooltip, XAxis, YAxis } from 'recharts'
+import { Grid } from '@/components/charts/grid'
+import { Line, LineChart } from '@/components/charts/line-chart'
+import { ChartTooltip } from '@/components/charts/tooltip'
+import { XAxis } from '@/components/charts/x-axis'
+import { YAxis } from '@/components/charts/y-axis'
 import { Card } from '@/components/ui/card'
 import { intlLocale, useI18n } from '@/i18n'
+import { fade } from '@/lib/motion'
 import { samplePerformance } from '@/sample-data'
-
-const axisTick = { fill: 'var(--text-muted)', fontSize: 12 }
 
 // Brand guide §4.2 / §10: series 1 --primary with circles, series 2 --success with squares.
 // Two labeled scales are an explicit brand-guide choice (sample 04: "label both with units").
@@ -19,11 +24,10 @@ export function PerformanceChart({ className }: { className?: string }) {
   const rateFormat = new Intl.NumberFormat(lang, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
   const c = m.overview.chart
 
-  const data = samplePerformance.map((week) => ({
-    week: weekFormat.format(new Date(`${week.weekStart}T00:00`)),
-    reach: week.reachK,
-    engagement: week.engagementRate
-  }))
+  const data = samplePerformance.map((week) => {
+    const date = new Date(`${week.weekStart}T00:00`)
+    return { date, week: weekFormat.format(date), reach: week.reachK, engagement: week.engagementRate }
+  })
 
   return (
     <Card className={className}>
@@ -50,120 +54,102 @@ export function PerformanceChart({ className }: { className?: string }) {
         </div>
       </div>
 
-      {asTable ? (
-        <div className="mt-5 overflow-x-auto">
-          <table className="w-full text-left tabular-nums">
-            <caption className="sr-only">{c.caption}</caption>
-            <thead className="text-caption text-text-muted">
-              <tr className="h-10 border-b">
-                <th scope="col" className="font-normal">{c.week}</th>
-                <th scope="col" className="text-right font-normal">{c.reachAxis}</th>
-                <th scope="col" className="text-right font-normal">{c.engagementAxis}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.map((row) => (
-                <tr key={row.week} className="h-10 border-b last:border-0">
-                  <th scope="row" className="font-normal text-text-secondary">{row.week}</th>
-                  <td className="text-right">{reachFormat.format(row.reach)}</td>
-                  <td className="text-right">{rateFormat.format(row.engagement)}</td>
+      <AnimatePresence mode="wait" initial={false}>
+        {asTable ? (
+          <motion.div key="table" {...fade} className="mt-5 overflow-x-auto">
+            <table className="w-full text-left tabular-nums">
+              <caption className="sr-only">{c.caption}</caption>
+              <thead className="text-caption text-text-muted">
+                <tr className="h-10 border-b">
+                  <th scope="col" className="font-normal">{c.week}</th>
+                  <th scope="col" className="text-right font-normal">{c.reachAxis}</th>
+                  <th scope="col" className="text-right font-normal">{c.engagementAxis}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ) : (
-        <figure className="mt-5">
-          <div className="flex justify-between text-caption text-text-muted">
-            <span>{c.reachAxis}</span>
-            <span>{c.engagementAxis}</span>
-          </div>
-          <div className="mt-2 h-72">
-            <LineChart
-              data={data}
-              responsive
-              accessibilityLayer
-              style={{ width: '100%', height: '100%' }}
-              margin={{ top: 8, right: 0, bottom: 0, left: 0 }}
-            >
-              <CartesianGrid vertical={false} stroke="var(--border)" />
-              <XAxis dataKey="week" tick={axisTick} tickLine={false} axisLine={false} tickMargin={12} />
-              <YAxis
-                yAxisId="reach"
-                domain={[0, 40]}
-                ticks={[0, 10, 20, 30, 40]}
-                tickFormatter={(value: number) => `${value}K`}
-                tick={axisTick}
-                tickLine={false}
-                axisLine={false}
-                width={44}
-              />
-              <YAxis
-                yAxisId="engagement"
-                orientation="right"
-                domain={[3, 6]}
-                ticks={[3, 4, 5, 6]}
-                tickFormatter={(value: number) => `${value}%`}
-                tick={axisTick}
-                tickLine={false}
-                axisLine={false}
-                width={44}
-              />
-              <Tooltip
-                cursor={{ stroke: 'var(--border-control)', strokeDasharray: '4 4' }}
-                isAnimationActive={false}
-                content={({ active, payload, label }) =>
-                  active && payload?.length ? (
-                    <div className="rounded-input border bg-surface-raised px-3 py-2 text-caption shadow-(--shadow-overlay)">
-                      <p className="text-text-secondary">
-                        {c.week} {label}
-                      </p>
-                      {payload.map((item) => (
-                        <p key={String(item.dataKey)} className="flex items-center justify-between gap-4 text-text">
-                          <span className="inline-flex items-center gap-2">
-                            <span
-                              aria-hidden
-                              className={
-                                item.dataKey === 'reach' ? 'size-2 rounded-full bg-primary' : 'size-2 rounded-[2px] bg-success'
-                              }
-                            />
-                            {item.dataKey === 'reach' ? c.reach : c.engagementRate}
-                          </span>
-                          <span className="font-medium tabular-nums">
-                            {item.dataKey === 'reach'
-                              ? `${reachFormat.format(Number(item.value))}K`
-                              : `${rateFormat.format(Number(item.value))}%`}
-                          </span>
+              </thead>
+              <tbody>
+                {data.map((row) => (
+                  <tr key={row.week} className="h-10 border-b last:border-0">
+                    <th scope="row" className="font-normal text-text-secondary">{row.week}</th>
+                    <td className="text-right">{reachFormat.format(row.reach)}</td>
+                    <td className="text-right">{rateFormat.format(row.engagement)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </motion.div>
+        ) : (
+          <motion.figure key="chart" {...fade} className="mt-5">
+            <div className="flex justify-between text-caption text-text-muted">
+              <span>{c.reachAxis}</span>
+              <span>{c.engagementAxis}</span>
+            </div>
+            <div className="mt-2 h-72">
+              <LineChart
+                data={data}
+                aspectRatio=""
+                className="h-full"
+                margin={{ top: 12, right: 40, bottom: 32, left: 40 }}
+                yDomains={{ left: [0, 40], right: [3, 6] }}
+              >
+                <Grid horizontal numTicksRows={4} />
+                <Line
+                  dataKey="reach"
+                  yAxisId="left"
+                  stroke="var(--primary)"
+                  strokeWidth={2}
+                  curve={curveLinear}
+                  fadeEdges={false}
+                  showMarkers
+                  markers={{ radius: 4, strokeWidth: 0 }}
+                />
+                <Line
+                  dataKey="engagement"
+                  yAxisId="right"
+                  stroke="var(--success)"
+                  strokeWidth={2}
+                  curve={curveLinear}
+                  fadeEdges={false}
+                  showMarkers
+                  markers={{ shape: 'square', radius: 4, strokeWidth: 0 }}
+                />
+                <YAxis yAxisId="left" numTicks={4} formatValue={(value) => `${value}K`} />
+                <YAxis yAxisId="right" orientation="right" numTicks={3} formatValue={(value) => `${value}%`} />
+                {/* No date pill (its date format is en-US only), so labels must stay visible while hovering. */}
+                <XAxis labels={data.map((row) => row.week)} numTicks={{ base: 3, sm: data.length }} hoverEffect="none" />
+                <ChartTooltip
+                  showDatePill={false}
+                  showDots={false}
+                  content={({ index }) => {
+                    const row = data[index]
+                    if (!row) return null
+                    return (
+                      <div className="px-3 py-2 text-caption">
+                        <p className="text-text-secondary">
+                          {c.week} {row.week}
                         </p>
-                      ))}
-                    </div>
-                  ) : null
-                }
-              />
-              <Line
-                yAxisId="reach"
-                dataKey="reach"
-                name={c.reach}
-                stroke="var(--primary)"
-                strokeWidth={2}
-                dot={{ r: 4, fill: 'var(--primary)', strokeWidth: 0 }}
-                activeDot={{ r: 6, fill: 'var(--primary)', stroke: 'var(--surface)', strokeWidth: 2 }}
-                isAnimationActive={false}
-              />
-              <Line
-                yAxisId="engagement"
-                dataKey="engagement"
-                name={c.engagementRate}
-                stroke="var(--success)"
-                strokeWidth={2}
-                dot={{ symbol: 'square', r: 4, fill: 'var(--success)', strokeWidth: 0 }}
-                activeDot={{ symbol: 'square', r: 6, fill: 'var(--success)', stroke: 'var(--surface)', strokeWidth: 2 }}
-                isAnimationActive={false}
-              />
-            </LineChart>
-          </div>
-        </figure>
-      )}
+                        <p className="flex items-center justify-between gap-4 text-text">
+                          <span className="inline-flex items-center gap-2">
+                            <span aria-hidden className="size-2 rounded-full bg-primary" />
+                            {c.reach}
+                          </span>
+                          <span className="font-medium tabular-nums">{reachFormat.format(row.reach)}K</span>
+                        </p>
+                        <p className="flex items-center justify-between gap-4 text-text">
+                          <span className="inline-flex items-center gap-2">
+                            <span aria-hidden className="size-2 rounded-[2px] bg-success" />
+                            {c.engagementRate}
+                          </span>
+                          <span className="font-medium tabular-nums">{rateFormat.format(row.engagement)}%</span>
+                        </p>
+                      </div>
+                    )
+                  }}
+                />
+              </LineChart>
+            </div>
+          </motion.figure>
+        )}
+      </AnimatePresence>
 
       <p className="mt-4 text-caption text-text-muted">{c.caption}</p>
     </Card>
