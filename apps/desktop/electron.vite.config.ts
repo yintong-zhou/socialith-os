@@ -5,6 +5,8 @@ import { defineConfig } from 'electron-vite'
 
 export default defineConfig({
   main: {},
+  // A sandboxed preload must be CommonJS (out/preload/index.cjs).
+  preload: { build: { rolldownOptions: { output: { format: 'cjs' } } } },
   renderer: {
     resolve: {
       alias: { '@': resolve(import.meta.dirname, 'src/renderer/src') }

@@ -44,10 +44,10 @@ What exists in `apps/desktop` today, verified in the code:
 - **Implemented** (`src/main/index.ts`, `src/main/renderer-file.ts`): the production renderer is served from `app://renderer` instead of `file://`, so it has a real origin. The protocol handler only serves files inside the renderer build. `src/main/renderer-file.test.ts` covers encoded traversal (`%2f`, `%5c`), other hosts and malformed escapes.
 - **Implemented** (`src/renderer/index.html`): Content Security Policy with `default-src 'self'`, `script-src 'self'` and `style-src 'self'`. Dev exception: in development only, `electron.vite.config.ts` adds `'unsafe-inline'` to `style-src`, because the Vite dev server injects CSS as `<style>` tags. The production build keeps the strict policy, and `src/renderer/csp.test.ts` fails if `'unsafe-inline'` returns.
 - **Implemented** (CI and lockfile): `pnpm install --frozen-lockfile` runs in CI, and the lockfile passes pnpm's supply-chain policies.
+- **Implemented** (`src/preload/index.ts`, `src/shared/ipc.ts`, `src/main/ipc.ts`): a sandboxed CommonJS preload exposes only `window.socialith`, with one named function per channel. Main accepts a call only from the top frame of `app://renderer`, or of the Vite dev server in development, and validates the arguments with a Zod tuple. The renderer gets back only a generic error message. `src/main/ipc.test.ts` covers the sender check, argument validation and error hiding. Section 6 lists the rules.
 
 Known gaps in the current main process, all **Planned** under YIN-25:
 
-- No preload script and no IPC surface yet. There is nothing for the renderer to call.
 - No Electron fuses (for example disabling `RunAsNode`, `NODE_OPTIONS` and inspect arguments, and asar integrity). They are set at packaging time with electron-builder.
 
 ## 5. Threats and mitigations
@@ -55,10 +55,10 @@ Known gaps in the current main process, all **Planned** under YIN-25:
 | ID | Boundary | STRIDE | Threat | Mitigation | Status | Owner |
 | --- | --- | --- | --- | --- | --- | --- |
 | T1 | B1 | E | Script injected in the renderer reaches Node or the filesystem. | Context isolation, no Node integration, sandbox, CSP without `'unsafe-inline'` in the production build. | Implemented | YIN-25 |
-| T2 | B1 | T | The renderer navigates away or opens a window to hostile content. | Window opening denied, navigation blocked. External links get an explicit, validated IPC path. | Implemented; link path Planned | YIN-25 |
+| T2 | B1 | T | The renderer navigates away or opens a window to hostile content. | Window opening denied, navigation blocked. External links go through `openExternal`, which accepts only https URLs without credentials (`externalUrl` in `src/main/ipc.ts`). | Implemented | YIN-25 |
 | T3 | B1 | E | A page requests camera, notifications or other permissions and Electron approves by default. | Deny-by-default permission request and check handlers on the session. | Implemented | YIN-25 |
 | T4 | B1 | T, E | The packaged Electron runtime is abused (`RunAsNode`, `NODE_OPTIONS`, inspect flags, a modified asar). | Electron fuses set at packaging. Keep Electron on a supported major (ADR 0001). | Planned | YIN-25 |
-| T5 | B1 | E, T | The renderer calls a privileged operation, or sends malformed input. | One typed, allowlisted IPC channel per operation. Validate every message with Zod in main. See section 6. | Planned | YIN-25 |
+| T5 | B1 | E, T | The renderer calls a privileged operation, or sends malformed input. | One typed, allowlisted IPC channel per operation. Validate the sender and every message with Zod in main. See section 6. | Implemented | YIN-25 |
 | T6 | B1, B3, B4 | I | A secret leaks to the renderer, logs, prompts or MCP responses. | Secrets live in the OS keychain and are read in main at the moment of use. No secret field in any object that crosses B1 or B4. Redact in logs. | Planned | YIN-24, YIN-25, YIN-26 |
 | T7 | B4 | S, E, I | The loopback API or MCP server is reached by a web page (DNS rebinding, CSRF) or by another local process. | Bind to 127.0.0.1. Validate the `Host` and `Origin` headers. Require a per-session token. Prefer stdio for external MCP clients, which removes the network surface. The transport choice is open. | Planned | YIN-26 |
 | T8 | B4, B5 | E, R | An agent approves its own action, or publishes without a valid approval. | There is no tool, IPC channel or API that creates an approval, only a human UI action. The approval is bound to the version hash and re-checked in the publish job. | Planned | YIN-28, YIN-31 |
@@ -75,10 +75,12 @@ Known gaps in the current main process, all **Planned** under YIN-25:
 | T19 | B2 | D, E | A malformed media file attacks FFmpeg, Remotion or Playwright during import or rendering. | Validate file types on import. Run renderers as subprocesses limited to the workspace directory. | Planned | YIN-30, YIN-48 |
 | T20 | B4, B5 | R | Actions cannot be traced to an actor, or the log is altered. | Append-only audit events with actor, action, target and result. | Planned | YIN-28 |
 
-## 6. Rules for the preload and IPC (to apply when they are built)
+## 6. Rules for the preload and IPC
+
+Every new channel follows these rules. Rules 1 to 3 and 5 are enforced by `src/preload/index.ts`, `src/shared/ipc.ts` and `createHandler` in `src/main/ipc.ts`. Rules 4 and 6 are checked when each operation is added.
 
 1. The preload exposes a small, named API through `contextBridge`. It never exposes `ipcRenderer` itself, a generic `invoke(channel, ...)` or Node modules.
-2. One IPC channel per operation. Channels are listed in one place and are an allowlist.
+2. One IPC channel per operation. Channels are listed in one place, `src/shared/ipc.ts`, and are an allowlist.
 3. Main validates every payload with a Zod schema before doing anything, and validates the sender frame.
 4. Operations carry a workspace id and are authorized in main, never decided in the renderer.
 5. Responses contain data for display only: no secrets, no file handles, no raw errors with internals.
@@ -94,4 +96,8 @@ Known gaps in the current main process, all **Planned** under YIN-25:
 ## 8. Review points
 
 - Re-run this review when the first IPC channel, the local MCP server and the first publishing adapter land.
+- 2026-12-18, first IPC channel (`openExternal`), review of B1 only:
+  - T1, T2, T5: hold.
+  - T6: the channel takes a URL and returns nothing, so no secret crosses B1.
+  - Residual risk: script running in the renderer could open any https URL in the browser. The production CSP blocks script injection. Add a host allowlist if a phishing path ever matters.
 - YIN-42 (security and privacy release review) checks every **Planned** row against the code.

@@ -2,7 +2,8 @@ import { isAbsolute, relative, resolve } from 'node:path'
 
 export const RENDERER_SCHEME = 'app'
 const RENDERER_HOST = 'renderer'
-export const RENDERER_INDEX_URL = `${RENDERER_SCHEME}://${RENDERER_HOST}/index.html`
+export const RENDERER_ORIGIN = `${RENDERER_SCHEME}://${RENDERER_HOST}`
+export const RENDERER_INDEX_URL = `${RENDERER_ORIGIN}/index.html`
 
 /**
  * Maps a request on the renderer protocol to a file inside `root`.
