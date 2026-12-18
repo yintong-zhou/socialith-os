@@ -132,12 +132,15 @@ Run them from the repository root; Turborepo runs them in every workspace packag
 | `pnpm lint` | Runs ESLint |
 | `pnpm typecheck` | Runs TypeScript in strict mode on the main process and the renderer |
 | `pnpm test` | Runs Vitest, including the design token contrast test |
+| `pnpm package` | Builds the unsigned Windows installer into `apps/desktop/dist`, with the Electron fuses set |
+| `pnpm check:package` | Windows only: checks the fuses and tamper protection of the packaged app. Run `pnpm package` first, and close the app before |
 
 ## Project structure
 
 ```text
 apps/desktop/          Electron app: main process and React renderer
-  src/main/            Window creation and security settings
+  src/main/            Window creation, security settings and local storage (src/main/storage)
+  drizzle/             Generated SQLite migrations (docs/DATABASE.md)
   src/renderer/src/    UI: components, features, i18n, design tokens
 docs/design/           Brand guidelines, logo kit and reference mockups
 directives/            Operational SOPs for agents
