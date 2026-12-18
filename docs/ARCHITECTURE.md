@@ -175,4 +175,4 @@ The local edition stays the core. The cloud edition (YIN-44, YIN-45) is not buil
 
 1. Is one account per workspace the rule for the MVP, or should the model enforce it? (Linked to PRD question 1.)
 2. Are agent transcripts stored, and for how long? This is both a privacy and an audit question.
-3. Does an external MCP client use stdio or a local network transport? This decides the size of boundary B4 (see SECURITY.md, T7).
+3. External MCP clients use Streamable HTTP on IPv4 loopback. [ADR 0002](adr/0002-mcp-transport.md) records the decision for boundary B4.

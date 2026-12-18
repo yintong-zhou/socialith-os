@@ -17,6 +17,7 @@
     "db:generate": "drizzle-kit generate"
   },
   "dependencies": {
+    "@modelcontextprotocol/server": "2.5.0",
     "drizzle-orm": "1.0.0-rc.6",
     "zod": "4.6.7"
   },
@@ -24,6 +25,7 @@
     "@eslint/js": "10.0.1",
     "@fontsource-variable/geist": "5.3.1",
     "@fontsource-variable/geist-mono": "5.3.1",
+    "@modelcontextprotocol/client": "2.5.0",
     "@tailwindcss/vite": "4.3.5",
     "@types/d3-array": "3.2.2",
     "@types/d3-scale": "4.0.9",

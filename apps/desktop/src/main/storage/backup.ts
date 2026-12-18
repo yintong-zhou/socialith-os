@@ -56,7 +56,7 @@ function isBackupFile(rel: string): boolean {
 }
 
 /**
- * Checks a backup without touching the store: format, every file hash, SQLite integrity,
+ * Checks a backup without touching the store: format, file hashes, SQLite integrity and foreign keys,
  * migrations known to this app, and a file for every asset row. Throws on the first problem.
  */
 export async function verifyBackup(backupDir: string, migrationsFolder: string): Promise<void> {
@@ -83,6 +83,9 @@ export async function verifyBackup(backupDir: string, migrationsFolder: string):
 
     if (unknownMigrations(snapshot, migrationsFolder).length > 0) {
       throw new Error('Backup comes from a newer version of SocialithOS')
+    }
+    if (snapshot.prepare('PRAGMA foreign_key_check').get()) {
+      throw new Error('Backup database failed the foreign key check')
     }
 
     const rows = snapshot.prepare('SELECT workspace_id, sha256 FROM assets').all() as { workspace_id: string; sha256: string }[]

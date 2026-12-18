@@ -1,9 +1,9 @@
 # SocialithOS: Local Storage
 
-- **Status:** Implemented for YIN-24. It covers the `workspaces` and `assets` tables only.
+- **Status:** Implemented for YIN-24 (`workspaces`, `assets`) and YIN-26 (drafts: `contents`, `content_versions`, `content_version_assets`).
 - **Date:** 2026-12-18
 - **Inputs:** [ARCHITECTURE.md](ARCHITECTURE.md) (entities and cloud seams), [SECURITY.md](SECURITY.md) (T12, T18), `AGENTS.md`.
-- **Code:** `apps/desktop/src/main/storage/`, migrations in `apps/desktop/drizzle/`.
+- **Code:** `apps/desktop/src/main/storage/`, the draft service in `apps/desktop/src/main/services/drafts.ts`, migrations in `apps/desktop/drizzle/`.
 
 ## 1. Choices
 
@@ -37,7 +37,7 @@ Real user data never goes into the repository. Tests use temporary folders and s
 - **Ids:** UUIDv7 text (`uuidv7()` in `schema.ts`), never autoincrement. They sort by creation time and are safe to merge across devices (ARCHITECTURE §5).
 - **Time:** UTC milliseconds since the epoch, in integer columns named `*_at`.
 - **Money:** integer minor units plus a currency code, when the first money column arrives.
-- **Workspace scoping:** every table that holds workspace data has a `workspace_id` foreign key with `ON DELETE CASCADE`, and every query filters on it (T12).
+- **Workspace scoping:** every table that holds workspace data has a `workspace_id` column in a foreign key with `ON DELETE CASCADE`, directly to `workspaces` or through a composite key (section 4), and every query filters on it (T12).
 - **Constraints in the database:** foreign keys are on (`PRAGMA foreign_keys = ON`). Allowed values are enforced with `CHECK`, not only in TypeScript.
 - **Transactions:** synchronous. The driver's types reject an async callback ("Sync drivers can't use async functions in transactions!"), so two callers cannot interleave inside one transaction. Do slow work (hashing, copying) before the transaction, and keep only database writes and quick filesystem renames inside it.
 - **SQLite-only features:** keep them out of the domain layer, so a PostgreSQL edition stays possible.
@@ -47,9 +47,26 @@ Real user data never goes into the repository. Tests use temporary folders and s
 | Table | Columns | Notes |
 | --- | --- | --- |
 | `workspaces` | `id`, `name`, `created_at` | The unit of isolation. |
-| `assets` | `id`, `workspace_id`, `sha256`, `size`, `mime`, `original_name`, `origin`, `created_at` | `origin` is `imported` or `generated` (CHECK). Unique on (`workspace_id`, `sha256`): the same content is stored once per workspace and never shared across workspaces. |
+| `assets` | `id`, `workspace_id`, `sha256`, `size`, `mime`, `original_name`, `origin`, `created_at` | `origin` is `imported` or `generated` (CHECK). Unique on (`workspace_id`, `sha256`): the same content is stored once per workspace and never shared across workspaces. Unique on (`id`, `workspace_id`), the target of a composite foreign key. |
+| `contents` | `id`, `workspace_id`, `created_at`, `archived_at` | A draft. `archived_at` is empty until the draft is archived. Unique on (`id`, `workspace_id`). |
+| `content_versions` | `id`, `content_id`, `workspace_id`, `number`, `caption`, `created_at` | One immutable version of a draft. Unique on (`content_id`, `number`) and on (`id`, `workspace_id`). |
+| `content_version_assets` | `version_id`, `asset_id`, `workspace_id`, `position` | The assets of a version, in order. Primary key (`version_id`, `position`). |
 
 `importAsset` streams the file into `tmp/` while hashing it. Inside one transaction it inserts the row and then renames the file into place, so an unknown workspace fails on the foreign key before any file moves. Importing the same content again into the same workspace returns the existing asset. File types are not validated yet (YIN-30, SECURITY T19).
+
+The draft tables come from migration `drizzle/20261218130426_drafts/` (YIN-26). The database itself keeps every row of a draft in one workspace, with composite foreign keys:
+
+| From | To | On delete |
+| --- | --- | --- |
+| `content_versions` (`content_id`, `workspace_id`) | `contents` (`id`, `workspace_id`) | cascade |
+| `content_version_assets` (`version_id`, `workspace_id`) | `content_versions` (`id`, `workspace_id`) | cascade |
+| `content_version_assets` (`asset_id`, `workspace_id`) | `assets` (`id`, `workspace_id`) | no action: an asset used by a version cannot be deleted |
+
+A version cannot point to a draft or an asset of another workspace, even through a bug in the service. The draft service (`src/main/services/drafts.ts`) also checks this before writing, so an agent gets a clear message instead of a constraint error.
+
+The asset key uses `NO ACTION`, not `RESTRICT`. SQLite checks it at the end of the statement, so deleting a whole workspace still works: its versions are deleted in the same statement.
+
+Versions are immutable. Every revision inserts a new `content_versions` row with the next `number`. The latest version is the one with the highest `number`. Ids are not used for ordering, because UUIDv7 is not monotonic within one millisecond. Archiving a draft only sets `archived_at`.
 
 Other entities in ARCHITECTURE §3 get their tables in the issues that build them, each with its own migration.
 
@@ -80,7 +97,8 @@ workspaces/...    the asset files referenced by the snapshot
 2. every listed path is the database or an asset path (nothing outside the folder), and every file exists with the listed SHA-256;
 3. `PRAGMA integrity_check` on the snapshot returns `ok`;
 4. every migration recorded in the snapshot is known to this app (by name), so a backup from a newer version is refused;
-5. every asset row in the snapshot has its file in the manifest.
+5. `PRAGMA foreign_key_check` finds no broken references, including cross-workspace draft attachments;
+6. every asset row in the snapshot has its file in the manifest.
 
 It then copies the backup into `restore-staging/` and applies forward migrations there, while the current store stays open. After that it closes the store, moves the current data to `restore-previous-<timestamp>/`, moves the staged data in and reconnects. Every completed rename is recorded. If anything fails after the checks, for example a file that Windows still holds open, exactly those renames are undone and the store reconnects to the previous data. The store object is switched in place, so callers keep using the same reference.
 

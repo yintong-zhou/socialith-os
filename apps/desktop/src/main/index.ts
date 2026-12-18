@@ -5,7 +5,9 @@ import { z } from 'zod'
 import icon from '../../resources/icon.png?asset'
 import { IPC } from '../shared/ipc'
 import { createHandler, externalUrl } from './ipc'
+import { McpStartupError, readMcpConfig, startMcpServer } from './mcp/http'
 import { RENDERER_INDEX_URL, RENDERER_ORIGIN, RENDERER_SCHEME, resolveRendererFile } from './renderer-file'
+import { ensureWorkspace, ServiceError } from './services/drafts'
 import { openStore, type Store } from './storage/store'
 
 // Development gets its own data folder, so dev migrations never touch the installed app's data.
@@ -21,6 +23,26 @@ const devServerUrl = app.isPackaged ? undefined : process.env['ELECTRON_RENDERER
 // IPC callers: the app page, plus the Vite dev server in development only.
 const trustedOrigins = devServerUrl ? [RENDERER_ORIGIN, new URL(devServerUrl).origin] : [RENDERER_ORIGIN]
 let store: Store | undefined
+let mcp: ReturnType<typeof startLocalMcp>
+let closingMcp = false
+
+function logMcpStartupError(error: unknown): void {
+  const message = error instanceof McpStartupError || error instanceof ServiceError ? error.message : 'Startup failed'
+  console.error('MCP unavailable:', message)
+}
+
+function startLocalMcp(store: Store) {
+  try {
+    const config = readMcpConfig(process.env)
+    if (!config) return
+    const workspace = ensureWorkspace(store, config.workspaceName)
+    return startMcpServer({ ...config, workspaceId: workspace.id, store }).catch(logMcpStartupError)
+  } catch (error) {
+    logMcpStartupError(error)
+  } finally {
+    delete process.env['SOCIALITH_MCP_TOKEN']
+  }
+}
 
 function createWindow(): void {
   const window = new BrowserWindow({
@@ -68,6 +90,8 @@ app.whenReady().then(() => {
     return
   }
 
+  mcp = startLocalMcp(store)
+
   // Electron grants permission requests by default. The renderer needs none (SECURITY.md, T3).
   session.defaultSession.setPermissionRequestHandler((_webContents, _permission, callback) => callback(false))
   session.defaultSession.setPermissionCheckHandler(() => false)
@@ -93,6 +117,17 @@ app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit()
 })
 
-app.on('will-quit', () => {
+app.on('will-quit', (event) => {
+  if (mcp) {
+    event.preventDefault()
+    if (closingMcp) return
+    closingMcp = true
+    void mcp.then((server) => server?.close()).catch(() => console.error('Could not stop MCP')).finally(() => {
+      mcp = undefined
+      // Retry after Electron has finished handling the cancelled will-quit event.
+      setImmediate(() => app.quit())
+    })
+    return
+  }
   if (store?.client.isOpen) store.close()
 })

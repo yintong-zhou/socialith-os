@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { sql } from 'drizzle-orm'
-import { check, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
+import { check, foreignKey, integer, primaryKey, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
 
 /** RFC 9562 UUIDv7: 48-bit Unix milliseconds, then random bits. Text ids sort by creation time (ARCHITECTURE §5). */
 export function uuidv7(now = Date.now()): string {
@@ -38,8 +38,61 @@ export const assets = sqliteTable(
   (table) => [
     // The same content is stored once per workspace, never shared across workspaces.
     uniqueIndex('assets_workspace_sha256').on(table.workspaceId, table.sha256),
+    // Target of the composite foreign key in content_version_assets.
+    uniqueIndex('assets_id_workspace').on(table.id, table.workspaceId),
     check('assets_origin', sql`${table.origin} in ('imported', 'generated')`)
   ]
 )
 
 export type Asset = typeof assets.$inferSelect
+
+// Content and its versions. Composite foreign keys that include workspace_id let the database itself
+// refuse a version, or an asset link, that crosses workspaces (SECURITY T12).
+
+export const contents = sqliteTable(
+  'contents',
+  {
+    id: text('id').primaryKey().$defaultFn(() => uuidv7()),
+    workspaceId: text('workspace_id')
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    createdAt: createdAt(),
+    archivedAt: integer('archived_at')
+  },
+  (table) => [uniqueIndex('contents_id_workspace').on(table.id, table.workspaceId)]
+)
+
+/** Immutable: every revision inserts a row. Order by `number`, not by id (UUIDv7 is not monotonic within a millisecond). */
+export const contentVersions = sqliteTable(
+  'content_versions',
+  {
+    id: text('id').primaryKey().$defaultFn(() => uuidv7()),
+    contentId: text('content_id').notNull(),
+    workspaceId: text('workspace_id').notNull(),
+    number: integer('number').notNull(),
+    caption: text('caption').notNull(),
+    createdAt: createdAt()
+  },
+  (table) => [
+    foreignKey({ columns: [table.contentId, table.workspaceId], foreignColumns: [contents.id, contents.workspaceId] }).onDelete('cascade'),
+    uniqueIndex('content_versions_content_number').on(table.contentId, table.number),
+    uniqueIndex('content_versions_id_workspace').on(table.id, table.workspaceId)
+  ]
+)
+
+export const contentVersionAssets = sqliteTable(
+  'content_version_assets',
+  {
+    versionId: text('version_id').notNull(),
+    assetId: text('asset_id').notNull(),
+    workspaceId: text('workspace_id').notNull(),
+    position: integer('position').notNull()
+  },
+  (table) => [
+    primaryKey({ columns: [table.versionId, table.position] }),
+    foreignKey({ columns: [table.versionId, table.workspaceId], foreignColumns: [contentVersions.id, contentVersions.workspaceId] }).onDelete('cascade'),
+    // No cascade: an asset used by a version cannot be deleted. NO ACTION is checked at the end of the statement,
+    // so deleting a whole workspace still works (its versions go in the same statement).
+    foreignKey({ columns: [table.assetId, table.workspaceId], foreignColumns: [assets.id, assets.workspaceId] })
+  ]
+)
