@@ -1,5 +1,6 @@
 import { Bell, Languages, Moon, Search, Sun } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import type { Theme } from '@/hooks/use-theme'
 import { useI18n } from '@/i18n'
 
@@ -26,12 +27,7 @@ export function Topbar({ workspaceName, pageTitle, theme, onToggleTheme }: Topba
       {/* ponytail: search is visual only until there is something to search (no command palette yet). */}
       <label className="relative ml-auto hidden w-full max-w-96 items-center md:flex">
         <Search aria-hidden className="pointer-events-none absolute left-3 size-4 text-text-muted" />
-        <input
-          type="search"
-          placeholder={m.shell.search}
-          aria-label={m.shell.search}
-          className="h-10 w-full rounded-input border border-border-control bg-transparent pr-16 pl-10 text-text placeholder:text-text-muted focus-visible:border-primary"
-        />
+        <Input type="search" placeholder={m.shell.search} aria-label={m.shell.search} className="pr-16 pl-10" />
         <kbd
           aria-hidden
           className="pointer-events-none absolute right-2 rounded-input border px-1.5 font-sans text-caption text-text-muted"
