@@ -23,6 +23,10 @@ vi.mock('node:fs', async (importOriginal) => {
 })
 
 const migrations = join(import.meta.dirname, '../../../drizzle')
+const migrationNames = readdirSync(migrations, { withFileTypes: true })
+  .filter((entry) => entry.isDirectory())
+  .map((entry) => entry.name)
+  .sort()
 const dirs: string[] = []
 const stores: Store[] = []
 
@@ -62,6 +66,8 @@ const state = (store: Store) => ({
 })
 
 const count = (client: DatabaseSync, sql: string) => (client.prepare(sql).get() as { n: number }).n
+const appliedMigrationNames = (store: Store) =>
+  store.client.prepare(`SELECT name FROM "${MIGRATIONS_TABLE}" ORDER BY name`).all().map((row) => row['name'])
 
 /** A store with one workspace and one asset, and a backup of it. */
 async function backedUp() {
@@ -87,6 +93,22 @@ function editManifest(backupDir: string, edit: (files: Record<string, string>) =
 const rehashDb = (backupDir: string) => editManifest(backupDir, (files) => (files[DB_FILE] = sha256(join(backupDir, DB_FILE))))
 
 describe('storage', () => {
+  it('adds draft tables to an existing store while preserving its workspace and asset', async () => {
+    const dataDir = tempDir()
+    const initialMigrations = tempDir()
+    cpSync(join(migrations, '20261218121957_init'), join(initialMigrations, '20261218121957_init'), { recursive: true })
+    const original = open(dataDir, initialMigrations)
+    const workspace = addWorkspace(original, 'Before drafts')
+    const asset = await importAsset(original, workspace.id, syntheticFile(), image)
+    original.close()
+
+    const upgraded = open(dataDir)
+    expect(appliedMigrationNames(upgraded)).toEqual(migrationNames)
+    expect(state(upgraded)).toEqual({ workspaces: [workspace], assets: [asset] })
+    expect(count(upgraded.client, 'SELECT count(*) n FROM contents')).toBe(0)
+    expect(readdirSync(join(dataDir, 'backups'))).toHaveLength(1)
+  })
+
   it('keeps workspaces and assets across a restart without re-running migrations', async () => {
     const dataDir = tempDir()
     let store = open(dataDir)
@@ -97,7 +119,7 @@ describe('storage', () => {
     store = open(dataDir)
     expect(listAssets(store, workspace.id)).toEqual([asset])
     expect(readFileSync(assetPath(store, workspace.id, asset.sha256), 'utf8')).toBe('synthetic image bytes')
-    expect(count(store.client, `SELECT count(*) n FROM "${MIGRATIONS_TABLE}"`)).toBe(1)
+    expect(appliedMigrationNames(store)).toEqual(migrationNames)
     expect(existsSync(join(dataDir, 'backups'))).toBe(false)
   })
 
@@ -173,6 +195,20 @@ describe('storage', () => {
       'a missing asset file',
       /missing or changed: workspaces\//,
       ({ backupDir, workspace, asset }) => rmSync(join(backupDir, assetRelPath(workspace.id, asset.sha256)))
+    ],
+    [
+      'a draft whose workspace is missing',
+      /foreign key check/,
+      ({ backupDir }) => {
+        const snapshot = new DatabaseSync(join(backupDir, DB_FILE), { enableForeignKeyConstraints: false })
+        try {
+          snapshot.prepare('INSERT INTO contents (id, workspace_id, created_at) VALUES (?, ?, ?)')
+            .run(uuidv7(), uuidv7(), Date.now())
+        } finally {
+          snapshot.close()
+        }
+        rehashDb(backupDir)
+      }
     ],
     [
       'a changed asset file',
@@ -251,7 +287,7 @@ describe('storage', () => {
     store.close()
 
     const reopened = open(dataDir, crlf)
-    expect(count(reopened.client, `SELECT count(*) n FROM "${MIGRATIONS_TABLE}"`)).toBe(1)
+    expect(appliedMigrationNames(reopened)).toEqual(migrationNames)
     await restoreBackup(reopened, backupDir)
   })
 

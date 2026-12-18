@@ -2,7 +2,7 @@
 
 - **Status:** Draft for review (YIN-19)
 - **Date:** 2026-12-18
-- **Inputs:** [ARCHITECTURE.md](ARCHITECTURE.md) (trust boundaries B1 to B8), [ADR 0001](adr/0001-electron-desktop-shell.md), `AGENTS.md` (security and data rules).
+- **Inputs:** [ARCHITECTURE.md](ARCHITECTURE.md) (trust boundaries B1 to B8), [ADR 0001](adr/0001-electron-desktop-shell.md), [ADR 0002](adr/0002-mcp-transport.md), [MCP_SPEC.md](MCP_SPEC.md), `AGENTS.md` (security and data rules).
 
 ## 1. Method and status vocabulary
 
@@ -58,8 +58,15 @@ What exists in `apps/desktop` today, verified in the code:
   `NODE_OPTIONS` is checked only in the fuse wire: packaged Electron apps already ignore `--require`, with or without the fuse. On 2026-12-18 every check passed, and a build without fuses failed all of them. The installer was also installed, started and uninstalled cleanly by hand.
 - **Implemented** (`src/main/storage/`, [DATABASE.md](DATABASE.md)): local SQLite storage.
   - Every workspace table has a `workspace_id` foreign key, and asset files live under a separate folder per workspace. Ids are checked before they become path segments.
-  - Restore verifies the whole backup before it replaces any data: file hashes, only known paths, SQLite integrity, no migration unknown to the app, and a file for every asset row. Each check has a test in `src/main/storage/storage.test.ts`, which fails without the check.
+  - Restore verifies the whole backup before it replaces any data. It checks file hashes, paths, SQLite integrity, known migrations, foreign keys and a file for every asset row. Each check has a test in `src/main/storage/storage.test.ts`.
   - The same file covers workspace isolation (T12). Development uses its own data folder (`SocialithOS Dev`).
+- **Implemented** (`src/main/mcp/server.ts`, `src/main/mcp/http.ts`, `src/main/services/drafts.ts`, [MCP_SPEC.md](MCP_SPEC.md)): a local MCP server over Streamable HTTP in the main process ([ADR 0002](adr/0002-mcp-transport.md)).
+  - Off by default. It starts only when `SOCIALITH_MCP_WORKSPACE` and `SOCIALITH_MCP_TOKEN` are set, and it serves that one workspace.
+  - It listens on `127.0.0.1` only. Each request must have a loopback `Host`, no `Origin` header, the path `/mcp`, the bearer token (compared in constant time) and a body of at most 1 MiB. The SDK limits tool argument elements before schema validation.
+  - Tools read the workspace and its assets, and create, revise and archive drafts. No tool takes a workspace id. No tool approves, schedules, publishes or messages.
+  - Errors other than safe service messages reach the client as `Request failed`. A startup error is logged and the app runs without MCP.
+  - Composite foreign keys keep each draft, its versions and their assets in one workspace ([DATABASE.md](DATABASE.md) §4).
+  - `src/main/mcp/mcp.test.ts` runs an in-process SDK client against the server.
 
 ## 5. Threats and mitigations
 
@@ -70,13 +77,13 @@ What exists in `apps/desktop` today, verified in the code:
 | T3 | B1 | E | A page requests camera, notifications or other permissions and Electron approves by default. | Deny-by-default permission request and check handlers on the session. | Implemented | YIN-25 |
 | T4 | B1 | T, E | The packaged Electron runtime is abused (`RunAsNode`, `NODE_OPTIONS`, inspect flags, a modified asar). | Electron fuses set at packaging (`electron-builder.yml`, section 4). Keep Electron on a supported major (ADR 0001). | Implemented | YIN-25 |
 | T5 | B1 | E, T | The renderer calls a privileged operation, or sends malformed input. | One typed, allowlisted IPC channel per operation. Validate the sender and every message with Zod in main. See section 6. | Implemented | YIN-25 |
-| T6 | B1, B3, B4 | I | A secret leaks to the renderer, logs, prompts or MCP responses. | Secrets live in the OS keychain and are read in main at the moment of use. No secret field in any object that crosses B1 or B4. Redact in logs. The keychain store lands with the first secret to store. | Planned | YIN-32, YIN-16, YIN-24, YIN-26 |
-| T7 | B4 | S, E, I | The loopback API or MCP server is reached by a web page (DNS rebinding, CSRF) or by another local process. | Bind to 127.0.0.1. Validate the `Host` and `Origin` headers. Require a per-session token. Prefer stdio for external MCP clients, which removes the network surface. The transport choice is open. | Planned | YIN-26 |
-| T8 | B4, B5 | E, R | An agent approves its own action, or publishes without a valid approval. | There is no tool, IPC channel or API that creates an approval, only a human UI action. The approval is bound to the version hash and re-checked in the publish job. | Planned | YIN-28, YIN-31 |
-| T9 | B4, B5, B7 | E, T | Prompt injection through research content, comments, DMs or a skill steers an agent toward a public or destructive action. | External content is treated as untrusted data. Least-privilege grants with default no access. Approval gate on anything public. Audit of tool calls. | Planned | YIN-26, YIN-28 |
+| T6 | B1, B3, B4 | I | A secret leaks to the renderer, logs, prompts or MCP responses. | Secrets live in the OS keychain and are read in main at the moment of use. No secret field in any object that crosses B1 or B4. Redact in logs. The keychain store lands with the first secret to store. MCP part: the MCP token is provided by the user in an environment variable. The app never stores, logs or returns it, and no table has a secret column. | Planned | YIN-32, YIN-16, YIN-24, YIN-26 |
+| T7 | B4 | S, E, I | The loopback API or MCP server is reached by a web page (DNS rebinding, CSRF) or by another local process. | Transport chosen in ADR 0002: Streamable HTTP in main, off by default. Bound to 127.0.0.1. A non-loopback `Host` and any `Origin` header are refused (403). Only `/mcp` is served (404). A bearer token of at least 32 characters is required, compared in constant time (401). Bodies are capped at 1 MiB (413). Integrated sessions add a per-session token (YIN-27, YIN-46). The planned loopback API must apply the same checks. | Implemented | YIN-26 |
+| T8 | B4, B5 | E, R | An agent approves its own action, or publishes without a valid approval. | There is no tool, IPC channel or API that creates an approval, only a human UI action. The approval is bound to the version hash and re-checked in the publish job. No MCP tool approves, schedules, publishes or messages (MCP_SPEC §8). | Planned | YIN-28, YIN-31 |
+| T9 | B4, B5, B7 | E, T | Prompt injection through research content, comments, DMs or a skill steers an agent toward a public or destructive action. | External content is treated as untrusted data. Least-privilege grants with default no access. Approval gate on anything public. Audit of tool calls. MCP part done: stored text is returned as data, no MCP tool acts in public, and the strongest write only archives a draft. Grants and audit still to build. | Partly Implemented; grants and audit Planned | YIN-26, YIN-28 |
 | T10 | B5 | E | The embedded Codex or Claude Code CLI runs under `node-pty` with the user's full privileges and can read files or run commands outside the app's tools. | Only official CLIs, started by the user, in a visible terminal, with the workspace as the working directory and no secrets in the environment. SocialithOS can only constrain what goes through its own MCP tools. | **Accepted risk** | YIN-46, YIN-27 |
 | T11 | B7 | T, E | A third-party skill carries malicious instructions or code. | Pinned versions, audit before use, never executed unreviewed. Licenses checked. | Planned | YIN-47, YIN-40 |
-| T12 | B2, B4 | I | Data crosses between workspaces. | Every application service takes a workspace id and a grant. Queries are filtered by workspace. A test proves isolation. Storage part done: `workspace_id` foreign keys, per-workspace asset folders, and an isolation test (section 4). Services and grants still to build. | Partly Implemented; services and grants Planned | YIN-24, YIN-28 |
+| T12 | B2, B4 | I | Data crosses between workspaces. | Every application service takes a workspace id and a grant. Queries are filtered by workspace. A test proves isolation. Storage part done: `workspace_id` foreign keys, per-workspace asset folders, and an isolation test (section 4). Services part done for drafts only (`src/main/services/drafts.ts`): the MCP server is bound to one workspace, no tool takes a workspace id, and composite foreign keys keep drafts, versions and assets in one workspace. Grants still to build. | Partly Implemented; grants Planned | YIN-24, YIN-26, YIN-28 |
 | T13 | B6 | T, D | A retry or a replay publishes the same post twice. | Idempotency key per job. The external identifier is stored before the publish call. The status is checked before any retry. Bounded retries. The exact Meta publish flow is verified, not assumed, in YIN-32 and YIN-33. | Planned | YIN-33, YIN-34 |
 | T14 | B6 | R | The app reports success that did not happen, or a metric is invented or shown as zero. | Publication needs a recorded confirmation and its source. Metrics carry source and quality. A missing value is not zero. | Planned | YIN-33, YIN-35 |
 | T15 | B2 | T | Approved content is changed between approval and publication. | The approval is bound to the version hash. The publish job recomputes the hash and refuses on mismatch. | Planned | YIN-31 |
@@ -101,6 +108,8 @@ Every new channel follows these rules. Rules 1 to 3 and 5 are enforced by `src/p
 
 - **T10:** an embedded AI CLI is as powerful as the user. This is inherent to running the user's own CLI. The user must understand it, and the UI should say so.
 - **T18:** local data is not encrypted at rest. Revisit if the product holds more sensitive data than draft content and metrics.
+- **T7, MCP token:** the token lives in the user's environment and in MCP client configuration files. `claude mcp add --header` stores it in plain text. Any process running as the same user can read it and call every tool on the bound workspace. This is the same trust level as the data on disk (T18). The server is off by default, and its tools only read the workspace and write drafts.
+- **T7, endpoint identity:** on a shared machine, a process under another OS user may take the configured port before SocialithOS binds it. Plain HTTP gives the client no server identity check, so the unintended listener can receive the client's bearer token. A bind failure is logged and disables MCP in SocialithOS.
 - **Judgment still needed:** an agent can still write a misleading or off-brand draft. The approval step is the control, and it relies on a person reading what they approve.
 - **T4, debugging switch:** no fuse covers Chromium's `--remote-debugging-port`, so a local process that can start the app can still drive it over CDP. Decide whether the packaged app should refuse that switch.
 - **T4, unsigned installer:** the Windows installer is not code-signed yet. SmartScreen warns, and a user cannot check who published a downloaded installer. Signing is needed before public distribution.
@@ -122,4 +131,12 @@ Every new channel follows these rules. Rules 1 to 3 and 5 are enforced by `src/p
   - T4: the migrations are inside `app.asar`, so asar integrity covers them.
   - T6: no table has a secret column.
   - New input to check at the boundary: a backup folder chosen by the user. Restore verifies it fully before replacing any data. File-type checks on imported assets stay with YIN-30 (T19).
+- 2026-12-18, local MCP server (YIN-26), review of B4:
+  - T7: Implemented, with the transport chosen in ADR 0002 and the checks listed in section 4.
+  - T6: the token comes from the user's environment. The app never stores, logs or returns it.
+  - T8: no MCP tool approves, schedules, publishes or messages. Still Planned overall with YIN-28 and YIN-31.
+  - T9: Partly Implemented. Grants and audit stay with YIN-28.
+  - T12: the services part is implemented for drafts. Grants stay with YIN-28.
+  - T20: MCP writes are not audited yet. The audit trail stays with YIN-28.
+  - New input to check at the boundary: tool calls from any MCP client holding the token. Every input is validated before the service runs.
 - YIN-42 (security and privacy release review) checks every **Planned** row against the code.

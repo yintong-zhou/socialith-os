@@ -121,6 +121,10 @@ pnpm dev
 > [!NOTE]
 > On the first `pnpm dev`, Electron downloads its runtime binary, so the first launch takes longer than the next ones.
 
+### Connect an MCP client (optional)
+
+The app can run a local MCP server, so that Claude Code or Codex can read one workspace and write drafts in it. The server is off by default and is turned on with environment variables. [docs/MCP_SPEC.md](docs/MCP_SPEC.md) explains the setup and lists the tools.
+
 ### Scripts
 
 Run them from the repository root; Turborepo runs them in every workspace package.
@@ -140,6 +144,8 @@ Run them from the repository root; Turborepo runs them in every workspace packag
 ```text
 apps/desktop/          Electron app: main process and React renderer
   src/main/            Window creation, security settings and local storage (src/main/storage)
+  src/main/services/   Application services, starting with drafts (used by MCP)
+  src/main/mcp/        Local MCP server, off by default (docs/MCP_SPEC.md)
   drizzle/             Generated SQLite migrations (docs/DATABASE.md)
   src/renderer/src/    UI: components, features, i18n, design tokens
 docs/design/           Brand guidelines, logo kit and reference mockups

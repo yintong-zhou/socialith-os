@@ -1,0 +1,114 @@
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { asc, eq } from 'drizzle-orm'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { assets, contents, contentVersionAssets, contentVersions, uuidv7, workspaces } from '../storage/schema'
+import { openStore, type Store } from '../storage/store'
+import { archiveDraft, createDraft, ensureWorkspace, getDraft, getWorkspace, listDrafts, reviseDraft } from './drafts'
+
+let dataDir: string
+let store: Store
+
+beforeEach(() => {
+  dataDir = mkdtempSync(join(tmpdir(), 'socialith-drafts-'))
+  store = openStore(dataDir, join(import.meta.dirname, '../../../drizzle'))
+})
+
+afterEach(() => {
+  if (store?.client.isOpen) store.close()
+  rmSync(dataDir, { recursive: true, force: true })
+})
+
+function addAsset(workspaceId: string, hashDigit: string): string {
+  return store.db.insert(assets).values({
+    workspaceId,
+    sha256: hashDigit.repeat(64),
+    size: 1,
+    mime: 'image/png',
+    origin: 'imported'
+  }).returning({ id: assets.id }).get().id
+}
+
+describe('draft service', () => {
+  it('resolves an exact workspace name and refuses ambiguity', () => {
+    const workspace = ensureWorkspace(store, 'Studio')
+    expect(ensureWorkspace(store, 'Studio')).toEqual(workspace)
+    expect(getWorkspace(store, workspace.id)).toEqual(workspace)
+    const lowercase = ensureWorkspace(store, 'studio')
+    expect(lowercase.id).not.toBe(workspace.id)
+
+    store.db.insert(workspaces).values({ name: 'Studio' }).run()
+    expect(() => ensureWorkspace(store, 'Studio')).toThrow('Workspace name is ambiguous')
+    expect(ensureWorkspace(store, 'studio')).toEqual(lowercase)
+  })
+
+  it('preserves earlier versions and copies only omitted fields into a new version', () => {
+    const { id: workspaceId } = ensureWorkspace(store, 'Studio')
+    const first = addAsset(workspaceId, 'a')
+    const second = addAsset(workspaceId, 'b')
+    const original = createDraft(store, workspaceId, { caption: 'Original', assetIds: [second, first] })
+    const revised = reviseDraft(store, workspaceId, { draftId: original.id, caption: '' })
+    expect(revised.version).toMatchObject({ number: 2, caption: '', assetIds: [second, first] })
+    const cleared = reviseDraft(store, workspaceId, { draftId: original.id, assetIds: [] })
+    expect(cleared.version).toMatchObject({ number: 3, caption: '', assetIds: [] })
+    expect(getDraft(store, workspaceId, original.id)).toEqual(cleared)
+    expect(listDrafts(store, workspaceId)).toEqual([cleared])
+
+    const history = store.db.select().from(contentVersions).orderBy(asc(contentVersions.number)).all()
+    expect(history.map(({ id, number, caption }) => ({ id, number, caption }))).toEqual([
+      { id: original.version.id, number: 1, caption: 'Original' },
+      { id: revised.version.id, number: 2, caption: '' },
+      { id: cleared.version.id, number: 3, caption: '' }
+    ])
+    const originalLinks = store.db.select().from(contentVersionAssets)
+      .where(eq(contentVersionAssets.versionId, original.version.id)).orderBy(asc(contentVersionAssets.position)).all()
+    expect(originalLinks.map(({ assetId }) => assetId)).toEqual([second, first])
+  })
+
+  it('returns the same errors for foreign and missing IDs and rolls back a failed creation', () => {
+    const { id: workspaceId } = ensureWorkspace(store, 'Studio')
+    const other = ensureWorkspace(store, 'Other')
+    const foreignAssetId = addAsset(other.id, 'a')
+    const foreignDraft = createDraft(store, other.id, { caption: 'Foreign' })
+
+    for (const assetId of [foreignAssetId, uuidv7()]) {
+      expect(() => createDraft(store, workspaceId, { caption: 'Invalid', assetIds: [assetId] }))
+        .toThrow(expect.objectContaining({ code: 'INVALID_INPUT', message: 'Asset not found in workspace' }))
+    }
+    for (const draftId of [foreignDraft.id, uuidv7()]) {
+      const missing = expect.objectContaining({ code: 'NOT_FOUND', message: 'Draft not found' })
+      expect(() => getDraft(store, workspaceId, draftId)).toThrow(missing)
+      expect(() => reviseDraft(store, workspaceId, { draftId, caption: 'Invalid' })).toThrow(missing)
+      expect(() => archiveDraft(store, workspaceId, draftId)).toThrow(missing)
+    }
+    expect(listDrafts(store, workspaceId)).toEqual([])
+    expect(listDrafts(store, other.id)).toEqual([foreignDraft])
+    expect(store.db.select({ id: contents.id }).from(contents).all()).toEqual([{ id: foreignDraft.id }])
+  })
+
+  it('enforces workspace scope in foreign keys and cascades a workspace deletion', () => {
+    const { id: workspaceId } = ensureWorkspace(store, 'Studio')
+    const other = ensureWorkspace(store, 'Other')
+    const assetId = addAsset(workspaceId, 'a')
+    const foreignAssetId = addAsset(other.id, 'b')
+    const draft = createDraft(store, workspaceId, { caption: 'Original', assetIds: [assetId] })
+
+    expect(() => store.db.insert(contentVersions).values({
+      contentId: draft.id, workspaceId: other.id, number: 2, caption: 'Invalid'
+    }).run()).toThrow()
+    expect(() => store.db.insert(contentVersionAssets).values({
+      versionId: draft.version.id, workspaceId, assetId: foreignAssetId, position: 1
+    }).run()).toThrow()
+    expect(() => store.db.insert(contentVersionAssets).values({
+      versionId: draft.version.id, workspaceId: other.id, assetId: foreignAssetId, position: 1
+    }).run()).toThrow()
+    expect(() => store.db.delete(assets).where(eq(assets.id, assetId)).run()).toThrow()
+
+    store.db.delete(workspaces).where(eq(workspaces.id, workspaceId)).run()
+    expect(store.db.select().from(contents).all()).toEqual([])
+    expect(store.db.select().from(contentVersions).all()).toEqual([])
+    expect(store.db.select().from(contentVersionAssets).all()).toEqual([])
+    expect(store.db.select({ id: assets.id }).from(assets).all()).toEqual([{ id: foreignAssetId }])
+  })
+})

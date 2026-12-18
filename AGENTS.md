@@ -58,7 +58,7 @@ Paths without a link are planned documents that do not exist yet.
 | Architecture           | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/adr/](docs/adr/)                   |
 | Milestones             | `docs/ROADMAP.md`                                                                      |
 | Persistence            | [docs/DATABASE.md](docs/DATABASE.md)                                                   |
-| MCP tools              | `docs/MCP_SPEC.md`                                                                     |
+| MCP tools              | [docs/MCP_SPEC.md](docs/MCP_SPEC.md)                                                   |
 | AI integrations        | `docs/AGENT_RUNTIME.md`                                                                |
 | Skills                 | `docs/SKILL_SPEC.md`                                                                   |
 | UI and UX              | `docs/DESIGN_SYSTEM.md`; for now [docs/design/brand-guidelines.md](docs/design/brand-guidelines.md) |
