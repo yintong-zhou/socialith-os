@@ -92,6 +92,7 @@ What exists in `apps/desktop` today, verified in the code:
 | T18 | B2 | I | Another local user or malware reads the database or assets on disk. | Real data is kept outside the repository. No encryption at rest is planned. | **Accepted risk** (**[TBD]** revisit) | YIN-24 |
 | T19 | B2 | D, E | A malformed media file attacks FFmpeg, Remotion or Playwright during import or rendering. | Validate file types on import. Run renderers as subprocesses limited to the workspace directory. | Planned | YIN-30, YIN-48 |
 | T20 | B4, B5 | R | Actions cannot be traced to an actor, or the log is altered. | The MCP audit records a trusted client ID, workspace, known action and outcome. SQLite triggers prevent updates and deletes through the app database. Draft mutations and their success events commit together. | Implemented for MCP | YIN-28 |
+| T21 | B9, B3 | I, E | A presigned media URL leaks, an uploaded file is left in the bucket, or the storage credential is stolen. | Only the approved version is uploaded, at publish time, under a random key. URLs last at most 1 hour and are never stored, logged, or sent to the renderer, prompts or MCP. The job deletes the object once the outcome is known; a 1-day bucket lifecycle rule is the backstop. Bucket-scoped credentials live in the keychain. See ADR 0004. | Planned | YIN-33 |
 
 ## 6. Rules for the preload and IPC
 

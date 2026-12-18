@@ -105,12 +105,7 @@ The equivalent Facebook Login permissions are `instagram_basic`, `instagram_cont
 
 ## 3. Open decisions for the owner
 
-1. **Media hosting.** Every image must have a public URL when Meta fetches it. This conflicts with local-first defaults and must not weaken T7: tunneling a local server would expose the loopback boundary. Options:
-   - Object storage owned by the operator, with short-lived presigned URLs (S3-compatible or similar). It leaves the local listener untouched. This is the option to evaluate first.
-   - A SocialithOS-hosted relay. It conflicts with optional cloud until the hosted edition exists.
-   - Manual publishing until hosting is solved.
-
-   This needs an ADR before YIN-33.
+1. **Media hosting: decided.** Every image must have a public URL when Meta fetches it. [ADR 0004](adr/0004-publish-media-hosting.md) (Accepted) chooses an optional, operator-owned bucket with short-lived presigned URLs, which leaves the loopback boundary (T7) intact. Without a bucket, publishing stays manual.
 2. **API path.** Accept Instagram Login for the pilot (section 1), or adopt Unified Login now and accept a server-side component.
 3. **PRD wording.** PRD §4 says publishing stays manual until Meta approval. Section 2.3 suggests owned accounts need no App Review. Step 7 of the runbook decides whether that holds in Development mode.
 
@@ -167,6 +162,6 @@ The owner runs this on their own machine. **The token never goes into a chat, a 
    (Invoke-RestMethod "https://graph.instagram.com/refresh_access_token?grant_type=ig_refresh_token&access_token=$env:IG_TOKEN").expires_in
    ```
 
-7. **Publish one test post. This needs explicit owner approval before it runs.** It publishes to a real account. Use one synthetic JPEG at a short-lived public URL. Create the container, poll `status_code`, publish, then open the post in a logged-out browser to check its visibility. Delete it by hand in Instagram: deleting through the API needs a separate permission.
+7. **Publish one test post. This needs explicit owner approval before it runs.** It publishes to a real account. Use one synthetic JPEG behind a presigned URL from a private bucket, as in ADR 0004. Create the container, poll `status_code`, publish, then open the post in a logged-out browser to check its visibility. Delete the bucket object and reload the post while logged out to confirm it still shows. Delete the post by hand in Instagram: deleting through the API needs a separate permission.
 
 Record the results in this document and in YIN-32, then close the issue.

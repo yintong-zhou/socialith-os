@@ -39,6 +39,7 @@ flowchart LR
     JOB["Job runner"]
     CLI["AI CLI subprocess"]
     META["Meta APIs"]
+    BUCKET["Operator object storage"]
     EXT["External MCP clients"]
     SKILL["Third party skills"]
     CLOUD["Future cloud"]
@@ -53,6 +54,8 @@ flowchart LR
     CLI -- B4 --> MCP
     JOB --> SVC
     SVC -- B6 --> META
+    SVC -- B9 --> BUCKET
+    META -- B9 --> BUCKET
     SKILL -- B7 --> CLI
     SVC -. B8 .-> CLOUD
 ```
@@ -67,6 +70,7 @@ flowchart LR
 | B6 | Main to Meta APIs | Authorized API calls, publish requests | Official APIs and supported OAuth only. A response is evidence only once confirmed. |
 | B7 | Third-party skills into the agent | Skill instructions and files | Untrusted until audited and pinned. |
 | B8 | Local to cloud (future) | Sync and remote jobs | Not built. See section 5. |
+| B9 | Main to operator object storage | Approved media at publish time, presigned URLs | Optional. Only the approved version leaves the machine, under a random key, deleted once the outcome is known. Meta fetches it through a short-lived presigned URL. See [ADR 0004](adr/0004-publish-media-hosting.md). |
 
 ## 3. Domain model
 
