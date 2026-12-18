@@ -9,6 +9,15 @@ export default defineConfig({
     resolve: {
       alias: { '@': resolve(import.meta.dirname, 'src/renderer/src') }
     },
-    plugins: [react(), tailwindcss()]
+    plugins: [
+      react(),
+      tailwindcss(),
+      {
+        // Vite injects CSS as <style> tags in dev only. The CSP in index.html is the production policy.
+        name: 'dev-csp-inline-styles',
+        apply: 'serve',
+        transformIndexHtml: (html) => html.replace("style-src 'self';", "style-src 'self' 'unsafe-inline';")
+      }
+    ]
   }
 })

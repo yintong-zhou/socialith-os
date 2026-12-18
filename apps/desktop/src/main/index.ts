@@ -1,6 +1,15 @@
 import { join } from 'node:path'
-import { app, BrowserWindow } from 'electron'
+import { pathToFileURL } from 'node:url'
+import { app, BrowserWindow, net, protocol, session } from 'electron'
 import icon from '../../resources/icon.png?asset'
+import { RENDERER_INDEX_URL, RENDERER_SCHEME, resolveRendererFile } from './renderer-file'
+
+// The production renderer is served from app://renderer instead of file://, so it has a real origin.
+protocol.registerSchemesAsPrivileged([
+  { scheme: RENDERER_SCHEME, privileges: { standard: true, secure: true } }
+])
+
+const rendererRoot = join(import.meta.dirname, '../renderer')
 
 function createWindow(): void {
   const window = new BrowserWindow({
@@ -33,11 +42,20 @@ function createWindow(): void {
   if (!app.isPackaged && devServerUrl) {
     void window.loadURL(devServerUrl)
   } else {
-    void window.loadFile(join(import.meta.dirname, '../renderer/index.html'))
+    void window.loadURL(RENDERER_INDEX_URL)
   }
 }
 
 app.whenReady().then(() => {
+  // Electron grants permission requests by default. The renderer needs none (SECURITY.md, T3).
+  session.defaultSession.setPermissionRequestHandler((_webContents, _permission, callback) => callback(false))
+  session.defaultSession.setPermissionCheckHandler(() => false)
+
+  protocol.handle(RENDERER_SCHEME, (request) => {
+    const file = resolveRendererFile(rendererRoot, request.url)
+    return file ? net.fetch(pathToFileURL(file).toString()) : new Response('Not found', { status: 404 })
+  })
+
   createWindow()
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()

@@ -40,24 +40,23 @@ Every mitigation has one of three states. Nothing is called mitigated unless the
 What exists in `apps/desktop` today, verified in the code:
 
 - **Implemented** (`src/main/index.ts`): `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`; new windows denied with `setWindowOpenHandler`; navigation away from the loaded page blocked in `will-navigate`.
-- **Implemented** (`src/renderer/index.html`): Content Security Policy with `default-src 'self'` and `script-src 'self'`.
+- **Implemented** (`src/main/index.ts`): permission requests and permission checks are denied by default on the session.
+- **Implemented** (`src/main/index.ts`, `src/main/renderer-file.ts`): the production renderer is served from `app://renderer` instead of `file://`, so it has a real origin. The protocol handler only serves files inside the renderer build. `src/main/renderer-file.test.ts` covers encoded traversal (`%2f`, `%5c`), other hosts and malformed escapes.
+- **Implemented** (`src/renderer/index.html`): Content Security Policy with `default-src 'self'`, `script-src 'self'` and `style-src 'self'`. Dev exception: in development only, `electron.vite.config.ts` adds `'unsafe-inline'` to `style-src`, because the Vite dev server injects CSS as `<style>` tags. The production build keeps the strict policy, and `src/renderer/csp.test.ts` fails if `'unsafe-inline'` returns.
 - **Implemented** (CI and lockfile): `pnpm install --frozen-lockfile` runs in CI, and the lockfile passes pnpm's supply-chain policies.
 
 Known gaps in the current main process, all **Planned** under YIN-25:
 
 - No preload script and no IPC surface yet. There is nothing for the renderer to call.
-- `style-src` allows `'unsafe-inline'`.
-- No `session.setPermissionRequestHandler`. Electron's documented default approves permission requests, so this needs an explicit deny-by-default handler.
 - No Electron fuses (for example disabling `RunAsNode`, `NODE_OPTIONS` and inspect arguments, and asar integrity). They are set at packaging time with electron-builder.
-- The production renderer loads from `file://`, where every origin is `"null"`. A custom protocol is the usual replacement.
 
 ## 5. Threats and mitigations
 
 | ID | Boundary | STRIDE | Threat | Mitigation | Status | Owner |
 | --- | --- | --- | --- | --- | --- | --- |
-| T1 | B1 | E | Script injected in the renderer reaches Node or the filesystem. | Context isolation, no Node integration, sandbox, CSP. Remove `'unsafe-inline'` from `style-src`. | Implemented; tightening Planned | YIN-25 |
+| T1 | B1 | E | Script injected in the renderer reaches Node or the filesystem. | Context isolation, no Node integration, sandbox, CSP without `'unsafe-inline'` in the production build. | Implemented | YIN-25 |
 | T2 | B1 | T | The renderer navigates away or opens a window to hostile content. | Window opening denied, navigation blocked. External links get an explicit, validated IPC path. | Implemented; link path Planned | YIN-25 |
-| T3 | B1 | E | A page requests camera, notifications or other permissions and Electron approves by default. | Deny-by-default permission handler on the session. | Planned | YIN-25 |
+| T3 | B1 | E | A page requests camera, notifications or other permissions and Electron approves by default. | Deny-by-default permission request and check handlers on the session. | Implemented | YIN-25 |
 | T4 | B1 | T, E | The packaged Electron runtime is abused (`RunAsNode`, `NODE_OPTIONS`, inspect flags, a modified asar). | Electron fuses set at packaging. Keep Electron on a supported major (ADR 0001). | Planned | YIN-25 |
 | T5 | B1 | E, T | The renderer calls a privileged operation, or sends malformed input. | One typed, allowlisted IPC channel per operation. Validate every message with Zod in main. See section 6. | Planned | YIN-25 |
 | T6 | B1, B3, B4 | I | A secret leaks to the renderer, logs, prompts or MCP responses. | Secrets live in the OS keychain and are read in main at the moment of use. No secret field in any object that crosses B1 or B4. Redact in logs. | Planned | YIN-24, YIN-25, YIN-26 |
