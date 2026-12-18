@@ -5,7 +5,7 @@ import globals from 'globals'
 import tseslint from 'typescript-eslint'
 
 export default defineConfig([
-  globalIgnores(['out', 'node_modules']),
+  globalIgnores(['out', 'dist', 'node_modules']),
   js.configs.recommended,
   tseslint.configs.recommended,
   reactHooks.configs.flat['recommended-latest'],
@@ -14,7 +14,7 @@ export default defineConfig([
     languageOptions: { globals: globals.browser }
   },
   {
-    files: ['src/main/**/*.ts', '*.config.{js,ts}', 'src/**/*.test.ts'],
+    files: ['src/main/**/*.ts', '*.config.{js,ts}', 'src/**/*.test.ts', 'scripts/**/*.mjs'],
     languageOptions: { globals: globals.node }
   },
   {

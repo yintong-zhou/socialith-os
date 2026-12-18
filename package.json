@@ -10,7 +10,9 @@
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
-    "build": "turbo run build"
+    "build": "turbo run build",
+    "package": "pnpm --filter @socialith/desktop package",
+    "check:package": "pnpm --filter @socialith/desktop check:package"
   },
   "devDependencies": {
     "turbo": "2.11.17"

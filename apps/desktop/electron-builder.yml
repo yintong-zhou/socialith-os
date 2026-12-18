@@ -1,0 +1,20 @@
+# Windows installer (NSIS, unsigned for now). Run: pnpm package
+appId: io.github.yintong-zhou.socialith-os
+extraMetadata:
+  name: socialith-os # install folder; the workspace name @socialith/desktop would give "@socialithdesktop"
+# Only package.json "dependencies" are packed into app.asar: put main and preload runtime imports there.
+# Renderer libraries stay in devDependencies, because Vite bundles them into out/renderer.
+files:
+  - out/**
+  - resources/** # main loads the window icon from here
+win:
+  icon: resources/icon.png
+# SECURITY.md T4. Flipped in the exe at packaging; verified on dist/win-unpacked.
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+  grantFileProtocolExtraPrivileges: false # the renderer is served from app://, not file://
+  enableCookieEncryption: true # one-way: turning it off later corrupts the cookie store

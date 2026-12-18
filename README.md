@@ -132,6 +132,8 @@ Run them from the repository root; Turborepo runs them in every workspace packag
 | `pnpm lint` | Runs ESLint |
 | `pnpm typecheck` | Runs TypeScript in strict mode on the main process and the renderer |
 | `pnpm test` | Runs Vitest, including the design token contrast test |
+| `pnpm package` | Builds the unsigned Windows installer into `apps/desktop/dist`, with the Electron fuses set |
+| `pnpm check:package` | Windows only: checks the fuses and tamper protection of the packaged app. Run `pnpm package` first, and close the app before |
 
 ## Project structure
 
