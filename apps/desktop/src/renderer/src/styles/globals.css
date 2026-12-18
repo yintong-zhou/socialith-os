@@ -58,7 +58,47 @@
   --color-input: var(--border-control);
   --color-ring: var(--focus);
 
+  /* Bklit charts (components/charts) utilities. */
+  --color-chart-label: var(--chart-label);
+  --color-chart-tooltip-background: var(--chart-tooltip-background);
+  --color-chart-tooltip-foreground: var(--chart-tooltip-foreground);
+  --color-chart-tooltip-muted: var(--chart-tooltip-muted);
+
   --ease-brand: var(--ease);
+}
+
+/* Bklit charts read shadcn and --chart-* variables directly. Brand tokens already switch per theme.
+   Series order is brand guide §4.2. Charts sit on cards, so "background" is the card surface. */
+:root {
+  --foreground: var(--text);
+  --muted-foreground: var(--text-muted);
+  --background: var(--surface);
+  --chart-1: var(--primary);
+  --chart-2: var(--success);
+  --chart-3: var(--info);
+  --chart-4: var(--warning);
+  --chart-5: var(--danger);
+  --chart-line-primary: var(--chart-1);
+  --chart-line-secondary: var(--chart-2);
+  --chart-background: var(--surface);
+  --chart-foreground: var(--text);
+  --chart-foreground-muted: var(--text-muted);
+  --chart-label: var(--text-muted);
+  --chart-grid: var(--border);
+  --chart-crosshair: var(--border-control);
+  --chart-indicator-color: var(--border-control);
+  --chart-indicator-secondary-color: var(--border);
+  --chart-tooltip-background: var(--surface-raised);
+  --chart-tooltip-foreground: var(--text);
+  --chart-tooltip-muted: var(--text-muted);
+  --chart-brush-border: var(--border);
+  --chart-segment-line: var(--border-control);
+  --chart-segment-background: var(--surface-raised);
+  --chart-marker-background: var(--surface-raised);
+  --chart-marker-border: var(--border);
+  --chart-marker-foreground: var(--text);
+  --chart-marker-badge-background: var(--text);
+  --chart-marker-badge-foreground: var(--surface);
 }
 
 /* Same names as tokens.css: utilities read var(--radius-*) and tokens.css (unlayered) wins at runtime. */
@@ -114,5 +154,47 @@
   :focus-visible {
     outline: 2px solid var(--focus);
     outline-offset: 2px;
+  }
+  /* The OS-styled clear button of <input type="search">. */
+  ::-webkit-search-cancel-button {
+    appearance: none;
+  }
+}
+
+/* Customizable <select> (NativeSelect): brand guide §4 menu surface, §8.1 selected state.
+   Pure CSS, nothing injected at runtime, so the strict CSP holds. */
+@layer components {
+  .select-brand,
+  .select-brand::picker(select) {
+    appearance: base-select;
+  }
+  .select-brand::picker-icon {
+    display: none; /* NativeSelect draws the Lucide chevron */
+  }
+  .select-brand::picker(select) {
+    margin-block: 4px;
+    padding: 4px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-input);
+    background: var(--surface-raised);
+    color: var(--text);
+    box-shadow: var(--shadow-overlay);
+  }
+  .select-brand option {
+    min-height: 40px;
+    padding-inline: 8px 12px;
+    border-radius: 4px;
+  }
+  .select-brand option:is(:hover, :focus-visible) {
+    background: color-mix(in srgb, var(--text) 8%, transparent);
+  }
+  .select-brand option:focus-visible {
+    outline-offset: -2px;
+  }
+  .select-brand option:checked {
+    background: var(--primary-soft);
+  }
+  .select-brand option::checkmark {
+    color: var(--primary);
   }
 }

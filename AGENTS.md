@@ -49,20 +49,22 @@ Do not change roadmap, priorities, or scope without approval.
 Read only the documents relevant to the current task.
 
 
-| Task                   | Read                                             |
-| ---------------------- | ------------------------------------------------ |
-| Product requirements   | `docs/[PRD.md](http://PRD.md)`                   |
-| Product vision         | `docs/[VISION.md](http://VISION.md)`             |
-| Architecture           | `docs/[ARCHITECTURE.md](http://ARCHITECTURE.md)` |
-| Milestones             | `docs/[ROADMAP.md](http://ROADMAP.md)`           |
-| Persistence            | `docs/[DATABASE.md](http://DATABASE.md)`         |
-| MCP tools              | `docs/MCP_[SPEC.md](http://SPEC.md)`             |
-| AI integrations        | `docs/AGENT_[RUNTIME.md](http://RUNTIME.md)`     |
-| Skills                 | `docs/SKILL_[SPEC.md](http://SPEC.md)`           |
-| UI and UX              | `docs/DESIGN_[SYSTEM.md](http://SYSTEM.md)`      |
-| Security               | `docs/[SECURITY.md](http://SECURITY.md)`         |
-| Analytics and learning | `docs/[EXPERIMENTS.md](http://EXPERIMENTS.md)`   |
-| Commercial strategy    | `docs/BUSINESS_[MODEL.md](http://MODEL.md)`      |
+Paths without a link are planned documents that do not exist yet.
+
+| Task                   | Read                                                                                   |
+| ---------------------- | -------------------------------------------------------------------------------------- |
+| Product requirements   | [docs/PRD.md](docs/PRD.md)                                                             |
+| Product vision         | `docs/VISION.md`                                                                       |
+| Architecture           | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/adr/](docs/adr/)                   |
+| Milestones             | `docs/ROADMAP.md`                                                                      |
+| Persistence            | `docs/DATABASE.md`                                                                     |
+| MCP tools              | `docs/MCP_SPEC.md`                                                                     |
+| AI integrations        | `docs/AGENT_RUNTIME.md`                                                                |
+| Skills                 | `docs/SKILL_SPEC.md`                                                                   |
+| UI and UX              | `docs/DESIGN_SYSTEM.md`; for now [docs/design/brand-guidelines.md](docs/design/brand-guidelines.md) |
+| Security               | [docs/SECURITY.md](docs/SECURITY.md)                                                   |
+| Analytics and learning | `docs/EXPERIMENTS.md`                                                                  |
+| Commercial strategy    | `docs/BUSINESS_MODEL.md`                                                               |
 
 
 Read relevant ADRs before changing architectural decisions.  
@@ -73,6 +75,7 @@ Report missing or conflicting documentation. Do not invent requirements.
 - Monorepo: pnpm, Turborepo.
 - Desktop: Electron, electron-vite.
 - UI: React, TypeScript strict, Tailwind CSS, shadcn/ui.
+- Motion and charts: Motion (`motion/react`) for effects and transitions; Bklit UI (shadcn registry `@bklit`) for charts.
 - API: Fastify, Zod.
 - Database: SQLite, Drizzle ORM; PostgreSQL for future SaaS.
 - AI: Node.js, provider adapters, xterm.js, node-pty.

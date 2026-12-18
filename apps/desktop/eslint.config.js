@@ -16,5 +16,14 @@ export default defineConfig([
   {
     files: ['src/main/**/*.ts', '*.config.{js,ts}', 'src/**/*.test.ts'],
     languageOptions: { globals: globals.node }
+  },
+  {
+    // Vendored Bklit UI source (shadcn registry). Relaxed only for upstream patterns, so local patches stay small.
+    files: ['src/renderer/src/components/charts/**/*.{ts,tsx}'],
+    rules: {
+      'react-hooks/refs': 'off',
+      'no-useless-assignment': 'off',
+      '@typescript-eslint/no-unused-vars': ['error', { varsIgnorePattern: '^_', argsIgnorePattern: '^_' }]
+    }
   }
 ])

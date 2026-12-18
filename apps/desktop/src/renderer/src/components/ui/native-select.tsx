@@ -1,10 +1,12 @@
 import { ChevronDown } from 'lucide-react'
 import type { ComponentProps, ReactNode } from 'react'
+import { controlClass } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
 
 /**
- * Native <select> styled to the input spec (40px, 6px radius, functional border).
- * ponytail: native popup list, swap for a Radix menu when a custom list design is needed.
+ * Customizable <select> (`.select-brand` in globals.css, Chromium 135+): the option list uses brand tokens
+ * instead of the OS popup, while keyboard, typeahead and screen reader support stay native.
+ * Options must be plain text: no <selectedcontent> or rich option content.
  */
 export function NativeSelect({
   className,
@@ -21,7 +23,8 @@ export function NativeSelect({
       )}
       <select
         className={cn(
-          'h-10 w-full cursor-pointer appearance-none rounded-input border border-border-control bg-surface pr-9 text-label text-text transition-colors duration-(--duration-fast) hover:bg-surface-raised focus-visible:border-primary',
+          controlClass,
+          'select-brand cursor-pointer items-center pr-9 text-label hover:bg-surface-raised',
           icon ? 'pl-10' : 'pl-3'
         )}
         {...props}
