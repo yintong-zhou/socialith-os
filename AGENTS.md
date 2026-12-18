@@ -57,7 +57,7 @@ Paths without a link are planned documents that do not exist yet.
 | Product vision         | `docs/VISION.md`                                                                       |
 | Architecture           | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/adr/](docs/adr/)                   |
 | Milestones             | `docs/ROADMAP.md`                                                                      |
-| Persistence            | `docs/DATABASE.md`                                                                     |
+| Persistence            | [docs/DATABASE.md](docs/DATABASE.md)                                                   |
 | MCP tools              | `docs/MCP_SPEC.md`                                                                     |
 | AI integrations        | `docs/AGENT_RUNTIME.md`                                                                |
 | Skills                 | `docs/SKILL_SPEC.md`                                                                   |

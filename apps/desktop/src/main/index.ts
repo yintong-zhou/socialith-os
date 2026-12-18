@@ -1,11 +1,15 @@
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { app, BrowserWindow, ipcMain, net, protocol, session, shell } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, net, protocol, session, shell } from 'electron'
 import { z } from 'zod'
 import icon from '../../resources/icon.png?asset'
 import { IPC } from '../shared/ipc'
 import { createHandler, externalUrl } from './ipc'
 import { RENDERER_INDEX_URL, RENDERER_ORIGIN, RENDERER_SCHEME, resolveRendererFile } from './renderer-file'
+import { openStore, type Store } from './storage/store'
+
+// Development gets its own data folder, so dev migrations never touch the installed app's data.
+if (!app.isPackaged) app.setPath('userData', `${app.getPath('userData')} Dev`)
 
 // The production renderer is served from app://renderer instead of file://, so it has a real origin.
 protocol.registerSchemesAsPrivileged([
@@ -16,6 +20,7 @@ const rendererRoot = join(import.meta.dirname, '../renderer')
 const devServerUrl = app.isPackaged ? undefined : process.env['ELECTRON_RENDERER_URL']
 // IPC callers: the app page, plus the Vite dev server in development only.
 const trustedOrigins = devServerUrl ? [RENDERER_ORIGIN, new URL(devServerUrl).origin] : [RENDERER_ORIGIN]
+let store: Store | undefined
 
 function createWindow(): void {
   const window = new BrowserWindow({
@@ -53,6 +58,16 @@ function createWindow(): void {
 }
 
 app.whenReady().then(() => {
+  // docs/DATABASE.md. Migrations ship inside app.asar, next to out/.
+  try {
+    store = openStore(app.getPath('userData'), join(import.meta.dirname, '../../drizzle'))
+  } catch (error) {
+    // Without this the process would stay alive with no window.
+    dialog.showErrorBox('SocialithOS could not open its data', String(error))
+    app.exit(1)
+    return
+  }
+
   // Electron grants permission requests by default. The renderer needs none (SECURITY.md, T3).
   session.defaultSession.setPermissionRequestHandler((_webContents, _permission, callback) => callback(false))
   session.defaultSession.setPermissionCheckHandler(() => false)
@@ -76,4 +91,8 @@ app.whenReady().then(() => {
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit()
+})
+
+app.on('will-quit', () => {
+  if (store?.client.isOpen) store.close()
 })

@@ -1,0 +1,2 @@
+# drizzle-kit migrations: keep the exact bytes (no CRLF conversion), docs/DATABASE.md
+apps/desktop/drizzle/** -text

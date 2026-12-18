@@ -1,0 +1,99 @@
+# SocialithOS: Local Storage
+
+- **Status:** Implemented for YIN-24. It covers the `workspaces` and `assets` tables only.
+- **Date:** 2026-12-18
+- **Inputs:** [ARCHITECTURE.md](ARCHITECTURE.md) (entities and cloud seams), [SECURITY.md](SECURITY.md) (T12, T18), `AGENTS.md`.
+- **Code:** `apps/desktop/src/main/storage/`, migrations in `apps/desktop/drizzle/`.
+
+## 1. Choices
+
+| Part | Choice | Why |
+| --- | --- | --- |
+| Engine | SQLite via `node:sqlite`, built into Electron 45 (Node 24, SQLite 3.54) | No native module to rebuild for Electron, so the tests also run on plain Node. |
+| ORM and migrations | `drizzle-orm` and `drizzle-kit` **1.0.0-rc.6**, pinned exactly | Only Drizzle 1.0 has a `node:sqlite` driver; 0.45 stable does not. The driver is synchronous. A release candidate, so upgrade on purpose and re-run the storage tests. |
+| Location | `src/main/storage/` in the desktop app | Main is the only user today. The folder has no Electron imports, so it can move to `packages/db` when a second app needs it. |
+
+The storage code runs in the main process only. The renderer never queries it (ARCHITECTURE §1); it will go through application services and IPC.
+
+## 2. Files on disk
+
+Everything lives in Electron's `userData` folder:
+
+- packaged app: `%APPDATA%\SocialithOS`;
+- development: `%APPDATA%\SocialithOS Dev`, so dev migrations never touch the installed app's data.
+
+```text
+socialith.db (+ -wal, -shm)            the database, in WAL mode
+workspaces/<workspaceId>/assets/<sha256>   asset files, named by the SHA-256 of their content
+backups/pre-migration-<timestamp>.db   automatic snapshots taken before a migration (last 3 kept)
+restore-previous-<timestamp>/          the data replaced by the last restore (only the latest kept)
+tmp/                                   asset imports in progress, emptied at startup
+```
+
+Real user data never goes into the repository. Tests use temporary folders and synthetic files.
+
+## 3. Conventions
+
+- **Ids:** UUIDv7 text (`uuidv7()` in `schema.ts`), never autoincrement. They sort by creation time and are safe to merge across devices (ARCHITECTURE §5).
+- **Time:** UTC milliseconds since the epoch, in integer columns named `*_at`.
+- **Money:** integer minor units plus a currency code, when the first money column arrives.
+- **Workspace scoping:** every table that holds workspace data has a `workspace_id` foreign key with `ON DELETE CASCADE`, and every query filters on it (T12).
+- **Constraints in the database:** foreign keys are on (`PRAGMA foreign_keys = ON`). Allowed values are enforced with `CHECK`, not only in TypeScript.
+- **Transactions:** synchronous. The driver's types reject an async callback ("Sync drivers can't use async functions in transactions!"), so two callers cannot interleave inside one transaction. Do slow work (hashing, copying) before the transaction, and keep only database writes and quick filesystem renames inside it.
+- **SQLite-only features:** keep them out of the domain layer, so a PostgreSQL edition stays possible.
+
+## 4. Schema
+
+| Table | Columns | Notes |
+| --- | --- | --- |
+| `workspaces` | `id`, `name`, `created_at` | The unit of isolation. |
+| `assets` | `id`, `workspace_id`, `sha256`, `size`, `mime`, `original_name`, `origin`, `created_at` | `origin` is `imported` or `generated` (CHECK). Unique on (`workspace_id`, `sha256`): the same content is stored once per workspace and never shared across workspaces. |
+
+`importAsset` streams the file into `tmp/` while hashing it. Inside one transaction it inserts the row and then renames the file into place, so an unknown workspace fails on the foreign key before any file moves. Importing the same content again into the same workspace returns the existing asset. File types are not validated yet (YIN-30, SECURITY T19).
+
+Other entities in ARCHITECTURE §3 get their tables in the issues that build them, each with its own migration.
+
+## 5. Migrations
+
+- Change `src/main/storage/schema.ts`, then run `pnpm --filter @socialith/desktop db:generate` (add `--name <what>`). It writes `drizzle/<timestamp>_<name>/migration.sql` and a snapshot.
+- Commit the generated folder. **Never edit a migration after it is committed.** Fix mistakes with a new migration. Migrations only go forward.
+- Running `db:generate` again must print "No schema changes"; otherwise the schema and the migrations have drifted.
+- Applied migrations are matched by **folder name**, as Drizzle's migrator does, never by file hash: the hash changes with line endings. `.gitattributes` also keeps `apps/desktop/drizzle/**` byte-exact (no CRLF conversion).
+- At startup, `openStore` applies pending migrations in a single transaction. The migrations ship inside `app.asar`, so asar integrity covers them (SECURITY T4).
+- **Before migrating an existing database**, `openStore` writes a snapshot to `backups/pre-migration-<timestamp>.db` with `VACUUM INTO`. The snapshot covers the database only: migrations do not touch asset files, which can be large.
+- A database that records a migration this build does not have was written by a newer version. `openStore` refuses it instead of running older code on newer data. This also happens when switching to an older branch in development.
+- If the database cannot be opened or migrated, the app shows an error and quits, instead of running without data.
+
+## 6. Backup and restore
+
+`createBackup(store, folder)` writes a folder, which must not exist or must be empty:
+
+```text
+manifest.json     { format: 1, createdAt, files: { "<relative path>": "<sha256>" } }
+socialith.db      consistent snapshot (VACUUM INTO, WAL included)
+workspaces/...    the asset files referenced by the snapshot
+```
+
+`restoreBackup(store, folder)` checks the whole backup **before it touches current data**. Any failure leaves the current data unchanged:
+
+1. the manifest format is known;
+2. every listed path is the database or an asset path (nothing outside the folder), and every file exists with the listed SHA-256;
+3. `PRAGMA integrity_check` on the snapshot returns `ok`;
+4. every migration recorded in the snapshot is known to this app (by name), so a backup from a newer version is refused;
+5. every asset row in the snapshot has its file in the manifest.
+
+It then copies the backup into `restore-staging/` and applies forward migrations there, while the current store stays open. After that it closes the store, moves the current data to `restore-previous-<timestamp>/`, moves the staged data in and reconnects. Every completed rename is recorded. If anything fails after the checks, for example a file that Windows still holds open, exactly those renames are undone and the store reconnects to the previous data. The store object is switched in place, so callers keep using the same reference.
+
+`src/main/storage/storage.test.ts` covers restart, restore, each refused backup case, the pre-migration snapshot and workspace isolation. Each refusal case is built so that only one check can catch it, and removing that check makes its test fail. The tests also pass on Electron's own runtime:
+
+```sh
+ELECTRON_RUN_AS_NODE=1 <electron.exe> node_modules/vitest/vitest.mjs run src/main/storage --pool=threads
+```
+
+No UI or IPC calls backup or restore yet.
+
+## 7. Not covered
+
+- **Encryption at rest:** none. This is an accepted risk (SECURITY T18).
+- **Single-file backups:** not supported. A backup is a folder.
+- **Scheduled backups and backup retention:** not built.

@@ -139,7 +139,8 @@ Run them from the repository root; Turborepo runs them in every workspace packag
 
 ```text
 apps/desktop/          Electron app: main process and React renderer
-  src/main/            Window creation and security settings
+  src/main/            Window creation, security settings and local storage (src/main/storage)
+  drizzle/             Generated SQLite migrations (docs/DATABASE.md)
   src/renderer/src/    UI: components, features, i18n, design tokens
 docs/design/           Brand guidelines, logo kit and reference mockups
 directives/            Operational SOPs for agents

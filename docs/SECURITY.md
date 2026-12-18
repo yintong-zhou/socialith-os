@@ -56,6 +56,10 @@ What exists in `apps/desktop` today, verified in the code:
   - a loose `resources/app` folder is not loaded.
 
   `NODE_OPTIONS` is checked only in the fuse wire: packaged Electron apps already ignore `--require`, with or without the fuse. On 2026-12-18 every check passed, and a build without fuses failed all of them. The installer was also installed, started and uninstalled cleanly by hand.
+- **Implemented** (`src/main/storage/`, [DATABASE.md](DATABASE.md)): local SQLite storage.
+  - Every workspace table has a `workspace_id` foreign key, and asset files live under a separate folder per workspace. Ids are checked before they become path segments.
+  - Restore verifies the whole backup before it replaces any data: file hashes, only known paths, SQLite integrity, no migration unknown to the app, and a file for every asset row. Each check has a test in `src/main/storage/storage.test.ts`, which fails without the check.
+  - The same file covers workspace isolation (T12). Development uses its own data folder (`SocialithOS Dev`).
 
 ## 5. Threats and mitigations
 
@@ -72,7 +76,7 @@ What exists in `apps/desktop` today, verified in the code:
 | T9 | B4, B5, B7 | E, T | Prompt injection through research content, comments, DMs or a skill steers an agent toward a public or destructive action. | External content is treated as untrusted data. Least-privilege grants with default no access. Approval gate on anything public. Audit of tool calls. | Planned | YIN-26, YIN-28 |
 | T10 | B5 | E | The embedded Codex or Claude Code CLI runs under `node-pty` with the user's full privileges and can read files or run commands outside the app's tools. | Only official CLIs, started by the user, in a visible terminal, with the workspace as the working directory and no secrets in the environment. SocialithOS can only constrain what goes through its own MCP tools. | **Accepted risk** | YIN-46, YIN-27 |
 | T11 | B7 | T, E | A third-party skill carries malicious instructions or code. | Pinned versions, audit before use, never executed unreviewed. Licenses checked. | Planned | YIN-47, YIN-40 |
-| T12 | B2, B4 | I | Data crosses between workspaces. | Every application service takes a workspace id and a grant. Queries are filtered by workspace. A test proves isolation. | Planned | YIN-24, YIN-28 |
+| T12 | B2, B4 | I | Data crosses between workspaces. | Every application service takes a workspace id and a grant. Queries are filtered by workspace. A test proves isolation. Storage part done: `workspace_id` foreign keys, per-workspace asset folders, and an isolation test (section 4). Services and grants still to build. | Partly Implemented; services and grants Planned | YIN-24, YIN-28 |
 | T13 | B6 | T, D | A retry or a replay publishes the same post twice. | Idempotency key per job. The external identifier is stored before the publish call. The status is checked before any retry. Bounded retries. The exact Meta publish flow is verified, not assumed, in YIN-32 and YIN-33. | Planned | YIN-33, YIN-34 |
 | T14 | B6 | R | The app reports success that did not happen, or a metric is invented or shown as zero. | Publication needs a recorded confirmation and its source. Metrics carry source and quality. A missing value is not zero. | Planned | YIN-33, YIN-35 |
 | T15 | B2 | T | Approved content is changed between approval and publication. | The approval is bound to the version hash. The publish job recomputes the hash and refuses on mismatch. | Planned | YIN-31 |
@@ -112,4 +116,10 @@ Every new channel follows these rules. Rules 1 to 3 and 5 are enforced by `src/p
 - 2026-12-18, packaging (fuses and installer), review of B1 only:
   - T4: Implemented, verified as listed in section 4.
   - T6: moved out of YIN-25. No code stores a secret yet, so the keychain store is built with the first one (YIN-32 or YIN-16).
+- 2026-12-18, local storage (YIN-24), review of B2 only:
+  - T12: storage part implemented, as listed in section 4. The service and grant layer stays with YIN-28.
+  - T18: unchanged. The database and assets are not encrypted at rest.
+  - T4: the migrations are inside `app.asar`, so asar integrity covers them.
+  - T6: no table has a secret column.
+  - New input to check at the boundary: a backup folder chosen by the user. Restore verifies it fully before replacing any data. File-type checks on imported assets stay with YIN-30 (T19).
 - YIN-42 (security and privacy release review) checks every **Planned** row against the code.

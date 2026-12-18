@@ -13,9 +13,11 @@
     "typecheck": "tsc -p tsconfig.node.json --composite false && tsc -p tsconfig.web.json --composite false",
     "test": "vitest run",
     "package": "electron-vite build && electron-builder --win --publish never",
-    "check:package": "node scripts/check-package.mjs"
+    "check:package": "node scripts/check-package.mjs",
+    "db:generate": "drizzle-kit generate"
   },
   "dependencies": {
+    "drizzle-orm": "1.0.0-rc.6",
     "zod": "4.6.7"
   },
   "devDependencies": {
@@ -35,6 +37,7 @@
     "d3-array": "3.2.5",
     "d3-scale": "4.0.3",
     "d3-shape": "3.2.1",
+    "drizzle-kit": "1.0.0-rc.6",
     "electron": "45.8.1",
     "electron-builder": "26.18.1",
     "electron-vite": "6.0.0",
