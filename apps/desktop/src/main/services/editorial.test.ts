@@ -1,0 +1,124 @@
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { openStore, type Store } from '../storage/store'
+import { archiveDraft, createDraft, ensureWorkspace, reviseDraft } from './drafts'
+import { decideEditorialReview, exportApprovedPackage, listEditorialCalendar, readEditorialDetail, submitEditorialReview } from './editorial'
+import { resolvePlannedTime } from './editorial-time'
+import { importStudioAsset } from './studio-media'
+
+const pixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0ioAAAAASUVORK5CYII=', 'base64')
+const plan = { local: '2027-01-19T09:30', timeZone: 'Europe/Rome' }
+const confirm = async () => true
+let directory: string
+let store: Store
+
+beforeEach(() => {
+  directory = mkdtempSync(join(tmpdir(), 'socialith-editorial-'))
+  store = openStore(join(directory, 'store'), join(import.meta.dirname, '../../../drizzle'))
+})
+
+afterEach(() => {
+  if (store.client.isOpen) store.close()
+  rmSync(directory, { recursive: true, force: true })
+})
+
+async function setup() {
+  const { id: workspaceId } = ensureWorkspace(store, 'Editorial test workspace')
+  const path = join(directory, 'fixture.png')
+  writeFileSync(path, pixel)
+  const asset = await importStudioAsset(store, workspaceId, path)
+  const draft = createDraft(store, workspaceId, { format: 'image', assetIds: [asset.id], caption: 'Original caption' })
+  return { workspaceId, ref: { draftId: draft.id, versionId: draft.version.id } }
+}
+
+it('resolves wall time across offsets and rejects gaps, overlaps and invalid dates', () => {
+  expect(resolvePlannedTime(plan)?.at).toBe(Date.parse('2027-01-19T08:30:00Z'))
+  expect(resolvePlannedTime({ local: '2027-06-05T00:10', timeZone: 'Asia/Kathmandu' })?.at)
+    .toBe(Date.parse('2027-06-04T18:25:00Z'))
+  expect(resolvePlannedTime({ local: '2027-07-06T09:30', timeZone: 'Europe/Rome' })?.at)
+    .toBe(Date.parse('2027-07-06T07:30:00Z'))
+  for (const local of ['2027-03-28T02:30', '2027-10-31T02:30', '2027-02-29T02:30', '2027-10-31T24:00']) {
+    expect(() => resolvePlannedTime({ local, timeZone: 'Europe/Rome' })).toThrow(expect.objectContaining({ code: 'invalidPlannedTime' }))
+  }
+  expect(() => resolvePlannedTime({ ...plan, timeZone: 'Mars/Base' })).toThrow(expect.objectContaining({ code: 'invalidPlannedTime' }))
+  expect(resolvePlannedTime(null)).toBeNull()
+})
+
+it('requires a current human approval before preparing a manual publication package', async () => {
+  const { workspaceId, ref } = await setup()
+  const folder = join(directory, 'exports')
+  mkdirSync(folder)
+  const choose = vi.fn(async () => folder)
+  const first = await submitEditorialReview(store, workspaceId, ref, plan)
+  const review = { ...ref, reviewId: first.entry.review!.id }
+  expect(first.entry.status).toBe('inReview')
+  await expect(exportApprovedPackage(store, workspaceId, review, choose)).rejects.toMatchObject({ code: 'approvalRequired' })
+  expect(choose).not.toHaveBeenCalled()
+  expect(await decideEditorialReview(store, workspaceId, review, 'approved', async () => false)).toBeNull()
+  expect(readEditorialDetail(store, workspaceId, ref.draftId).entry.status).toBe('inReview')
+
+  const accepted = await decideEditorialReview(store, workspaceId, review, 'approved', confirm)
+  expect(accepted?.entry.status).toBe('approved')
+  const publishedPackage = await exportApprovedPackage(store, workspaceId, review, choose)
+  expect(choose).toHaveBeenCalledOnce()
+  expect(JSON.parse(readFileSync(join(folder, publishedPackage!.folder, 'manifest.json'), 'utf8'))).toMatchObject({
+    editorialApproval: { reviewId: review.reviewId, plannedAt: Date.parse('2027-01-19T08:30:00Z'), timeZone: 'Europe/Rome' }
+  })
+  const other = ensureWorkspace(store, 'Other workspace').id
+  expect(listEditorialCalendar(store, other)).toEqual([])
+  await expect(exportApprovedPackage(store, other, review, async () => folder)).rejects.toMatchObject({ code: 'NOT_FOUND' })
+})
+
+it('keeps decisions in history and invalidates approval when the date or draft version changes', async () => {
+  const { workspaceId, ref } = await setup()
+  const first = await submitEditorialReview(store, workspaceId, ref, plan)
+  const firstRef = { ...ref, reviewId: first.entry.review!.id }
+  const rejected = await decideEditorialReview(store, workspaceId, firstRef, 'changesRequested', confirm)
+  expect(rejected?.entry.status).toBe('draft')
+  expect(rejected?.history[0]?.decision).toBe('changesRequested')
+  await expect(exportApprovedPackage(store, workspaceId, firstRef, async () => directory))
+    .rejects.toMatchObject({ code: 'approvalRequired' })
+
+  const second = await submitEditorialReview(store, workspaceId, ref, plan)
+  expect((await submitEditorialReview(store, workspaceId, ref, plan)).history).toHaveLength(2)
+  const secondRef = { ...ref, reviewId: second.entry.review!.id }
+  await decideEditorialReview(store, workspaceId, secondRef, 'approved', confirm)
+  const changedTime = await submitEditorialReview(store, workspaceId, ref, { ...plan, local: '2027-01-19T10:30' })
+  expect(changedTime.entry.status).toBe('inReview')
+  await expect(exportApprovedPackage(store, workspaceId, secondRef, async () => directory))
+    .rejects.toMatchObject({ code: 'reviewChanged' })
+  const thirdRef = { ...ref, reviewId: changedTime.entry.review!.id }
+  await decideEditorialReview(store, workspaceId, thirdRef, 'approved', confirm)
+  reviseDraft(store, workspaceId, { draftId: ref.draftId, caption: 'MCP revision' })
+  expect(listEditorialCalendar(store, workspaceId)[0]).toMatchObject({ revision: 2, status: 'draft', review: null })
+  expect(readEditorialDetail(store, workspaceId, ref.draftId).history.map(({ decision }) => decision))
+    .toEqual(['approved', 'approved', 'changesRequested'])
+  await expect(exportApprovedPackage(store, workspaceId, thirdRef, async () => directory))
+    .rejects.toMatchObject({ code: 'reviewChanged' })
+})
+
+it('rechecks approval when the draft changes during confirmation or destination selection', async () => {
+  const { workspaceId, ref } = await setup()
+  const first = await submitEditorialReview(store, workspaceId, ref, null)
+  const firstRef = { ...ref, reviewId: first.entry.review!.id }
+  const edit = () => reviseDraft(store, workspaceId, { draftId: ref.draftId, caption: 'Another revision' })
+  await expect(decideEditorialReview(store, workspaceId, firstRef, 'approved', async () => {
+    edit()
+    return true
+  })).rejects.toMatchObject({ code: 'reviewChanged' })
+
+  const current = { ...ref, versionId: readEditorialDetail(store, workspaceId, ref.draftId).version.id }
+  const second = await submitEditorialReview(store, workspaceId, current, null)
+  const secondRef = { ...current, reviewId: second.entry.review!.id }
+  await decideEditorialReview(store, workspaceId, secondRef, 'approved', confirm)
+  const folder = join(directory, 'exports')
+  mkdirSync(folder)
+  await expect(exportApprovedPackage(store, workspaceId, secondRef, async () => {
+    archiveDraft(store, workspaceId, ref.draftId)
+    return folder
+  })).rejects.toMatchObject({ code: 'ARCHIVED' })
+  expect(readdirSync(folder)).toEqual([])
+  expect(listEditorialCalendar(store, workspaceId)).toEqual([])
+})

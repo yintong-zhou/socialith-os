@@ -5,6 +5,8 @@ import { Topbar } from '@/components/layout/topbar'
 import { EmptyState } from '@/components/patterns/empty-state'
 import { NativeSelect } from '@/components/ui/native-select'
 import { ContentStudio, type StudioNavigation } from '@/features/content-studio/content-studio'
+import { EditorialCalendar } from '@/features/editorial/editorial-calendar'
+import { EditorialReviewDialog } from '@/features/editorial/review-dialog'
 import { OverviewPage } from '@/features/overview/overview-page'
 import { McpSettingsPage } from '@/features/settings/mcp-settings'
 import { useTheme } from '@/hooks/use-theme'
@@ -23,6 +25,8 @@ export function App() {
   const [workspaces, setWorkspaces] = useState<StudioWorkspace[] | null>(null)
   const [workspaceError, setWorkspaceError] = useState(false)
   const [attempt, setAttempt] = useState(0)
+  const [reviewDraftId, setReviewDraftId] = useState<string>()
+  const [calendarRefresh, setCalendarRefresh] = useState(0)
   const [selectedId, setSelectedId] = useState(() => localStorage.getItem(activeWorkspaceKey) ?? '')
   const workspace = workspaces?.find(({ id }) => id === selectedId) ?? workspaces?.[0]
   const studio = useRef<StudioNavigation>(null)
@@ -83,12 +87,14 @@ export function App() {
               ) : active === 'settings' ? (
                 <McpSettingsPage onWorkspacesChange={setWorkspaces} />
               ) : active === 'contentStudio' ? (
-                workspaces ? <ContentStudio ref={studio} workspaceId={workspaceId} onCreate={createWorkspace} /> :
+                workspaces ? <ContentStudio ref={studio} workspaceId={workspaceId} onCreate={createWorkspace} onReview={setReviewDraftId} /> :
                   <p role="status">{workspaceError ? m.studio.errors.operationFailed : m.studio.loading}{workspaceError && (
                     <button className="ml-2 underline" type="button" onClick={() => { setWorkspaceError(false); setAttempt(attempt + 1) }}>
                       {m.studio.retry}
                     </button>
                   )}</p>
+              ) : active === 'publishing' ? (
+                <EditorialCalendar key={workspaceId} workspace={workspace} refresh={calendarRefresh} onReview={setReviewDraftId} />
               ) : (
                 <EmptyState
                   icon={activeModule.icon}
@@ -102,6 +108,11 @@ export function App() {
           </AnimatePresence>
         </main>
       </div>
+      {workspace && reviewDraftId && <EditorialReviewDialog key={reviewDraftId} workspace={workspace} draftId={reviewDraftId}
+        onClose={() => {
+          setReviewDraftId(undefined)
+          setCalendarRefresh((value) => value + 1)
+        }} />}
     </div>
   )
 }

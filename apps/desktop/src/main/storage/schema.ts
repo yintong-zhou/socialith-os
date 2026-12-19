@@ -113,6 +113,33 @@ export const contentTemplates = sqliteTable(
   (table) => [uniqueIndex('content_templates_workspace_name').on(table.workspaceId, table.name)]
 )
 
+export const editorialReviews = sqliteTable(
+  'editorial_reviews',
+  {
+    id: text('id').primaryKey().$defaultFn(() => uuidv7()),
+    workspaceId: text('workspace_id').notNull(),
+    contentId: text('content_id').notNull(),
+    versionId: text('version_id').notNull(),
+    attempt: integer('attempt').notNull(),
+    fingerprint: text('fingerprint').notNull(),
+    plannedAt: integer('planned_at'),
+    timeZone: text('time_zone'),
+    decision: text('decision', { enum: ['approved', 'changesRequested'] }),
+    decidedAt: integer('decided_at'),
+    createdAt: createdAt()
+  },
+  (table) => [
+    foreignKey({ columns: [table.contentId, table.workspaceId], foreignColumns: [contents.id, contents.workspaceId] }).onDelete('cascade'),
+    foreignKey({ columns: [table.versionId, table.workspaceId], foreignColumns: [contentVersions.id, contentVersions.workspaceId] })
+      .onDelete('cascade'),
+    uniqueIndex('editorial_reviews_content_attempt').on(table.contentId, table.attempt),
+    index('editorial_reviews_workspace').on(table.workspaceId),
+    check('editorial_reviews_planned', sql`(${table.plannedAt} is null) = (${table.timeZone} is null)`),
+    check('editorial_reviews_decision', sql`(${table.decision} is null and ${table.decidedAt} is null) or
+      (${table.decision} is not null and ${table.decision} in ('approved', 'changesRequested') and ${table.decidedAt} is not null)`)
+  ]
+)
+
 export const agentAuditEvents = sqliteTable(
   'agent_audit_events',
   {

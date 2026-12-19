@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { open } from 'node:fs/promises'
 import { basename, extname } from 'node:path'
 import type { MediaPreview, StudioError } from '../../shared/studio'
@@ -73,7 +74,9 @@ export async function readStudioPreview(store: Store, workspaceId: string, asset
   try {
     const bytes = new Uint8Array(media.size)
     const { bytesRead } = await file.read(bytes, 0, bytes.length, 0)
-    if (bytesRead !== bytes.length) throw new StudioFailure('previewUnavailable')
+    if (bytesRead !== bytes.length || bytes.length !== asset.size || createHash('sha256').update(bytes).digest('hex') !== asset.sha256) {
+      throw new StudioFailure('assetMissing')
+    }
     return { bytes, mime: media.mime }
   } finally {
     await file.close()

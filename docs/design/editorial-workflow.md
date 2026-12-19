@@ -4,7 +4,7 @@
 
 The operator selects an Instagram workspace, records an idea from an authorized source, creates and previews an original piece, and approves a specific version. After publication, the operator can use recorded results to inform the next draft. All account names and content in the wireframes are synthetic.
 
-The desktop has an Overview with sample data, a local workspace switcher, Content Studio and MCP settings. The editor supports workspace-scoped draft revisions and ordered assets. Research, review and publishing screens below are proposed. See [product requirements](../PRD.md), [brand guidelines](brand-guidelines.md), [architecture](../ARCHITECTURE.md#33-lifecycle-of-a-publication), [local storage](../DATABASE.md#4-schema) and [MCP tools](../MCP_SPEC.md#4-tools).
+The desktop has an Overview with sample data, a local workspace switcher, Content Studio, a review dialog, an editorial calendar and MCP settings. The editor supports workspace-scoped draft revisions and ordered assets. Research, automated publishing and results screens below are proposed. See [product requirements](../PRD.md), [brand guidelines](brand-guidelines.md), [architecture](../ARCHITECTURE.md#33-lifecycle-of-a-publication), [local storage](../DATABASE.md#4-schema) and [MCP tools](../MCP_SPEC.md#4-tools).
 
 ## Flow
 
@@ -79,7 +79,7 @@ Template [Choose template  ▾]      [Add from library] [Import file]
 
 - The editor accepts captions, scripts and ordered assets. The asset picker displays local metadata and previews for the active workspace. Offer keyboard controls for changing asset order.
 - **Save revision** creates a new immutable version. Version history opens earlier versions for inspection. When the draft has changed since it was opened, refresh the latest version and preserve the operator's unsaved edits for reconciliation.
-- **Export package** validates media and required fields first and reports issues against the affected fields. A package includes the version's content and ordered assets. The export can support offline review. The in-app manual publication action is gated by approval.
+- **Export review package** validates media and required fields first and reports issues against the affected fields. It includes the revision's content and ordered assets for offline review. **Export for manual publishing** is available in Publishing after approval.
 - **Send for review** shows the target and lets the operator set an optional planned time with a time zone. It submits the saved version with those details. If media or preview work fails, keep the draft available for correction and retry.
 
 ### Content Studio export
@@ -112,6 +112,8 @@ Preview · slide 1 of 3             Caption and ordered assets
 - A newer revision sends the piece back to Draft and invalidates the approval. If the review screen becomes stale, explain that a revision is available and open it for review. Keep the previous version and decision in history.
 - Main-process application services enforce the workspace and human approval bound to the exact version hash, including target and schedule. Changing the target or planned time covered by the approval requires a new review. MCP draft edits follow the same invalidation rule. MCP and agents have no approval action.
 
+In the current desktop flow, the destination is manual Instagram publishing for the selected local workspace. The operator confirms approval in a native dialog. A change to the planned time creates a new review. The date picker uses wall time in the selected IANA zone. Times skipped or repeated during a clock change must be changed to a time that occurs once.
+
 ## Publishing and results
 
 ```text
@@ -126,7 +128,8 @@ Mode: Manual        Status: Awaiting confirmation
 Instagram permalink [________________________________] [Record confirmation]
 ```
 
-- The calendar shows the selected time zone and account. When API publishing is available, show **Schedule** for an approved version with an approved planned time. If the time is missing or changes, open the draft for review with the proposed time. Recheck approval before the job runs. Explain that local jobs run while the machine is available.
+- The calendar groups planned reviews by month in the selected display time zone and lists drafts and reviews without a planned time. Changing the display time zone preserves the approved instant. The planned time is editorial information. YIN-33 owns publication and YIN-34 owns job scheduling.
+- **Export for manual publishing** produces a package with the current review ID and approved plan. The main process checks the approval before the destination picker and again before committing the package to disk. A revision or reschedule during export prevents release.
 - The manual route shows the approved package and a field for the Instagram permalink after the operator posts. Record the confirmation source as operator-provided for manual publication and platform-confirmed for API publication.
 - **Published** requires a recorded confirmation. Show **Awaiting confirmation** when the result is unresolved. A failed job shows the reason and any available recovery action. The service checks the previous attempt's status before retrying.
 - **View results** opens the same publication in Analytics. Show 24 h, 72 h and 7 d snapshots when present. Label missing metrics and data provenance. The operator can record an observation, hypothesis, evidence or lesson and refer to it in a new idea.

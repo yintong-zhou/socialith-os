@@ -25,6 +25,7 @@ export const it: Messages = {
     switchLanguage: 'Switch to English'
   },
   status: {
+    approved: 'Approvato',
     draft: 'Bozza',
     inReview: 'In revisione',
     scheduled: 'Programmato',
@@ -164,7 +165,7 @@ export const it: Messages = {
     down: (name: string): string => `Sposta ${name} in basso`,
     assetSize: (size: string): string => `${size} MB`,
     assetOrigins: { imported: 'Importato', generated: 'Generato' },
-    export: 'Esporta pacchetto',
+    export: 'Esporta pacchetto per revisione',
     exporting: 'Esportazione…',
     exported: (folder: string): string => `Pacchetto esportato in ${folder}.`,
     saveBeforeExport: 'Salva le modifiche per esportare questa revisione.',
@@ -192,7 +193,39 @@ export const it: Messages = {
       mediaForCarousel: 'Un carosello richiede da 2 a 20 file.',
       mediaForReel: 'Un Reel richiede un MP4.',
       templateExists: 'Esiste già un modello con questo nome.',
-      operationFailed: 'Si è verificato un problema. Riprova.'
+      operationFailed: 'Si è verificato un problema. Riprova.',
+      invalidPlannedTime: 'Scegli una data, un orario e un fuso validi. Se quel giorno cambia l’ora, scegli un orario che si verifica una sola volta.',
+      reviewChanged: 'La versione o la revisione corrente è cambiata. Ricaricala per continuare.',
+      approvalRequired: 'Approva la revisione corrente prima di preparare questo post.'
     }
+  },
+  editorial: {
+    calendar: 'Calendario editoriale',
+    planned: 'Post pianificati',
+    unscheduled: 'Senza orario previsto',
+    noPlanned: 'Nessun post in programma per questo mese.',
+    noUnscheduled: 'Nessuna bozza senza orario previsto.',
+    noWorkspace: 'Crea un workspace in Content Studio per pianificare i post.',
+    previousMonth: 'Mese precedente',
+    nextMonth: 'Mese successivo',
+    currentMonth: 'Oggi',
+    timeZone: 'Fuso orario',
+    plannedTime: 'Data e orario previsti',
+    noTime: 'Nessun orario previsto',
+    review: 'Rivedi bozza',
+    openReview: 'Apri revisione',
+    submit: 'Invia in revisione',
+    approve: 'Approva versione',
+    requestChanges: 'Richiedi modifiche',
+    changesRequested: 'Modifiche richieste',
+    superseded: 'Superata',
+    changePlan: 'Cambia orario previsto',
+    resubmit: 'Invia per una nuova revisione',
+    history: 'Cronologia revisioni',
+    target: 'Destinazione',
+    manualTarget: (workspace: string): string => `${workspace} · Pubblicazione manuale su Instagram`,
+    preparePost: 'Esporta per la pubblicazione manuale',
+    close: 'Chiudi revisione',
+    reload: 'Ricarica revisione'
   }
 }

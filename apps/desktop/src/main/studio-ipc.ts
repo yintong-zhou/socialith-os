@@ -8,7 +8,7 @@ import { exportStudioPackage, prepareStudioPackage, readStudioLibrary, saveStudi
 import { importStudioAsset, readStudioPreview, StudioFailure } from './services/studio-media'
 import type { Store } from './storage/store'
 
-async function studioResult<T>(run: () => T | Promise<T>, missing: StudioError = 'draftMissing'): Promise<StudioResult<T>> {
+export async function studioResult<T>(run: () => T | Promise<T>, missing: StudioError = 'draftMissing'): Promise<StudioResult<T>> {
   try {
     return { ok: true, value: await run() }
   } catch (error) {
@@ -22,19 +22,18 @@ async function studioResult<T>(run: () => T | Promise<T>, missing: StudioError =
   }
 }
 
+export async function chooseStudioPath(owner: BrowserWindow | null, options: OpenDialogOptions): Promise<string | undefined> {
+  if (!owner) return
+  const result = await dialog.showOpenDialog(owner, options)
+  if (!result.canceled) return result.filePaths[0]
+}
+
 export function registerStudio(
   ipc: IpcMain, origins: readonly string[], store: Store, window: () => BrowserWindow | null
 ): void {
   const bind = <Args extends z.ZodTuple, Output>(
     channel: string, args: Args, run: (...args: z.output<Args>) => Output | Promise<Output>
   ): void => ipc.handle(channel, createHandler(origins, args, run))
-
-  const choosePath = async (options: OpenDialogOptions): Promise<string | undefined> => {
-    const owner = window()
-    if (!owner) return
-    const result = await dialog.showOpenDialog(owner, options)
-    if (!result.canceled) return result.filePaths[0]
-  }
 
   bind(IPC.listStudioWorkspaces, z.tuple([]), () => listWorkspaces(store))
   bind(IPC.createStudioWorkspace, z.tuple([workspaceName]), (name) => {
@@ -56,7 +55,7 @@ export function registerStudio(
     studioResult(() => readStudioPreview(store, workspaceId, assetId)))
   bind(IPC.importStudioAsset, z.tuple([studioId]), (workspaceId) => studioResult(async () => {
     getWorkspace(store, workspaceId)
-    const path = await choosePath({
+    const path = await chooseStudioPath(window(), {
       properties: ['openFile'],
       filters: [{ name: 'JPEG, PNG, MP4', extensions: ['jpg', 'jpeg', 'png', 'mp4'] }]
     })
@@ -65,7 +64,7 @@ export function registerStudio(
   bind(IPC.exportStudioPackage, z.tuple([studioId, studioId, studioId]), (workspaceId, draftId, versionId) =>
     studioResult(async () => {
       const prepared = await prepareStudioPackage(store, workspaceId, draftId, versionId)
-      const directory = await choosePath({ properties: ['openDirectory', 'createDirectory'], defaultPath: app.getPath('documents') })
+      const directory = await chooseStudioPath(window(), { properties: ['openDirectory', 'createDirectory'], defaultPath: app.getPath('documents') })
       return directory ? exportStudioPackage(store, prepared, directory) : null
     }))
 }

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { createReadStream } from 'node:fs'
+import { createReadStream, renameSync } from 'node:fs'
 import { copyFile, mkdir, mkdtemp, rename, rm, writeFile } from 'node:fs/promises'
 import { join, win32 } from 'node:path'
 import { asc, eq } from 'drizzle-orm'
@@ -87,7 +87,8 @@ export async function prepareStudioPackage(store: Store, workspaceId: string, dr
 }
 
 export async function exportStudioPackage(
-  store: Store, { workspaceId, draftId, version, assets }: Awaited<ReturnType<typeof prepareStudioPackage>>, directory: string
+  store: Store, { workspaceId, draftId, version, assets }: Awaited<ReturnType<typeof prepareStudioPackage>>, directory: string,
+  release?: { reviewId: string; plannedAt: number | null; timeZone: string | null; finalize: (install: () => void) => void }
 ): Promise<{ folder: string }> {
   const staging = await mkdtemp(join(directory, '.socialith-export-'))
   try {
@@ -98,11 +99,13 @@ export async function exportStudioPackage(
     }
     const manifest = {
       schemaVersion: 1, workspaceId, draftId, versionId: version.id, revision: version.number,
-      format: version.format, caption: version.caption, script: version.script, media
+      format: version.format, caption: version.caption, script: version.script, media,
+      ...(release && { editorialApproval: { reviewId: release.reviewId, plannedAt: release.plannedAt, timeZone: release.timeZone } })
     }
     await writeFile(join(staging, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n', { flag: 'wx' })
     const folder = `socialith-v${version.number}-${staging.slice(-6)}`
-    await rename(staging, join(directory, folder))
+    if (release) release.finalize(() => renameSync(staging, join(directory, folder)))
+    else await rename(staging, join(directory, folder))
     return { folder }
   } catch (error) {
     await rm(staging, { recursive: true, force: true })

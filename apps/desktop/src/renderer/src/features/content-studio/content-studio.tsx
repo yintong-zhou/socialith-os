@@ -57,8 +57,8 @@ function WorkspaceForm({ onCreate, onCancel }: { onCreate: (name: string) => Pro
 }
 
 export function ContentStudio({
-  workspaceId, onCreate, ref
-}: { workspaceId: string; onCreate: (name: string) => Promise<void>; ref: Ref<StudioNavigation> }) {
+  workspaceId, onCreate, onReview, ref
+}: { workspaceId: string; onCreate: (name: string) => Promise<void>; onReview: (id: string) => void; ref: Ref<StudioNavigation> }) {
   const { m } = useI18n()
   const [adding, setAdding] = useState(false)
   const editor = useRef<StudioNavigation>(null)
@@ -81,7 +81,7 @@ export function ContentStudio({
           <WorkspaceForm onCreate={async (name) => { await onCreate(name); setAdding(false) }}
             onCancel={workspaceId ? () => setAdding(false) : undefined} />
         </div>
-      ) : <WorkspaceStudio key={workspaceId} workspaceId={workspaceId} ref={editor} />}
+      ) : <WorkspaceStudio key={workspaceId} workspaceId={workspaceId} ref={editor} onReview={onReview} />}
     </div>
   )
 }
@@ -89,8 +89,8 @@ export function ContentStudio({
 type Selection = { id: string; versions: StudioVersion[] }
 type Operation = 'open' | 'save' | 'import' | 'template' | 'export'
 
-function WorkspaceStudio({ workspaceId, ref }: { workspaceId: string; ref: Ref<StudioNavigation> }) {
-  const { locale, m: { studio } } = useI18n()
+function WorkspaceStudio({ workspaceId, ref, onReview }: { workspaceId: string; ref: Ref<StudioNavigation>; onReview: (id: string) => void }) {
+  const { locale, m: { studio, editorial } } = useI18n()
   const [library, setLibrary] = useState<StudioLibrary>()
   const [loadError, setLoadError] = useState<StudioError>()
   const [attempt, setAttempt] = useState(0)
@@ -250,6 +250,9 @@ function WorkspaceStudio({ workspaceId, ref }: { workspaceId: string; ref: Ref<S
       <div className="flex flex-wrap items-center gap-3 border-t py-3">
         {!viewing && <Button disabled={disabled || !dirty} loading={pending === 'save'} onClick={() => void save()}>
           {pending === 'save' ? studio.saving : studio.save}
+        </Button>}
+        {selection && !viewing && <Button variant="secondary" disabled={disabled || dirty} onClick={() => onReview(selection.id)}>
+          {editorial.review}
         </Button>}
         <Button variant="secondary" disabled={disabled || !version || (dirty && !viewing)} loading={pending === 'export'}
           onClick={exportPackage}>

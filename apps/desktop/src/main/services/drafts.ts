@@ -123,7 +123,7 @@ function readDrafts(db: Reader, workspaceId: string, filter: SQL | undefined, la
   return [...drafts.values()]
 }
 
-function readDraft(db: Reader, workspaceId: string, draftId: string): Draft {
+export function readDraft(db: Reader, workspaceId: string, draftId: string): Draft {
   const [draft] = readDrafts(db, workspaceId, eq(contents.id, draftId))
   if (!draft) throw new ServiceError('NOT_FOUND', 'Draft not found')
   return draft

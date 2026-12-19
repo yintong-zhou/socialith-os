@@ -13,6 +13,7 @@ const badgeVariants = cva(
         neutral: 'border-border bg-surface-raised text-text-secondary',
         draft: 'border-border bg-surface-raised text-text-secondary',
         inReview: 'border-warning/25 bg-warning/8 text-warning dark:border-warning/30 dark:bg-warning/12',
+        approved: 'border-success/25 bg-success/8 text-success dark:border-success/30 dark:bg-success/12',
         scheduled: 'border-info/25 bg-info/8 text-info dark:border-info/30 dark:bg-info/12',
         published: 'border-success/25 bg-success/8 text-success dark:border-success/30 dark:bg-success/12',
         failed: 'border-danger/25 bg-danger/8 text-danger dark:border-danger/30 dark:bg-danger/12'
@@ -22,11 +23,12 @@ const badgeVariants = cva(
   }
 )
 
-export type Status = 'draft' | 'inReview' | 'scheduled' | 'published' | 'failed'
+export type Status = 'draft' | 'inReview' | 'approved' | 'scheduled' | 'published' | 'failed'
 
 export const statusIcons: Record<Status, LucideIcon> = {
   draft: PencilLine,
   inReview: CircleAlert,
+  approved: Check,
   scheduled: Clock,
   published: Check,
   failed: CircleX

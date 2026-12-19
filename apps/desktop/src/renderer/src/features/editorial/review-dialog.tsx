@@ -1,0 +1,177 @@
+import { useEffect, useRef, useState } from 'react'
+import { StatusBadge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { AssetPanel } from '@/features/content-studio/asset-panel'
+import { intlLocale, useI18n } from '@/i18n'
+import { wallTime, wallTimeFormatter, type EditorialDecision, type EditorialDetail, type EditorialPlan } from '../../../../shared/editorial'
+import type { StudioError, StudioResult, StudioWorkspace } from '../../../../shared/studio'
+import { deviceTimeZone, TimeZoneSelect } from './time-zone-select'
+
+function ReviewPlanForm({ detail, disabled, submit }: {
+  detail: EditorialDetail; disabled: boolean; submit: (plan: EditorialPlan) => void
+}) {
+  const { m: { editorial } } = useI18n()
+  const previous = detail.history[0]?.planned
+  const [zone, setZone] = useState(previous?.timeZone ?? deviceTimeZone)
+  const [time, setTime] = useState(previous ? wallTime(wallTimeFormatter(previous.timeZone), previous.at).slice(0, 16) : '')
+  return (
+    <form className="flex flex-wrap items-end gap-3" onSubmit={(event) => {
+      event.preventDefault()
+      submit(time ? { local: time, timeZone: zone } : null)
+    }}>
+      <label className="grid min-w-0 gap-1 text-label">
+        {editorial.plannedTime}
+        <Input type="datetime-local" value={time} onChange={(event) => setTime(event.target.value)} disabled={disabled} />
+      </label>
+      <TimeZoneSelect value={zone} onChange={setZone} disabled={disabled} />
+      <Button type="submit" disabled={disabled} loading={disabled}>
+        {detail.entry.status === 'draft' ? editorial.submit : editorial.resubmit}
+      </Button>
+    </form>
+  )
+}
+
+function ReviewHistory({ detail }: { detail: EditorialDetail }) {
+  const { locale, m } = useI18n()
+  if (!detail.history.length) return null
+  const date = new Intl.DateTimeFormat(intlLocale[locale], { dateStyle: 'medium', timeStyle: 'short' })
+  return (
+    <details className="rounded-input border px-3 py-2">
+      <summary className="cursor-pointer text-label">{m.editorial.history}</summary>
+      <ul className="mt-2 divide-y">
+        {detail.history.map((item) => {
+          const label = item.decision === 'changesRequested' ? m.editorial.changesRequested :
+            item.decision === 'approved' ? m.status.approved :
+              item.id === detail.entry.review?.id ? m.status.inReview : m.editorial.superseded
+          const planned = item.planned && new Intl.DateTimeFormat(intlLocale[locale], {
+            dateStyle: 'medium', timeStyle: 'short', timeZone: item.planned.timeZone
+          }).format(item.planned.at)
+          return (
+            <li key={item.id} className="flex flex-wrap justify-between gap-2 py-2 text-label">
+              <span>{m.studio.version(item.revision)} · {label}</span>
+              <span className="text-text-secondary">{date.format(item.decidedAt ?? item.submittedAt)}</span>
+              {planned && <span className="basis-full text-text-muted">{planned} ({item.planned?.timeZone})</span>}
+            </li>
+          )
+        })}
+      </ul>
+    </details>
+  )
+}
+
+export function EditorialReviewDialog({ workspace, draftId, onClose }: {
+  workspace: StudioWorkspace; draftId: string; onClose: () => void
+}) {
+  const { locale, m } = useI18n()
+  const { editorial, studio } = m
+  const dialog = useRef<HTMLDialogElement>(null)
+  const waiting = useRef(false)
+  const [detail, setDetail] = useState<EditorialDetail>()
+  const [error, setError] = useState<StudioError>()
+  const [busy, setBusy] = useState(false)
+  const [reload, setReload] = useState(0)
+  const review = detail?.entry.review
+
+  useEffect(() => {
+    const element = dialog.current
+    element?.showModal()
+    return () => { element?.close() }
+  }, [])
+
+  useEffect(() => {
+    let active = true
+    void window.socialith.readEditorialDetail(workspace.id, draftId).then((result) => {
+      if (!active) return
+      if (result.ok) setDetail(result.value)
+      else setError(result.error)
+    }).catch(() => { if (active) setError('operationFailed') })
+    return () => { active = false }
+  }, [workspace.id, draftId, reload])
+
+  async function run(action: () => Promise<StudioResult<EditorialDetail | null>>): Promise<void> {
+    if (waiting.current) return
+    waiting.current = true
+    setBusy(true)
+    setError(undefined)
+    try {
+      const result = await action()
+      if (!result.ok) setError(result.error)
+      else if (result.value) setDetail(result.value)
+    } catch {
+      setError('operationFailed')
+    } finally {
+      waiting.current = false
+      setBusy(false)
+    }
+  }
+
+  function decide(decision: EditorialDecision): void {
+    if (review && detail) void run(() => window.socialith.decideEditorialReview(workspace.id, {
+      draftId, versionId: detail.version.id, reviewId: review.id
+    }, decision, locale))
+  }
+
+  const stale = error === 'reviewChanged' || error === 'draftArchived'
+  const planned = review?.planned
+  const planLabel = planned ? new Intl.DateTimeFormat(intlLocale[locale], {
+    dateStyle: 'medium', timeStyle: 'short', timeZone: planned.timeZone
+  }).format(planned.at) + ` (${planned.timeZone})` : editorial.noTime
+
+  return (
+    <dialog ref={dialog} onCancel={(event) => { event.preventDefault(); if (!waiting.current) onClose() }}
+      aria-labelledby="editorial-review-title"
+      className="m-auto max-h-[92dvh] w-[min(60rem,calc(100%-1rem))] overflow-y-auto rounded-dialog border bg-surface p-4 text-text backdrop:bg-black/50 md:p-6">
+      <header className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-section-title" id="editorial-review-title">{editorial.review}</h2>
+        <Button variant="secondary" disabled={busy} onClick={onClose}>{editorial.close}</Button>
+      </header>
+      {detail ? (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b pb-3">
+            <StatusBadge status={detail.entry.status} label={m.status[detail.entry.status]} />
+            <span className="text-label">{studio.version(detail.version.number)}</span>
+            <span className="min-w-0 break-words text-text-secondary">{editorial.target}: {editorial.manualTarget(workspace.name)}</span>
+            {review && <span className="text-text-secondary">{planLabel}</span>}
+          </div>
+          <div className="grid items-start gap-4 md:grid-cols-2">
+            <div className="min-w-0 space-y-3">
+              <h3 className="text-label">{studio.caption}</h3>
+              <p className="whitespace-pre-wrap break-words">{detail.version.caption}</p>
+              {detail.version.script && <>
+                <h3 className="text-label">{studio.script}</h3>
+                <p className="whitespace-pre-wrap break-words text-text-secondary">{detail.version.script}</p>
+              </>}
+            </div>
+            <AssetPanel key={detail.version.id} workspaceId={workspace.id} assets={detail.assets} assetIds={detail.version.assetIds}
+              onChange={() => {}} onImport={() => {}} readOnly disabled importing={false} />
+          </div>
+          {!stale && detail.entry.status === 'inReview' && (
+            <div className="flex flex-wrap gap-2">
+              <Button disabled={busy} onClick={() => decide('approved')}>{editorial.approve}</Button>
+              <Button variant="secondary" disabled={busy} onClick={() => decide('changesRequested')}>{editorial.requestChanges}</Button>
+            </div>
+          )}
+          {!stale && (
+            <details key={review?.id ?? detail.version.id} open={detail.entry.status === 'draft'} className="rounded-input border px-3 py-2">
+              <summary className="mb-2 cursor-pointer text-label">{detail.entry.status === 'draft' ? editorial.plannedTime : editorial.changePlan}</summary>
+              <ReviewPlanForm detail={detail} disabled={busy} submit={(plan) => void run(() =>
+                window.socialith.submitEditorialReview(workspace.id, { draftId, versionId: detail.version.id }, plan))} />
+            </details>
+          )}
+          <ReviewHistory detail={detail} />
+        </div>
+      ) : !error && <p role="status">{studio.loading}</p>}
+      {error && (
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <p role="alert" className="text-danger">{studio.errors[error]}</p>
+          {(stale || !detail) && <Button variant="secondary" onClick={() => {
+            setDetail(undefined)
+            setError(undefined)
+            setReload(reload + 1)
+          }}>{editorial.reload}</Button>}
+        </div>
+      )}
+    </dialog>
+  )
+}

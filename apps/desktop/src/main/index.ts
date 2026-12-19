@@ -4,6 +4,7 @@ import { app, BrowserWindow, dialog, ipcMain, net, protocol, session, shell } fr
 import { z } from 'zod'
 import icon from '../../resources/icon.png?asset'
 import { IPC } from '../shared/ipc'
+import { registerEditorial } from './editorial-ipc'
 import { createHandler, externalUrl } from './ipc'
 import { McpStartupError } from './mcp/http'
 import { createMcpSettings, registerMcpSettings } from './mcp/settings'
@@ -99,6 +100,7 @@ app.whenReady().then(() => {
   )
   registerMcpSettings(ipcMain, trustedOrigins, mcp, () => BrowserWindow.getFocusedWindow())
   registerStudio(ipcMain, trustedOrigins, store, () => BrowserWindow.getFocusedWindow())
+  registerEditorial(ipcMain, trustedOrigins, store, () => BrowserWindow.getFocusedWindow())
 
   createWindow()
   app.on('activate', () => {

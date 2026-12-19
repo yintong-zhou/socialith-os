@@ -23,6 +23,7 @@ export const en = {
     switchLanguage: 'Passa all’italiano'
   },
   status: {
+    approved: 'Approved',
     draft: 'Draft',
     inReview: 'In review',
     scheduled: 'Scheduled',
@@ -162,7 +163,7 @@ export const en = {
     down: (name: string): string => `Move ${name} down`,
     assetSize: (size: string): string => `${size} MB`,
     assetOrigins: { imported: 'Imported', generated: 'Generated' },
-    export: 'Export package',
+    export: 'Export review package',
     exporting: 'Exporting…',
     exported: (folder: string): string => `Package exported to ${folder}.`,
     saveBeforeExport: 'Save your edits to export this revision.',
@@ -190,8 +191,40 @@ export const en = {
       mediaForCarousel: 'A carousel package needs 2 to 20 media files.',
       mediaForReel: 'A Reel package needs one MP4.',
       templateExists: 'A template with this name already exists.',
-      operationFailed: 'Something went wrong. Try again.'
+      operationFailed: 'Something went wrong. Try again.',
+      invalidPlannedTime: 'Choose a valid date, time and time zone. If the clock changes that day, choose a time that occurs once.',
+      reviewChanged: 'The current revision or review changed. Reload it to continue.',
+      approvalRequired: 'Approve the current review before preparing this post.'
     }
+  },
+  editorial: {
+    calendar: 'Editorial calendar',
+    planned: 'Planned posts',
+    unscheduled: 'Without a planned time',
+    noPlanned: 'No posts planned this month.',
+    noUnscheduled: 'No drafts without a planned time.',
+    noWorkspace: 'Create a workspace in Content Studio to plan posts.',
+    previousMonth: 'Previous month',
+    nextMonth: 'Next month',
+    currentMonth: 'Today',
+    timeZone: 'Time zone',
+    plannedTime: 'Planned date and time',
+    noTime: 'No planned time',
+    review: 'Review draft',
+    openReview: 'Open review',
+    submit: 'Send for review',
+    approve: 'Approve version',
+    requestChanges: 'Request changes',
+    changesRequested: 'Changes requested',
+    superseded: 'Superseded',
+    changePlan: 'Change planned time',
+    resubmit: 'Submit for a new review',
+    history: 'Review history',
+    target: 'Destination',
+    manualTarget: (workspace: string): string => `${workspace} · Instagram manual publishing`,
+    preparePost: 'Export for manual publishing',
+    close: 'Close review',
+    reload: 'Reload review'
   }
 }
 

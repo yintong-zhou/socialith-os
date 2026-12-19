@@ -52,6 +52,7 @@ Real user data never goes into the repository. Tests use temporary folders and s
 | `content_versions` | `id`, `content_id`, `workspace_id`, `number`, `caption`, `script`, `format`, `created_at` | One immutable version of a draft. Unique on (`content_id`, `number`) and on (`id`, `workspace_id`). Pre-Studio revisions keep their captions and assets, with an empty script and no format. |
 | `content_version_assets` | `version_id`, `asset_id`, `workspace_id`, `position` | The assets of a version, in order. Primary key (`version_id`, `position`). |
 | `content_templates` | `id`, `workspace_id`, `name`, `caption`, `script`, `format` | Reusable draft fields. Unique on (`workspace_id`, `name`). Applying a template copies its fields into the editor. |
+| `editorial_reviews` | `id`, `workspace_id`, `content_id`, `version_id`, `attempt`, `fingerprint`, `planned_at`, `time_zone`, `decision`, `decided_at`, `created_at` | Review attempts and human decisions. The planned time is UTC milliseconds with its IANA zone. The current attempt must belong to the latest active revision. Earlier attempts remain in history. |
 
 `importAsset` streams the file into `tmp/` while hashing it. Content Studio checks the staged file signature against its extension before storage. Inside one transaction it inserts the row and then renames the file into place, so an unknown workspace fails on the foreign key before any file moves. Importing the same content again into the same workspace returns the existing asset.
 
@@ -68,6 +69,8 @@ A version cannot point to a draft or an asset of another workspace, even through
 The asset key uses `NO ACTION`, not `RESTRICT`. SQLite checks it at the end of the statement, so deleting a whole workspace still works: its versions are deleted in the same statement.
 
 Versions are immutable. Every revision inserts a new `content_versions` row with the next `number`. The latest version is the one with the highest `number`. Ids are not used for ordering, because UUIDv7 is not monotonic within one millisecond. Archiving a draft only sets `archived_at`. An editor save checks that the version being edited is still current inside the same transaction. An MCP edit copies the existing script and format into its new version.
+
+The editorial service assigns each submission a per-draft attempt number. It records the decision once and retains older attempts for inspection. The fingerprint covers the manual Instagram destination, workspace and revision IDs, caption, script, format, ordered asset IDs and hashes, and the optional planned time and zone.
 
 Other entities in ARCHITECTURE §3 get their tables in the issues that build them, each with its own migration.
 
