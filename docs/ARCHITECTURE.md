@@ -149,7 +149,7 @@ These belong to later issues and are deliberately left out: research items and c
 | Invariant | Enforced in |
 | --- | --- |
 | Human approval before anything public | Application service, checked again in the publish job. Not in the UI or the agent. |
-| An agent cannot approve its own action | There is no tool, IPC channel or API that creates an approval except the human UI action. |
+| An agent cannot approve its own action | The main process requires a human confirmation in a native dialog. MCP and agent adapters have no approval operation. |
 | Workspace scoping | Every application service takes a workspace id and a grant. Queries are filtered by it. |
 | Secrets stay in main | Credential adapter. No DTO that crosses B1 or B4 has a secret field. |
 | Honest numbers | Metric source and quality are required fields. |

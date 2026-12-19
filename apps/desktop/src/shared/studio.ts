@@ -1,0 +1,61 @@
+import { z } from 'zod'
+import type { ResearchReference } from './research'
+
+export const MAX_CAPTION_LENGTH = 2200
+export const MAX_SCRIPT_LENGTH = 20_000
+export const MAX_DRAFT_ASSETS = 20
+export const CONTENT_FORMATS = ['image', 'carousel', 'reel'] as const
+export type ContentFormat = typeof CONTENT_FORMATS[number]
+
+export const studioId = z.uuid()
+export const workspaceName = z.string().trim().min(1).max(80)
+export const captionInput = z.string().max(MAX_CAPTION_LENGTH)
+export const assetIdsInput = z.array(studioId).max(MAX_DRAFT_ASSETS)
+  .refine((ids) => new Set(ids).size === ids.length, 'Asset IDs must be unique')
+export const templateName = z.string().trim().min(1).max(80)
+
+const textFields = {
+  caption: captionInput,
+  script: z.string().max(MAX_SCRIPT_LENGTH),
+  format: z.enum(CONTENT_FORMATS).nullable()
+}
+
+export const studioDraftFields = z.strictObject({ ...textFields, assetIds: assetIdsInput })
+export const saveTemplateInput = z.strictObject({ name: templateName, ...textFields })
+export type DraftFields = z.infer<typeof studioDraftFields>
+export type TemplateInput = z.infer<typeof saveTemplateInput>
+export type StudioTemplate = TemplateInput & { id: string }
+
+export type StudioWorkspace = { id: string; name: string }
+export type StudioVersion = DraftFields & {
+  id: string
+  number: number
+  createdAt: string
+}
+export type StudioDraft = {
+  id: string
+  workspaceId: string
+  createdAt: string
+  archivedAt: string | null
+  version: StudioVersion
+}
+export type StudioAsset = {
+  id: string
+  originalName: string | null
+  mime: string
+  size: number
+  origin: 'imported' | 'generated'
+}
+export type StudioLibrary = {
+  drafts: StudioDraft[]
+  draftIdeas: Record<string, ResearchReference>
+  assets: StudioAsset[]
+  templates: StudioTemplate[]
+}
+export type StudioError =
+  | 'workspaceMissing' | 'draftMissing' | 'draftArchived' | 'draftChanged' | 'assetMissing'
+  | 'unsupportedMedia' | 'previewUnavailable' | 'previewTooLarge' | 'formatRequired' | 'captionRequired'
+  | 'mediaForImage' | 'mediaForCarousel' | 'mediaForReel' | 'templateExists'
+  | 'operationFailed' | 'invalidPlannedTime' | 'reviewChanged' | 'approvalRequired' | 'ideaMissing'
+export type StudioResult<T> = { ok: true; value: T } | { ok: false; error: StudioError }
+export type MediaPreview = { mime: string; bytes: Uint8Array<ArrayBuffer> }

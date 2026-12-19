@@ -4,12 +4,15 @@ import { app, BrowserWindow, dialog, ipcMain, net, protocol, session, shell } fr
 import { z } from 'zod'
 import icon from '../../resources/icon.png?asset'
 import { IPC } from '../shared/ipc'
+import { registerEditorial } from './editorial-ipc'
 import { createHandler, externalUrl } from './ipc'
+import { registerResearch } from './research-ipc'
 import { McpStartupError } from './mcp/http'
 import { createMcpSettings, registerMcpSettings } from './mcp/settings'
 import { RENDERER_INDEX_URL, RENDERER_ORIGIN, RENDERER_SCHEME, resolveRendererFile } from './renderer-file'
 import { ServiceError } from './services/drafts'
 import { openStore, type Store } from './storage/store'
+import { registerStudio } from './studio-ipc'
 
 // Development gets its own data folder, so dev migrations never touch the installed app's data.
 if (!app.isPackaged) app.setPath('userData', `${app.getPath('userData')} Dev`)
@@ -97,6 +100,9 @@ app.whenReady().then(() => {
     createHandler(trustedOrigins, z.tuple([externalUrl]), (url) => shell.openExternal(url))
   )
   registerMcpSettings(ipcMain, trustedOrigins, mcp, () => BrowserWindow.getFocusedWindow())
+  registerStudio(ipcMain, trustedOrigins, store, () => BrowserWindow.getFocusedWindow())
+  registerEditorial(ipcMain, trustedOrigins, store, () => BrowserWindow.getFocusedWindow())
+  registerResearch(ipcMain, trustedOrigins, store)
 
   createWindow()
   app.on('activate', () => {

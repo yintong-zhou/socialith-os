@@ -1,0 +1,69 @@
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, expect, it } from 'vitest'
+import { filterResearchIdeas, type IdeaInput } from '../../shared/research'
+import { openStore, type Store } from '../storage/store'
+import { ensureWorkspace } from './drafts'
+import { addResearchIdea, listResearchIdeas, setResearchIdeaStatus } from './research'
+
+const migrations = join(import.meta.dirname, '../../../drizzle')
+const fixture: IdeaInput = {
+  title: 'Trail checklist', sourceUrl: 'https://example.test/guide?q=day%20hike', niche: 'Hiking',
+  evidence: 'Readers asked what to bring on a short loop.', status: 'saved'
+}
+let directory: string
+let store: Store
+
+beforeEach(() => {
+  directory = mkdtempSync(join(tmpdir(), 'socialith-research-'))
+  store = openStore(directory, migrations)
+})
+
+afterEach(() => {
+  if (store.client.isOpen) store.close()
+  rmSync(directory, { recursive: true, force: true })
+})
+
+it('deduplicates ideas per workspace without overwriting existing evidence or status', () => {
+  const first = ensureWorkspace(store, 'First workspace').id
+  const second = ensureWorkspace(store, 'Second workspace').id
+  const saved = addResearchIdea(store, first, fixture)
+  expect(saved).toMatchObject({ kind: 'created', idea: fixture })
+  const duplicate = addResearchIdea(store, first, {
+    ...fixture, title: ' TRAIL  checklist ', sourceUrl: 'https://EXAMPLE.test/guide?q=day+hike&utm_medium=feed#overview',
+    evidence: 'Different notes', status: 'archived'
+  })
+  expect(duplicate).toEqual({ ...saved, kind: 'duplicate' })
+  expect(addResearchIdea(store, first, { ...fixture, title: 'Boot care' }).kind).toBe('created')
+  expect(addResearchIdea(store, first, { ...fixture, sourceUrl: 'https://example.test/guide?q=boots' }).kind).toBe('created')
+  expect(addResearchIdea(store, second, fixture).kind).toBe('created')
+  expect(listResearchIdeas(store, first)).toHaveLength(3)
+  expect(listResearchIdeas(store, second)).toHaveLength(1)
+})
+
+it('persists workspace-scoped status changes and filters by query, niche and status', () => {
+  const first = ensureWorkspace(store, 'Field Notes').id
+  const second = ensureWorkspace(store, 'Second workspace').id
+  const saved = addResearchIdea(store, first, fixture)
+  if (saved.kind !== 'created') throw new Error('Expected a new idea')
+  expect(() => setResearchIdeaStatus(store, second, saved.idea.id, 'archived')).toThrow('Research idea not found')
+  expect(setResearchIdeaStatus(store, first, saved.idea.id, 'shortlisted').status).toBe('shortlisted')
+  store.close()
+  store = openStore(directory, migrations)
+  const ideas = listResearchIdeas(store, first)
+  expect(filterResearchIdeas(ideas, 'TRAIL  loop example.test', 'hiking', 'shortlisted')).toEqual([
+    { ...saved.idea, status: 'shortlisted' }
+  ])
+  expect(filterResearchIdeas(ideas, 'trail', 'hiking', 'saved')).toEqual([])
+  expect(filterResearchIdeas(ideas, 'trail', 'gardening', '')).toEqual([])
+  expect(listResearchIdeas(store, second)).toEqual([])
+})
+
+it('rejects source links the app cannot safely open', () => {
+  const workspaceId = ensureWorkspace(store, 'Field Notes').id
+  for (const sourceUrl of ['http://example.test', 'https://user:pass@example.test', 'file:///local']) {
+    expect(addResearchIdea(store, workspaceId, { ...fixture, sourceUrl })).toEqual({ kind: 'invalidSource' })
+  }
+  expect(listResearchIdeas(store, workspaceId)).toEqual([])
+})

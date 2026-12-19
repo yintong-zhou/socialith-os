@@ -1,17 +1,19 @@
 import { and, asc, desc, eq, inArray, isNull, max, type SQL } from 'drizzle-orm'
 import { z } from 'zod'
+import { assetIdsInput as assetIds, captionInput as caption, studioDraftFields, type StudioDraft } from '../../shared/studio'
 import { assets, contents, contentVersionAssets, contentVersions, workspaces } from '../storage/schema'
 import type { Database, Store } from '../storage/store'
 
 const id = z.uuid()
-const caption = z.string().max(2200)
-const assetIds = z.array(id).max(20).refine((ids) => new Set(ids).size === ids.length, 'Asset IDs must be unique')
 const dateTime = z.iso.datetime()
 
 export const draftIdInput = z.strictObject({ draftId: id })
 export const createDraftInput = z.strictObject({ caption, assetIds: assetIds.optional() })
 export const updateDraftInput = draftIdInput.extend({ caption: caption.optional(), assetIds: assetIds.optional() })
   .refine((input) => input.caption !== undefined || input.assetIds !== undefined, 'Provide a caption or asset IDs')
+const createVersionInput = studioDraftFields.partial({ script: true, format: true, assetIds: true })
+const reviseVersionInput = studioDraftFields.partial().extend({ draftId: id, expectedVersionId: id.optional() })
+  .refine((input) => [input.caption, input.assetIds, input.script, input.format].some((value) => value !== undefined))
 
 export const workspaceSchema = z.strictObject({ id, name: z.string(), createdAt: dateTime })
 export const draftSchema = z.strictObject({
@@ -19,11 +21,12 @@ export const draftSchema = z.strictObject({
   workspaceId: id,
   createdAt: dateTime,
   archivedAt: dateTime.nullable(),
-  version: z.strictObject({ id, number: z.int().positive(), caption, assetIds, createdAt: dateTime })
+  // The MCP wire contract keeps the original version fields.
+  version: z.object({ id, number: z.int().positive(), caption, assetIds, createdAt: dateTime })
 })
 
 type Workspace = z.infer<typeof workspaceSchema>
-type Draft = z.infer<typeof draftSchema>
+type Draft = StudioDraft
 type DraftRow = typeof contents.$inferSelect
 type VersionRow = typeof contentVersions.$inferSelect
 
@@ -32,7 +35,7 @@ type Writer = Pick<Database, 'select' | 'insert'>
 type DraftStore = { db: Pick<Database, 'transaction'> }
 
 export class ServiceError extends Error {
-  constructor(public readonly code: 'NOT_FOUND' | 'INVALID_INPUT', message: string) {
+  constructor(public readonly code: 'NOT_FOUND' | 'INVALID_INPUT' | 'CONFLICT' | 'ARCHIVED', message: string) {
     super(message)
     this.name = 'ServiceError'
   }
@@ -75,7 +78,8 @@ export function ensureWorkspace(store: Store, name: string): Workspace {
 }
 
 function toVersion(row: VersionRow, assetIds: string[]): Draft['version'] {
-  return { id: row.id, number: row.number, caption: row.caption, assetIds, createdAt: toIsoDate(row.createdAt) }
+  const { id, number, caption, script, format, createdAt } = row
+  return { id, number, caption, script, format, assetIds, createdAt: toIsoDate(createdAt) }
 }
 
 function toDraft(row: DraftRow, version: Draft['version']): Draft {
@@ -88,7 +92,7 @@ function toDraft(row: DraftRow, version: Draft['version']): Draft {
   }
 }
 
-function readDrafts(db: Reader, workspaceId: string, filter: SQL): Draft[] {
+function readDrafts(db: Reader, workspaceId: string, filter: SQL | undefined, latestOnly = true): Draft[] {
   const latestNumber = db.select({ number: max(contentVersions.number) }).from(contentVersions)
     .where(and(eq(contentVersions.workspaceId, workspaceId), eq(contentVersions.contentId, contents.id)))
   const rows = db.select({ content: contents, version: contentVersions, assetId: assets.id })
@@ -96,7 +100,7 @@ function readDrafts(db: Reader, workspaceId: string, filter: SQL): Draft[] {
     .innerJoin(contentVersions, and(
       eq(contentVersions.contentId, contents.id),
       eq(contentVersions.workspaceId, contents.workspaceId),
-      eq(contentVersions.number, latestNumber)
+      latestOnly ? eq(contentVersions.number, latestNumber) : undefined
     ))
     .leftJoin(contentVersionAssets, and(
       eq(contentVersionAssets.versionId, contentVersions.id),
@@ -104,22 +108,22 @@ function readDrafts(db: Reader, workspaceId: string, filter: SQL): Draft[] {
     ))
     .leftJoin(assets, and(eq(assets.id, contentVersionAssets.assetId), eq(assets.workspaceId, contents.workspaceId)))
     .where(and(eq(contents.workspaceId, workspaceId), filter))
-    .orderBy(desc(contents.createdAt), desc(contents.id), asc(contentVersionAssets.position))
+    .orderBy(desc(contents.createdAt), desc(contents.id), desc(contentVersions.number), asc(contentVersionAssets.position))
     .all()
 
   const drafts = new Map<string, Draft>()
   for (const { content, version, assetId } of rows) {
-    let draft = drafts.get(content.id)
+    let draft = drafts.get(version.id)
     if (!draft) {
       draft = toDraft(content, toVersion(version, []))
-      drafts.set(draft.id, draft)
+      drafts.set(version.id, draft)
     }
     if (assetId !== null) draft.version.assetIds.push(assetId)
   }
   return [...drafts.values()]
 }
 
-function readDraft(db: Reader, workspaceId: string, draftId: string): Draft {
+export function readDraft(db: Reader, workspaceId: string, draftId: string): Draft {
   const [draft] = readDrafts(db, workspaceId, eq(contents.id, draftId))
   if (!draft) throw new ServiceError('NOT_FOUND', 'Draft not found')
   return draft
@@ -142,26 +146,31 @@ function insertVersion(db: Writer, values: typeof contentVersions.$inferInsert, 
   return toVersion(version, assetIds)
 }
 
-export function createDraft(store: DraftStore, workspaceId: string, input: z.input<typeof createDraftInput>): Draft {
-  const { caption, assetIds = [] } = parseDraftInput(createDraftInput, input)
+export function createDraft(store: DraftStore, workspaceId: string, input: z.input<typeof createVersionInput>): Draft {
+  const { caption, script = '', format = null, assetIds = [] } = parseDraftInput(createVersionInput, input)
   return store.db.transaction((tx) => {
     requireWorkspace(tx, workspaceId)
     const content = tx.insert(contents).values({ workspaceId }).returning().get()
-    const version = insertVersion(tx, { workspaceId, contentId: content.id, number: 1, caption }, assetIds)
+    const version = insertVersion(tx, { workspaceId, contentId: content.id, number: 1, caption, script, format }, assetIds)
     return toDraft(content, version)
   }, { behavior: 'immediate' })
 }
 
-export function reviseDraft(store: DraftStore, workspaceId: string, input: z.input<typeof updateDraftInput>): Draft {
-  const { draftId, caption, assetIds } = parseDraftInput(updateDraftInput, input)
+export function reviseDraft(store: DraftStore, workspaceId: string, input: z.input<typeof reviseVersionInput>): Draft {
+  const { draftId, expectedVersionId, caption, script, format, assetIds } = parseDraftInput(reviseVersionInput, input)
   return store.db.transaction((tx) => {
     const draft = readDraft(tx, workspaceId, draftId)
-    if (draft.archivedAt !== null) throw new ServiceError('INVALID_INPUT', 'Draft is archived')
+    if (draft.archivedAt !== null) throw new ServiceError('ARCHIVED', 'Draft is archived')
+    if (expectedVersionId && draft.version.id !== expectedVersionId) {
+      throw new ServiceError('CONFLICT', 'Draft has a newer version')
+    }
     const version = insertVersion(tx, {
       workspaceId,
       contentId: draftId,
       number: draft.version.number + 1,
-      caption: caption ?? draft.version.caption
+      caption: caption ?? draft.version.caption,
+      script: script ?? draft.version.script,
+      format: format === undefined ? draft.version.format : format
     }, assetIds ?? draft.version.assetIds)
     return { ...draft, version }
   }, { behavior: 'immediate' })
@@ -174,6 +183,18 @@ export function getDraft(store: Store, workspaceId: string, draftId: string): Dr
 
 export function listDrafts(store: Store, workspaceId: string): Draft[] {
   return readDrafts(store.db, workspaceId, isNull(contents.archivedAt))
+}
+
+export function listDraftVersions(store: Store, workspaceId: string, draftId: string): Draft['version'][] {
+  const versions = readDrafts(store.db, workspaceId, eq(contents.id, draftId), false)
+  if (versions.length === 0) throw new ServiceError('NOT_FOUND', 'Draft not found')
+  return versions.map(({ version }) => version)
+}
+
+export function getDraftVersion(store: Store, workspaceId: string, draftId: string, versionId: string): Draft {
+  const [draft] = readDrafts(store.db, workspaceId, and(eq(contents.id, draftId), eq(contentVersions.id, versionId)), false)
+  if (!draft) throw new ServiceError('NOT_FOUND', 'Draft version not found')
+  return draft
 }
 
 export function archiveDraft(store: DraftStore, workspaceId: string, draftId: string): Draft {

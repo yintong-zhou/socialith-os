@@ -3,23 +3,24 @@ import { NativeSelect } from '@/components/ui/native-select'
 import { useI18n } from '@/i18n'
 import { cn } from '@/lib/utils'
 import { modules, type ModuleId } from '@/modules'
-import { sampleWorkspaces } from '@/sample-data'
+import type { StudioWorkspace } from '../../../../shared/studio'
 
 type SidebarProps = {
   active: ModuleId
   onNavigate: (module: ModuleId) => void
   workspaceId: string
+  workspaces: StudioWorkspace[]
   onWorkspaceChange: (id: string) => void
 }
 
 // Brand guide §6 and §10: 240px sidebar from 1200px; below that an icon rail.
 // ponytail: no mobile drawer yet; the rail stays usable down to 320px and at 200% zoom.
-export function Sidebar({ active, onNavigate, workspaceId, onWorkspaceChange }: SidebarProps) {
+export function Sidebar({ active, onNavigate, workspaceId, workspaces, onWorkspaceChange }: SidebarProps) {
   const { m } = useI18n()
   const [overview, ...rest] = modules
   const settings = rest.at(-1)!
   const operational = rest.slice(0, -1)
-  const workspace = sampleWorkspaces.find((item) => item.id === workspaceId) ?? sampleWorkspaces[0]!
+  const workspace = workspaces.find((item) => item.id === workspaceId)
 
   const item = ({ id, icon: Icon }: (typeof modules)[number]) => {
     const label = m.nav[id]
@@ -50,7 +51,7 @@ export function Sidebar({ active, onNavigate, workspaceId, onWorkspaceChange }: 
         <Logo symbolOnly className="size-7 xl:hidden" />
       </div>
 
-      <NativeSelect
+      {workspace && <NativeSelect
         aria-label={m.shell.workspace}
         value={workspace.id}
         onChange={(event) => onWorkspaceChange(event.target.value)}
@@ -61,12 +62,12 @@ export function Sidebar({ active, onNavigate, workspaceId, onWorkspaceChange }: 
           </span>
         }
       >
-        {sampleWorkspaces.map((option) => (
+        {workspaces.map((option) => (
           <option key={option.id} value={option.id}>
             {option.name}
           </option>
         ))}
-      </NativeSelect>
+      </NativeSelect>}
 
       <nav aria-label={m.nav.label} className="flex min-h-0 flex-1 flex-col">
         <ul className="flex flex-col gap-1">{item(overview)}</ul>

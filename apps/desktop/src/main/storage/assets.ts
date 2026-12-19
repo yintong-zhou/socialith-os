@@ -28,9 +28,14 @@ export interface AssetInput {
 
 /**
  * Copies a file into the workspace, addressed by its SHA-256. Importing the same content into the same
- * workspace again returns the existing asset. The file type is not validated here (YIN-30, SECURITY T19).
+ * workspace again returns the existing asset. Callers can verify the exact staged bytes before storage.
  */
-export async function importAsset(store: Store, workspaceId: string, sourcePath: string, input: AssetInput): Promise<Asset> {
+export async function importAsset(
+  store: Store,
+  workspaceId: string,
+  sourcePath: string,
+  input: AssetInput | ((stagedPath: string) => Promise<AssetInput>)
+): Promise<Asset> {
   // The temp file stays inside the data folder, so the final rename is atomic (same volume).
   const tmpDir = join(store.dataDir, 'tmp')
   mkdirSync(tmpDir, { recursive: true })
@@ -47,6 +52,7 @@ export async function importAsset(store: Store, workspaceId: string, sourcePath:
 
   try {
     await pipeline(createReadStream(sourcePath), measure, createWriteStream(tmp))
+    const metadata = typeof input === 'function' ? await input(tmp) : input
     const sha256 = hash.digest('hex')
     const target = assetPath(store, workspaceId, sha256)
     return store.db.transaction((tx) => {
@@ -57,11 +63,11 @@ export async function importAsset(store: Store, workspaceId: string, sourcePath:
         .get()
       if (existing) return existing
       // Insert first: an unknown workspace fails on the foreign key before any file moves.
-      const row = tx.insert(assets).values({ workspaceId, sha256, size, ...input }).returning().get()
+      const row = tx.insert(assets).values({ workspaceId, sha256, size, ...metadata }).returning().get()
       mkdirSync(dirname(target), { recursive: true })
       renameSync(tmp, target)
       return row
-    })
+    }, { behavior: 'immediate' })
   } finally {
     rmSync(tmp, { force: true })
   }
@@ -69,4 +75,8 @@ export async function importAsset(store: Store, workspaceId: string, sourcePath:
 
 export function listAssets(store: Store, workspaceId: string): Asset[] {
   return store.db.select().from(assets).where(eq(assets.workspaceId, workspaceId)).all()
+}
+
+export function getAsset(store: Store, workspaceId: string, assetId: string): Asset | undefined {
+  return store.db.select().from(assets).where(and(eq(assets.workspaceId, workspaceId), eq(assets.id, assetId))).get()
 }

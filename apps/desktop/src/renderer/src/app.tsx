@@ -1,50 +1,141 @@
 import { AnimatePresence, motion } from 'motion/react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Sidebar } from '@/components/layout/sidebar'
 import { Topbar } from '@/components/layout/topbar'
 import { EmptyState } from '@/components/patterns/empty-state'
+import { NativeSelect } from '@/components/ui/native-select'
+import { ContentStudio, WorkspaceForm, type StudioNavigation } from '@/features/content-studio/content-studio'
+import { EditorialCalendar } from '@/features/editorial/editorial-calendar'
+import { EditorialReviewDialog } from '@/features/editorial/review-dialog'
 import { OverviewPage } from '@/features/overview/overview-page'
+import { ResearchPage } from '@/features/research/research-page'
 import { McpSettingsPage } from '@/features/settings/mcp-settings'
 import { useTheme } from '@/hooks/use-theme'
 import { useI18n } from '@/i18n'
 import { fade } from '@/lib/motion'
 import { modules, type ModuleId } from '@/modules'
-import { sampleWorkspaces } from '@/sample-data'
+import type { ResearchReference } from '../../shared/research'
+import type { StudioWorkspace } from '../../shared/studio'
+
+const activeWorkspaceKey = 'socialith.workspace'
 
 export function App() {
   const { m } = useI18n()
   const { theme, toggleTheme } = useTheme()
   // ponytail: useState instead of a router; add one when screens need deep links or history.
   const [active, setActive] = useState<ModuleId>('overview')
-  const [workspaceId, setWorkspaceId] = useState(sampleWorkspaces[0]!.id)
-  const workspaceName = sampleWorkspaces.find((item) => item.id === workspaceId)?.name ?? ''
+  const [workspaces, setWorkspaces] = useState<StudioWorkspace[] | null>(null)
+  const [workspaceError, setWorkspaceError] = useState(false)
+  const [attempt, setAttempt] = useState(0)
+  const [reviewDraftId, setReviewDraftId] = useState<string>()
+  const [ideaDraft, setIdeaDraft] = useState<{ workspaceId: string; idea: ResearchReference }>()
+  const [addingResearchWorkspace, setAddingResearchWorkspace] = useState(false)
+  const [calendarRefresh, setCalendarRefresh] = useState(0)
+  const [selectedId, setSelectedId] = useState(() => localStorage.getItem(activeWorkspaceKey) ?? '')
+  const workspace = workspaces?.find(({ id }) => id === selectedId) ?? workspaces?.[0]
+  const studio = useRef<StudioNavigation>(null)
+  const workspaceId = workspace?.id ?? ''
   const activeModule = modules.find((module) => module.id === active)!
+
+  useEffect(() => {
+    let active = true
+    void window.socialith.listStudioWorkspaces().then((items) => {
+      if (active) setWorkspaces(items)
+    }).catch(() => { if (active) setWorkspaceError(true) })
+    return () => { active = false }
+  }, [attempt])
+
+  function navigate(module: ModuleId): void {
+    if (module === active) return
+    const changeModule = () => {
+      setIdeaDraft(undefined)
+      setAddingResearchWorkspace(false)
+      setActive(module)
+    }
+    if (studio.current) studio.current.leave(changeModule)
+    else changeModule()
+  }
+
+  function selectWorkspace(id: string): void {
+    localStorage.setItem(activeWorkspaceKey, id)
+    setSelectedId(id)
+    setIdeaDraft(undefined)
+    setAddingResearchWorkspace(false)
+  }
+
+  function switchWorkspace(id: string): void {
+    if (id === workspaceId) return
+    const switchTo = () => { selectWorkspace(id); setActive('overview') }
+    if (studio.current) studio.current.leave(switchTo)
+    else switchTo()
+  }
+
+  async function createWorkspace(name: string): Promise<void> {
+    const saved = await window.socialith.createStudioWorkspace(name)
+    setWorkspaces((items) => [...(items ?? []).filter(({ id }) => id !== saved.id), saved])
+    selectWorkspace(saved.id)
+  }
+
+  const workspaceLoading = (
+    <p role={workspaceError ? 'alert' : 'status'}>{workspaceError ? m.studio.errors.operationFailed : m.studio.loading}{workspaceError && (
+      <button className="ml-2 underline" type="button" onClick={() => { setWorkspaceError(false); setAttempt(attempt + 1) }}>
+        {m.studio.retry}
+      </button>
+    )}</p>
+  )
 
   return (
     <div className="grid h-dvh grid-cols-[auto_minmax(0,1fr)]">
-      <Sidebar active={active} onNavigate={setActive} workspaceId={workspaceId} onWorkspaceChange={setWorkspaceId} />
+      <Sidebar active={active} onNavigate={navigate} workspaces={workspaces ?? []}
+        workspaceId={workspaceId} onWorkspaceChange={switchWorkspace} />
       <div className="flex min-h-0 flex-col">
-        <Topbar workspaceName={workspaceName} pageTitle={m.nav[active]} theme={theme} onToggleTheme={toggleTheme} />
+        <Topbar workspaceName={workspace?.name ?? ''} pageTitle={m.nav[active]} theme={theme} onToggleTheme={toggleTheme} />
+        {Boolean(workspaces?.length) && (
+          <div className="border-b px-4 py-2 xl:hidden">
+            <NativeSelect className="max-w-full" aria-label={m.studio.workspace} value={workspaceId}
+              onChange={(event) => switchWorkspace(event.target.value)}>
+              {workspaces?.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+            </NativeSelect>
+          </div>
+        )}
         <main className="min-h-0 flex-1 overflow-y-auto px-4 py-8 md:px-8">
           <AnimatePresence mode="wait" initial={false}>
             <motion.div key={active} {...fade}>
               {active === 'overview' ? (
-                <OverviewPage onNavigate={setActive} />
+                <OverviewPage onNavigate={navigate} />
               ) : active === 'settings' ? (
-                <McpSettingsPage />
+                <McpSettingsPage onWorkspacesChange={setWorkspaces} />
+              ) : active === 'contentStudio' ? (
+                workspaces ? <ContentStudio key={workspaceId} ref={studio} workspaceId={workspaceId} onCreate={createWorkspace}
+                  onReview={setReviewDraftId} initialIdea={ideaDraft?.workspaceId === workspaceId ? ideaDraft.idea : undefined} /> : workspaceLoading
+              ) : active === 'research' ? (
+                workspace ? <ResearchPage key={workspaceId} workspaceId={workspaceId} onAddWorkspace={() => setAddingResearchWorkspace(true)}
+                  workspaceForm={addingResearchWorkspace && <WorkspaceForm onCreate={createWorkspace} onCancel={() => setAddingResearchWorkspace(false)} />}
+                  onCreateDraft={(idea) => { setIdeaDraft({ workspaceId, idea }); setActive('contentStudio') }} /> :
+                  <section className="space-y-4">
+                    <h1 className="text-page-title">{m.nav.research}</h1>
+                    {workspaces ? <WorkspaceForm onCreate={createWorkspace} /> : workspaceLoading}
+                  </section>
+              ) : active === 'publishing' ? (
+                <EditorialCalendar key={workspaceId} workspace={workspace} refresh={calendarRefresh} onReview={setReviewDraftId} />
               ) : (
                 <EmptyState
                   icon={activeModule.icon}
                   title={m.empty.title(m.nav[active])}
                   body={m.empty.body}
                   action={m.empty.back}
-                  onAction={() => setActive('overview')}
+                  onAction={() => navigate('overview')}
                 />
               )}
             </motion.div>
           </AnimatePresence>
         </main>
       </div>
+      {workspace && reviewDraftId && <EditorialReviewDialog key={reviewDraftId} workspace={workspace} draftId={reviewDraftId}
+        onClose={() => {
+          setReviewDraftId(undefined)
+          setCalendarRefresh((value) => value + 1)
+        }} />}
     </div>
   )
 }
