@@ -122,3 +122,43 @@ it('rechecks approval when the draft changes during confirmation or destination 
   expect(readdirSync(folder)).toEqual([])
   expect(listEditorialCalendar(store, workspaceId)).toEqual([])
 })
+
+it.each([false, true])('stages privately until the final approval check (revision changed: %s)', async (revisionChanged) => {
+  const { workspaceId, ref } = await setup()
+  const detail = await submitEditorialReview(store, workspaceId, ref, null)
+  const review = { ...ref, reviewId: detail.entry.review!.id }
+  await decideEditorialReview(store, workspaceId, review, 'approved', confirm)
+  const destination = join(directory, 'exports')
+  const stagingParent = join(store.dataDir, 'tmp')
+  mkdirSync(destination)
+
+  const transaction = store.db.transaction.bind(store.db)
+  const finalCheck = vi.spyOn(store.db, 'transaction').mockImplementationOnce((check, config) => {
+    expect(readdirSync(destination)).toEqual([])
+    const staged = readdirSync(stagingParent)
+    expect(staged).toHaveLength(1)
+    const packagePath = join(stagingParent, staged[0]!)
+    expect(readFileSync(join(packagePath, 'media', '01.png'))).toEqual(pixel)
+    expect(JSON.parse(readFileSync(join(packagePath, 'manifest.json'), 'utf8'))).toMatchObject({
+      editorialApproval: { reviewId: review.reviewId }
+    })
+    if (revisionChanged) reviseDraft(store, workspaceId, { draftId: ref.draftId, caption: 'New caption' })
+    return transaction(check, config)
+  })
+
+  try {
+    const exported = exportApprovedPackage(store, workspaceId, review, async () => destination)
+    if (revisionChanged) {
+      await expect(exported).rejects.toMatchObject({ code: 'reviewChanged' })
+      expect(readdirSync(destination)).toEqual([])
+    } else {
+      const { folder } = (await exported)!
+      expect(readdirSync(destination)).toEqual([folder])
+      expect(readFileSync(join(destination, folder, 'media', '01.png'))).toEqual(pixel)
+    }
+    expect(readdirSync(stagingParent)).toEqual([])
+    expect(finalCheck).toHaveBeenCalled()
+  } finally {
+    finalCheck.mockRestore()
+  }
+})

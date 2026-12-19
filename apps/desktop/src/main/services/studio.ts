@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { createReadStream, renameSync } from 'node:fs'
+import { cpSync, createReadStream, mkdtempSync, renameSync, rmSync } from 'node:fs'
 import { copyFile, mkdir, mkdtemp, rename, rm, writeFile } from 'node:fs/promises'
 import { join, win32 } from 'node:path'
 import { asc, eq } from 'drizzle-orm'
@@ -86,11 +86,32 @@ export async function prepareStudioPackage(store: Store, workspaceId: string, dr
   return { workspaceId, draftId, version, assets }
 }
 
+function installApprovedPackage(staging: string, directory: string, folder: string): void {
+  const target = join(directory, folder)
+  try {
+    renameSync(staging, target)
+    return
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'EXDEV') throw error
+  }
+
+  // The approval transaction is still open while copying to a different volume.
+  const destinationStaging = mkdtempSync(join(directory, '.socialith-export-'))
+  try {
+    cpSync(staging, destinationStaging, { recursive: true })
+    renameSync(destinationStaging, target)
+  } finally {
+    rmSync(destinationStaging, { recursive: true, force: true })
+  }
+}
+
 export async function exportStudioPackage(
   store: Store, { workspaceId, draftId, version, assets }: Awaited<ReturnType<typeof prepareStudioPackage>>, directory: string,
   release?: { reviewId: string; plannedAt: number | null; timeZone: string | null; finalize: (install: () => void) => void }
 ): Promise<{ folder: string }> {
-  const staging = await mkdtemp(join(directory, '.socialith-export-'))
+  const stagingParent = release ? join(store.dataDir, 'tmp') : directory
+  if (release) await mkdir(stagingParent, { recursive: true })
+  const staging = await mkdtemp(join(stagingParent, '.socialith-export-'))
   try {
     await mkdir(join(staging, 'media'))
     const media: Awaited<ReturnType<typeof copyPackageAsset>>[] = []
@@ -104,11 +125,10 @@ export async function exportStudioPackage(
     }
     await writeFile(join(staging, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n', { flag: 'wx' })
     const folder = `socialith-v${version.number}-${staging.slice(-6)}`
-    if (release) release.finalize(() => renameSync(staging, join(directory, folder)))
+    if (release) release.finalize(() => installApprovedPackage(staging, directory, folder))
     else await rename(staging, join(directory, folder))
     return { folder }
-  } catch (error) {
+  } finally {
     await rm(staging, { recursive: true, force: true })
-    throw error
   }
 }
