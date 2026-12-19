@@ -58,6 +58,7 @@ Paths without a link are planned documents that do not exist yet.
 | Architecture           | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/adr/](docs/adr/)                   |
 | Milestones             | `docs/ROADMAP.md`                                                                      |
 | Persistence            | [docs/DATABASE.md](docs/DATABASE.md)                                                   |
+| Instagram API          | [docs/INSTAGRAM_API.md](docs/INSTAGRAM_API.md)                                         |
 | MCP tools              | [docs/MCP_SPEC.md](docs/MCP_SPEC.md)                                                   |
 | AI integrations        | `docs/AGENT_RUNTIME.md`                                                                |
 | Skills                 | `docs/SKILL_SPEC.md`                                                                   |
