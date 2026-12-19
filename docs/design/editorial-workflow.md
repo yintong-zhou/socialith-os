@@ -1,0 +1,157 @@
+# Editorial workflow
+
+[YIN-15](https://linear.app/yintong/issue/YIN-15/map-end-to-end-ux) · Proposed desktop flow
+
+The operator selects an Instagram workspace, records an idea from an authorized source, creates and previews an original piece, and approves a specific version. After publication, the operator can use recorded results to inform the next draft. All account names and content in the wireframes are synthetic.
+
+The desktop has an Overview with sample data, a local workspace switcher, Content Studio, a review dialog, an editorial calendar and MCP settings. The editor supports workspace-scoped draft revisions and ordered assets. Research, automated publishing and results screens below are proposed. See [product requirements](../PRD.md), [brand guidelines](brand-guidelines.md), [architecture](../ARCHITECTURE.md#33-lifecycle-of-a-publication), [local storage](../DATABASE.md#4-schema) and [MCP tools](../MCP_SPEC.md#4-tools).
+
+## Flow
+
+```mermaid
+flowchart TD
+    workspace["Select workspace"] --> overview["Overview"]
+    overview --> research["Research: find or save an idea"]
+    overview --> editor["Content Studio: open or create a draft"]
+    research --> editor
+    editor --> review["Review the submitted version"]
+    review -->|Request changes| editor
+    review -->|Human approval| approved["Approved version"]
+    approved -->|Edit| editor
+    approved -->|Export| manual["Manual publication"]
+    approved -->|"When API publishing is available"| scheduled["Schedule in Publishing"]
+    scheduled --> confirmation{"Publication confirmed?"}
+    manual --> confirmation
+    confirmation -->|Yes| analytics["Analytics: inspect results"]
+    confirmation -->|Pending| status["Publishing: inspect status"]
+    status -->|"Check confirmation"| confirmation
+    analytics --> research
+```
+
+## Workspace and Overview
+
+```text
+┌────────────────────┬────────────────────────────────────────────────┐
+│ SocialithOS        │ Field Notes / Overview                         │
+│ Field Notes      ▾ │                                                │
+│ Overview           │ Drafts to review                               │
+│ Research           │ Trail checklist · v2                  [Review] │
+│ Content Studio     │                                                │
+│ Publishing         │ Upcoming content              [Open calendar]  │
+│ Analytics          │                                                │
+│ Settings           │                                 [Create draft] │
+└────────────────────┴────────────────────────────────────────────────┘
+```
+
+- Select a local workspace in the existing sidebar. The breadcrumb and content reflect that workspace. A visible Instagram account label appears on review and publishing screens. For this flow, show one target account per workspace, following the MVP assumption in the architecture.
+- On the first visit with no workspace, offer **Create workspace**. A local workspace can hold research and drafts before an Instagram account is connected.
+- When switching with unsaved edits, offer **Save and switch**, **Discard and switch**, or **Stay**. On a successful switch, return to the destination workspace's Overview and clear the previous selection and preview. Ignore late responses from the previous workspace. If a save fails, keep the current workspace and edits visible.
+
+## Research and idea backlog
+
+```text
+Field Notes / Research                                      [Add idea]
+[Search ideas__________________]  [Niche ▾]  [Status ▾]
+
+Idea                    Niche      Status      Source
+Trail checklist         Hiking     Saved       Open source
+    Evidence: readers ask which items to pack for a short trail.
+    [Create draft]
+```
+
+- **Add idea** captures an idea, authorized source URL, niche, evidence and status. Search and filters run within the active workspace. Empty results offer **Clear filters**. An empty backlog offers **Add idea**.
+- If an entry matches an existing idea under the deduplication rules of YIN-29, show the matching entry and offer **Open existing idea**. Keep the form values available while the operator checks the match.
+- **Create draft** opens Content Studio with the idea reference available alongside the draft. The operator writes original copy and chooses local assets.
+
+Search matches all entered terms across the title, niche, evidence and source. An idea is a duplicate when the same workspace already contains its normalized title and source URL. Title matching folds case and whitespace. Source matching ignores URL fragments and UTM parameters. The original source link opens in the browser.
+
+**Create draft** starts a blank draft with the idea's title, niche, evidence and source link visible in Content Studio. The first save records the link. Later revisions retain the reference, which stays local to the editor.
+
+## Content Studio
+
+```text
+Field Notes / Content Studio / Trail checklist
+Draft · v2                                      [Version history]
+
+Format: Carousel ▾                 Preview · slide 1 of 3
+Caption [___________________]      [Previous] [Next]
+Script  [___________________]      Assets: 1. Cover  2. List  3. Tip
+Template [Choose template  ▾]      [Add from library] [Import file]
+
+[Save revision] [Export package]                  [Send for review]
+```
+
+- The editor accepts captions, scripts and ordered assets. The asset picker displays local metadata and previews for the active workspace. Offer keyboard controls for changing asset order.
+- **Save revision** creates a new immutable version. Version history opens earlier versions for inspection. When the draft has changed since it was opened, refresh the latest version and preserve the operator's unsaved edits for reconciliation.
+- **Export review package** validates media and required fields first and reports issues against the affected fields. It includes the revision's content and ordered assets for offline review. **Export for manual publishing** is available in Publishing after approval.
+- **Send for review** shows the target and lets the operator set an optional planned time with a time zone. It submits the saved version with those details. If media or preview work fails, keep the draft available for correction and retry.
+
+### Content Studio export
+
+The local package contains a `manifest.json` with the draft and revision IDs, format, caption, script and ordered media metadata. File names in `media/` start with the position in the version. Each export uses a new directory inside the chosen destination. Content Studio validates caption, format, media count, file signatures and the exported bytes against the stored size and hash.
+
+| Format | Package media |
+| --- | --- |
+| Image | One JPEG or PNG |
+| Carousel | Two to twenty JPEG, PNG or MP4 files |
+| Reel | One MP4 |
+
+These are local package requirements. YIN-33 owns platform media constraints and publication. The preview loads files up to 32 MiB in the desktop renderer. Larger supported files remain available for export. Reusable templates save caption, script and format in the current workspace.
+
+## Review
+
+```text
+Field Notes / Content Studio / Review
+Trail checklist · v3 · In review
+Target: Instagram / Field Notes
+Planned time: 09:00 Europe/Rome
+
+Preview · slide 1 of 3             Caption and ordered assets
+[Previous] [Next]                  [View version history]
+
+                         [Request changes] [Approve version]
+```
+
+- Show the submitted version, its caption, ordered assets, target account and planned time if set. The human reviewer can navigate the complete preview before choosing **Approve version** or **Request changes**. A change request sends the piece back to Draft.
+- A newer revision sends the piece back to Draft and invalidates the approval. If the review screen becomes stale, explain that a revision is available and open it for review. Keep the previous version and decision in history.
+- Main-process application services enforce the workspace and human approval bound to the exact version hash, including target and schedule. Changing the target or planned time covered by the approval requires a new review. MCP draft edits follow the same invalidation rule. MCP and agents have no approval action.
+
+In the current desktop flow, the destination is manual Instagram publishing for the selected local workspace. The operator confirms approval in a native dialog. A change to the planned time creates a new review. The date picker uses wall time in the selected IANA zone. Times skipped or repeated during a clock change must be changed to a time that occurs once.
+
+## Publishing and results
+
+```text
+Field Notes / Publishing
+[Calendar] [Queue]                                  Time zone: Europe/Rome
+
+09:00   Trail checklist · v3      Instagram / Field Notes      Approved
+        [Open review] [Open manual publishing]
+
+Publication details
+Mode: Manual        Status: Awaiting confirmation
+Instagram permalink [________________________________] [Record confirmation]
+```
+
+- The calendar groups planned reviews by month in the selected display time zone and lists drafts and reviews without a planned time. Changing the display time zone preserves the approved instant. The planned time is editorial information. YIN-33 owns publication and YIN-34 owns job scheduling.
+- **Export for manual publishing** produces a package with the current review ID and approved plan. The main process prepares the package in the app's local data folder. It checks the approval before the destination picker and rechecks it in a transaction before writing anything to the selected destination. A revision or reschedule before the final check prevents release.
+- The manual route shows the approved package and a field for the Instagram permalink after the operator posts. Record the confirmation source as operator-provided for manual publication and platform-confirmed for API publication.
+- **Published** requires a recorded confirmation. Show **Awaiting confirmation** when the result is unresolved. A failed job shows the reason and any available recovery action. The service checks the previous attempt's status before retrying.
+- **View results** opens the same publication in Analytics. Show 24 h, 72 h and 7 d snapshots when present. Label missing metrics and data provenance. The operator can record an observation, hypothesis, evidence or lesson and refer to it in a new idea.
+
+## Walkthrough checks
+
+| Scenario | Expected screen behavior |
+| --- | --- |
+| Start from an empty workspace | Create an idea from a source, find it with search, and open a draft that keeps the idea reference. |
+| Save the same idea again | The operator can open the matching entry and continue from that record. |
+| Switch from Field Notes to a second workspace while editing | Resolve unsaved edits first. The destination shows only its own drafts, assets and publishing queue. |
+| Export after changing asset order | The preview and validated package use the saved version's asset order. |
+| Request changes, then approve | The original review remains in history. The revised version is submitted and approved separately. |
+| Approve v3, then edit it in the editor or via MCP | A new revision appears as Draft. A stale review or queued job cannot publish using the invalidated approval. |
+| Publish manually while API access is pending | Open the approved package, provide the Instagram permalink, and show Published with the recorded confirmation source. |
+| Lose confirmation after an API attempt | Show Awaiting confirmation. Check the prior attempt before offering a retry. |
+| Open results before a snapshot is available | Show the missing value with its status. A measured zero displays as zero. |
+
+Use the existing sidebar, status labels and form patterns. Implement product copy in English and Italian, with keyboard access, visible focus, status text, and localized dates and times.
+
+The proposed screen split places review in Content Studio and scheduling in Publishing. [YIN-29](https://linear.app/yintong/issue/YIN-29/build-research-and-idea-backlog) owns search and deduplication. [YIN-30](https://linear.app/yintong/issue/YIN-30/build-content-editor-and-asset-library) owns authoring, assets and validated export. [YIN-31](https://linear.app/yintong/issue/YIN-31/implement-editorial-calendar-and-approval) owns review, calendar and invalidation. The exact publication state machine follows the implementation issues identified in the architecture.

@@ -1,4 +1,7 @@
 import type { McpAuditEvent, McpSettings, McpTool } from './mcp'
+import type { EditorialDecision, EditorialDetail, EditorialDraftRef, EditorialEntry, EditorialPlan, EditorialReviewRef } from './editorial'
+import type { AddIdeaResult, IdeaInput, IdeaStatus, ResearchIdea } from './research'
+import type { DraftFields, MediaPreview, StudioAsset, StudioDraft, StudioLibrary, StudioResult, StudioTemplate, StudioVersion, StudioWorkspace, TemplateInput } from './studio'
 
 // The IPC allowlist (SECURITY.md §6): one channel per operation, listed only here.
 // The preload exposes each one as a named function; main registers one validated handler per channel.
@@ -9,7 +12,24 @@ export const IPC = {
   grantMcpClient: 'mcp:grant-client',
   revokeMcpClient: 'mcp:revoke-client',
   readMcpAudit: 'mcp:read-audit',
-  createMcpWorkspace: 'mcp:create-workspace'
+  createMcpWorkspace: 'mcp:create-workspace',
+  listStudioWorkspaces: 'studio:list-workspaces',
+  createStudioWorkspace: 'studio:create-workspace',
+  readStudioLibrary: 'studio:read-library',
+  readStudioVersions: 'studio:read-versions',
+  saveStudioDraft: 'studio:save-draft',
+  saveStudioTemplate: 'studio:save-template',
+  importStudioAsset: 'studio:import-asset',
+  readStudioPreview: 'studio:read-preview',
+  exportStudioPackage: 'studio:export-package',
+  listEditorialCalendar: 'editorial:list-calendar',
+  readEditorialDetail: 'editorial:read-detail',
+  submitEditorialReview: 'editorial:submit-review',
+  decideEditorialReview: 'editorial:decide-review',
+  exportApprovedPackage: 'editorial:export-approved-package',
+  listResearchIdeas: 'research:list-ideas',
+  addResearchIdea: 'research:add-idea',
+  setResearchIdeaStatus: 'research:set-idea-status'
 } as const
 
 /** What the preload exposes on `window.socialith`. */
@@ -22,4 +42,25 @@ export type SocialithApi = {
   revokeMcpClient: (workspaceId: string, clientId: string) => Promise<void>
   readMcpAudit: (workspaceId: string) => Promise<McpAuditEvent[]>
   createMcpWorkspace: (name: string) => Promise<McpSettings>
+  listStudioWorkspaces: () => Promise<StudioWorkspace[]>
+  createStudioWorkspace: (name: string) => Promise<StudioWorkspace>
+  readStudioLibrary: (workspaceId: string) => Promise<StudioResult<StudioLibrary>>
+  readStudioVersions: (workspaceId: string, draftId: string) => Promise<StudioResult<StudioVersion[]>>
+  saveStudioDraft: (
+    workspaceId: string, draft: { id: string; versionId: string } | null, fields: DraftFields, ideaId?: string
+  ) => Promise<StudioResult<StudioDraft>>
+  saveStudioTemplate: (workspaceId: string, input: TemplateInput) => Promise<StudioResult<StudioTemplate>>
+  importStudioAsset: (workspaceId: string) => Promise<StudioResult<StudioAsset | null>>
+  readStudioPreview: (workspaceId: string, assetId: string) => Promise<StudioResult<MediaPreview>>
+  exportStudioPackage: (workspaceId: string, draftId: string, versionId: string) => Promise<StudioResult<{ folder: string } | null>>
+  listEditorialCalendar: (workspaceId: string) => Promise<StudioResult<EditorialEntry[]>>
+  readEditorialDetail: (workspaceId: string, draftId: string) => Promise<StudioResult<EditorialDetail>>
+  submitEditorialReview: (workspaceId: string, ref: EditorialDraftRef, plan: EditorialPlan) => Promise<StudioResult<EditorialDetail>>
+  decideEditorialReview: (
+    workspaceId: string, ref: EditorialReviewRef, decision: EditorialDecision, locale: 'en' | 'it'
+  ) => Promise<StudioResult<EditorialDetail | null>>
+  exportApprovedPackage: (workspaceId: string, ref: EditorialReviewRef) => Promise<StudioResult<{ folder: string } | null>>
+  listResearchIdeas: (workspaceId: string) => Promise<ResearchIdea[]>
+  addResearchIdea: (workspaceId: string, idea: IdeaInput) => Promise<AddIdeaResult>
+  setResearchIdeaStatus: (workspaceId: string, ideaId: string, status: IdeaStatus) => Promise<ResearchIdea>
 }
