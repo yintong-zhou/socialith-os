@@ -79,6 +79,34 @@ export const it: Messages = {
       status: 'Stato'
     }
   },
+  research: {
+    addIdea: 'Aggiungi idea',
+    title: 'Titolo dell’idea',
+    source: 'URL della fonte',
+    niche: 'Nicchia',
+    evidence: 'Evidenze',
+    status: 'Stato',
+    statuses: { saved: 'Salvata', shortlisted: 'Selezionata', archived: 'Archiviata' },
+    save: 'Salva idea',
+    cancel: 'Annulla',
+    saved: 'Idea salvata.',
+    openSource: 'Apri fonte',
+    createDraft: 'Crea bozza',
+    linkedIdea: 'Riferimento alla ricerca',
+    search: 'Cerca idee',
+    allNiches: 'Tutte le nicchie',
+    allStatuses: 'Tutti gli stati',
+    noResults: 'Nessuna idea corrisponde a questi filtri.',
+    empty: 'Questo workspace non contiene ancora idee.',
+    clearFilters: 'Azzera filtri',
+    duplicate: 'Questa idea è già nel backlog.',
+    openExisting: 'Apri idea esistente',
+    invalidSource: 'Inserisci un URL HTTPS senza credenziali.',
+    operationFailed: 'Impossibile completare la richiesta.',
+    loading: 'Caricamento…',
+    retry: 'Riprova',
+    newWorkspace: 'Nuovo workspace'
+  },
   mcp: {
     title: 'Accesso MCP',
     workspace: 'Workspace locale',
@@ -196,7 +224,8 @@ export const it: Messages = {
       operationFailed: 'Si è verificato un problema. Riprova.',
       invalidPlannedTime: 'Scegli una data, un orario e un fuso validi. Se quel giorno cambia l’ora, scegli un orario che si verifica una sola volta.',
       reviewChanged: 'La versione o la revisione corrente è cambiata. Ricaricala per continuare.',
-      approvalRequired: 'Approva la revisione corrente prima di preparare questo post.'
+      approvalRequired: 'Approva la revisione corrente prima di preparare questo post.',
+      ideaMissing: 'L’idea di ricerca non è più disponibile in questo workspace.'
     }
   },
   editorial: {

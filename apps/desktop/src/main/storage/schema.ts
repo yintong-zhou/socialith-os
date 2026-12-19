@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import { sql } from 'drizzle-orm'
 import { check, foreignKey, index, integer, primaryKey, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
+import { IDEA_STATUSES } from '../../shared/research'
 import { CONTENT_FORMATS } from '../../shared/studio'
 
 /** RFC 9562 UUIDv7: 48-bit Unix milliseconds, then random bits. Text ids sort by creation time (ARCHITECTURE §5). */
@@ -21,6 +22,23 @@ export const workspaces = sqliteTable('workspaces', {
   name: text('name').notNull(),
   createdAt: createdAt()
 })
+
+export const researchIdeas = sqliteTable('research_ideas', {
+  id: text('id').primaryKey().$defaultFn(() => uuidv7()),
+  workspaceId: text('workspace_id').notNull().references(() => workspaces.id, { onDelete: 'cascade' }),
+  title: text('title').notNull(),
+  titleKey: text('title_key').notNull(),
+  sourceUrl: text('source_url').notNull(),
+  sourceKey: text('source_key').notNull(),
+  niche: text('niche').notNull(),
+  evidence: text('evidence').notNull(),
+  status: text('status', { enum: IDEA_STATUSES }).notNull(),
+  createdAt: createdAt()
+}, (table) => [
+  uniqueIndex('research_ideas_identity').on(table.workspaceId, table.titleKey, table.sourceKey),
+  uniqueIndex('research_ideas_id_workspace').on(table.id, table.workspaceId),
+  check('research_ideas_status', sql`${table.status} in ('saved', 'shortlisted', 'archived')`)
+])
 
 export const assets = sqliteTable(
   'assets',
@@ -62,6 +80,15 @@ export const contents = sqliteTable(
   },
   (table) => [uniqueIndex('contents_id_workspace').on(table.id, table.workspaceId)]
 )
+
+export const draftResearchIdeas = sqliteTable('draft_research_ideas', {
+  draftId: text('draft_id').primaryKey(),
+  workspaceId: text('workspace_id').notNull(),
+  ideaId: text('idea_id').notNull()
+}, (table) => [
+  foreignKey({ columns: [table.draftId, table.workspaceId], foreignColumns: [contents.id, contents.workspaceId] }).onDelete('cascade'),
+  foreignKey({ columns: [table.ideaId, table.workspaceId], foreignColumns: [researchIdeas.id, researchIdeas.workspaceId] }).onDelete('cascade')
+])
 
 /** Immutable: every revision inserts a row. Order by `number`, not by id (UUIDv7 is not monotonic within a millisecond). */
 export const contentVersions = sqliteTable(

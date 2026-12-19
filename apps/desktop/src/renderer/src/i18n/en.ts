@@ -77,6 +77,34 @@ export const en = {
       status: 'Status'
     }
   },
+  research: {
+    addIdea: 'Add idea',
+    title: 'Idea title',
+    source: 'Source URL',
+    niche: 'Niche',
+    evidence: 'Evidence',
+    status: 'Status',
+    statuses: { saved: 'Saved', shortlisted: 'Shortlisted', archived: 'Archived' },
+    save: 'Save idea',
+    cancel: 'Cancel',
+    saved: 'Idea saved.',
+    openSource: 'Open source',
+    createDraft: 'Create draft',
+    linkedIdea: 'Research reference',
+    search: 'Search ideas',
+    allNiches: 'All niches',
+    allStatuses: 'All statuses',
+    noResults: 'No ideas match these filters.',
+    empty: 'No ideas in this workspace yet.',
+    clearFilters: 'Clear filters',
+    duplicate: 'This idea is already in the backlog.',
+    openExisting: 'Open existing idea',
+    invalidSource: 'Enter an HTTPS source URL without credentials.',
+    operationFailed: 'The request could not be completed.',
+    loading: 'Loading…',
+    retry: 'Try again',
+    newWorkspace: 'New workspace'
+  },
   mcp: {
     title: 'MCP access',
     workspace: 'Local workspace',
@@ -194,7 +222,8 @@ export const en = {
       operationFailed: 'Something went wrong. Try again.',
       invalidPlannedTime: 'Choose a valid date, time and time zone. If the clock changes that day, choose a time that occurs once.',
       reviewChanged: 'The current revision or review changed. Reload it to continue.',
-      approvalRequired: 'Approve the current review before preparing this post.'
+      approvalRequired: 'Approve the current review before preparing this post.',
+      ideaMissing: 'The research idea is no longer available in this workspace.'
     }
   },
   editorial: {

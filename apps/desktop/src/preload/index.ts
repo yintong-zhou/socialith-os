@@ -15,7 +15,7 @@ const api: SocialithApi = {
   createStudioWorkspace: (name) => ipcRenderer.invoke(IPC.createStudioWorkspace, name),
   readStudioLibrary: (workspaceId) => ipcRenderer.invoke(IPC.readStudioLibrary, workspaceId),
   readStudioVersions: (workspaceId, draftId) => ipcRenderer.invoke(IPC.readStudioVersions, workspaceId, draftId),
-  saveStudioDraft: (workspaceId, draft, fields) => ipcRenderer.invoke(IPC.saveStudioDraft, workspaceId, draft, fields),
+  saveStudioDraft: (workspaceId, draft, fields, ideaId) => ipcRenderer.invoke(IPC.saveStudioDraft, workspaceId, draft, fields, ideaId),
   saveStudioTemplate: (workspaceId, input) => ipcRenderer.invoke(IPC.saveStudioTemplate, workspaceId, input),
   importStudioAsset: (workspaceId) => ipcRenderer.invoke(IPC.importStudioAsset, workspaceId),
   readStudioPreview: (workspaceId, assetId) => ipcRenderer.invoke(IPC.readStudioPreview, workspaceId, assetId),
@@ -24,7 +24,10 @@ const api: SocialithApi = {
   readEditorialDetail: (workspaceId, draftId) => ipcRenderer.invoke(IPC.readEditorialDetail, workspaceId, draftId),
   submitEditorialReview: (workspaceId, ref, plan) => ipcRenderer.invoke(IPC.submitEditorialReview, workspaceId, ref, plan),
   decideEditorialReview: (workspaceId, ref, decision, locale) => ipcRenderer.invoke(IPC.decideEditorialReview, workspaceId, ref, decision, locale),
-  exportApprovedPackage: (workspaceId, ref) => ipcRenderer.invoke(IPC.exportApprovedPackage, workspaceId, ref)
+  exportApprovedPackage: (workspaceId, ref) => ipcRenderer.invoke(IPC.exportApprovedPackage, workspaceId, ref),
+  listResearchIdeas: (workspaceId) => ipcRenderer.invoke(IPC.listResearchIdeas, workspaceId),
+  addResearchIdea: (workspaceId, idea) => ipcRenderer.invoke(IPC.addResearchIdea, workspaceId, idea),
+  setResearchIdeaStatus: (workspaceId, ideaId, status) => ipcRenderer.invoke(IPC.setResearchIdeaStatus, workspaceId, ideaId, status)
 }
 
 contextBridge.exposeInMainWorld('socialith', api)

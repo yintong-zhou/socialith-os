@@ -3,8 +3,8 @@ import { z } from 'zod'
 import { IPC } from '../shared/ipc'
 import { saveTemplateInput, studioDraftFields, studioId, workspaceName, type StudioError, type StudioResult } from '../shared/studio'
 import { createHandler } from './ipc'
-import { createDraft, ensureWorkspace, getWorkspace, listDraftVersions, listWorkspaces, reviseDraft, ServiceError } from './services/drafts'
-import { exportStudioPackage, prepareStudioPackage, readStudioLibrary, saveStudioTemplate, studioAsset } from './services/studio'
+import { ensureWorkspace, getWorkspace, listDraftVersions, listWorkspaces, reviseDraft, ServiceError } from './services/drafts'
+import { createStudioDraft, exportStudioPackage, prepareStudioPackage, readStudioLibrary, saveStudioTemplate, studioAsset } from './services/studio'
 import { importStudioAsset, readStudioPreview, StudioFailure } from './services/studio-media'
 import type { Store } from './storage/store'
 
@@ -45,10 +45,11 @@ export function registerStudio(
   bind(IPC.readStudioVersions, z.tuple([studioId, studioId]), (workspaceId, draftId) =>
     studioResult(() => listDraftVersions(store, workspaceId, draftId)))
   const draftRef = z.strictObject({ id: studioId, versionId: studioId }).nullable()
-  bind(IPC.saveStudioDraft, z.tuple([studioId, draftRef, studioDraftFields]), (workspaceId, draft, fields) =>
+  bind(IPC.saveStudioDraft, z.tuple([studioId, draftRef, studioDraftFields, studioId.optional()])
+    .refine(([, draft, , ideaId]) => draft === null || ideaId === undefined), (workspaceId, draft, fields, ideaId) =>
     studioResult(() => draft
       ? reviseDraft(store, workspaceId, { ...fields, draftId: draft.id, expectedVersionId: draft.versionId })
-      : createDraft(store, workspaceId, fields), draft ? 'draftMissing' : 'workspaceMissing'))
+      : createStudioDraft(store, workspaceId, fields, ideaId), draft ? 'draftMissing' : 'workspaceMissing'))
   bind(IPC.saveStudioTemplate, z.tuple([studioId, saveTemplateInput]), (workspaceId, input) =>
     studioResult(() => saveStudioTemplate(store, workspaceId, input), 'workspaceMissing'))
   bind(IPC.readStudioPreview, z.tuple([studioId, studioId]), (workspaceId, assetId) =>

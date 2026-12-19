@@ -2,12 +2,13 @@ import { createHash } from 'node:crypto'
 import { cpSync, createReadStream, mkdtempSync, renameSync, rmSync } from 'node:fs'
 import { copyFile, mkdir, mkdtemp, rename, rm, writeFile } from 'node:fs/promises'
 import { join, win32 } from 'node:path'
-import { asc, eq } from 'drizzle-orm'
-import { MAX_DRAFT_ASSETS, studioDraftFields, type StudioAsset, type StudioLibrary, type StudioVersion, type TemplateInput } from '../../shared/studio'
+import { and, asc, eq } from 'drizzle-orm'
+import { MAX_DRAFT_ASSETS, studioDraftFields, type DraftFields, type StudioAsset, type StudioLibrary, type StudioVersion, type TemplateInput } from '../../shared/studio'
 import { assetPath, getAsset, listAssets } from '../storage/assets'
-import { contentTemplates, type Asset } from '../storage/schema'
+import { contentTemplates, draftResearchIdeas, researchIdeas, type Asset } from '../storage/schema'
 import type { Store } from '../storage/store'
-import { getDraftVersion, getWorkspace, listDrafts } from './drafts'
+import { createDraft, getDraftVersion, getWorkspace, listDrafts } from './drafts'
+import { researchReferenceFields } from './research'
 import { inspectMedia, StudioFailure } from './studio-media'
 
 export function studioAsset(asset: Asset): StudioAsset {
@@ -22,7 +23,23 @@ export function readStudioLibrary(store: Store, workspaceId: string): StudioLibr
     script: contentTemplates.script, format: contentTemplates.format
   }).from(contentTemplates).where(eq(contentTemplates.workspaceId, workspaceId)).orderBy(asc(contentTemplates.name)).all()
 
-  return { drafts: listDrafts(store, workspaceId), assets: listAssets(store, workspaceId).map(studioAsset), templates }
+  const links = store.db.select({ draftId: draftResearchIdeas.draftId, idea: researchReferenceFields }).from(draftResearchIdeas)
+    .innerJoin(researchIdeas, and(eq(researchIdeas.id, draftResearchIdeas.ideaId), eq(researchIdeas.workspaceId, draftResearchIdeas.workspaceId)))
+    .where(eq(draftResearchIdeas.workspaceId, workspaceId)).all()
+  const draftIdeas = Object.fromEntries(links.map(({ draftId, idea }) => [draftId, idea]))
+  return { drafts: listDrafts(store, workspaceId), draftIdeas, assets: listAssets(store, workspaceId).map(studioAsset), templates }
+}
+
+export function createStudioDraft(store: Store, workspaceId: string, fields: DraftFields, ideaId?: string) {
+  if (!ideaId) return createDraft(store, workspaceId, fields)
+  return store.db.transaction((tx) => {
+    const idea = tx.select({ id: researchIdeas.id }).from(researchIdeas)
+      .where(and(eq(researchIdeas.id, ideaId), eq(researchIdeas.workspaceId, workspaceId))).get()
+    if (!idea) throw new StudioFailure('ideaMissing')
+    const draft = createDraft({ db: tx }, workspaceId, fields)
+    tx.insert(draftResearchIdeas).values({ draftId: draft.id, workspaceId, ideaId }).run()
+    return draft
+  }, { behavior: 'immediate' })
 }
 
 export function saveStudioTemplate(store: Store, workspaceId: string, input: TemplateInput) {

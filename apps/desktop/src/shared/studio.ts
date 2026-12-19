@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { ResearchReference } from './research'
 
 export const MAX_CAPTION_LENGTH = 2200
 export const MAX_SCRIPT_LENGTH = 20_000
@@ -45,11 +46,16 @@ export type StudioAsset = {
   size: number
   origin: 'imported' | 'generated'
 }
-export type StudioLibrary = { drafts: StudioDraft[]; assets: StudioAsset[]; templates: StudioTemplate[] }
+export type StudioLibrary = {
+  drafts: StudioDraft[]
+  draftIdeas: Record<string, ResearchReference>
+  assets: StudioAsset[]
+  templates: StudioTemplate[]
+}
 export type StudioError =
   | 'workspaceMissing' | 'draftMissing' | 'draftArchived' | 'draftChanged' | 'assetMissing'
   | 'unsupportedMedia' | 'previewUnavailable' | 'previewTooLarge' | 'formatRequired' | 'captionRequired'
   | 'mediaForImage' | 'mediaForCarousel' | 'mediaForReel' | 'templateExists'
-  | 'operationFailed' | 'invalidPlannedTime' | 'reviewChanged' | 'approvalRequired'
+  | 'operationFailed' | 'invalidPlannedTime' | 'reviewChanged' | 'approvalRequired' | 'ideaMissing'
 export type StudioResult<T> = { ok: true; value: T } | { ok: false; error: StudioError }
 export type MediaPreview = { mime: string; bytes: Uint8Array<ArrayBuffer> }

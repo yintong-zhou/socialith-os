@@ -5,7 +5,8 @@ import { afterEach, beforeEach, expect, it } from 'vitest'
 import { assetPath } from '../storage/assets'
 import { openStore, type Store } from '../storage/store'
 import { createDraft, ensureWorkspace, listDraftVersions, reviseDraft } from './drafts'
-import { exportStudioPackage, prepareStudioPackage, readStudioLibrary, saveStudioTemplate } from './studio'
+import { addResearchIdea } from './research'
+import { createStudioDraft, exportStudioPackage, prepareStudioPackage, readStudioLibrary, saveStudioTemplate } from './studio'
 import { importStudioAsset, readStudioPreview } from './studio-media'
 
 const migrations = join(import.meta.dirname, '../../../drizzle')
@@ -110,6 +111,62 @@ it('opens a pre-Studio database and preserves its existing draft versions', () =
     expect(listDraftVersions(upgraded, id, existing)).toMatchObject([
       { number: 1, caption: 'Existing caption', script: '', format: null, assetIds: [] }
     ])
+  } finally {
+    upgraded.close()
+  }
+})
+
+const ideaInput = {
+  title: 'Trail checklist', sourceUrl: 'https://example.test/guide', niche: 'Hiking',
+  evidence: 'Readers ask about short hikes.', status: 'saved' as const
+}
+const draftFields = { caption: 'Original copy', script: '', format: null, assetIds: [] }
+
+it('keeps a research reference across revisions and rejects links across workspaces', () => {
+  const { id } = ensureWorkspace(store, 'First workspace')
+  const { id: other } = ensureWorkspace(store, 'Other workspace')
+  const added = addResearchIdea(store, id, ideaInput)
+  if (added.kind !== 'created') throw new Error('Expected a new idea')
+  expect(() => createStudioDraft(store, other, draftFields, added.idea.id)).toThrow(expect.objectContaining({ code: 'ideaMissing' }))
+  expect(readStudioLibrary(store, other).drafts).toEqual([])
+
+  const draft = createStudioDraft(store, id, draftFields, added.idea.id)
+  const unrelated = createDraft(store, other, draftFields)
+  expect(() => store.client.prepare('INSERT INTO draft_research_ideas (draft_id, workspace_id, idea_id) VALUES (?, ?, ?)')
+    .run(unrelated.id, other, added.idea.id)).toThrow(/FOREIGN KEY/)
+  reviseDraft(store, id, { draftId: draft.id, caption: 'Revised copy' })
+  expect(readStudioLibrary(store, id)).toMatchObject({
+    drafts: [{ id: draft.id, version: { number: 2 } }],
+    draftIdeas: { [draft.id]: { id: added.idea.id, title: ideaInput.title, sourceUrl: ideaInput.sourceUrl, evidence: ideaInput.evidence } }
+  })
+  expect(readStudioLibrary(store, other).draftIdeas).toEqual({})
+})
+
+it.each(['research', 'editorial'])('adds the linked draft migration to a standalone %s database', (branch) => {
+  const oldMigrations = join(directory, 'branch-migrations')
+  mkdirSync(oldMigrations)
+  for (const migration of readdirSync(migrations)) {
+    if (migration.endsWith('_draft_research_link')) continue
+    const research = migration.endsWith('_research_ideas')
+    const editorial = migration.endsWith('_content_studio') || migration.endsWith('_editorial_reviews')
+    if ((branch === 'research' && editorial) || (branch === 'editorial' && research)) continue
+    cpSync(join(migrations, migration), join(oldMigrations, migration), { recursive: true })
+  }
+  const data = join(directory, 'branch-store')
+  const old = openStore(data, oldMigrations)
+  const { id } = ensureWorkspace(old, 'Upgraded workspace')
+  const storedIdea = branch === 'research' ? addResearchIdea(old, id, ideaInput) : undefined
+  const storedDraft = branch === 'editorial' ? createDraft(old, id, draftFields) : undefined
+  old.close()
+
+  const upgraded = openStore(data, migrations)
+  try {
+    const idea = storedIdea ?? addResearchIdea(upgraded, id, ideaInput)
+    if (idea.kind !== 'created') throw new Error('Expected a new idea')
+    const draft = createStudioDraft(upgraded, id, draftFields, idea.idea.id)
+    const library = readStudioLibrary(upgraded, id)
+    expect(library.draftIdeas[draft.id]?.id).toBe(idea.idea.id)
+    if (storedDraft) expect(library.drafts).toContainEqual(storedDraft)
   } finally {
     upgraded.close()
   }

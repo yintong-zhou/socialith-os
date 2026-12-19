@@ -1,5 +1,6 @@
 import type { McpAuditEvent, McpSettings, McpTool } from './mcp'
 import type { EditorialDecision, EditorialDetail, EditorialDraftRef, EditorialEntry, EditorialPlan, EditorialReviewRef } from './editorial'
+import type { AddIdeaResult, IdeaInput, IdeaStatus, ResearchIdea } from './research'
 import type { DraftFields, MediaPreview, StudioAsset, StudioDraft, StudioLibrary, StudioResult, StudioTemplate, StudioVersion, StudioWorkspace, TemplateInput } from './studio'
 
 // The IPC allowlist (SECURITY.md §6): one channel per operation, listed only here.
@@ -25,7 +26,10 @@ export const IPC = {
   readEditorialDetail: 'editorial:read-detail',
   submitEditorialReview: 'editorial:submit-review',
   decideEditorialReview: 'editorial:decide-review',
-  exportApprovedPackage: 'editorial:export-approved-package'
+  exportApprovedPackage: 'editorial:export-approved-package',
+  listResearchIdeas: 'research:list-ideas',
+  addResearchIdea: 'research:add-idea',
+  setResearchIdeaStatus: 'research:set-idea-status'
 } as const
 
 /** What the preload exposes on `window.socialith`. */
@@ -43,7 +47,7 @@ export type SocialithApi = {
   readStudioLibrary: (workspaceId: string) => Promise<StudioResult<StudioLibrary>>
   readStudioVersions: (workspaceId: string, draftId: string) => Promise<StudioResult<StudioVersion[]>>
   saveStudioDraft: (
-    workspaceId: string, draft: { id: string; versionId: string } | null, fields: DraftFields
+    workspaceId: string, draft: { id: string; versionId: string } | null, fields: DraftFields, ideaId?: string
   ) => Promise<StudioResult<StudioDraft>>
   saveStudioTemplate: (workspaceId: string, input: TemplateInput) => Promise<StudioResult<StudioTemplate>>
   importStudioAsset: (workspaceId: string) => Promise<StudioResult<StudioAsset | null>>
@@ -56,4 +60,7 @@ export type SocialithApi = {
     workspaceId: string, ref: EditorialReviewRef, decision: EditorialDecision, locale: 'en' | 'it'
   ) => Promise<StudioResult<EditorialDetail | null>>
   exportApprovedPackage: (workspaceId: string, ref: EditorialReviewRef) => Promise<StudioResult<{ folder: string } | null>>
+  listResearchIdeas: (workspaceId: string) => Promise<ResearchIdea[]>
+  addResearchIdea: (workspaceId: string, idea: IdeaInput) => Promise<AddIdeaResult>
+  setResearchIdeaStatus: (workspaceId: string, ideaId: string, status: IdeaStatus) => Promise<ResearchIdea>
 }

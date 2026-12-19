@@ -1,10 +1,12 @@
 import { Download, Plus } from 'lucide-react'
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react'
 import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
 import { intlLocale, useI18n } from '@/i18n'
 import type { DraftFields, StudioError, StudioLibrary, StudioResult, StudioVersion } from '../../../../shared/studio'
+import type { ResearchReference } from '../../../../shared/research'
 import { AssetPanel } from './asset-panel'
 import { DraftForm } from './draft-form'
 
@@ -32,7 +34,7 @@ function UnsavedDialog({ onSave, onDiscard, onStay }: { onSave: () => void; onDi
   )
 }
 
-function WorkspaceForm({ onCreate, onCancel }: { onCreate: (name: string) => Promise<void>; onCancel?: () => void }) {
+export function WorkspaceForm({ onCreate, onCancel }: { onCreate: (name: string) => Promise<void>; onCancel?: () => void }) {
   const { m: { studio } } = useI18n()
   const [name, setName] = useState('')
   const [busy, setBusy] = useState(false)
@@ -57,10 +59,14 @@ function WorkspaceForm({ onCreate, onCancel }: { onCreate: (name: string) => Pro
 }
 
 export function ContentStudio({
-  workspaceId, onCreate, onReview, ref
-}: { workspaceId: string; onCreate: (name: string) => Promise<void>; onReview: (id: string) => void; ref: Ref<StudioNavigation> }) {
+  workspaceId, onCreate, onReview, ref, initialIdea
+}: {
+  workspaceId: string; onCreate: (name: string) => Promise<void>; onReview: (id: string) => void
+  ref: Ref<StudioNavigation>; initialIdea?: ResearchReference
+}) {
   const { m } = useI18n()
   const [adding, setAdding] = useState(false)
+  const [pendingIdea, setPendingIdea] = useState(initialIdea)
   const editor = useRef<StudioNavigation>(null)
   useImperativeHandle(ref, () => ({ leave: (next) => editor.current ? editor.current.leave(next) : next() }))
 
@@ -81,7 +87,8 @@ export function ContentStudio({
           <WorkspaceForm onCreate={async (name) => { await onCreate(name); setAdding(false) }}
             onCancel={workspaceId ? () => setAdding(false) : undefined} />
         </div>
-      ) : <WorkspaceStudio key={workspaceId} workspaceId={workspaceId} ref={editor} onReview={onReview} />}
+      ) : <WorkspaceStudio key={workspaceId} workspaceId={workspaceId} ref={editor} onReview={onReview}
+        pendingIdea={pendingIdea} clearPendingIdea={() => setPendingIdea(undefined)} />}
     </div>
   )
 }
@@ -89,8 +96,11 @@ export function ContentStudio({
 type Selection = { id: string; versions: StudioVersion[] }
 type Operation = 'open' | 'save' | 'import' | 'template' | 'export'
 
-function WorkspaceStudio({ workspaceId, ref, onReview }: { workspaceId: string; ref: Ref<StudioNavigation>; onReview: (id: string) => void }) {
-  const { locale, m: { studio, editorial } } = useI18n()
+function WorkspaceStudio({ workspaceId, ref, onReview, pendingIdea, clearPendingIdea }: {
+  workspaceId: string; ref: Ref<StudioNavigation>; onReview: (id: string) => void
+  pendingIdea?: ResearchReference; clearPendingIdea: () => void
+}) {
+  const { locale, m: { studio, editorial, research } } = useI18n()
   const [library, setLibrary] = useState<StudioLibrary>()
   const [loadError, setLoadError] = useState<StudioError>()
   const [attempt, setAttempt] = useState(0)
@@ -104,6 +114,7 @@ function WorkspaceStudio({ workspaceId, ref, onReview }: { workspaceId: string; 
   const [continuation, setContinuation] = useState<(() => void) | null>(null)
   const busy = useRef(false)
   const latest = selection?.versions[0]
+  const idea = selection ? library?.draftIdeas[selection.id] : pendingIdea
   const dirty = JSON.stringify(fields) !== JSON.stringify(latest ? draftFields(latest) : emptyDraft)
   const version = viewing ?? latest
   const activeFields = viewing ?? fields
@@ -147,6 +158,7 @@ function WorkspaceStudio({ workspaceId, ref, onReview }: { workspaceId: string; 
     leave(() => {
       if (!id) {
         setSelection(null)
+        clearPendingIdea()
         setFields(emptyDraft)
         setViewing(null)
         setNewerVersions(undefined)
@@ -157,6 +169,7 @@ function WorkspaceStudio({ workspaceId, ref, onReview }: { workspaceId: string; 
       void run('open', () => window.socialith.readStudioVersions(workspaceId, id)).then((versions) => {
         if (!versions?.[0]) return
         setSelection({ id, versions })
+        clearPendingIdea()
         setFields(draftFields(versions[0]))
         setViewing(null)
         setNewerVersions(undefined)
@@ -166,10 +179,15 @@ function WorkspaceStudio({ workspaceId, ref, onReview }: { workspaceId: string; 
 
   async function save(): Promise<boolean> {
     const ref = selection && latest ? { id: selection.id, versionId: latest.id } : null
-    const saved = await run('save', () => window.socialith.saveStudioDraft(workspaceId, ref, fields))
+    const saved = await run('save', () => window.socialith.saveStudioDraft(workspaceId, ref, fields, pendingIdea?.id))
     if (!saved) return false
-    setLibrary((previous) => previous && { ...previous, drafts: [saved, ...previous.drafts.filter(({ id }) => id !== saved.id)] })
+    setLibrary((previous) => previous && {
+      ...previous,
+      drafts: [saved, ...previous.drafts.filter(({ id }) => id !== saved.id)],
+      draftIdeas: pendingIdea ? { ...previous.draftIdeas, [saved.id]: pendingIdea } : previous.draftIdeas
+    })
     setSelection({ id: saved.id, versions: [saved.version, ...(selection?.versions ?? [])] })
+    clearPendingIdea()
     setFields(draftFields(saved.version))
     setViewing(null)
     setNewerVersions(undefined)
@@ -240,6 +258,15 @@ function WorkspaceStudio({ workspaceId, ref, onReview }: { workspaceId: string; 
         )}
         {selection && <Button variant="secondary" disabled={disabled} onClick={() => openDraft('')}><Plus aria-hidden />{studio.newDraft}</Button>}
       </div>
+      {idea && <Card className="space-y-2">
+        <h2 className="text-section-title">{research.linkedIdea}</h2>
+        <p className="break-words font-medium">{idea.title}</p>
+        <p className="break-words text-text-secondary">{idea.niche}</p>
+        <p className="whitespace-pre-wrap break-words">{idea.evidence}</p>
+        <Button variant="secondary" title={idea.sourceUrl} onClick={() => {
+          void window.socialith.openExternal(idea.sourceUrl).catch(() => setError('operationFailed'))
+        }}>{research.openSource}</Button>
+      </Card>}
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
         <DraftForm fields={activeFields} onChange={setFields} templates={library.templates} onSaveTemplate={saveTemplate}
           disabled={disabled} readOnly={viewing !== null} error={error} />
