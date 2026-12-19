@@ -1,0 +1,75 @@
+import { useState } from 'react'
+import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
+import { Input, controlClass } from '@/components/ui/input'
+import { NativeSelect } from '@/components/ui/native-select'
+import { useI18n } from '@/i18n'
+import { cn } from '@/lib/utils'
+import { CONTENT_FORMATS, MAX_CAPTION_LENGTH, MAX_SCRIPT_LENGTH, type DraftFields, type StudioError, type StudioTemplate } from '../../../../shared/studio'
+
+type DraftFormProps = {
+  fields: DraftFields
+  onChange: (fields: DraftFields) => void
+  templates: StudioTemplate[]
+  onSaveTemplate: (name: string) => Promise<boolean>
+  readOnly: boolean
+  disabled: boolean
+  error?: StudioError
+}
+
+export function DraftForm({ fields, onChange, templates, onSaveTemplate, readOnly, disabled, error }: DraftFormProps) {
+  const { m: { studio } } = useI18n()
+  const [name, setName] = useState('')
+  const canSaveTemplate = Boolean(name.trim() && (fields.caption.trim() || fields.script.trim() || fields.format))
+  const textareaClass = cn(controlClass, 'h-auto min-h-32 resize-y px-3 py-2')
+
+  return (
+    <Card className="min-w-0 space-y-5">
+      {!readOnly && templates.length > 0 && (
+        <label className="grid gap-1 text-label">
+          {studio.template}
+          <NativeSelect value="" disabled={disabled} onChange={(event) => {
+            const template = templates.find(({ id }) => id === event.target.value)
+            if (template) onChange({ ...fields, caption: template.caption, script: template.script, format: template.format })
+          }}>
+            <option value="">{studio.chooseTemplate}</option>
+            {templates.map((template) => <option key={template.id} value={template.id}>{template.name}</option>)}
+          </NativeSelect>
+        </label>
+      )}
+      <label className="grid gap-1 text-label">
+        {studio.format}
+        <NativeSelect value={fields.format ?? ''} disabled={disabled || readOnly} aria-invalid={error === 'formatRequired'}
+          onChange={(event) => onChange({ ...fields, format: CONTENT_FORMATS.find((format) => format === event.target.value) ?? null })}>
+          <option value="">{studio.chooseFormat}</option>
+          {CONTENT_FORMATS.map((format) => <option key={format} value={format}>{studio.formats[format]}</option>)}
+        </NativeSelect>
+      </label>
+      <label className="grid gap-1 text-label">
+        <span className="flex justify-between gap-2">{studio.caption}
+          <span className="text-caption text-text-muted tabular-nums">{fields.caption.length} / {MAX_CAPTION_LENGTH}</span>
+        </span>
+        <textarea className={textareaClass} value={fields.caption} maxLength={MAX_CAPTION_LENGTH}
+          readOnly={readOnly} disabled={disabled} aria-invalid={error === 'captionRequired'}
+          onChange={(event) => onChange({ ...fields, caption: event.target.value })} />
+      </label>
+      <label className="grid gap-1 text-label">
+        {studio.script}
+        <textarea className={textareaClass} value={fields.script} maxLength={MAX_SCRIPT_LENGTH}
+          readOnly={readOnly} disabled={disabled} onChange={(event) => onChange({ ...fields, script: event.target.value })} />
+      </label>
+      {!readOnly && (
+        <form className="flex flex-wrap items-end gap-2 border-t pt-4" onSubmit={(event) => {
+          event.preventDefault()
+          if (canSaveTemplate) void onSaveTemplate(name).then((saved) => { if (saved) setName('') })
+        }}>
+          <label className="grid min-w-0 flex-1 basis-36 gap-1 text-label">
+            {studio.templateName}
+            <Input value={name} maxLength={80} disabled={disabled} onChange={(event) => setName(event.target.value)} />
+          </label>
+          <Button type="submit" variant="secondary" disabled={disabled || !canSaveTemplate}>{studio.saveTemplate}</Button>
+        </form>
+      )}
+    </Card>
+  )
+}

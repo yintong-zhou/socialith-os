@@ -90,7 +90,7 @@ What exists in `apps/desktop` today, verified in the code:
 | T16 | B6, B3 | S, I | An OAuth token is stolen or used beyond its purpose. | Tokens in the keychain. Least-privilege scopes. The exact OAuth flow and scopes are verified in YIN-32. | Planned | YIN-32, YIN-33 |
 | T17 | build | T | A compromised or malicious npm package. | Frozen lockfile in CI and pnpm supply-chain policies are in place. Dependency and license audit still to do. | Partly Implemented; audit Planned | YIN-40, YIN-42 |
 | T18 | B2 | I | Another local user or malware reads the database or assets on disk. | Real data is kept outside the repository. No encryption at rest is planned. | **Accepted risk** (**[TBD]** revisit) | YIN-24 |
-| T19 | B2 | D, E | A malformed media file attacks FFmpeg, Remotion or Playwright during import or rendering. | Validate file types on import. Run renderers as subprocesses limited to the workspace directory. | Planned | YIN-30, YIN-48 |
+| T19 | B2 | D, E | A malformed media file attacks FFmpeg, Remotion or Playwright during import or rendering. | Content Studio checks file signatures and extensions on import. Previews use size-limited workspace media with MIME types from the allowlist. Run future renderers as subprocesses limited to the workspace directory. | Import checks implemented; subprocess isolation planned | YIN-30, YIN-48 |
 | T20 | B4, B5 | R | Actions cannot be traced to an actor, or the log is altered. | The MCP audit records a trusted client ID, workspace, known action and outcome. SQLite triggers prevent updates and deletes through the app database. Draft mutations and their success events commit together. | Implemented for MCP | YIN-28 |
 
 ## 6. Rules for the preload and IPC

@@ -1,11 +1,6 @@
 // SYNTHETIC SAMPLE DATA (brand guide §10). Not connected to any account; never present it as real.
 import type { Status } from '@/components/ui/badge'
 
-export const sampleWorkspaces = [
-  { id: 'ws_demo_north', name: 'Northwind Studio' },
-  { id: 'ws_demo_tidal', name: 'Tidal Kitchen' }
-]
-
 /** KPIs for the last 30 days vs the previous 30. Values match the weekly series below. */
 export const sampleKpis = {
   reach: { value: 128_400, deltaRatio: 0.128 },

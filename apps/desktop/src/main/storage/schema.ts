@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import { sql } from 'drizzle-orm'
 import { check, foreignKey, index, integer, primaryKey, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
+import { CONTENT_FORMATS } from '../../shared/studio'
 
 /** RFC 9562 UUIDv7: 48-bit Unix milliseconds, then random bits. Text ids sort by creation time (ARCHITECTURE §5). */
 export function uuidv7(now = Date.now()): string {
@@ -71,6 +72,8 @@ export const contentVersions = sqliteTable(
     workspaceId: text('workspace_id').notNull(),
     number: integer('number').notNull(),
     caption: text('caption').notNull(),
+    script: text('script').notNull().default(''),
+    format: text('format', { enum: CONTENT_FORMATS }),
     createdAt: createdAt()
   },
   (table) => [
@@ -95,6 +98,19 @@ export const contentVersionAssets = sqliteTable(
     // so deleting a whole workspace still works (its versions go in the same statement).
     foreignKey({ columns: [table.assetId, table.workspaceId], foreignColumns: [assets.id, assets.workspaceId] })
   ]
+)
+
+export const contentTemplates = sqliteTable(
+  'content_templates',
+  {
+    id: text('id').primaryKey().$defaultFn(() => uuidv7()),
+    workspaceId: text('workspace_id').notNull().references(() => workspaces.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    caption: text('caption').notNull(),
+    script: text('script').notNull(),
+    format: text('format', { enum: CONTENT_FORMATS })
+  },
+  (table) => [uniqueIndex('content_templates_workspace_name').on(table.workspaceId, table.name)]
 )
 
 export const agentAuditEvents = sqliteTable(

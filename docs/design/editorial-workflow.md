@@ -4,7 +4,7 @@
 
 The operator selects an Instagram workspace, records an idea from an authorized source, creates and previews an original piece, and approves a specific version. After publication, the operator can use recorded results to inform the next draft. All account names and content in the wireframes are synthetic.
 
-The baseline desktop has an Overview with sample data, a sample workspace switcher and live MCP settings. Local storage and MCP already support workspace-scoped draft revisions and ordered assets. Research, editor, review and publishing screens below are proposed. See [product requirements](../PRD.md), [brand guidelines](brand-guidelines.md), [architecture](../ARCHITECTURE.md#33-lifecycle-of-a-publication), [local storage](../DATABASE.md#4-schema) and [MCP tools](../MCP_SPEC.md#4-tools).
+The desktop has an Overview with sample data, a local workspace switcher, Content Studio and MCP settings. The editor supports workspace-scoped draft revisions and ordered assets. Research, review and publishing screens below are proposed. See [product requirements](../PRD.md), [brand guidelines](brand-guidelines.md), [architecture](../ARCHITECTURE.md#33-lifecycle-of-a-publication), [local storage](../DATABASE.md#4-schema) and [MCP tools](../MCP_SPEC.md#4-tools).
 
 ## Flow
 
@@ -81,6 +81,18 @@ Template [Choose template  ▾]      [Add from library] [Import file]
 - **Save revision** creates a new immutable version. Version history opens earlier versions for inspection. When the draft has changed since it was opened, refresh the latest version and preserve the operator's unsaved edits for reconciliation.
 - **Export package** validates media and required fields first and reports issues against the affected fields. A package includes the version's content and ordered assets. The export can support offline review. The in-app manual publication action is gated by approval.
 - **Send for review** shows the target and lets the operator set an optional planned time with a time zone. It submits the saved version with those details. If media or preview work fails, keep the draft available for correction and retry.
+
+### Content Studio export
+
+The local package contains a `manifest.json` with the draft and revision IDs, format, caption, script and ordered media metadata. File names in `media/` start with the position in the version. Each export uses a new directory inside the chosen destination. Content Studio validates caption, format, media count, file signatures and the exported bytes against the stored size and hash.
+
+| Format | Package media |
+| --- | --- |
+| Image | One JPEG or PNG |
+| Carousel | Two to twenty JPEG, PNG or MP4 files |
+| Reel | One MP4 |
+
+These are local package requirements. YIN-33 owns platform media constraints and publication. The preview loads files up to 32 MiB in the desktop renderer. Larger supported files remain available for export. Reusable templates save caption, script and format in the current workspace.
 
 ## Review
 

@@ -1,0 +1,280 @@
+import { Download, Plus } from 'lucide-react'
+import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { NativeSelect } from '@/components/ui/native-select'
+import { intlLocale, useI18n } from '@/i18n'
+import type { DraftFields, StudioError, StudioLibrary, StudioResult, StudioVersion } from '../../../../shared/studio'
+import { AssetPanel } from './asset-panel'
+import { DraftForm } from './draft-form'
+
+export type StudioNavigation = { leave: (next: () => void) => void }
+const emptyDraft: DraftFields = { caption: '', script: '', format: null, assetIds: [] }
+
+function draftFields({ caption, script, format, assetIds }: DraftFields): DraftFields {
+  return { caption, script, format, assetIds }
+}
+
+function UnsavedDialog({ onSave, onDiscard, onStay }: { onSave: () => void; onDiscard: () => void; onStay: () => void }) {
+  const { m: { studio } } = useI18n()
+  const dialog = useRef<HTMLDialogElement>(null)
+  useEffect(() => { dialog.current?.showModal() }, [])
+  return (
+    <dialog ref={dialog} onCancel={onStay} aria-labelledby="unsaved-title"
+      className="m-auto max-w-[calc(100%-2rem)] rounded-dialog border bg-surface p-5 text-text backdrop:bg-black/50">
+      <h2 id="unsaved-title" className="mb-4 text-section-title">{studio.unsaved}</h2>
+      <div className="flex flex-wrap gap-2">
+        <Button onClick={onSave}>{studio.saveAndContinue}</Button>
+        <Button variant="secondary" onClick={onDiscard}>{studio.discard}</Button>
+        <Button variant="ghost" onClick={onStay}>{studio.stay}</Button>
+      </div>
+    </dialog>
+  )
+}
+
+function WorkspaceForm({ onCreate, onCancel }: { onCreate: (name: string) => Promise<void>; onCancel?: () => void }) {
+  const { m: { studio } } = useI18n()
+  const [name, setName] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState(false)
+  return (
+    <form className="flex max-w-lg flex-wrap items-end gap-3" onSubmit={(event) => {
+      event.preventDefault()
+      if (busy || !name.trim()) return
+      setBusy(true)
+      setFailed(false)
+      void onCreate(name.trim()).catch(() => setFailed(true)).finally(() => setBusy(false))
+    }}>
+      <label className="grid min-w-0 flex-1 basis-44 gap-1 text-label">
+        {studio.workspaceName}
+        <Input value={name} onChange={(event) => setName(event.target.value)} maxLength={80} disabled={busy} required />
+      </label>
+      <Button type="submit" disabled={busy || !name.trim()} loading={busy}>{studio.createWorkspace}</Button>
+      {onCancel && <Button variant="ghost" disabled={busy} onClick={onCancel}>{studio.cancel}</Button>}
+      {failed && <p className="basis-full text-danger" role="alert">{studio.errors.operationFailed}</p>}
+    </form>
+  )
+}
+
+export function ContentStudio({
+  workspaceId, onCreate, ref
+}: { workspaceId: string; onCreate: (name: string) => Promise<void>; ref: Ref<StudioNavigation> }) {
+  const { m } = useI18n()
+  const [adding, setAdding] = useState(false)
+  const editor = useRef<StudioNavigation>(null)
+  useImperativeHandle(ref, () => ({ leave: (next) => editor.current ? editor.current.leave(next) : next() }))
+
+  return (
+    <div className="flex flex-col gap-5">
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-page-title">{m.nav.contentStudio}</h1>
+        {workspaceId && !adding && (
+          <Button variant="secondary" onClick={() => {
+            if (editor.current) editor.current.leave(() => setAdding(true))
+            else setAdding(true)
+          }}><Plus aria-hidden />{m.studio.newWorkspace}</Button>
+        )}
+      </header>
+      {!workspaceId || adding ? (
+        <div className="space-y-3">
+          {!workspaceId && <p className="text-text-secondary">{m.studio.noWorkspace}</p>}
+          <WorkspaceForm onCreate={async (name) => { await onCreate(name); setAdding(false) }}
+            onCancel={workspaceId ? () => setAdding(false) : undefined} />
+        </div>
+      ) : <WorkspaceStudio key={workspaceId} workspaceId={workspaceId} ref={editor} />}
+    </div>
+  )
+}
+
+type Selection = { id: string; versions: StudioVersion[] }
+type Operation = 'open' | 'save' | 'import' | 'template' | 'export'
+
+function WorkspaceStudio({ workspaceId, ref }: { workspaceId: string; ref: Ref<StudioNavigation> }) {
+  const { locale, m: { studio } } = useI18n()
+  const [library, setLibrary] = useState<StudioLibrary>()
+  const [loadError, setLoadError] = useState<StudioError>()
+  const [attempt, setAttempt] = useState(0)
+  const [selection, setSelection] = useState<Selection | null>(null)
+  const [fields, setFields] = useState<DraftFields>(emptyDraft)
+  const [viewing, setViewing] = useState<StudioVersion | null>(null)
+  const [newerVersions, setNewerVersions] = useState<StudioVersion[]>()
+  const [pending, setPending] = useState<Operation>()
+  const [error, setError] = useState<StudioError>()
+  const [status, setStatus] = useState('')
+  const [continuation, setContinuation] = useState<(() => void) | null>(null)
+  const busy = useRef(false)
+  const latest = selection?.versions[0]
+  const dirty = JSON.stringify(fields) !== JSON.stringify(latest ? draftFields(latest) : emptyDraft)
+  const version = viewing ?? latest
+  const activeFields = viewing ?? fields
+
+  useEffect(() => {
+    let active = true
+    void window.socialith.readStudioLibrary(workspaceId).then((result) => {
+      if (!active) return
+      if (result.ok) setLibrary(result.value)
+      else setLoadError(result.error)
+    }).catch(() => { if (active) setLoadError('operationFailed') })
+    return () => { active = false }
+  }, [workspaceId, attempt])
+
+  function leave(next: () => void): void {
+    if (busy.current) return
+    if (dirty) setContinuation(() => next)
+    else next()
+  }
+  useImperativeHandle(ref, () => ({ leave }))
+
+  async function run<T>(operation: Operation, action: () => Promise<StudioResult<T>>): Promise<T | undefined> {
+    if (busy.current) return
+    busy.current = true
+    setPending(operation)
+    setError(undefined)
+    setStatus('')
+    try {
+      const result = await action()
+      if (result.ok) return result.value
+      setError(result.error)
+    } catch {
+      setError('operationFailed')
+    } finally {
+      busy.current = false
+      setPending(undefined)
+    }
+  }
+
+  function openDraft(id: string): void {
+    leave(() => {
+      if (!id) {
+        setSelection(null)
+        setFields(emptyDraft)
+        setViewing(null)
+        setNewerVersions(undefined)
+        setError(undefined)
+        setStatus('')
+        return
+      }
+      void run('open', () => window.socialith.readStudioVersions(workspaceId, id)).then((versions) => {
+        if (!versions?.[0]) return
+        setSelection({ id, versions })
+        setFields(draftFields(versions[0]))
+        setViewing(null)
+        setNewerVersions(undefined)
+      })
+    })
+  }
+
+  async function save(): Promise<boolean> {
+    const ref = selection && latest ? { id: selection.id, versionId: latest.id } : null
+    const saved = await run('save', () => window.socialith.saveStudioDraft(workspaceId, ref, fields))
+    if (!saved) return false
+    setLibrary((previous) => previous && { ...previous, drafts: [saved, ...previous.drafts.filter(({ id }) => id !== saved.id)] })
+    setSelection({ id: saved.id, versions: [saved.version, ...(selection?.versions ?? [])] })
+    setFields(draftFields(saved.version))
+    setViewing(null)
+    setNewerVersions(undefined)
+    setStatus(studio.saved)
+    return true
+  }
+
+  function loadLatest(): void {
+    if (!selection) return
+    void run('open', () => window.socialith.readStudioVersions(workspaceId, selection.id)).then((versions) => {
+      if (!versions?.[0]) return
+      setNewerVersions(versions)
+      setViewing(versions[0])
+    })
+  }
+
+  const exportPackage = (): void => {
+    if (!selection || !version) return
+    void run('export', () => window.socialith.exportStudioPackage(workspaceId, selection.id, version.id)).then((result) => {
+      if (result) setStatus(studio.exported(result.folder))
+    })
+  }
+  const importAsset = (): void => {
+    void run('import', () => window.socialith.importStudioAsset(workspaceId)).then((result) => {
+      if (result) setLibrary((previous) => previous && { ...previous, assets: [result, ...previous.assets.filter(({ id }) => id !== result.id)] })
+    })
+  }
+  const saveTemplate = async (name: string): Promise<boolean> => {
+    const result = await run('template', () =>
+      window.socialith.saveStudioTemplate(workspaceId, { name, caption: fields.caption, script: fields.script, format: fields.format }))
+    if (!result) return false
+    setLibrary((previous) => previous && { ...previous, templates: [...previous.templates, result] })
+    setStatus(studio.templateSaved)
+    return true
+  }
+
+  if (loadError) return (
+    <p className="flex flex-wrap items-center gap-3 text-danger" role="alert">{studio.errors[loadError]}
+      <Button variant="secondary" onClick={() => { setLoadError(undefined); setAttempt(attempt + 1) }}>{studio.retry}</Button>
+    </p>
+  )
+  if (!library) return <p role="status">{studio.loading}</p>
+  const date = new Intl.DateTimeFormat(intlLocale[locale], { dateStyle: 'medium', timeStyle: 'short' })
+  const disabled = pending !== undefined
+
+  return (
+    <>
+      <div className="flex flex-wrap items-end gap-3">
+        <label className="grid w-full max-w-72 gap-1 text-label">
+          {studio.drafts}
+          <NativeSelect value={selection?.id ?? ''} disabled={disabled} onChange={(event) => openDraft(event.target.value)}>
+            <option value="">{library.drafts.length ? studio.newDraft : studio.noDrafts}</option>
+            {library.drafts.map(({ id, version }) => (
+              <option key={id} value={id}>{version.caption.trim().split('\n')[0]?.slice(0, 100) || studio.untitled} · {studio.version(version.number)}</option>
+            ))}
+          </NativeSelect>
+        </label>
+        {selection && (
+          <label className="grid w-full max-w-72 gap-1 text-label">
+            {studio.history}
+            <NativeSelect value={viewing?.id ?? ''} disabled={disabled || Boolean(newerVersions)}
+              onChange={(event) => setViewing(selection.versions.find(({ id }) => id === event.target.value) ?? null)}>
+              <option value="">{studio.current} · {latest && studio.version(latest.number)}</option>
+              {selection.versions.slice(1).map(({ id, number, createdAt }) =>
+                <option key={id} value={id}>{studio.version(number)} · {date.format(new Date(createdAt))}</option>)}
+            </NativeSelect>
+          </label>
+        )}
+        {selection && <Button variant="secondary" disabled={disabled} onClick={() => openDraft('')}><Plus aria-hidden />{studio.newDraft}</Button>}
+      </div>
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
+        <DraftForm fields={activeFields} onChange={setFields} templates={library.templates} onSaveTemplate={saveTemplate}
+          disabled={disabled} readOnly={viewing !== null} error={error} />
+        <AssetPanel key={viewing?.id ?? selection?.id ?? 'new'} workspaceId={workspaceId} assets={library.assets}
+          assetIds={activeFields.assetIds} onChange={(ids) => setFields({ ...fields, assetIds: ids })} onImport={importAsset}
+          disabled={disabled} importing={pending === 'import'} readOnly={viewing !== null} />
+      </div>
+      <div className="flex flex-wrap items-center gap-3 border-t py-3">
+        {!viewing && <Button disabled={disabled || !dirty} loading={pending === 'save'} onClick={() => void save()}>
+          {pending === 'save' ? studio.saving : studio.save}
+        </Button>}
+        <Button variant="secondary" disabled={disabled || !version || (dirty && !viewing)} loading={pending === 'export'}
+          onClick={exportPackage}>
+          {pending !== 'export' && <Download aria-hidden />}{pending === 'export' ? studio.exporting : studio.export}
+        </Button>
+        {dirty && !viewing && <p className="text-caption text-text-muted">{studio.saveBeforeExport}</p>}
+        {error && <p className="text-danger" role="alert">{studio.errors[error]}</p>}
+        {error === 'draftChanged' && <Button variant="secondary" onClick={loadLatest}>{studio.loadLatest}</Button>}
+        {newerVersions && selection && <Button variant="secondary" onClick={() => {
+          setSelection({ id: selection.id, versions: newerVersions })
+          setNewerVersions(undefined)
+          setViewing(null)
+        }}>{studio.applyMyEdits}</Button>}
+        {status && <p className="text-success" role="status">{status}</p>}
+      </div>
+      {continuation && (
+        <UnsavedDialog
+          onStay={() => setContinuation(null)}
+          onDiscard={() => { setContinuation(null); continuation() }}
+          onSave={() => {
+            setContinuation(null)
+            void save().then((saved) => { if (saved) continuation() })
+          }}
+        />
+      )}
+    </>
+  )
+}
