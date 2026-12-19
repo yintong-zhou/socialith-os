@@ -51,6 +51,7 @@ Real user data never goes into the repository. Tests use temporary folders and s
 | `contents` | `id`, `workspace_id`, `created_at`, `archived_at` | A draft. `archived_at` is empty until the draft is archived. Unique on (`id`, `workspace_id`). |
 | `content_versions` | `id`, `content_id`, `workspace_id`, `number`, `caption`, `created_at` | One immutable version of a draft. Unique on (`content_id`, `number`) and on (`id`, `workspace_id`). |
 | `content_version_assets` | `version_id`, `asset_id`, `workspace_id`, `position` | The assets of a version, in order. Primary key (`version_id`, `position`). |
+| `research_ideas` | `id`, `workspace_id`, `title`, `title_key`, `source_url`, `source_key`, `niche`, `evidence`, `status`, `created_at` | Unique by workspace, normalized title and normalized source. Status is `saved`, `shortlisted` or `archived`. |
 
 `importAsset` streams the file into `tmp/` while hashing it. Inside one transaction it inserts the row and then renames the file into place, so an unknown workspace fails on the foreign key before any file moves. Importing the same content again into the same workspace returns the existing asset. File types are not validated yet (YIN-30, SECURITY T19).
 

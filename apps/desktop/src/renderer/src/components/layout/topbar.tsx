@@ -16,8 +16,10 @@ export function Topbar({ workspaceName, pageTitle, theme, onToggleTheme }: Topba
     <header className="flex h-16 shrink-0 items-center gap-3 border-b px-4 md:px-8">
       <nav aria-label={m.shell.breadcrumb} className="min-w-0">
         <ol className="flex items-center gap-2 text-body">
-          <li className="truncate text-text-secondary max-md:hidden">{workspaceName}</li>
-          <li aria-hidden className="text-text-muted max-md:hidden">/</li>
+          {workspaceName && <>
+            <li className="truncate text-text-secondary max-md:hidden">{workspaceName}</li>
+            <li aria-hidden className="text-text-muted max-md:hidden">/</li>
+          </>}
           <li aria-current="page" className="truncate font-medium text-text">
             {pageTitle}
           </li>

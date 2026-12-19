@@ -4,9 +4,10 @@ import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
 import { intlLocale, useI18n } from '@/i18n'
+import type { WorkspaceSummary } from '../../../../shared/ipc'
 import { MCP_TOOLS, type McpAuditEvent, type McpSettings, type McpTool } from '../../../../shared/mcp'
 
-export function McpSettingsPage() {
+export function McpSettingsPage({ onWorkspacesChange }: { onWorkspacesChange: (workspaces: WorkspaceSummary[]) => void }) {
   const { locale, m } = useI18n()
   const labels = m.mcp
   const [settings, setSettings] = useState<McpSettings | null>(null)
@@ -53,7 +54,9 @@ export function McpSettingsPage() {
   function createWorkspace(event: FormEvent): void {
     event.preventDefault()
     void run(async () => {
-      setSettings(await window.socialith.createMcpWorkspace(name))
+      const next = await window.socialith.createMcpWorkspace(name)
+      setSettings(next)
+      onWorkspacesChange(next.workspaces)
       setName('')
     })
   }

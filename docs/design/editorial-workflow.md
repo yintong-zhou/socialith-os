@@ -63,6 +63,8 @@ Trail checklist         Hiking     Saved       Open source
 - If an entry matches an existing idea under the deduplication rules of YIN-29, show the matching entry and offer **Open existing idea**. Keep the form values available while the operator checks the match.
 - **Create draft** opens Content Studio with the idea reference available alongside the draft. The operator writes original copy and chooses local assets.
 
+YIN-29 implements local workspaces and the research backlog. Search matches all entered terms across the title, niche, evidence and source. An idea is a duplicate when the same workspace already contains its normalized title and source URL. Title matching folds case and whitespace. Source matching ignores URL fragments and UTM parameters. The original source link is retained for opening in the browser. Linking an idea to a draft is a later integration with Content Studio.
+
 ## Content Studio
 
 ```text

@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import { sql } from 'drizzle-orm'
 import { check, foreignKey, index, integer, primaryKey, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
+import { IDEA_STATUSES } from '../../shared/research'
 
 /** RFC 9562 UUIDv7: 48-bit Unix milliseconds, then random bits. Text ids sort by creation time (ARCHITECTURE §5). */
 export function uuidv7(now = Date.now()): string {
@@ -20,6 +21,22 @@ export const workspaces = sqliteTable('workspaces', {
   name: text('name').notNull(),
   createdAt: createdAt()
 })
+
+export const researchIdeas = sqliteTable('research_ideas', {
+  id: text('id').primaryKey().$defaultFn(() => uuidv7()),
+  workspaceId: text('workspace_id').notNull().references(() => workspaces.id, { onDelete: 'cascade' }),
+  title: text('title').notNull(),
+  titleKey: text('title_key').notNull(),
+  sourceUrl: text('source_url').notNull(),
+  sourceKey: text('source_key').notNull(),
+  niche: text('niche').notNull(),
+  evidence: text('evidence').notNull(),
+  status: text('status', { enum: IDEA_STATUSES }).notNull(),
+  createdAt: createdAt()
+}, (table) => [
+  uniqueIndex('research_ideas_identity').on(table.workspaceId, table.titleKey, table.sourceKey),
+  check('research_ideas_status', sql`${table.status} in ('saved', 'shortlisted', 'archived')`)
+])
 
 export const assets = sqliteTable(
   'assets',

@@ -78,6 +78,32 @@ export const it: Messages = {
       status: 'Stato'
     }
   },
+  research: {
+    addIdea: 'Aggiungi idea',
+    title: 'Titolo dell’idea',
+    source: 'URL della fonte',
+    niche: 'Nicchia',
+    evidence: 'Evidenze',
+    status: 'Stato',
+    statuses: { saved: 'Salvata', shortlisted: 'Selezionata', archived: 'Archiviata' },
+    save: 'Salva idea',
+    cancel: 'Annulla',
+    saved: 'Idea salvata.',
+    openSource: 'Apri fonte',
+    search: 'Cerca idee',
+    allNiches: 'Tutte le nicchie',
+    allStatuses: 'Tutti gli stati',
+    noResults: 'Nessuna idea corrisponde a questi filtri.',
+    empty: 'Questo workspace non contiene ancora idee.',
+    clearFilters: 'Azzera filtri',
+    duplicate: 'Questa idea è già nel backlog.',
+    openExisting: 'Apri idea esistente',
+    invalidSource: 'Inserisci un URL HTTPS senza credenziali.',
+    operationFailed: 'Impossibile completare la richiesta.',
+    loading: 'Caricamento…',
+    retry: 'Riprova',
+    newWorkspace: 'Nuovo workspace'
+  },
   mcp: {
     title: 'Accesso MCP',
     workspace: 'Workspace locale',

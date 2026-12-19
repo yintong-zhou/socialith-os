@@ -76,6 +76,32 @@ export const en = {
       status: 'Status'
     }
   },
+  research: {
+    addIdea: 'Add idea',
+    title: 'Idea title',
+    source: 'Source URL',
+    niche: 'Niche',
+    evidence: 'Evidence',
+    status: 'Status',
+    statuses: { saved: 'Saved', shortlisted: 'Shortlisted', archived: 'Archived' },
+    save: 'Save idea',
+    cancel: 'Cancel',
+    saved: 'Idea saved.',
+    openSource: 'Open source',
+    search: 'Search ideas',
+    allNiches: 'All niches',
+    allStatuses: 'All statuses',
+    noResults: 'No ideas match these filters.',
+    empty: 'No ideas in this workspace yet.',
+    clearFilters: 'Clear filters',
+    duplicate: 'This idea is already in the backlog.',
+    openExisting: 'Open existing idea',
+    invalidSource: 'Enter an HTTPS source URL without credentials.',
+    operationFailed: 'The request could not be completed.',
+    loading: 'Loading…',
+    retry: 'Try again',
+    newWorkspace: 'New workspace'
+  },
   mcp: {
     title: 'MCP access',
     workspace: 'Local workspace',
