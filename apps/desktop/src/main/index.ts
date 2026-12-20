@@ -4,6 +4,7 @@ import { app, BrowserWindow, dialog, ipcMain, net, protocol, session, shell } fr
 import { z } from 'zod'
 import icon from '../../resources/icon.png?asset'
 import { IPC } from '../shared/ipc'
+import { registerAgent } from './agent-ipc'
 import { registerEditorial } from './editorial-ipc'
 import { createHandler, externalUrl } from './ipc'
 import { registerResearch } from './research-ipc'
@@ -103,6 +104,7 @@ app.whenReady().then(() => {
   registerStudio(ipcMain, trustedOrigins, store, () => BrowserWindow.getFocusedWindow())
   registerEditorial(ipcMain, trustedOrigins, store, () => BrowserWindow.getFocusedWindow())
   registerResearch(ipcMain, trustedOrigins, store)
+  registerAgent(ipcMain, trustedOrigins, store, () => BrowserWindow.getFocusedWindow(), app.getPath('userData'))
 
   createWindow()
   app.on('activate', () => {

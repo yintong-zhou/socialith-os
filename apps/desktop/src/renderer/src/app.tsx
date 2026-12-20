@@ -4,6 +4,7 @@ import { Sidebar } from '@/components/layout/sidebar'
 import { Topbar } from '@/components/layout/topbar'
 import { EmptyState } from '@/components/patterns/empty-state'
 import { NativeSelect } from '@/components/ui/native-select'
+import { AgentPage } from '@/features/agent/agent-page'
 import { ContentStudio, WorkspaceForm, type StudioNavigation } from '@/features/content-studio/content-studio'
 import { EditorialCalendar } from '@/features/editorial/editorial-calendar'
 import { EditorialReviewDialog } from '@/features/editorial/review-dialog'
@@ -116,6 +117,8 @@ export function App() {
                     <h1 className="text-page-title">{m.nav.research}</h1>
                     {workspaces ? <WorkspaceForm onCreate={createWorkspace} /> : workspaceLoading}
                   </section>
+              ) : active === 'agent' ? (
+                workspaces ? <AgentPage key={workspaceId} workspace={workspace} onOpenMcp={() => navigate('settings')} /> : workspaceLoading
               ) : active === 'publishing' ? (
                 <EditorialCalendar key={workspaceId} workspace={workspace} refresh={calendarRefresh} onReview={setReviewDraftId} />
               ) : (

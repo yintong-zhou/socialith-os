@@ -1,3 +1,4 @@
+import type { AgentSettings, AgentText, AgentTurnRequest, AgentTurnStatus } from './agent'
 import type { McpAuditEvent, McpSettings, McpTool } from './mcp'
 import type { EditorialDecision, EditorialDetail, EditorialDraftRef, EditorialEntry, EditorialPlan, EditorialReviewRef } from './editorial'
 import type { AddIdeaResult, IdeaInput, IdeaStatus, ResearchIdea } from './research'
@@ -31,7 +32,13 @@ export const IPC = {
   exportApprovedPackage: 'editorial:export-approved-package',
   listResearchIdeas: 'research:list-ideas',
   addResearchIdea: 'research:add-idea',
-  setResearchIdeaStatus: 'research:set-idea-status'
+  setResearchIdeaStatus: 'research:set-idea-status',
+  inspectAgent: 'agent:inspect',
+  chooseCodexExecutable: 'agent:choose-codex-executable',
+  startAgentTurn: 'agent:start-turn',
+  cancelAgentTurn: 'agent:cancel-turn',
+  /** Main to renderer only: streamed text for a turn. */
+  agentText: 'agent:text'
 } as const
 
 /** What the preload exposes on `window.socialith`. */
@@ -66,4 +73,12 @@ export type SocialithApi = {
   listResearchIdeas: (workspaceId: string) => Promise<ResearchIdea[]>
   addResearchIdea: (workspaceId: string, idea: IdeaInput) => Promise<AddIdeaResult>
   setResearchIdeaStatus: (workspaceId: string, ideaId: string, status: IdeaStatus) => Promise<ResearchIdea>
+  inspectAgent: () => Promise<AgentSettings>
+  /** Opens a native file dialog in main. The renderer never supplies the path. */
+  chooseCodexExecutable: () => Promise<AgentSettings>
+  /** Resolves when the turn ends. Text arrives through onAgentText meanwhile. */
+  startAgentTurn: (turnId: string, request: AgentTurnRequest) => Promise<AgentTurnStatus>
+  cancelAgentTurn: (turnId: string) => Promise<void>
+  /** Returns the unsubscribe function. */
+  onAgentText: (listener: (text: AgentText) => void) => () => void
 }

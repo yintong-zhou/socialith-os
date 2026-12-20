@@ -10,7 +10,20 @@ Each call opens its own process. Passing a prompt starts an ephemeral turn and s
 
 Pass `mcpTools` with the operator-approved tool names to give a turn MCP access to the authorized workspace. An empty list, the default, opens no listener. The adapter opens an IPv4 loopback listener on an assigned port, issues a client grant for exactly those tools and passes its bearer token through the child process environment. The endpoint, grant and token are scoped to this call. The grant and every tool call are recorded in `agent_audit_events` under the turn's client ID ([MCP_SPEC](MCP_SPEC.md)). SocialithOS validates the effective MCP configuration before sending input and closes the listener when the call ends.
 
-YIN-46 owns the desktop entry points for chat and terminal sessions, including the operator's tool selection.
+## Desktop Agent area
+
+The **Agent** area ([YIN-46](https://linear.app/yintong/issue/YIN-46/integrated-ai-chat-and-terminal)) runs Codex turns on the selected workspace through [createAgentSessions](../apps/desktop/src/main/agents/sessions.ts) and [agent-ipc.ts](../apps/desktop/src/main/agent-ipc.ts).
+
+- **Executable.** The operator picks the native Codex executable in a native file dialog. Main saves the path in `agent-settings.json` in the app data folder. The renderer never sends a path.
+- **Codex home.** Main uses `codex-home` in the app data folder. The page shows the PowerShell command that signs in that profile with keyring storage. **Check sign-in** runs a call without a prompt, which returns `ready` or `authentication_required`.
+- **Turns.** One turn runs at a time. Text streams to the page that started the turn on `agent:text`. Cancel, leaving the page or closing the window aborts the turn. The adapter's 120-second deadline applies.
+- **Tools.** The operator selects MCP tools for each message. When the list is not empty, main asks for native confirmation before the turn and declines when the operator cancels. A sign-in check never gets tools.
+- **Memory.** Each message is a new ephemeral thread, so Codex does not see earlier messages. The conversation lives only in the page's memory and is never stored.
+- **Claude Code** stays an external client. The page links to **Settings → MCP access** ([MCP_SPEC](MCP_SPEC.md#3-connect-a-client)).
+
+Verified on Windows on 2026-12-20 with Codex CLI 0.179.0 and a signed-in dedicated profile. A turn granted `get_workspace` and `create_draft` streamed its reply and created a draft that appeared in Content Studio. The audit trail recorded the grant and both calls under one agent client ID. Cancelling mid-stream stopped the text and ended the App Server process. Quitting the app mid-turn left no App Server process either.
+
+An embedded terminal, persistent sessions and an embedded Claude Code session need a new ADR first ([YIN-56](https://linear.app/yintong/issue/YIN-56/embedded-agent-terminal-and-persistent-sessions)).
 
 ## Verification without inference
 

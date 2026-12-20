@@ -19,7 +19,7 @@ SocialithOS needs to stream responses from a locally installed agent, cancel a t
 
 | Candidate | Verified locally on Windows | Pending |
 | --- | --- | --- |
-| Codex App Server | Codex CLI 0.178.0 accepted `initialize`, `config/read`, and `account/read` over stdio. The smoke test with a fresh Codex home stopped at the sign-in check. A direct MCP tool call read the synthetic workspace in a read-only ephemeral thread without starting a model turn. On 2026-12-18, Codex CLI 0.179.0 on a ChatGPT Team profile ran one model turn: it streamed a reply containing the synthetic workspace name, and the audit trail recorded a successful `get_workspace` call by the per-turn grant. | Interrupt and timeout with a live turn (covered by mock tests only). |
+| Codex App Server | Codex CLI 0.178.0 accepted `initialize`, `config/read`, and `account/read` over stdio. The smoke test with a fresh Codex home stopped at the sign-in check. A direct MCP tool call read the synthetic workspace in a read-only ephemeral thread without starting a model turn. On 2026-12-18, Codex CLI 0.179.0 on a ChatGPT Team profile ran one model turn: it streamed a reply containing the synthetic workspace name, and the audit trail recorded a successful `get_workspace` call by the per-turn grant. On 2026-12-20, Codex CLI 0.179.0 ran from the desktop Agent area (YIN-46): a live turn streamed text and created a draft through `create_draft` under one audited client grant. Cancelling mid-stream and quitting the app mid-turn each left no App Server process. | Timeout with a live turn (covered by mock tests only). |
 | Claude Code | Claude Code 2.1.348 reported a Claude sign-in through `claude auth status`. YIN-26 also recorded an external MCP connection check with `claude mcp list`. | A model-driven external MCP call against a synthetic workspace, plus review of the authentication and commercial path if embedded. |
 
 ## Alternatives considered
@@ -33,4 +33,4 @@ SocialithOS needs to stream responses from a locally installed agent, cancel a t
 
 ## Verification for YIN-27
 
-The [runtime guide](../AGENT_RUNTIME.md) describes the mock suite and its opt-in smoke test with the installed CLI. An additional smoke test with inference remains pending. Grants and audit are tracked in YIN-28. Desktop UI wiring is tracked in YIN-46.
+The [runtime guide](../AGENT_RUNTIME.md) describes the mock suite and its opt-in smoke test with the installed CLI. An additional smoke test with inference remains pending. Grants and audit are tracked in YIN-28. The desktop entry point is described in the runtime guide's [Desktop Agent area](../AGENT_RUNTIME.md#desktop-agent-area) (YIN-46).
