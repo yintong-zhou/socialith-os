@@ -67,6 +67,7 @@ Paths without a link are planned documents that do not exist yet.
 | Analytics and learning | `docs/EXPERIMENTS.md`                                                                  |
 | Commercial strategy    | `docs/BUSINESS_MODEL.md`                                                               |
 | Licensing and dependencies | [docs/LICENSING.md](docs/LICENSING.md)                                                 |
+| Name and trademark     | [docs/legal/TRADEMARK.md](docs/legal/TRADEMARK.md)                                             |
 | Competitors and reuse  | [docs/COMPETITOR_BENCHMARK.md](docs/COMPETITOR_BENCHMARK.md)                           |
 
 
