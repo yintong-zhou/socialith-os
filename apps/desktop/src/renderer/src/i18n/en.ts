@@ -56,7 +56,7 @@ export const en = {
       caption: 'Weekly totals · synthetic sample data'
     },
     ai: {
-      title: 'AI action center',
+      title: 'Next actions',
       intro: 'Suggestions wait for your review. Nothing is published without approval.',
       reviewDrafts: 'Review 3 drafts',
       reviewDraftsSource: 'Content Studio · from the Winter launch brief',

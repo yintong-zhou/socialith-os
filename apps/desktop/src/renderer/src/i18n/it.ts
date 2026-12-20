@@ -58,7 +58,7 @@ export const it: Messages = {
       caption: 'Totali settimanali · dati di esempio sintetici'
     },
     ai: {
-      title: 'Centro azioni AI',
+      title: 'Prossime azioni',
       intro: 'I suggerimenti attendono la tua revisione. Nulla viene pubblicato senza approvazione.',
       reviewDrafts: 'Rivedi 3 bozze',
       reviewDraftsSource: 'Content Studio · dal brief Winter launch',

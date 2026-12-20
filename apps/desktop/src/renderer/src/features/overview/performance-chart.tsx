@@ -100,7 +100,7 @@ export function PerformanceChart({ className }: { className?: string }) {
                   curve={curveLinear}
                   fadeEdges={false}
                   showMarkers
-                  markers={{ radius: 4, strokeWidth: 0 }}
+                  markers={{ radius: 4, strokeWidth: 0, inactiveBlur: 0, enterBlur: 0 }}
                 />
                 <Line
                   dataKey="engagement"
@@ -110,7 +110,7 @@ export function PerformanceChart({ className }: { className?: string }) {
                   curve={curveLinear}
                   fadeEdges={false}
                   showMarkers
-                  markers={{ shape: 'square', radius: 4, strokeWidth: 0 }}
+                  markers={{ shape: 'square', radius: 4, strokeWidth: 0, inactiveBlur: 0, enterBlur: 0 }}
                 />
                 <YAxis yAxisId="left" numTicks={4} formatValue={(value) => `${value}K`} />
                 <YAxis yAxisId="right" orientation="right" numTicks={3} formatValue={(value) => `${value}%`} />
