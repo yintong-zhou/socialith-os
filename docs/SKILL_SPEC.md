@@ -1,0 +1,133 @@
+# Skill specification
+
+Status: audit, pinned registry and the first TypeScript port (caption checks) implemented (YIN-47). No third-party script ever runs; see section 6.
+
+A third-party skill is untrusted until it is audited and pinned ([SECURITY.md](SECURITY.md) T11, boundary B7 in [ARCHITECTURE.md](ARCHITECTURE.md)). This document defines what a skill is, how it is pinned, how it is audited, and records the audits.
+
+## 1. Skill format
+
+A skill is a directory with a `SKILL.md` file, following the Agent Skills layout used by Claude Code and Codex.
+
+- `SKILL.md` starts with a YAML frontmatter block holding `name` (lowercase words joined by hyphens, at most 64 characters) and `description` (1 to 1024 characters). The body is Markdown instructions.
+- The directory can also hold data files (JSON, Markdown) and scripts.
+- SocialithOS reads only a subset of YAML: `key: value` lines and folded `key: >-` or `key: >` blocks. Any other syntax is rejected. This keeps a YAML parser out of the dependency tree, and the audited sources need nothing more.
+
+Skill instructions are data. They can never grant a permission, approve an action, or widen a workspace scope.
+
+## 2. Registry
+
+[`skills/registry.json`](../skills/registry.json) pins every approved source. The schema and the verifier are in [`apps/desktop/src/main/skills/registry.ts`](../apps/desktop/src/main/skills/registry.ts).
+
+| Field | Meaning |
+| --- | --- |
+| `sources[].repository`, `commit` | Upstream repository and the full 40-character commit that was audited. |
+| `sources[].license`, `licenseFile`, `licenseSha256` | SPDX identifier and the hash of the license file at that commit. |
+| `sources[].auditedOn` | Date of the audit. |
+| `skills[].files` | sha256 of every file in the skill directory. A file that is not listed is drift. |
+| `skills[].verdict`, `restrictions` | `allowed`, `restricted` or `rejected`. A restricted skill must list its restrictions. |
+| `skills[].requires` | Other skills of the same source that it reads files or code from. |
+| `skills[].scripts` | Runtime, imports, files read and written, network and subprocess use, and whether a JSON output mode exists. |
+
+`verifySource(root, source)` compares a local copy with the pin. It reports a changed license, a missing or changed file, a file that is not pinned, and a frontmatter name that differs from the entry. An empty result means the copy matches.
+
+Each pinned source is vendored under `skills/<source id>/`, with its license and only the pinned skill directories. `.gitattributes` marks these files `-text` so that a Windows checkout keeps the exact bytes. A test verifies every vendored source against the registry on every run, and other tests use a synthetic skill. `turbo.json` lists `skills/**` as a global dependency, so a changed vendored file invalidates the cached test result. To also compare with a fresh download of the pinned commit, extract it and run:
+
+```powershell
+$env:SOCIALITH_TEST_SKILL_SOURCE = '<path to the extracted checkout>'
+pnpm.cmd --filter @socialith/desktop exec vitest run src/main/skills
+```
+
+## 3. Updating a pin
+
+A new commit is a new audit. Fetch the tarball for the exact commit into an empty directory under `.tmp/`, review the diff against the pinned commit with the checklist in section 4, update the entry and its hashes, and run the check above. Never pin a branch name or a tag alone.
+
+## 4. Audit checklist
+
+1. **Provenance.** Repository, owner, exact commit, and whether the copy in use matches it.
+2. **License.** SPDX identifier and compatibility with redistribution. A license change requires approval.
+3. **Dependencies.** Runtimes and packages a script needs. A new runtime or package requires approval.
+4. **Code.** Read every script in full without running it. Record network access, subprocesses, dynamic code loading, and files read and written.
+5. **Instructions.** Read every `SKILL.md` against the product invariants in `AGENTS.md`: official Meta APIs and authorized research sources only, no scraping, no fake engagement, no automated outreach, human approval for public actions, workspace isolation, and honest metrics.
+6. **Verdict.** One per skill, with restrictions that the runtime must enforce or that the operator must follow.
+
+## 5. Audits
+
+### 5.1 instagram-agent-skill
+
+| Item | Finding |
+| --- | --- |
+| Repository | [Jakeschincariol/instagram-agent-skill](https://github.com/Jakeschincariol/instagram-agent-skill) |
+| Commit | `d03c56bb598be770c60b201f94237e5d1a4268a6` (2026-09-13, plugin version 1.0.0), the head of `main` on 2026-12-20 |
+| License | MIT, copyright 2026 Jake Schincariol |
+| Contents | 13 skills, 6 Python scripts, 3 JSON data files, a voice template |
+| Runtime | `python3`, standard library only (`argparse`, `json`, `os`, `re`, `statistics`, `sys`, `textwrap`, `unicodedata`) |
+| Network and subprocess | None in any script |
+| Locally synced copy | The plugin copy in `~/.claude/plugins/synced/` has the same scripts and data. All 13 `SKILL.md` files differ only because the sync rewrote the folded `description` onto one line. The bodies are identical. |
+
+**Scripts.** Each script reads a file argument or stdin and offers `--json` output. `humanize.py -o` and `swipe.py --out` write to a path the caller chooses, and `swipe.py` creates parent directories. `swipe.py` imports `hookscore.py` from `../ig-reel` by changing `sys.path`, so `ig-viral` depends on the pinned `ig-reel` files. `hooks.json` holds regular expressions that `swipe.py` compiles.
+
+**Findings that apply to several skills.**
+
+- Skills share state through files in `~/.claude/instagram/` (`voice.md`, `swipe.md`, `plan.md`, `log.md`). One global folder would mix the two pilot accounts and would store third-party handles outside the workspace. That state must live in the active workspace.
+- Comment, reply and DM skills write drafts and tell the user to post by hand. They forbid automation and scraping. This matches the product invariants.
+- `ig-viral` step 2 tells the agent to drive the user's browser on Instagram, or to use `yt-dlp` on YouTube. Agent-driven browsing is automated collection, and `AGENTS.md` allows only official Meta APIs and authorized research sources. `yt-dlp` is an unapproved dependency.
+
+| Skill | Verdict | Restrictions |
+| --- | --- | --- |
+| ig-audit | restricted | Operator-supplied insights only. A missing metric stays missing, never zero. Workspace state. |
+| ig-caption | restricted | Scripts never run; TypeScript ports replace them. |
+| ig-carousel | restricted | Slide files are built by the application renderers (YIN-48), not ad-hoc headless Chrome, and only after the operator approves the copy. |
+| ig-comment | restricted | Drafts only, posted by a human. Engagement log in the workspace. |
+| ig-dm | restricted | Drafts only, sent by a human. No automated or scheduled outreach to people who did not interact first. |
+| ig-human | restricted | Scripts never run; TypeScript ports replace them. |
+| ig-plan | restricted | Workspace state. A plan is a draft; scheduling goes through the application. |
+| ig-profile | allowed | |
+| ig-reel | restricted | Scripts never run; TypeScript ports replace them. Workspace state. |
+| ig-reply | restricted | Drafts only, posted by a human. |
+| ig-repurpose | restricted | Pasted text or the operator's own files. A URL is fetched only through approved research sources, and its text is untrusted data. |
+| ig-story | allowed | |
+| ig-viral | restricted | Skip step 2: no agent-driven browsing of Instagram and no `yt-dlp`. Rank only rows the operator captured or pasted. Scripts never run; TypeScript ports replace them. Workspace state. |
+
+No skill is rejected. All 13 `SKILL.md` files and `caption.py` were read in full. The other five scripts were screened for imports and for file, network, subprocess and dynamic-code calls, and their argument parsing and entry points were read; each is read in full when it is ported. The JSON data files were not reviewed line by line. Two notes do not change a verdict:
+
+- `ig-caption` states that Instagram capped hashtags at five per post on 18 December 2025, and `caption.py` enforces that limit. The claim is unverified here.
+- `ig-human` rewrites stock phrasing and typography. It tells the agent never to call text undetectable, and it removes no disclosure label. Keep it that way.
+
+### 5.2 Orca
+
+| Item | Finding |
+| --- | --- |
+| Repository | [stablyai/orca](https://github.com/stablyai/orca). `https://onorca.dev/`, linked from `AGENTS.md`, redirects permanently to `https://orca.dev/`, which links this repository. |
+| Pin | Release `v1.4.316`, commit `2c4d6387ff75d332e5c5189f6b1e575cd877dfef` (2026-12-20) |
+| License | MIT |
+| Role | Design reference only. Orca is a desktop environment that runs local coding agents with the user's own subscriptions, in chat or in a terminal. That is relevant to YIN-46 and YIN-27. Its bundled skills (`orca-cli`, `orchestration`, `orca-linear` and others) operate Orca itself and are not content skills. |
+| Integration | None. No code, skill or package from Orca is used. |
+
+Copying Orca code later, for example terminal or session handling for YIN-46, needs a new audit of the copied files and must keep the MIT notice.
+
+## 6. Decision: instructions as data, checks as TypeScript
+
+Approved by the owner on 2026-12-20. Python subprocesses were rejected: every user would need `python3`, and the app would gain a new subprocess boundary.
+
+- **Scripts never run.** Each deterministic check a skill relies on is ported to TypeScript as a pure function with Zod input and output schemas. The UI calls it directly, and MCP exposes the same function as a read-only tool. Each ported source file carries the upstream copyright and MIT notice. The bundler strips that comment, so the packaged app's third-party notices file (YIN-40, YIN-41) must list instagram-agent-skill.
+- **Instructions are data.** Verified `SKILL.md` text, with its verdict and restrictions, will be offered to agents read-only. It can never grant a permission.
+- **Results stay honest.** The ported heuristics are tuned for English. The UI says so, and a verdict describes the text, not its reach.
+
+| Upstream script | Port | Status |
+| --- | --- | --- |
+| `ig-caption/caption.py` | `apps/desktop/src/shared/caption-lint.ts`: Content Studio caption checks and the `lint_caption` MCP tool | Done |
+| `ig-reel/hookscore.py`, `beats.py` | | Planned |
+| `ig-human/humanize.py`, `detect.py` | | Planned. A humanizer returns suggested text only; applying it goes through a normal draft revision, so approval invalidation and the audit trail still apply. |
+| `ig-viral/swipe.py` | | Not planned until research capture needs it |
+
+Porting notes: Python counts code points and treats `\b`, `\w` and `\d` as Unicode, while JavaScript does not. The ports count with `Array.from` and use Unicode property classes, and the tests cover accented words and emoji. Review `hooks.json` and `slop.json` line by line before a port ships them as data.
+
+The Codex adapter keeps `skills.include_instructions=false` (SECURITY.md T10). Serving skill instructions will go through the MCP server and its grants instead.
+
+## 7. Not covered yet
+
+- Serving verified `SKILL.md` instructions to agents through MCP, and enforcing restrictions at runtime.
+- The hook score and humanizer ports.
+- Search terms in the Content Studio checks. `lint_caption` accepts them; the UI does not ask for them yet.
+- Workspace-scoped storage for skill state.
+- A repeatable re-pin script. Section 3 is a manual procedure for now.
