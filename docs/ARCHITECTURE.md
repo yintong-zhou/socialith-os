@@ -146,7 +146,7 @@ Rules the state machine must enforce:
 
 ### 3.4 Not modelled yet
 
-These belong to later issues and are deliberately left out: research items and competitor data (YIN-29), the skill registry (YIN-47), the comment and DM inbox (YIN-50), automation workflows (YIN-37), billing and tenancy (YIN-44, YIN-45).
+These belong to later issues and are deliberately left out: research items and competitor data (YIN-29), skill entities in the database (the pinned registry is a file, see [SKILL_SPEC.md](SKILL_SPEC.md)), the comment and DM inbox (YIN-50), automation workflows (YIN-37), billing and tenancy (YIN-44, YIN-45).
 
 ## 4. Where the invariants are enforced
 

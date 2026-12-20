@@ -1,2 +1,5 @@
 # drizzle-kit migrations: keep the exact bytes (no CRLF conversion), docs/DATABASE.md
 apps/desktop/drizzle/** -text
+
+# Vendored third-party skills are pinned by sha256: keep the exact bytes, docs/SKILL_SPEC.md
+skills/instagram-agent-skill/** -text

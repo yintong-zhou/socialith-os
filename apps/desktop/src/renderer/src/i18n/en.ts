@@ -128,6 +128,12 @@ export const en = {
       list_assets: 'List assets',
       list_drafts: 'List drafts',
       get_draft: 'Read drafts',
+      lint_caption: 'Check captions',
+      score_hooks: 'Score hooks',
+      time_script: 'Time scripts',
+      humanize_text: 'Suggest plainer text',
+      check_writing: 'Check writing',
+      get_skill_instructions: 'Read verified skill instructions',
       create_draft: 'Create drafts',
       update_draft: 'Revise drafts',
       archive_draft: 'Archive drafts',
@@ -165,7 +171,120 @@ export const en = {
     chooseFormat: 'Choose a format',
     formats: { image: 'Image', carousel: 'Carousel', reel: 'Reel' },
     caption: 'Caption',
+    captionChecks: {
+      title: 'Caption checks',
+      verdicts: { ready: 'Ready', review: 'Review', fix: 'Fix' },
+      note: 'Local heuristics tuned for English captions. They describe the text, not its reach.',
+      asks: { keyword: 'comment a keyword', dm: 'DM me', save: 'save this', share: 'share this', follow: 'follow', linkInBio: 'link in bio', swipe: 'swipe or tap', question: 'answer a question' },
+      length: (characters: number, limit: number): string => `${characters} of ${limit} characters, over the limit.`,
+      blank: 'The caption starts with a blank line.',
+      opensOnTag: 'The first line opens on a hashtag or a mention.',
+      cut: (characters: number, visible: number): string => `The first line has ${characters} characters and is cut at about ${visible}.`,
+      notConcrete: 'No number or name appears before “… more”.',
+      overLimit: (count: number, limit: number): string => `${count} hashtags, over the limit of ${limit}.`,
+      generic: (tags: string): string => `Generic hashtags describe nothing: ${tags}.`,
+      tagVisible: 'A hashtag uses space in the visible part of the caption.',
+      links: (count: number): string => count === 1 ? 'The caption has a link, and caption links are not clickable.' : `The caption has ${count} links, and caption links are not clickable.`,
+      noAsk: 'No call to action. Decide what this post is for.',
+      manyAsks: (asks: string): string => `More than one call to action: ${asks}.`,
+      emoji: (per100: string): string => `${per100} emoji per 100 characters reads as decoration.`,
+      searchTerms: (missing: string): string => `Missing search terms: ${missing}.`
+    },
     script: 'Script',
+    hookChecks: {
+      title: 'Hook score',
+      score: (score: string): string => `${score} / 100`,
+      verdicts: { strong: 'Strong', ok: 'OK', weak: 'Weak' },
+      note: 'Scores the first line of the script with local heuristics tuned for English. They catch weak openings; they do not predict views.',
+      flags: {
+        stopScrolling: 'Opens with “stop scrolling”. Asking for attention shows it has not been earned.',
+        preamble: 'Video preamble. Cut it and open on the payoff.',
+        greeting: 'Greeting. Nobody opens the feed to be greeted.',
+        hashtag: 'Hashtag in the hook. Hashtags belong in the caption.',
+        emoji: 'Emoji in the hook. At hook size there is room for words or an emoji, not both.'
+      },
+      weakest: {
+        length: (words: number, seconds: string): string => `Weakest: length. ${words} words, about ${seconds} s spoken; aim for 5 to 12 words.`,
+        specificity: 'Weakest: specificity. Add a number or a name someone could check.',
+        stakes: 'Weakest: stakes. Say what the viewer could lose or get wrong.',
+        frontload: (payload: number | null, opener: string | null): string =>
+          `Weakest: front-loading. ${payload === null ? 'No word carries the payload' : `The payload is word ${payload}`}${opener ? `, after the weak opener “${opener}”` : ''}.`,
+        address: 'Weakest: address. Speak to one viewer.'
+      }
+    },
+    beatSheet: {
+      title: 'Beat sheet',
+      summary: (words: number, seconds: string, wpm: number): string => `${words} words, about ${seconds} s at ${wpm} words a minute`,
+      seconds: (seconds: string): string => `${seconds} s`,
+      labels: { hook: 'Hook', mid: 'Middle', cta: 'CTA', hookCta: 'Hook/CTA' },
+      flags: { hookLong: 'hook past 3 s', longBeat: 'over 4 s' },
+      hookLong: (seconds: string, words: number): string => `The hook takes ${seconds} s to say. Cut it to ${words} words or fewer, or it lands after the viewer has decided.`,
+      hookAbstract: 'The hook has no number and no name. Hooks without something checkable get scrolled past.',
+      longBeats: (beats: string): string => `Over 4 s on one beat: ${beats}. Split the line or change what is on screen. A static frame is where people leave.`,
+      abstractRun: (from: number, to: number): string => `Beats ${from}–${to} have nothing concrete. Put a number, a name or a price in one of them.`,
+      loop: (words: string): string => `Loops: the last beat repeats “${words}” from the hook.`,
+      noLoop: 'No loop. Echo one word from the hook in the last beat to earn a replay.',
+      note: 'Estimated from word count with local heuristics tuned for English. Time a real read before you shoot.'
+    },
+    plainWriting: {
+      title: 'Plain writing',
+      summary: (changes: number, rewrites: number): string =>
+        `${changes === 1 ? '1 change' : `${changes} changes`}, ${rewrites === 1 ? '1 pattern' : `${rewrites} patterns`} to rewrite by hand`,
+      clean: 'Nothing to change.',
+      suggestion: 'Suggested text',
+      apply: 'Use suggested text',
+      tooLong: (limit: number): string => `The suggested text is over ${limit} characters.`,
+      replaced: (from: string, to: string): string => `${from} → ${to}`,
+      removed: (from: string): string => `${from} removed`,
+      spaced: (from: string): string => `${from} → space`,
+      otherInvisible: 'Other invisible characters',
+      structures: {
+        notJust: '“It’s not just X, it’s Y”. Say the one thing you mean and delete the setup.',
+        notOnly: '“Not only X but also Y”. Split it in two, or drop the weaker half.',
+        isntAbout: '“It isn’t about X. It’s about Y.” Lead with Y; the reversal is the tell.',
+        theResult: 'A one-line question such as “The result?”. Answer it in the sentence instead of staging a reveal.',
+        heresWhat: '“Here’s what I learned”. State the lesson and skip the announcement.',
+        triad: 'A list of three. Try two items, or four.',
+        rocket: 'Rocket, fire, bulb, sparkles or dart emoji. Use one emoji at most, and not one of these.',
+        hashtagWall: 'A wall of hashtags. Keep a few specific ones, below the visible caption.',
+        asAnAi: 'Mentions an AI or a language model. Rewrite it in your own voice, and keep any AI-use disclosure.',
+        inSummary: 'An essay closer such as “In summary”. A post does not need a conclusion.',
+        engagementBait: 'A reflex question such as “Thoughts?” or “Agree?”. Ask something only you could ask, about this post.',
+        stopScroll: 'A “don’t scroll” opener. The claim itself has to stop the scroll.',
+        inThisVideo: 'Video preamble. Cut it and open on the payoff.',
+        emojiBullets: 'Emoji bullets. Use a hyphen or a line break.',
+        capsShout: 'Three or more words in capitals. Capitalize one word at most.',
+        followBait: 'A generic call to action. Keep one, and ask for the action this post earns.'
+      },
+      uniformSentences: (variation: string): string => `Sentences are all about the same length (variation ${variation}). Break one in half and let another run long.`,
+      note: 'Local rules tuned for English. Nothing changes until you use the suggested text and save a revision.'
+    },
+    writingChecks: {
+      title: 'Writing checks',
+      score: (score: string): string => `${score} / 100`,
+      verdicts: { ready: 'Ready', review: 'Review', fix: 'Fix' },
+      noVerdict: 'Too short for a verdict',
+      names: { sentenceVariety: 'Sentence variety', specifics: 'Specifics', stockPhrases: 'Stock phrases', typography: 'Typography', voice: 'Voice' },
+      tooShort: 'Too short to judge.',
+      sentenceVariety: (variation: string, sentences: number): string => `Length varies by ${variation} across ${sentences} sentences; aim for 0.55 or more.`,
+      specifics: (markers: number, per100: string): string => `${markers === 1 ? '1 number or name' : `${markers} numbers and names`}, ${per100} per 100 words; aim for 4 or more.`,
+      stockPhrases: (hits: number, per100: string, found: string): string => hits === 0 ? 'No stock phrases.' : `${hits === 1 ? '1 stock phrase' : `${hits} stock phrases`}, ${per100} per 100 words: ${found}.`,
+      typography: (counts: { invisible: number; emDashes: number; curlyQuotes: number; ellipses: number; hardSpaces: number }): string => {
+        const parts = [
+          counts.invisible && `${counts.invisible} invisible`,
+          counts.emDashes && (counts.emDashes === 1 ? '1 em dash' : `${counts.emDashes} em dashes`),
+          counts.curlyQuotes && (counts.curlyQuotes === 1 ? '1 curly quote' : `${counts.curlyQuotes} curly quotes`),
+          counts.ellipses && (counts.ellipses === 1 ? '1 ellipsis' : `${counts.ellipses} ellipses`),
+          counts.hardSpaces && (counts.hardSpaces === 1 ? '1 hard space' : `${counts.hardSpaces} hard spaces`)
+        ].filter(Boolean)
+        return parts.length ? `${parts.join(', ')}.` : 'No invisible characters, em dashes, curly quotes, ellipses or hard spaces.'
+      },
+      voice: (contractions: string, pronouns: string, tells: number): string =>
+        `${contractions} contractions and ${pronouns} personal pronouns per 100 words, ${tells === 1 ? '1 pattern' : `${tells} patterns`} to rewrite.`,
+      uniformBullets: 'Bullets are all the same length.',
+      weakest: (name: string): string => `Weakest: ${name}. Fix that first.`,
+      note: 'Local heuristics tuned for English. They describe how the text reads, not who or what wrote it.'
+    },
     version: (number: number): string => `Version ${number}`,
     history: 'Version history',
     current: 'Current version',

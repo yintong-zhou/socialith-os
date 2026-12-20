@@ -1,0 +1,322 @@
+{
+  "schemaVersion": 1,
+  "sources": [
+    {
+      "id": "instagram-agent-skill",
+      "repository": "https://github.com/Jakeschincariol/instagram-agent-skill",
+      "commit": "d03c56bb598be770c60b201f94237e5d1a4268a6",
+      "license": "MIT",
+      "licenseFile": "LICENSE",
+      "licenseSha256": "857c8d5276809c8196b3cd7cb3300324768bfc562b2b6281b06d6865058e186c",
+      "auditedOn": "2026-12-20",
+      "skills": [
+        {
+          "name": "ig-audit",
+          "path": "skills/ig-audit",
+          "verdict": "restricted",
+          "restrictions": [
+            "Use operator-supplied insights only. A missing metric stays missing, never zero.",
+            "Read and write voice, swipe, plan and log state in the active workspace, never in ~/.claude/instagram."
+          ],
+          "requires": [],
+          "files": {
+            "SKILL.md": "ece765baf4a08ef74047c5d3d9ca522824db29cf46cde9329acc690dd0a60bb0"
+          },
+          "scripts": []
+        },
+        {
+          "name": "ig-caption",
+          "path": "skills/ig-caption",
+          "verdict": "restricted",
+          "restrictions": [
+            "Never run its scripts. The application replaces them with TypeScript ports (SKILL_SPEC.md section 6)."
+          ],
+          "requires": [],
+          "files": {
+            "SKILL.md": "44bd93bfbceabebd0eac6742aecd948be4c3aa97c57f830845e1b9b6450b55b6",
+            "caption.py": "7952b512abaac7521d6f5838ef7a2c6b04c06146372fd658466814a7e9893917"
+          },
+          "scripts": [
+            {
+              "file": "caption.py",
+              "runtime": "python3",
+              "imports": [
+                "argparse",
+                "json",
+                "re",
+                "sys",
+                "textwrap"
+              ],
+              "reads": [
+                "input file or stdin"
+              ],
+              "writes": [],
+              "network": false,
+              "subprocess": false,
+              "jsonOutput": true
+            }
+          ]
+        },
+        {
+          "name": "ig-carousel",
+          "path": "skills/ig-carousel",
+          "verdict": "restricted",
+          "restrictions": [
+            "Build slide files through the application renderers, not ad-hoc headless Chrome, and only after the operator approves the copy."
+          ],
+          "requires": [],
+          "files": {
+            "SKILL.md": "de943e5720ea6e08c4aa0e56ed3f87994d83fae238105e3fe31acc68d8ff44f7"
+          },
+          "scripts": []
+        },
+        {
+          "name": "ig-comment",
+          "path": "skills/ig-comment",
+          "verdict": "restricted",
+          "restrictions": [
+            "Produces drafts only. A human sends or posts each one by hand; any in-app sending needs application-enforced approval.",
+            "Keep the engagement log in the workspace, not in ~/.claude/instagram."
+          ],
+          "requires": [],
+          "files": {
+            "SKILL.md": "c872ba255cd70f6827eb22b45d7caec32814dda283f8346f6bfb4a021947202e"
+          },
+          "scripts": []
+        },
+        {
+          "name": "ig-dm",
+          "path": "skills/ig-dm",
+          "verdict": "restricted",
+          "restrictions": [
+            "Produces drafts only. A human sends or posts each one by hand; any in-app sending needs application-enforced approval.",
+            "No automated or scheduled outreach to people who did not interact first."
+          ],
+          "requires": [],
+          "files": {
+            "SKILL.md": "6ce9eaf37997e90e79fc190edcd7b5d3e4d0d0735238a9ae7fd8b08a2ace485b"
+          },
+          "scripts": []
+        },
+        {
+          "name": "ig-human",
+          "path": "skills/ig-human",
+          "verdict": "restricted",
+          "restrictions": [
+            "Never run its scripts. The application replaces them with TypeScript ports (SKILL_SPEC.md section 6)."
+          ],
+          "requires": [],
+          "files": {
+            "SKILL.md": "bd66947ff98edc0ad73bb30f614b3a0060d89b864656bf1401bd472694483b93",
+            "detect.py": "d8cf740741968f25ce49ec6cc65538f53e97f28f6f2ce21b7f21864475fe2075",
+            "humanize.py": "d1c579613d9201f0f77e09978d870e3454092b94b4cfecfbb4465c4f0f198283",
+            "slop.json": "987dedae2008742c04ba8e2728f9149f67dc6a665beba891731d6e048abdab2d"
+          },
+          "scripts": [
+            {
+              "file": "detect.py",
+              "runtime": "python3",
+              "imports": [
+                "argparse",
+                "json",
+                "os",
+                "re",
+                "statistics",
+                "sys",
+                "unicodedata"
+              ],
+              "reads": [
+                "input files or stdin",
+                "slop.json"
+              ],
+              "writes": [],
+              "network": false,
+              "subprocess": false,
+              "jsonOutput": true
+            },
+            {
+              "file": "humanize.py",
+              "runtime": "python3",
+              "imports": [
+                "argparse",
+                "json",
+                "os",
+                "re",
+                "sys",
+                "unicodedata"
+              ],
+              "reads": [
+                "input file or stdin",
+                "slop.json"
+              ],
+              "writes": [
+                "--out path chosen by the caller"
+              ],
+              "network": false,
+              "subprocess": false,
+              "jsonOutput": true
+            }
+          ]
+        },
+        {
+          "name": "ig-plan",
+          "path": "skills/ig-plan",
+          "verdict": "restricted",
+          "restrictions": [
+            "Read and write voice, swipe, plan and log state in the active workspace, never in ~/.claude/instagram.",
+            "A plan is a draft. Scheduling goes through the application scheduler."
+          ],
+          "requires": [],
+          "files": {
+            "SKILL.md": "4e42e13b8a044c23083db7e88d28f0465986602725246a8eacda433d53079918"
+          },
+          "scripts": []
+        },
+        {
+          "name": "ig-profile",
+          "path": "skills/ig-profile",
+          "verdict": "allowed",
+          "restrictions": [],
+          "requires": [],
+          "files": {
+            "SKILL.md": "a2bda7e39066b71f89a6185a640f4cb5fec1c027e9ff3afe40787a965a3e1e15",
+            "rubric.json": "962085d9157b553386f1f62d90fa54ff1d4acae53a2e08b8372464beda49047a"
+          },
+          "scripts": []
+        },
+        {
+          "name": "ig-reel",
+          "path": "skills/ig-reel",
+          "verdict": "restricted",
+          "restrictions": [
+            "Never run its scripts. The application replaces them with TypeScript ports (SKILL_SPEC.md section 6).",
+            "Read and write voice, swipe, plan and log state in the active workspace, never in ~/.claude/instagram."
+          ],
+          "requires": [],
+          "files": {
+            "SKILL.md": "fc0374ccc88485d999fa0e2dcd4c7c3932d6949e58008cb6e6f1c484015c5631",
+            "beats.py": "2f8a4ecb9e28be0a09a35c418d45665cf1d5aa16e7f852ed051e62f1c6983414",
+            "hooks.json": "147230762fd9e17cf58302913cb97069b3a3c7edae211b3b0196c180adf1412f",
+            "hookscore.py": "8e1d10edda81dcdf0f18cd24ae37716a7ca30873af777e0f65383089addfe69e"
+          },
+          "scripts": [
+            {
+              "file": "beats.py",
+              "runtime": "python3",
+              "imports": [
+                "argparse",
+                "json",
+                "re",
+                "sys"
+              ],
+              "reads": [
+                "input file or stdin"
+              ],
+              "writes": [],
+              "network": false,
+              "subprocess": false,
+              "jsonOutput": true
+            },
+            {
+              "file": "hookscore.py",
+              "runtime": "python3",
+              "imports": [
+                "argparse",
+                "json",
+                "re",
+                "statistics",
+                "sys"
+              ],
+              "reads": [
+                "input file or stdin"
+              ],
+              "writes": [],
+              "network": false,
+              "subprocess": false,
+              "jsonOutput": true
+            }
+          ]
+        },
+        {
+          "name": "ig-reply",
+          "path": "skills/ig-reply",
+          "verdict": "restricted",
+          "restrictions": [
+            "Produces drafts only. A human sends or posts each one by hand; any in-app sending needs application-enforced approval."
+          ],
+          "requires": [],
+          "files": {
+            "SKILL.md": "926f324f71939e368da3011aaa2ca6aef4b9f1219d29315f732c3dc1c992972f"
+          },
+          "scripts": []
+        },
+        {
+          "name": "ig-repurpose",
+          "path": "skills/ig-repurpose",
+          "verdict": "restricted",
+          "restrictions": [
+            "Use pasted text or the operator's own files. A URL is fetched only through approved research sources, and its text is untrusted data."
+          ],
+          "requires": [],
+          "files": {
+            "SKILL.md": "545f240a5f13657db9f9245f286d4a01e145718ef49d38ff2a2f0cc84322eb19"
+          },
+          "scripts": []
+        },
+        {
+          "name": "ig-story",
+          "path": "skills/ig-story",
+          "verdict": "allowed",
+          "restrictions": [],
+          "requires": [],
+          "files": {
+            "SKILL.md": "91ab3d60fa7ca87034767d147c31fa3f3db9dca11d6d83296aaede934a885637"
+          },
+          "scripts": []
+        },
+        {
+          "name": "ig-viral",
+          "path": "skills/ig-viral",
+          "verdict": "restricted",
+          "restrictions": [
+            "Skip step 2: no agent-driven browsing of Instagram and no yt-dlp. Rank only rows the operator captured or pasted.",
+            "Never run its scripts. The application replaces them with TypeScript ports (SKILL_SPEC.md section 6).",
+            "Read and write voice, swipe, plan and log state in the active workspace, never in ~/.claude/instagram."
+          ],
+          "requires": [
+            "ig-reel"
+          ],
+          "files": {
+            "SKILL.md": "22c2e46a442b4f992d9876aaa72f8f56502dd54a08291f5572afb42ccb16f616",
+            "swipe.py": "8c7075910414fe5bb46a28b8433fbe1f7cdceece4ca9cb098f5ad809bdbbe84b"
+          },
+          "scripts": [
+            {
+              "file": "swipe.py",
+              "runtime": "python3",
+              "imports": [
+                "argparse",
+                "json",
+                "os",
+                "re",
+                "statistics",
+                "sys",
+                "hookscore (from ../ig-reel via sys.path)"
+              ],
+              "reads": [
+                "TSV file or stdin",
+                "../ig-reel/hooks.json"
+              ],
+              "writes": [
+                "--out path chosen by the caller"
+              ],
+              "network": false,
+              "subprocess": false,
+              "jsonOutput": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

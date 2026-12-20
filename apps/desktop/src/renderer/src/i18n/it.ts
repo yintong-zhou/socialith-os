@@ -130,6 +130,12 @@ export const it: Messages = {
       list_assets: 'Elenca asset',
       list_drafts: 'Elenca bozze',
       get_draft: 'Leggi bozze',
+      lint_caption: 'Controlla didascalie',
+      score_hooks: 'Valuta hook',
+      time_script: 'Cronometra script',
+      humanize_text: 'Suggerisci testo più semplice',
+      check_writing: 'Controlla la scrittura',
+      get_skill_instructions: 'Leggi le istruzioni verificate della skill',
       create_draft: 'Crea bozze',
       update_draft: 'Modifica bozze',
       archive_draft: 'Archivia bozze',
@@ -167,7 +173,120 @@ export const it: Messages = {
     chooseFormat: 'Scegli un formato',
     formats: { image: 'Immagine', carousel: 'Carosello', reel: 'Reel' },
     caption: 'Didascalia',
+    captionChecks: {
+      title: 'Controlli della didascalia',
+      verdicts: { ready: 'Pronta', review: 'Da rivedere', fix: 'Da correggere' },
+      note: 'Euristiche locali pensate per didascalie in inglese. Descrivono il testo, non la sua copertura.',
+      asks: { keyword: 'commenta una parola chiave', dm: 'scrivimi in DM', save: 'salva il post', share: 'condividi', follow: 'segui', linkInBio: 'link in bio', swipe: 'scorri o tocca', question: 'rispondi a una domanda' },
+      length: (characters: number, limit: number): string => `${characters} caratteri su ${limit}, oltre il limite.`,
+      blank: 'La didascalia inizia con una riga vuota.',
+      opensOnTag: 'La prima riga inizia con un hashtag o una menzione.',
+      cut: (characters: number, visible: number): string => `La prima riga ha ${characters} caratteri e viene tagliata a circa ${visible}.`,
+      notConcrete: 'Nessun numero o nome prima di “… altro”.',
+      overLimit: (count: number, limit: number): string => `${count} hashtag, oltre il limite di ${limit}.`,
+      generic: (tags: string): string => `Gli hashtag generici non descrivono nulla: ${tags}.`,
+      tagVisible: 'Un hashtag occupa spazio nella parte visibile della didascalia.',
+      links: (count: number): string => count === 1 ? 'La didascalia contiene un link, e i link nelle didascalie non sono cliccabili.' : `La didascalia contiene ${count} link, e i link nelle didascalie non sono cliccabili.`,
+      noAsk: 'Nessuna call to action. Decidi a cosa serve questo post.',
+      manyAsks: (asks: string): string => `Più di una call to action: ${asks}.`,
+      emoji: (per100: string): string => `${per100} emoji ogni 100 caratteri sembrano decorazione.`,
+      searchTerms: (missing: string): string => `Termini di ricerca mancanti: ${missing}.`
+    },
     script: 'Script',
+    hookChecks: {
+      title: 'Punteggio dell’hook',
+      score: (score: string): string => `${score} / 100`,
+      verdicts: { strong: 'Forte', ok: 'Discreto', weak: 'Debole' },
+      note: 'Valuta la prima riga dello script con euristiche locali pensate per l’inglese. Individuano le aperture deboli, non prevedono le visualizzazioni.',
+      flags: {
+        stopScrolling: 'Inizia con “stop scrolling”. Chiedere attenzione dimostra di non essersela guadagnata.',
+        preamble: 'Preambolo del video. Toglilo e apri sul risultato.',
+        greeting: 'Saluto. Nessuno apre il feed per essere salutato.',
+        hashtag: 'Hashtag nell’hook. Gli hashtag vanno nella didascalia.',
+        emoji: 'Emoji nell’hook. A quella dimensione c’è spazio per le parole o per un’emoji, non per entrambe.'
+      },
+      weakest: {
+        length: (words: number, seconds: string): string => `Punto più debole: lunghezza. ${words} parole, circa ${seconds} s parlati; punta a 5–12 parole.`,
+        specificity: 'Punto più debole: concretezza. Aggiungi un numero o un nome verificabile.',
+        stakes: 'Punto più debole: posta in gioco. Di’ cosa rischia o sbaglia chi guarda.',
+        frontload: (payload: number | null, opener: string | null): string =>
+          `Punto più debole: apertura. ${payload === null ? 'Nessuna parola porta il contenuto' : `Il contenuto arriva alla parola ${payload}`}${opener ? `, dopo l’apertura debole “${opener}”` : ''}.`,
+        address: 'Punto più debole: destinatario. Parla a una sola persona.'
+      }
+    },
+    beatSheet: {
+      title: 'Scaletta dei tempi',
+      summary: (words: number, seconds: string, wpm: number): string => `${words} parole, circa ${seconds} s a ${wpm} parole al minuto`,
+      seconds: (seconds: string): string => `${seconds} s`,
+      labels: { hook: 'Hook', mid: 'Metà', cta: 'CTA', hookCta: 'Hook/CTA' },
+      flags: { hookLong: 'hook oltre 3 s', longBeat: 'oltre 4 s' },
+      hookLong: (seconds: string, words: number): string => `L’hook richiede ${seconds} s. Taglialo a ${words} parole o meno, o arriva quando chi guarda ha già deciso.`,
+      hookAbstract: 'L’hook non contiene né un numero né un nome. Gli hook senza qualcosa di verificabile vengono scrollati.',
+      longBeats: (beats: string): string => `Oltre 4 s su un solo beat: ${beats}. Dividi la riga o cambia ciò che è sullo schermo. Un’inquadratura statica è dove la gente se ne va.`,
+      abstractRun: (from: number, to: number): string => `I beat ${from}–${to} non hanno nulla di concreto. Metti un numero, un nome o un prezzo in uno di essi.`,
+      loop: (words: string): string => `Loop: l’ultimo beat riprende “${words}” dall’hook.`,
+      noLoop: 'Nessun loop. Riprendi una parola dell’hook nell’ultimo beat per invitare a rivedere il video.',
+      note: 'Stima dal numero di parole, con euristiche locali pensate per l’inglese. Cronometra una lettura reale prima di girare.'
+    },
+    plainWriting: {
+      title: 'Scrittura semplice',
+      summary: (changes: number, rewrites: number): string =>
+        `${changes === 1 ? '1 modifica' : `${changes} modifiche`}, ${rewrites === 1 ? '1 schema' : `${rewrites} schemi`} da riscrivere a mano`,
+      clean: 'Niente da cambiare.',
+      suggestion: 'Testo suggerito',
+      apply: 'Usa il testo suggerito',
+      tooLong: (limit: number): string => `Il testo suggerito supera i ${limit} caratteri.`,
+      replaced: (from: string, to: string): string => `${from} → ${to}`,
+      removed: (from: string): string => `${from} rimosso`,
+      spaced: (from: string): string => `${from} → spazio`,
+      otherInvisible: 'Altri caratteri invisibili',
+      structures: {
+        notJust: '“It’s not just X, it’s Y”. Di’ l’unica cosa che intendi e togli la premessa.',
+        notOnly: '“Not only X but also Y”. Dividila in due frasi, o togli la metà più debole.',
+        isntAbout: '“It isn’t about X. It’s about Y.” Parti da Y: è il ribaltamento a tradire lo schema.',
+        theResult: 'Una domanda su una riga sola, come “The result?”. Rispondi nella frase invece di preparare un colpo di scena.',
+        heresWhat: '“Here’s what I learned”. Di’ la lezione e salta l’annuncio.',
+        triad: 'Un elenco di tre. Prova con due elementi, o con quattro.',
+        rocket: 'Emoji razzo, fuoco, lampadina, scintille o bersaglio. Usa al massimo un’emoji, e non una di queste.',
+        hashtagWall: 'Un muro di hashtag. Tienine pochi e specifici, sotto la parte visibile della didascalia.',
+        asAnAi: 'Cita un’AI o un modello linguistico. Riscrivi con la tua voce e mantieni ogni dichiarazione d’uso dell’AI.',
+        inSummary: 'Una chiusura da tema, come “In summary”. Un post non ha bisogno di una conclusione.',
+        engagementBait: 'Una domanda di riflesso, come “Thoughts?” o “Agree?”. Chiedi qualcosa che solo tu potresti chiedere, su questo post.',
+        stopScroll: 'Un’apertura “non scorrere”. È l’affermazione stessa a dover fermare lo scroll.',
+        inThisVideo: 'Preambolo del video. Toglilo e apri sul risultato.',
+        emojiBullets: 'Elenco puntato con emoji. Usa un trattino o un a capo.',
+        capsShout: 'Tre o più parole in maiuscolo. Al massimo una parola in maiuscolo.',
+        followBait: 'Una call to action generica. Tienine una, e chiedi l’azione che questo post si merita.'
+      },
+      uniformSentences: (variation: string): string => `Le frasi hanno tutte più o meno la stessa lunghezza (variazione ${variation}). Spezzane una e lasciane correre un’altra.`,
+      note: 'Regole locali pensate per l’inglese. Non cambia nulla finché non usi il testo suggerito e salvi una revisione.'
+    },
+    writingChecks: {
+      title: 'Controlli di scrittura',
+      score: (score: string): string => `${score} / 100`,
+      verdicts: { ready: 'Pronto', review: 'Da rivedere', fix: 'Da correggere' },
+      noVerdict: 'Troppo breve per un verdetto',
+      names: { sentenceVariety: 'Varietà delle frasi', specifics: 'Dati concreti', stockPhrases: 'Frasi fatte', typography: 'Tipografia', voice: 'Voce' },
+      tooShort: 'Troppo breve per giudicare.',
+      sentenceVariety: (variation: string, sentences: number): string => `La lunghezza varia di ${variation} su ${sentences} frasi; punta a 0,55 o più.`,
+      specifics: (markers: number, per100: string): string => `${markers === 1 ? '1 numero o nome' : `${markers} numeri e nomi`}, ${per100} ogni 100 parole; punta a 4 o più.`,
+      stockPhrases: (hits: number, per100: string, found: string): string => hits === 0 ? 'Nessuna frase fatta.' : `${hits === 1 ? '1 frase fatta' : `${hits} frasi fatte`}, ${per100} ogni 100 parole: ${found}.`,
+      typography: (counts: { invisible: number; emDashes: number; curlyQuotes: number; ellipses: number; hardSpaces: number }): string => {
+        const parts = [
+          counts.invisible && (counts.invisible === 1 ? '1 invisibile' : `${counts.invisible} invisibili`),
+          counts.emDashes && (counts.emDashes === 1 ? '1 trattino lungo' : `${counts.emDashes} trattini lunghi`),
+          counts.curlyQuotes && (counts.curlyQuotes === 1 ? '1 virgoletta curva' : `${counts.curlyQuotes} virgolette curve`),
+          counts.ellipses && `${counts.ellipses} puntini di sospensione`,
+          counts.hardSpaces && (counts.hardSpaces === 1 ? '1 spazio rigido' : `${counts.hardSpaces} spazi rigidi`)
+        ].filter(Boolean)
+        return parts.length ? `${parts.join(', ')}.` : 'Nessun carattere invisibile, trattino lungo, virgoletta curva, puntino di sospensione o spazio rigido.'
+      },
+      voice: (contractions: string, pronouns: string, tells: number): string =>
+        `${contractions} contrazioni e ${pronouns} pronomi personali ogni 100 parole, ${tells === 1 ? '1 schema' : `${tells} schemi`} da riscrivere.`,
+      uniformBullets: 'Gli elenchi puntati hanno tutti la stessa lunghezza.',
+      weakest: (name: string): string => `Punto più debole: ${name}. Parti da lì.`,
+      note: 'Euristiche locali pensate per l’inglese. Descrivono come si legge il testo, non chi o cosa l’ha scritto.'
+    },
     version: (number: number): string => `Versione ${number}`,
     history: 'Cronologia versioni',
     current: 'Versione corrente',
