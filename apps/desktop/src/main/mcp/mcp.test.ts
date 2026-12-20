@@ -108,13 +108,13 @@ describe('MCP protocol', () => {
 
     const { tools } = await client.listTools()
     expect(tools.map(({ name }) => name).sort()).toEqual([
-      'archive_draft', 'create_draft', 'get_draft', 'get_workspace', 'list_assets', 'list_drafts', 'update_draft'
+      'archive_draft', 'create_draft', 'get_draft', 'get_workspace', 'lint_caption', 'list_assets', 'list_drafts', 'update_draft'
     ])
     for (const { name, inputSchema, outputSchema, annotations } of tools) {
       expect(inputSchema).toMatchObject({ type: 'object', additionalProperties: false })
       expect(inputSchema.properties).not.toHaveProperty('workspaceId')
       expect(outputSchema).toMatchObject({ type: 'object' })
-      const readOnly = name.startsWith('get_') || name.startsWith('list_')
+      const readOnly = name.startsWith('get_') || name.startsWith('list_') || name === 'lint_caption'
       expect(annotations).toEqual({
         readOnlyHint: readOnly,
         destructiveHint: name === 'archive_draft',
@@ -131,6 +131,8 @@ describe('MCP protocol', () => {
     const expectedWorkspace = { ...workspace, createdAt: new Date(workspace.createdAt).toISOString() }
     expect(await call(client, 'get_workspace')).toEqual(expectedWorkspace)
     expect(await readJsonResource(client, workspaceUri)).toEqual(expectedWorkspace)
+    expect(await call(client, 'lint_caption', { caption: '#fyp Synthetic caption', keywords: ['trail'] }))
+      .toMatchObject({ verdict: 'fix', hashtags: ['#fyp'] })
   })
 
   it('creates, reads and revises drafts while preserving omitted fields and attachment order', async (context) => {

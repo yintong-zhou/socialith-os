@@ -101,6 +101,7 @@ The app must be running before the client connects.
 | `list_assets` | none | `{ assets: [...] }` with metadata only. | `true` | n/a | n/a |
 | `list_drafts` | none | `{ drafts: [...] }` with active drafts. | `true` | n/a | n/a |
 | `get_draft` | `draftId` | One draft and its latest version, including archived drafts. | `true` | n/a | n/a |
+| `lint_caption` | `caption`, `keywords?` | Caption checks: the visible first 125 characters, hashtags, links, calls to action, emoji, search terms, and a `ready`, `review` or `fix` verdict. Reads no workspace data. | `true` | n/a | n/a |
 | `create_draft` | `caption`, `assetIds?` | The new draft. | `false` | `false` | `false` |
 | `update_draft` | `draftId`, `caption?`, `assetIds?` | The draft with its new version. | `false` | `false` | `false` |
 | `archive_draft` | `draftId` | The archived draft. | `false` | `true` | `true` |
@@ -114,6 +115,7 @@ Rules:
 - Every input is validated against its schema before the service runs.
 - The server limits tool arguments to 32 elements before schema validation.
 - `caption`: at most 2,200 characters, Instagram's caption limit.
+- `keywords`: at most 10 search terms of 1 to 100 characters each. `lint_caption` uses the same English-tuned heuristics as the Content Studio caption checks, ported from an audited skill ([SKILL_SPEC.md](SKILL_SPEC.md)).
 - `assetIds`: at most 20, Instagram's carousel limit. No duplicates. Every id must be an asset of the bound workspace. The order is kept.
 - `update_draft` adds a new version. Provide a caption, asset IDs or both. A field left out is copied from the latest version. An empty asset array clears the attachments. An archived draft is refused.
 - `archive_draft` sets `archived_at`. Nothing is deleted. Archiving an archived draft changes nothing. It is marked destructive so that clients ask the user first.

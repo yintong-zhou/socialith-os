@@ -5,6 +5,7 @@ import { Input, controlClass } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
 import { useI18n } from '@/i18n'
 import { cn } from '@/lib/utils'
+import { CaptionChecks } from './caption-checks'
 import { CONTENT_FORMATS, MAX_CAPTION_LENGTH, MAX_SCRIPT_LENGTH, type DraftFields, type StudioError, type StudioTemplate } from '../../../../shared/studio'
 
 type DraftFormProps = {
@@ -53,6 +54,7 @@ export function DraftForm({ fields, onChange, templates, onSaveTemplate, readOnl
           readOnly={readOnly} disabled={disabled} aria-invalid={error === 'captionRequired'}
           onChange={(event) => onChange({ ...fields, caption: event.target.value })} />
       </label>
+      <CaptionChecks caption={fields.caption} />
       <label className="grid gap-1 text-label">
         {studio.script}
         <textarea className={textareaClass} value={fields.script} maxLength={MAX_SCRIPT_LENGTH}

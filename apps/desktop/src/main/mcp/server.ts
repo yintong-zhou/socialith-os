@@ -14,6 +14,7 @@ import {
 } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 import { version } from '../../../package.json'
+import { captionLintInput, captionLintOutput, lintCaption } from '../../shared/caption-lint'
 import type { McpTool } from '../../shared/mcp'
 import {
   ServiceError,
@@ -163,6 +164,16 @@ function registerReadTools(server: McpServer, store: Store, workspaceId: string)
       annotations: readOnly
     },
     ({ draftId }) => toolResult(draftSchema, () => getDraft(store, workspaceId, draftId))
+  )
+  server.registerTool(
+    'lint_caption',
+    {
+      description: 'Check caption text with local, English-tuned heuristics: the visible first 125 characters, hashtags, links, calls to action, emoji and optional search terms. Reads no workspace data.',
+      inputSchema: captionLintInput,
+      outputSchema: captionLintOutput,
+      annotations: readOnly
+    },
+    (input) => toolResult(captionLintOutput, () => lintCaption(input))
   )
 }
 
