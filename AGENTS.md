@@ -66,6 +66,7 @@ Paths without a link are planned documents that do not exist yet.
 | Security               | [docs/SECURITY.md](docs/SECURITY.md)                                                   |
 | Analytics and learning | `docs/EXPERIMENTS.md`                                                                  |
 | Commercial strategy    | `docs/BUSINESS_MODEL.md`                                                               |
+| Licensing and dependencies | [docs/LICENSING.md](docs/LICENSING.md)                                                 |
 | Competitors and reuse  | [docs/COMPETITOR_BENCHMARK.md](docs/COMPETITOR_BENCHMARK.md)                           |
 
 

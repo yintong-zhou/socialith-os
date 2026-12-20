@@ -82,9 +82,9 @@ These gaps come from the sources in section 1. A gap means the project does not 
 
 ## 5. Reuse rules (approved 2026-12-20)
 
-SocialithOS has no license yet (YIN-40). These rules hold until YIN-40 decides.
+YIN-40 chose AGPL-3.0-only on 2026-12-20 ([LICENSING.md](LICENSING.md)). Rule 1 still applies: AGPL code is now license-compatible, but reusing it needs approval, because the owner could not relicense it.
 
-1. **AGPL projects** (Postiz, postiz-agent, Postmill, Mixpost, TryPost, OpenPost, BrightBean): no code and no assets, including the platform icons that OpenPost also took from Postiz. Ideas and public documentation only, for example their Meta app setup guides for YIN-32. Revisit only if YIN-40 chooses AGPL.
+1. **AGPL projects** (Postiz, postiz-agent, Postmill, Mixpost, TryPost, OpenPost, BrightBean): no code and no assets, including the platform icons that OpenPost also took from Postiz. Ideas and public documentation only, for example their Meta app setup guides for YIN-32. Revisited after YIN-40: see [LICENSING.md](LICENSING.md) section 6.
 2. **pendpost (MIT): reimplement the patterns, do not copy code.**
    - Meta error 368 circuit breaker that only a human can reset.
    - A smaller default MCP toolset to save agent context.
