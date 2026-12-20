@@ -32,6 +32,22 @@ const confirmation = {
   }
 }
 
+const CLIPBOARD_LIFETIME_MS = 60_000
+
+/**
+ * Clears the clipboard after `delay` if it still holds `secret`, so a copied MCP token does not linger there.
+ * Copies already saved by Windows clipboard history (Win+V) or cloud sync are outside the app's reach.
+ */
+export function clearClipboardLater(
+  board: { readText(): Promise<string>; clear(): void }, secret: string, delay = CLIPBOARD_LIFETIME_MS
+): void {
+  setTimeout(() => {
+    void board.readText().then((text) => {
+      if (text === secret) board.clear()
+    }).catch(() => console.warn('Could not clear the MCP token from the clipboard'))
+  }, delay)
+}
+
 export function createMcpSettings(store: Store) {
   let current: Listener | undefined
   let transitions: Promise<unknown> = Promise.resolve()
@@ -97,7 +113,9 @@ export function createMcpSettings(store: Store) {
     if (result.response !== 1 || listener !== listenerFor(workspaceId)) return false
     const access = listener.server.grant(tools)
     try {
-      clipboard.writeText(access.token)
+      // Electron's clipboard API is asynchronous: await it, so a failed copy revokes the grant.
+      await clipboard.writeText(access.token)
+      clearClipboardLater(clipboard, access.token)
     } catch (error) {
       listener.server.revoke(access.client.id)
       throw error
