@@ -164,3 +164,7 @@ The interface follows the **Calm Intelligence** direction: matte surfaces, Iris 
 ## Built with
 
 [Electron](https://www.electronjs.org) · [electron-vite](https://electron-vite.org) · [React](https://react.dev) · [TypeScript](https://www.typescriptlang.org) · [Tailwind CSS](https://tailwindcss.com) · [Bklit UI](https://bklit.com) · [Motion](https://motion.dev) · [Lucide](https://lucide.dev) · [Geist](https://vercel.com/font) · [Vitest](https://vitest.dev) · [Turborepo](https://turborepo.com) · [pnpm](https://pnpm.io)
+
+## License
+
+Copyright (C) 2026 Yintong Zhou. SocialithOS is free software under the [GNU Affero General Public License v3.0 only](LICENSE). Contributions are accepted under the Contributor License Agreement in [CONTRIBUTING.md](CONTRIBUTING.md). [docs/LICENSING.md](docs/LICENSING.md) explains the choice and lists the licenses of the shipped dependencies.

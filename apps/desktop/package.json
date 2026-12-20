@@ -4,6 +4,7 @@
   "description": "Local-first desktop app for managing social accounts, with human approval for every AI action.",
   "version": "0.0.0",
   "private": true,
+  "license": "AGPL-3.0-only",
   "type": "module",
   "main": "./out/main/index.js",
   "scripts": {

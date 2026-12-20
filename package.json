@@ -1,6 +1,7 @@
 {
   "name": "socialith-os",
   "private": true,
+  "license": "AGPL-3.0-only",
   "packageManager": "pnpm@12.29.0",
   "engines": {
     "node": ">=22.12"
@@ -12,7 +13,8 @@
     "test": "turbo run test",
     "build": "turbo run build",
     "package": "pnpm --filter @socialith/desktop package",
-    "check:package": "pnpm --filter @socialith/desktop check:package"
+    "check:package": "pnpm --filter @socialith/desktop check:package",
+    "sbom": "pnpm sbom --sbom-format cyclonedx --sbom-type application --filter @socialith/desktop --out .tmp/sbom.cdx.json"
   },
   "devDependencies": {
     "turbo": "2.11.17"

@@ -95,7 +95,7 @@ Time per post, cost per post, approval rate, publishing reliability, reach, shar
 - Official Meta APIs and authorized competitor data only. API eligibility and Meta approval are not guaranteed.
 - Provider terms for using existing AI subscriptions in embedded sessions are unverified (YIN-16, YIN-3).
 - Media hosting: an optional, operator-owned bucket with short-lived presigned URLs ([ADR 0004](adr/0004-publish-media-hosting.md)). Without one, publishing stays manual.
-- Open: repository and dependency licenses, SocialithOS trademark and domain clearance.
+- License: AGPL-3.0-only with a contributor license agreement ([LICENSING.md](LICENSING.md)). Open: SocialithOS trademark and domain clearance.
 - Local-first means no always-on scheduling until the optional cloud edition exists.
 - Real results, including failures, will be published as case studies, so the pilot must record honest baselines.
 
