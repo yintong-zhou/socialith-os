@@ -76,7 +76,7 @@ Report missing or conflicting documentation. Do not invent requirements.
 - Monorepo: pnpm, Turborepo.
 - Desktop: Electron, electron-vite.
 - UI: React, TypeScript strict, Tailwind CSS, shadcn/ui.
-- Motion and charts: Motion (`motion/react`) for effects and transitions; Bklit UI (shadcn registry `@bklit`) for charts.
+- Motion and charts: Motion (`motion/react`) for state-driven transitions; anime.js for one-shot sequences; Bklit UI (shadcn registry `@bklit`) for charts.
 - API: Fastify, Zod.
 - Database: SQLite, Drizzle ORM; PostgreSQL for future SaaS.
 - AI: Node.js, provider adapters, xterm.js, node-pty.

@@ -265,7 +265,7 @@ All pairs meet AA. Re-test any new pair, in both themes and in every state, befo
 - Header: `Overview` + "Sample data" badge, `Your social operations, at a glance.`, date filter (`Last 30 days`), `Create content` CTA.
 - KPIs: Total reach 128.4K (+12.8%); Engagement rate 4.82% (+0.6 pp); Published posts 48 (+8); New followers 2,340 (+9.1%). Each with "vs previous 30 days".
 - Performance chart (8 columns): Iris reach with circle markers, teal engagement with square markers; both scales labeled with units (`Reach (K)` left, `Engagement rate (%)` right); `View as table` link; caption "Weekly totals · synthetic sample data".
-- AI action center (4 columns): intro "Suggestions wait for your review. Nothing is published without approval." Items:
+- Next actions (4 columns): intro "Suggestions wait for your review. Nothing is published without approval." Items:
   - Review 3 drafts — Content Studio · from the Winter launch brief — `Review`.
   - Explore 2 trends — Research · detected Dec 16 — `Explore`.
   - Approve 5 suggested replies — Community · Instagram comments — `Review`.

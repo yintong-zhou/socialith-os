@@ -1,4 +1,6 @@
+import { animate, createScope, stagger, utils } from 'animejs'
 import {
+  ArrowDownRight,
   ArrowRight,
   ArrowUpRight,
   Calendar,
@@ -6,7 +8,6 @@ import {
   Info,
   MessageSquare,
   Plus,
-  Sparkles,
   TrendingUp,
   type LucideIcon
 } from 'lucide-react'
@@ -14,7 +15,9 @@ import { Badge, StatusBadge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { NativeSelect } from '@/components/ui/native-select'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { intlLocale, useI18n } from '@/i18n'
+import { animeEase, reducedMotionQuery } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 import type { ModuleId } from '@/modules'
 import { sampleKpis, sampleUpcoming } from '@/sample-data'
@@ -25,10 +28,21 @@ type Navigate = (module: ModuleId) => void
 export function OverviewPage({ onNavigate }: { onNavigate: Navigate }) {
   const { m } = useI18n()
   const o = m.overview
+  const root = useRef<HTMLDivElement>(null)
+
+  // One entrance per visit: blocks fade and rise 4px in reading order. Set before paint, so nothing flashes.
+  useLayoutEffect(() => {
+    const scope = createScope({ root, mediaQueries: { reduce: reducedMotionQuery } }).add((self) => {
+      if (self?.matches.reduce) return
+      utils.set('[data-enter]', { opacity: 0, y: 4 })
+      animate('[data-enter]', { opacity: 1, y: 0, duration: 220, delay: stagger(40), ease: animeEase })
+    })
+    return () => scope.revert()
+  }, [])
 
   return (
-    <div className="flex flex-col gap-5">
-      <div className="mb-3 flex flex-wrap items-end justify-between gap-4">
+    <div ref={root} className="flex flex-col gap-5">
+      <div data-enter className="mb-3 flex flex-wrap items-end justify-between gap-4">
         <div>
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="text-page-title">{o.title}</h1>
@@ -54,9 +68,9 @@ export function OverviewPage({ onNavigate }: { onNavigate: Navigate }) {
 
       <KpiRow />
 
-      <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
+      <div data-enter className="grid grid-cols-1 gap-5 xl:grid-cols-12">
         <PerformanceChart className="xl:col-span-8" />
-        <AiActionCenter className="xl:col-span-4" onNavigate={onNavigate} />
+        <NextActions className="xl:col-span-4" onNavigate={onNavigate} />
       </div>
 
       <UpcomingContent onNavigate={onNavigate} />
@@ -71,25 +85,37 @@ function KpiRow() {
   const signedPercent = new Intl.NumberFormat(lang, { style: 'percent', maximumFractionDigits: 1, signDisplay: 'always' })
   const signed = new Intl.NumberFormat(lang, { maximumFractionDigits: 1, signDisplay: 'always' })
 
+  const compact = new Intl.NumberFormat(lang, { notation: 'compact', maximumFractionDigits: 1 })
+  const percent = new Intl.NumberFormat(lang, { style: 'percent', minimumFractionDigits: 2, maximumFractionDigits: 2 })
+  const whole = new Intl.NumberFormat(lang)
+
   const cards = [
     {
       label: m.overview.kpi.reach,
-      value: new Intl.NumberFormat(lang, { notation: 'compact', maximumFractionDigits: 1 }).format(k.reach.value),
+      value: k.reach.value,
+      format: (n: number) => compact.format(n),
+      trend: k.reach.deltaRatio,
       delta: signedPercent.format(k.reach.deltaRatio)
     },
     {
       label: m.overview.kpi.engagementRate,
-      value: new Intl.NumberFormat(lang, { style: 'percent', maximumFractionDigits: 2 }).format(k.engagementRate.value / 100),
+      value: k.engagementRate.value,
+      format: (n: number) => percent.format(n / 100),
+      trend: k.engagementRate.deltaPoints,
       delta: `${signed.format(k.engagementRate.deltaPoints)} pp`
     },
     {
       label: m.overview.kpi.publishedPosts,
-      value: new Intl.NumberFormat(lang).format(k.publishedPosts.value),
+      value: k.publishedPosts.value,
+      format: (n: number) => whole.format(Math.round(n)),
+      trend: k.publishedPosts.delta,
       delta: signed.format(k.publishedPosts.delta)
     },
     {
       label: m.overview.kpi.newFollowers,
-      value: new Intl.NumberFormat(lang).format(k.newFollowers.value),
+      value: k.newFollowers.value,
+      format: (n: number) => whole.format(Math.round(n)),
+      trend: k.newFollowers.deltaRatio,
       delta: signedPercent.format(k.newFollowers.deltaRatio)
     }
   ]
@@ -97,12 +123,22 @@ function KpiRow() {
   return (
     <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
       {cards.map((card) => (
-        <Card key={card.label}>
+        <Card key={card.label} data-enter>
           <h2 className="text-label text-text-secondary">{card.label}</h2>
-          <p className="mt-2 text-kpi tabular-nums">{card.value}</p>
+          <p className="mt-2 text-kpi tabular-nums">
+            <CountUp value={card.value} format={card.format} />
+          </p>
           <p className="mt-3 flex flex-wrap items-center gap-2 text-caption text-text-muted">
-            <span className="inline-flex items-center gap-1 rounded-input bg-success/8 px-1.5 py-0.5 font-medium text-success tabular-nums dark:bg-success/12">
-              <ArrowUpRight aria-hidden className="size-3.5" />
+            <span
+              className={cn(
+                'inline-flex items-center gap-1 rounded-input px-1.5 py-0.5 font-medium tabular-nums',
+                card.trend > 0 && 'bg-success/8 text-success dark:bg-success/12',
+                card.trend < 0 && 'bg-danger/8 text-danger dark:bg-danger/12',
+                card.trend === 0 && 'bg-surface-raised text-text-secondary'
+              )}
+            >
+              {card.trend > 0 && <ArrowUpRight aria-hidden className="size-3.5" />}
+              {card.trend < 0 && <ArrowDownRight aria-hidden className="size-3.5" />}
               {card.delta}
             </span>
             {m.overview.vsPrevious}
@@ -113,7 +149,22 @@ function KpiRow() {
   )
 }
 
-function AiActionCenter({ className, onNavigate }: { className?: string; onNavigate: Navigate }) {
+/** Tweens a figure from 0 once. Reduced motion shows the final value at once. */
+function CountUp({ value, format }: { value: number; format: (n: number) => string }) {
+  const reduce = matchMedia(reducedMotionQuery).matches
+  const [shown, setShown] = useState(0)
+
+  useEffect(() => {
+    if (reduce) return
+    const counter = { n: 0 }
+    const tween = animate(counter, { n: value, duration: 600, ease: animeEase, onUpdate: () => setShown(counter.n) })
+    return () => { tween.revert() }
+  }, [value, reduce])
+
+  return format(reduce ? value : shown)
+}
+
+function NextActions({ className, onNavigate }: { className?: string; onNavigate: Navigate }) {
   const { m } = useI18n()
   const a = m.overview.ai
   const items: { icon: LucideIcon; title: string; source: string; action: string; target: ModuleId }[] = [
@@ -124,10 +175,7 @@ function AiActionCenter({ className, onNavigate }: { className?: string; onNavig
 
   return (
     <Card className={className}>
-      <h2 className="flex items-center gap-2 text-card-title">
-        <Sparkles aria-hidden className="size-5 text-primary" />
-        {a.title}
-      </h2>
+      <h2 className="text-card-title">{a.title}</h2>
       <p className="mt-2 text-text-secondary">{a.intro}</p>
       <ul className="mt-4 divide-y border-y">
         {items.map((item) => (
@@ -160,7 +208,7 @@ function UpcomingContent({ onNavigate }: { onNavigate: Navigate }) {
   const time = new Intl.DateTimeFormat(lang, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
 
   return (
-    <Card className="p-0">
+    <Card data-enter className="p-0">
       <div className="flex flex-wrap items-center justify-between gap-3 p-5">
         <h2 className="text-card-title">{u.title}</h2>
         <TextLink onClick={() => onNavigate('publishing')}>{u.openCalendar}</TextLink>
