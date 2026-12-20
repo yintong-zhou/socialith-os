@@ -81,8 +81,11 @@ function checkVersion(db: Reader, workspaceId: string, ref: EditorialDraftRef): 
 }
 
 function fingerprint(db: Reader, draft: StudioDraft, planned: PlannedTime | null): string {
-  const { id, caption, script, format } = draft.version
-  const media = draftAssets(db, draft).map(({ id: assetId, sha256 }) => [assetId, sha256])
+  const { id, caption, script, format, mediaProvenance } = draft.version
+  const media = draftAssets(db, draft).map(({ id: assetId, sha256 }) => {
+    const source = mediaProvenance?.[assetId]
+    return source ? [assetId, sha256, source] : [assetId, sha256]
+  })
   const snapshot = [
     1, 'instagram-manual', draft.workspaceId, draft.id, id, caption, script, format, media, planned?.at ?? null, planned?.timeZone ?? null
   ]

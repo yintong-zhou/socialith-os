@@ -11,6 +11,7 @@ import type { StudioRenderInput } from '../../../../shared/studio-render'
 import { AssetPanel } from './asset-panel'
 import { DraftForm } from './draft-form'
 import { RenderForm } from './render-form'
+import { RenderProvenance } from './render-provenance'
 
 export type StudioNavigation = { leave: (next: () => void) => void }
 const emptyDraft: DraftFields = { caption: '', script: '', format: null, assetIds: [] }
@@ -293,8 +294,9 @@ function WorkspaceStudio({ workspaceId, ref, onReview, pendingIdea, clearPending
             disabled={disabled} readOnly={viewing !== null} error={error} />
           {!viewing && (fields.format === 'reel' || fields.format === 'carousel') && (
             <RenderForm key={`${selection?.id ?? 'new'}:${fields.format}`} format={fields.format} onRender={renderMedia}
-              disabled={disabled} rendering={pending === 'render'} replacing={fields.assetIds.length > 0} />
+              assets={library.assets} disabled={disabled} rendering={pending === 'render'} replacing={fields.assetIds.length > 0} />
           )}
+          {(viewing || !dirty) && <RenderProvenance version={version ?? undefined} />}
         </div>
         <AssetPanel key={`${viewing?.id ?? selection?.id ?? 'new'}:${renderCount}`} workspaceId={workspaceId} assets={library.assets}
           assetIds={activeFields.assetIds} onChange={(ids) => setFields({ ...fields, assetIds: ids })} onImport={importAsset}

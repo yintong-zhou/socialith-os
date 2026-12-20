@@ -95,7 +95,10 @@ function toDraft(row: DraftRow, version: Draft['version']): Draft {
 function readDrafts(db: Reader, workspaceId: string, filter: SQL | undefined, latestOnly = true): Draft[] {
   const latestNumber = db.select({ number: max(contentVersions.number) }).from(contentVersions)
     .where(and(eq(contentVersions.workspaceId, workspaceId), eq(contentVersions.contentId, contents.id)))
-  const rows = db.select({ content: contents, version: contentVersions, assetId: assets.id })
+  const rows = db.select({
+    content: contents, version: contentVersions, assetId: assets.id,
+    backgroundProvenance: contentVersionAssets.backgroundProvenance
+  })
     .from(contents)
     .innerJoin(contentVersions, and(
       eq(contentVersions.contentId, contents.id),
@@ -112,13 +115,16 @@ function readDrafts(db: Reader, workspaceId: string, filter: SQL | undefined, la
     .all()
 
   const drafts = new Map<string, Draft>()
-  for (const { content, version, assetId } of rows) {
+  for (const { content, version, assetId, backgroundProvenance } of rows) {
     let draft = drafts.get(version.id)
     if (!draft) {
       draft = toDraft(content, toVersion(version, []))
       drafts.set(version.id, draft)
     }
-    if (assetId !== null) draft.version.assetIds.push(assetId)
+    if (assetId !== null) {
+      draft.version.assetIds.push(assetId)
+      if (backgroundProvenance) (draft.version.mediaProvenance ??= {})[assetId] = backgroundProvenance
+    }
   }
   return [...drafts.values()]
 }
@@ -131,19 +137,20 @@ export function readDraft(db: Reader, workspaceId: string, draftId: string): Dra
 
 function insertVersion(db: Writer, values: typeof contentVersions.$inferInsert, assetIds: string[]): Draft['version'] {
   const { workspaceId } = values
-  if (assetIds.length > 0) {
-    const found = db.select({ id: assets.id }).from(assets)
-      .where(and(eq(assets.workspaceId, workspaceId), inArray(assets.id, assetIds))).all()
-    if (found.length !== assetIds.length) throw new ServiceError('INVALID_INPUT', 'Asset not found in workspace')
-  }
-
+  const found = assetIds.length === 0 ? [] : db.select({ id: assets.id, provenance: assets.backgroundProvenance })
+    .from(assets).where(and(eq(assets.workspaceId, workspaceId), inArray(assets.id, assetIds))).all()
+  if (found.length !== assetIds.length) throw new ServiceError('INVALID_INPUT', 'Asset not found in workspace')
   const version = db.insert(contentVersions).values(values).returning().get()
+  const result = toVersion(version, assetIds)
   if (assetIds.length > 0) {
-    db.insert(contentVersionAssets).values(assetIds.map((assetId, position) => ({
-      versionId: version.id, assetId, workspaceId, position
-    }))).run()
+    const sources = new Map(found.map(({ id, provenance }) => [id, provenance]))
+    db.insert(contentVersionAssets).values(assetIds.map((assetId, position) => {
+      const backgroundProvenance = sources.get(assetId) ?? null
+      if (backgroundProvenance) (result.mediaProvenance ??= {})[assetId] = backgroundProvenance
+      return { versionId: version.id, assetId, workspaceId, position, backgroundProvenance }
+    })).run()
   }
-  return toVersion(version, assetIds)
+  return result
 }
 
 export function createDraft(store: DraftStore, workspaceId: string, input: z.input<typeof createVersionInput>): Draft {

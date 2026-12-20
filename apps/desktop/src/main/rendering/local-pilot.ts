@@ -3,7 +3,8 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { isAbsolute, join } from 'node:path'
 import { promisify } from 'node:util'
 import type { Page } from 'playwright'
-import { studioRenderInput, type StudioRenderInput } from '../../shared/studio-render'
+import { DEFAULT_RENDER_TEMPLATE, studioRenderInput, type StudioRenderInput } from '../../shared/studio-render'
+import { checkBackgroundDimensions, markJpeg, rasterizeBackground, type BackgroundImage } from './background'
 import { carouselSlideMarkup, reelSceneMarkup } from './pilot-templates'
 
 const runCommand = promisify(execFile)
@@ -17,8 +18,10 @@ interface PilotOptions {
   ffmpegPath?: string
   outputParent: string
   input: StudioRenderInput
+  background?: BackgroundImage
 }
 
+type RenderBackground = { dataUrl: string; fingerprint: string }
 export class TemplateLayoutError extends Error {}
 export class BrowserUnavailableError extends Error {}
 
@@ -36,13 +39,17 @@ async function setTemplate(page: Page, html: string, bottomSelector: string): Pr
   }
 }
 
-async function renderCarousel(page: Page, directory: string, { topic, panels }: StudioRenderInput): Promise<string[]> {
+async function renderCarousel(
+  page: Page, directory: string, { template = DEFAULT_RENDER_TEMPLATE, topic, panels }: StudioRenderInput,
+  background?: RenderBackground
+): Promise<string[]> {
   await page.setViewportSize(carouselViewport)
   const paths: string[] = []
   for (const [index, slide] of panels.entries()) {
-    await setTemplate(page, carouselSlideMarkup(topic, slide, index, panels.length), '.progress')
+    await setTemplate(page, carouselSlideMarkup(template, topic, slide, index, panels.length, background?.dataUrl), '.progress')
     const path = join(directory, `slide-${String(index + 1).padStart(2, '0')}.jpg`)
-    const jpeg = await page.screenshot({ type: 'jpeg', quality: 90, timeout: 10_000 })
+    const screenshot = await page.screenshot({ type: 'jpeg', quality: 90, timeout: 10_000 })
+    const jpeg = background ? markJpeg(screenshot, background.fingerprint) : screenshot
     if (jpeg.length > maxSlideBytes) throw new Error('Carousel slide exceeds the JPEG size limit')
     await writeFile(path, jpeg, { flag: 'wx' })
     paths.push(path)
@@ -50,13 +57,16 @@ async function renderCarousel(page: Page, directory: string, { topic, panels }: 
   return paths
 }
 
-async function renderReel(page: Page, directory: string, { topic, panels }: StudioRenderInput, ffmpeg: string, signal: AbortSignal) {
+async function renderReel(
+  page: Page, directory: string, { template = DEFAULT_RENDER_TEMPLATE, topic, panels }: StudioRenderInput,
+  ffmpeg: string, signal: AbortSignal, background?: RenderBackground
+) {
   await page.setViewportSize(reelViewport)
   const frames = await mkdtemp(join(directory, 'frames-'))
   const video = join(directory, 'reel.mp4')
   try {
     for (const [index, scene] of panels.entries()) {
-      await setTemplate(page, reelSceneMarkup(topic, scene, index, panels.length), '.meter')
+      await setTemplate(page, reelSceneMarkup(template, topic, scene, index, panels.length, background?.dataUrl), '.meter')
       const meter = page.locator('.fill')
       for (let frame = 0; frame < framesPerScene; frame++) {
         const number = index * framesPerScene + frame
@@ -69,7 +79,8 @@ async function renderReel(page: Page, directory: string, { topic, panels }: Stud
     await runCommand(ffmpeg, [
       '-nostdin', '-hide_banner', '-loglevel', 'error', '-n', '-protocol_whitelist', 'file',
       '-framerate', String(fps), '-start_number', '0', '-i', join(frames, '%04d.png'),
-      '-map_metadata', '-1', '-an', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20',
+      '-map_metadata', '-1', ...(background ? ['-metadata', `comment=${background.fingerprint}`] : []),
+      '-an', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20',
       '-pix_fmt', 'yuv420p', '-movflags', '+faststart', video
     ], { cwd: directory, windowsHide: true, timeout: 60_000, signal })
     return video
@@ -88,8 +99,10 @@ async function launchBrowser() {
 }
 
 /** Returns the owned staging directory and ordered media paths after the render succeeds. */
-export async function renderLocalMedia({ input, outputParent, ffmpegPath }: PilotOptions) {
+export async function renderLocalMedia({ input, outputParent, ffmpegPath, background }: PilotOptions) {
   const request = studioRenderInput.parse(input)
+  if (Boolean(request.background) !== Boolean(background)) throw new Error('Background input must be verified before rendering')
+  if (background) checkBackgroundDimensions(background)
   if (request.format === 'reel' && (!ffmpegPath || !isAbsolute(ffmpegPath))) throw new Error('Set an absolute path to FFmpeg')
   await mkdir(outputParent, { recursive: true })
   const directory = await mkdtemp(join(outputParent, 'render-'))
@@ -101,9 +114,21 @@ export async function renderLocalMedia({ input, outputParent, ffmpegPath }: Pilo
     try {
       const context = await browser.newContext({ deviceScaleFactor: 1, offline: true, serviceWorkers: 'block' })
       await context.route('**/*', (route) => route.abort())
+      const { width, height } = request.format === 'carousel' ? carouselViewport : reelViewport
+      let renderedBackground: RenderBackground | undefined
+      if (background) {
+        const decodingPage = await context.newPage()
+        try {
+          renderedBackground = {
+            dataUrl: await rasterizeBackground(decodingPage, background, width, height), fingerprint: background.fingerprint
+          }
+        } finally {
+          await decodingPage.close()
+        }
+      }
       const page = await context.newPage()
-      if (request.format === 'carousel') return { directory, files: await renderCarousel(page, directory, request) }
-      const video = await renderReel(page, directory, request, ffmpegPath!, signal)
+      if (request.format === 'carousel') return { directory, files: await renderCarousel(page, directory, request, renderedBackground) }
+      const video = await renderReel(page, directory, request, ffmpegPath!, signal, renderedBackground)
       return { directory, files: [video] }
     } finally {
       signal.removeEventListener('abort', abort)

@@ -3,6 +3,7 @@ import { sql } from 'drizzle-orm'
 import { check, foreignKey, index, integer, primaryKey, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
 import { IDEA_STATUSES } from '../../shared/research'
 import { CONTENT_FORMATS } from '../../shared/studio'
+import type { BackgroundProvenance } from '../../shared/studio-render'
 
 /** RFC 9562 UUIDv7: 48-bit Unix milliseconds, then random bits. Text ids sort by creation time (ARCHITECTURE §5). */
 export function uuidv7(now = Date.now()): string {
@@ -52,6 +53,7 @@ export const assets = sqliteTable(
     mime: text('mime').notNull(),
     originalName: text('original_name'),
     origin: text('origin', { enum: ['imported', 'generated'] }).notNull(),
+    backgroundProvenance: text('background_provenance', { mode: 'json' }).$type<BackgroundProvenance>(),
     createdAt: createdAt()
   },
   (table) => [
@@ -114,6 +116,7 @@ export const contentVersionAssets = sqliteTable(
   'content_version_assets',
   {
     versionId: text('version_id').notNull(),
+    backgroundProvenance: text('background_provenance', { mode: 'json' }).$type<BackgroundProvenance>(),
     assetId: text('asset_id').notNull(),
     workspaceId: text('workspace_id').notNull(),
     position: integer('position').notNull()

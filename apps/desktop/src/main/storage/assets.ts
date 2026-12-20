@@ -24,6 +24,7 @@ export interface AssetInput {
   mime: string
   origin: Asset['origin']
   originalName?: string
+  backgroundProvenance?: NonNullable<Asset['backgroundProvenance']>
 }
 
 type AssetSource = { sourcePath: string; input: AssetInput | ((stagedPath: string) => Promise<AssetInput>) }
@@ -67,11 +68,13 @@ async function stageAsset(tmpDir: string, { sourcePath, input }: AssetSource): P
 
 /** Publishes a batch to the asset library in order after all its files have been staged and validated. */
 export async function importAssets(store: Store, workspaceId: string, sources: readonly AssetSource[]): Promise<Asset[]> {
+  const connection = store.client
   const tmpDir = join(store.dataDir, 'tmp')
   mkdirSync(tmpDir, { recursive: true })
   const staged: StagedAsset[] = []
   try {
     for (const source of sources) staged.push(await stageAsset(tmpDir, source))
+    if (connection !== store.client || !connection.isOpen) throw new Error('Asset store changed during import')
     return store.db.transaction((tx) => {
       const installed: string[] = []
       try {
@@ -79,7 +82,13 @@ export async function importAssets(store: Store, workspaceId: string, sources: r
           const target = assetPath(store, workspaceId, sha256)
           const existing = tx.select().from(assets)
             .where(and(eq(assets.workspaceId, workspaceId), eq(assets.sha256, sha256))).get()
-          if (existing) return existing
+          if (existing) {
+            if (metadata.backgroundProvenance &&
+                JSON.stringify(existing.backgroundProvenance) !== JSON.stringify(metadata.backgroundProvenance)) {
+              throw new Error('Generated asset provenance does not match the stored asset')
+            }
+            return existing
+          }
           const row = tx.insert(assets).values({ workspaceId, sha256, ...metadata }).returning().get()
           mkdirSync(dirname(target), { recursive: true })
           renameSync(path, target)

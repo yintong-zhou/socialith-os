@@ -3,31 +3,42 @@ import { useId, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Input, controlClass } from '@/components/ui/input'
+import { NativeSelect } from '@/components/ui/native-select'
 import { useI18n } from '@/i18n'
 import { cn } from '@/lib/utils'
 import {
-  MAX_RENDER_BODY_LENGTH, MAX_RENDER_HEADLINE_LENGTH, MAX_RENDER_PANELS, MAX_RENDER_TOPIC_LENGTH,
-  MIN_RENDER_PANELS, studioRenderInput, type RenderPanel, type StudioRenderInput
+  isBackgroundMime, MAX_LICENSE_REFERENCE_LENGTH, MAX_RENDER_BODY_LENGTH, MAX_RENDER_HEADLINE_LENGTH, MAX_RENDER_PANELS, MAX_RENDER_TOPIC_LENGTH,
+  DEFAULT_RENDER_TEMPLATE, MIN_RENDER_PANELS, RENDER_TEMPLATES, studioRenderInput,
+  type RenderPanel, type RenderTemplate, type StudioRenderInput
 } from '../../../../shared/studio-render'
+import type { StudioAsset } from '../../../../shared/studio'
 
 type RenderFormProps = {
   format: StudioRenderInput['format']
   disabled: boolean
   rendering: boolean
   replacing: boolean
+  assets: StudioAsset[]
   onRender: (input: StudioRenderInput) => void
 }
 
 type Panel = RenderPanel & { id: string }
 const emptyPanel = (id: string): Panel => ({ id, headline: '', body: '' })
 
-export function RenderForm({ format, disabled, rendering, replacing, onRender }: RenderFormProps) {
-  const { m: { studio: { render } } } = useI18n()
+export function RenderForm({ format, disabled, rendering, replacing, assets, onRender }: RenderFormProps) {
+  const { m: { studio: { render, unnamedAsset } } } = useI18n()
   const fieldPrefix = useId()
+  const [template, setTemplate] = useState<RenderTemplate>(DEFAULT_RENDER_TEMPLATE)
   const [topic, setTopic] = useState('')
+  const [backgroundId, setBackgroundId] = useState('')
+  const [rightsType, setRightsType] = useState('')
+  const [reference, setReference] = useState('')
   const [panels, setPanels] = useState(() => [emptyPanel('first'), emptyPanel('second')])
+  const backgrounds = assets.filter(({ origin, mime }) => origin === 'imported' && isBackgroundMime(mime))
+  const rights = rightsType === 'licensed' ? { type: rightsType, reference } : { type: rightsType }
   const parsed = studioRenderInput.safeParse({
-    format, topic, panels: panels.map(({ headline, body }) => ({ headline, body }))
+    format, template, topic, panels: panels.map(({ headline, body }) => ({ headline, body })),
+    background: backgroundId ? { assetId: backgroundId, rights } : undefined
   })
   const panelName = format === 'reel' ? render.scene : render.slide
   const changePanel = (id: string, field: keyof RenderPanel, value: string) => {
@@ -41,6 +52,47 @@ export function RenderForm({ format, disabled, rendering, replacing, onRender }:
         event.preventDefault()
         if (parsed.success && !disabled) onRender(parsed.data)
       }}>
+        <div className="grid gap-1 text-label">
+          <label htmlFor={`${fieldPrefix}-template`}>{render.template}</label>
+          <NativeSelect id={`${fieldPrefix}-template`} value={template} disabled={disabled}
+            onChange={(event) => {
+              const selected = RENDER_TEMPLATES.find((id) => id === event.target.value)
+              if (selected) setTemplate(selected)
+            }}>
+            {RENDER_TEMPLATES.map((id) => <option key={id} value={id}>{render.templates[id]}</option>)}
+          </NativeSelect>
+        </div>
+        <div className="grid gap-1 text-label">
+          <label htmlFor={`${fieldPrefix}-background`}>{render.background}</label>
+          <NativeSelect id={`${fieldPrefix}-background`} value={backgroundId} disabled={disabled}
+            aria-describedby={`${fieldPrefix}-background-hint`} onChange={(event) => {
+              setBackgroundId(event.target.value)
+              setRightsType('')
+              setReference('')
+            }}>
+            <option value="">{render.noBackground}</option>
+            {backgrounds.map(({ id, originalName }) => <option key={id} value={id}>{originalName || unnamedAsset}</option>)}
+          </NativeSelect>
+          <p id={`${fieldPrefix}-background-hint`} className="text-caption text-text-muted">{render.backgroundHint}</p>
+        </div>
+        {backgroundId && (
+          <fieldset disabled={disabled} className="min-w-0 space-y-3 rounded-input border p-3">
+            <legend className="px-1 text-label">{render.backgroundRights}</legend>
+            <div className="grid gap-1 text-label">
+              <label htmlFor={`${fieldPrefix}-rights`}>{render.rightsDeclaration}</label>
+              <NativeSelect id={`${fieldPrefix}-rights`} value={rightsType} required onChange={(event) => setRightsType(event.target.value)}>
+                <option value="">{render.chooseRights}</option>
+                <option value="owned">{render.rights.owned}</option>
+                <option value="licensed">{render.rights.licensed}</option>
+              </NativeSelect>
+            </div>
+            {rightsType === 'licensed' && <div className="grid gap-1 text-label">
+              <label htmlFor={`${fieldPrefix}-reference`}>{render.licenseReference}</label>
+              <Input id={`${fieldPrefix}-reference`} value={reference} required maxLength={MAX_LICENSE_REFERENCE_LENGTH}
+                onChange={(event) => setReference(event.target.value)} />
+            </div>}
+          </fieldset>
+        )}
         <div className="grid gap-1 text-label">
           <label htmlFor={`${fieldPrefix}-topic`}>{render.topic}</label>
           <Input id={`${fieldPrefix}-topic`} value={topic} required maxLength={MAX_RENDER_TOPIC_LENGTH} disabled={disabled}

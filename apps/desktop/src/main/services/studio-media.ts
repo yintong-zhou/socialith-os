@@ -63,12 +63,12 @@ export async function importStudioAsset(store: Store, workspaceId: string, path:
   })
 }
 
-export async function readStudioPreview(store: Store, workspaceId: string, assetId: string): Promise<MediaPreview> {
-  const asset = getAsset(store, workspaceId, assetId)
-  if (!asset) throw new StudioFailure('assetMissing')
-  const path = assetPath(store, workspaceId, asset.sha256)
+export async function readVerifiedStudioMedia(
+  store: Store, asset: NonNullable<ReturnType<typeof getAsset>>, byteLimit: number, sizeError: StudioError
+): Promise<MediaPreview> {
+  const path = assetPath(store, asset.workspaceId, asset.sha256)
   const media = await inspectMedia(path)
-  if (media.size > PREVIEW_LIMIT) throw new StudioFailure('previewTooLarge')
+  if (media.size > byteLimit) throw new StudioFailure(sizeError)
 
   const file = await open(path, 'r')
   try {
@@ -81,4 +81,10 @@ export async function readStudioPreview(store: Store, workspaceId: string, asset
   } finally {
     await file.close()
   }
+}
+
+export async function readStudioPreview(store: Store, workspaceId: string, assetId: string): Promise<MediaPreview> {
+  const asset = getAsset(store, workspaceId, assetId)
+  if (!asset) throw new StudioFailure('assetMissing')
+  return readVerifiedStudioMedia(store, asset, PREVIEW_LIMIT, 'previewTooLarge')
 }
