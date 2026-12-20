@@ -1,6 +1,6 @@
 # Skill specification
 
-Status: audit, pinned registry and the first TypeScript port (caption checks) implemented (YIN-47). No third-party script ever runs; see section 6.
+Status: audit, pinned registry and TypeScript ports of the caption checks and the hook score implemented (YIN-47). No third-party script ever runs; see section 6.
 
 A third-party skill is untrusted until it is audited and pinned ([SECURITY.md](SECURITY.md) T11, boundary B7 in [ARCHITECTURE.md](ARCHITECTURE.md)). This document defines what a skill is, how it is pinned, how it is audited, and records the audits.
 
@@ -88,7 +88,7 @@ A new commit is a new audit. Fetch the tarball for the exact commit into an empt
 | ig-story | allowed | |
 | ig-viral | restricted | Skip step 2: no agent-driven browsing of Instagram and no `yt-dlp`. Rank only rows the operator captured or pasted. Scripts never run; TypeScript ports replace them. Workspace state. |
 
-No skill is rejected. All 13 `SKILL.md` files and `caption.py` were read in full. The other five scripts were screened for imports and for file, network, subprocess and dynamic-code calls, and their argument parsing and entry points were read; each is read in full when it is ported. The JSON data files were not reviewed line by line. Two notes do not change a verdict:
+No skill is rejected. All 13 `SKILL.md` files, `caption.py` and `hookscore.py` were read in full. The other four scripts were screened for imports and for file, network, subprocess and dynamic-code calls, and their argument parsing and entry points were read; each is read in full when it is ported. The JSON data files were not reviewed line by line. Two notes do not change a verdict:
 
 - `ig-caption` states that Instagram capped hashtags at five per post on 18 December 2025, and `caption.py` enforces that limit. The claim is unverified here.
 - `ig-human` rewrites stock phrasing and typography. It tells the agent never to call text undetectable, and it removes no disclosure label. Keep it that way.
@@ -116,18 +116,21 @@ Approved by the owner on 2026-12-20. Python subprocesses were rejected: every us
 | Upstream script | Port | Status |
 | --- | --- | --- |
 | `ig-caption/caption.py` | `apps/desktop/src/shared/caption-lint.ts`: Content Studio caption checks and the `lint_caption` MCP tool | Done |
-| `ig-reel/hookscore.py`, `beats.py` | | Planned |
+| `ig-reel/hookscore.py` | `apps/desktop/src/shared/hook-score.ts`: the Content Studio hook score on the first script line of a Reel, and the `score_hooks` MCP tool | Done |
+| `ig-reel/beats.py` | | Planned |
 | `ig-human/humanize.py`, `detect.py` | | Planned. A humanizer returns suggested text only; applying it goes through a normal draft revision, so approval invalidation and the audit trail still apply. |
 | `ig-viral/swipe.py` | | Not planned until research capture needs it |
 
-Porting notes: Python counts code points and treats `\b`, `\w` and `\d` as Unicode, while JavaScript does not. The ports count with `Array.from` and use Unicode property classes, and the tests cover accented words and emoji. Review `hooks.json` and `slop.json` line by line before a port ships them as data.
+Porting notes: Python counts code points and treats `\b`, `\w` and `\d` as Unicode, while JavaScript does not. The ports count with `Array.from` and use Unicode property classes, and the tests cover accented words and emoji. Review `hooks.json` and `slop.json` line by line before a port ships them as data. `hookscore.py` does not read `hooks.json`; only `swipe.py` compiles its patterns, so that review waits until a hook formula classifier is scoped.
+
+The hook score keeps two upstream quirks for parity, and its tests pin them. Weak openers match by prefix, so "Someone" counts as "so" and "Your" as "yo". The proper-noun test for the payload word can never match, so a name is never the payload. Fixing either one is a deliberate deviation from upstream and must update the tests and this note.
 
 The Codex adapter keeps `skills.include_instructions=false` (SECURITY.md T10). Serving skill instructions will go through the MCP server and its grants instead.
 
 ## 7. Not covered yet
 
 - Serving verified `SKILL.md` instructions to agents through MCP, and enforcing restrictions at runtime.
-- The hook score and humanizer ports.
+- The beat check and humanizer ports.
 - Search terms in the Content Studio checks. `lint_caption` accepts them; the UI does not ask for them yet.
 - Workspace-scoped storage for skill state.
 - A repeatable re-pin script. Section 3 is a manual procedure for now.

@@ -131,6 +131,7 @@ export const it: Messages = {
       list_drafts: 'Elenca bozze',
       get_draft: 'Leggi bozze',
       lint_caption: 'Controlla didascalie',
+      score_hooks: 'Valuta hook',
       create_draft: 'Crea bozze',
       update_draft: 'Modifica bozze',
       archive_draft: 'Archivia bozze',
@@ -188,6 +189,27 @@ export const it: Messages = {
       searchTerms: (missing: string): string => `Termini di ricerca mancanti: ${missing}.`
     },
     script: 'Script',
+    hookChecks: {
+      title: 'Punteggio dell’hook',
+      score: (score: string): string => `${score} / 100`,
+      verdicts: { strong: 'Forte', ok: 'Discreto', weak: 'Debole' },
+      note: 'Valuta la prima riga dello script con euristiche locali pensate per l’inglese. Individuano le aperture deboli, non prevedono le visualizzazioni.',
+      flags: {
+        stopScrolling: 'Inizia con “stop scrolling”. Chiedere attenzione dimostra di non essersela guadagnata.',
+        preamble: 'Preambolo del video. Toglilo e apri sul risultato.',
+        greeting: 'Saluto. Nessuno apre il feed per essere salutato.',
+        hashtag: 'Hashtag nell’hook. Gli hashtag vanno nella didascalia.',
+        emoji: 'Emoji nell’hook. A quella dimensione c’è spazio per le parole o per un’emoji, non per entrambe.'
+      },
+      weakest: {
+        length: (words: number, seconds: string): string => `Punto più debole: lunghezza. ${words} parole, circa ${seconds} s parlati; punta a 5–12 parole.`,
+        specificity: 'Punto più debole: concretezza. Aggiungi un numero o un nome verificabile.',
+        stakes: 'Punto più debole: posta in gioco. Di’ cosa rischia o sbaglia chi guarda.',
+        frontload: (payload: number | null, opener: string | null): string =>
+          `Punto più debole: apertura. ${payload === null ? 'Nessuna parola porta il contenuto' : `Il contenuto arriva alla parola ${payload}`}${opener ? `, dopo l’apertura debole “${opener}”` : ''}.`,
+        address: 'Punto più debole: destinatario. Parla a una sola persona.'
+      }
+    },
     version: (number: number): string => `Versione ${number}`,
     history: 'Cronologia versioni',
     current: 'Versione corrente',

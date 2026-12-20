@@ -129,6 +129,7 @@ export const en = {
       list_drafts: 'List drafts',
       get_draft: 'Read drafts',
       lint_caption: 'Check captions',
+      score_hooks: 'Score hooks',
       create_draft: 'Create drafts',
       update_draft: 'Revise drafts',
       archive_draft: 'Archive drafts',
@@ -186,6 +187,27 @@ export const en = {
       searchTerms: (missing: string): string => `Missing search terms: ${missing}.`
     },
     script: 'Script',
+    hookChecks: {
+      title: 'Hook score',
+      score: (score: string): string => `${score} / 100`,
+      verdicts: { strong: 'Strong', ok: 'OK', weak: 'Weak' },
+      note: 'Scores the first line of the script with local heuristics tuned for English. They catch weak openings; they do not predict views.',
+      flags: {
+        stopScrolling: 'Opens with “stop scrolling”. Asking for attention shows it has not been earned.',
+        preamble: 'Video preamble. Cut it and open on the payoff.',
+        greeting: 'Greeting. Nobody opens the feed to be greeted.',
+        hashtag: 'Hashtag in the hook. Hashtags belong in the caption.',
+        emoji: 'Emoji in the hook. At hook size there is room for words or an emoji, not both.'
+      },
+      weakest: {
+        length: (words: number, seconds: string): string => `Weakest: length. ${words} words, about ${seconds} s spoken; aim for 5 to 12 words.`,
+        specificity: 'Weakest: specificity. Add a number or a name someone could check.',
+        stakes: 'Weakest: stakes. Say what the viewer could lose or get wrong.',
+        frontload: (payload: number | null, opener: string | null): string =>
+          `Weakest: front-loading. ${payload === null ? 'No word carries the payload' : `The payload is word ${payload}`}${opener ? `, after the weak opener “${opener}”` : ''}.`,
+        address: 'Weakest: address. Speak to one viewer.'
+      }
+    },
     version: (number: number): string => `Version ${number}`,
     history: 'Version history',
     current: 'Current version',

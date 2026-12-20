@@ -12,9 +12,9 @@ export const CAPTION_VISIBLE_CHARACTERS = 125 // Roughly where the feed cuts to 
 export const CAPTION_HASHTAG_LIMIT = 5 // Instagram's stated cap since 18 Dec 2025, per the upstream skill.
 
 // Python's \b and \d are Unicode-aware; JavaScript's are ASCII-only. These keep Italian words whole.
-const WORD = String.raw`[\p{L}\p{M}\p{N}_]`
-const START = String.raw`(?<!${WORD})`
-const END = String.raw`(?!${WORD})`
+export const WORD = String.raw`[\p{L}\p{M}\p{N}_]`
+export const START = String.raw`(?<!${WORD})`
+export const END = String.raw`(?!${WORD})`
 
 const HASHTAG = /(?:^|\s)(#[A-Za-z0-9_]+)/gu
 const MENTION = /(?:^|\s)(@[A-Za-z0-9_.]+)/gu

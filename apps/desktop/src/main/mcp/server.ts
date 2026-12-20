@@ -15,6 +15,7 @@ import {
 import { z } from 'zod'
 import { version } from '../../../package.json'
 import { captionLintInput, captionLintOutput, lintCaption } from '../../shared/caption-lint'
+import { hookScoreInput, hookScoreOutput, scoreHooks } from '../../shared/hook-score'
 import type { McpTool } from '../../shared/mcp'
 import {
   ServiceError,
@@ -174,6 +175,16 @@ function registerReadTools(server: McpServer, store: Store, workspaceId: string)
       annotations: readOnly
     },
     (input) => toolResult(captionLintOutput, () => lintCaption(input))
+  )
+  server.registerTool(
+    'score_hooks',
+    {
+      description: 'Score up to 10 Reel hooks (the first spoken line) from 0 to 100 with local, English-tuned heuristics: length, concrete markers, stakes, front-loading and address, minus dealbreakers such as greetings and preambles. Results keep input order. Catches weak openings; does not predict views. Reads no workspace data.',
+      inputSchema: hookScoreInput,
+      outputSchema: hookScoreOutput,
+      annotations: readOnly
+    },
+    (input) => toolResult(hookScoreOutput, () => scoreHooks(input))
   )
 }
 
