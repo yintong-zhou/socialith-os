@@ -98,20 +98,27 @@ The local package contains a `manifest.json` with the draft and revision IDs, fo
 
 These are local package requirements. YIN-33 owns platform media constraints and publication. The preview loads files up to 32 MiB in the desktop renderer. Larger supported files remain available for export. Reusable templates save caption, script and format in the current workspace.
 
-### Local render prototype
+### Local text rendering
 
-The YIN-48 prototype renders one original Reel template and one original carousel template with synthetic text. Chromium captures the frames and JPEG slides. FFmpeg encodes a silent H.264 MP4, and ffprobe checks the output formats, dimensions and Reel timing. The smoke test imports the generated files into a temporary workspace, reads their preview bytes and verifies that the approved export contains the same files in order.
+Choose **Reel** or **Carousel** in Content Studio to use the built-in text template. Enter a topic and the headline and body for each scene or slide. **Render media** stores the outputs in the active workspace, attaches them to the draft form in order, and opens the first preview. If the draft already has attachments, the button describes the replacement. Previous media stays in the library. **Save revision** records the current attachments for review and export. The render fields are local to the editor session.
 
-Run the smoke test from the worktree root on Windows. Set both variables to absolute paths for an installed FFmpeg build with `libx264` and its matching ffprobe. Playwright and its Chromium headless shell are used by the local smoke test.
+Chromium captures the frames and JPEG slides offline. The Reel template uses two seconds per scene and a silent H.264 MP4. Install the matching Playwright Chromium headless shell, then set the absolute path to a local FFmpeg build with `libx264` before starting the desktop app. The carousel template needs only Chromium. Rendering runs locally from the editor, and the renderer process receives no executable or filesystem paths.
 
 ```powershell
 pnpm.cmd --filter @socialith/desktop exec playwright install chromium --only-shell
+$env:SOCIALITH_RENDER_FFMPEG = 'C:\Tools\ffmpeg\bin\ffmpeg.exe'
+pnpm.cmd dev
+```
+
+Run the smoke test from the worktree root on Windows. It verifies the formats, dimensions and Reel timing with ffprobe, then checks previews, workspace separation and byte-for-byte export after approval.
+
+```powershell
 $env:SOCIALITH_PILOT_FFMPEG = 'C:\Tools\ffmpeg\bin\ffmpeg.exe'
 $env:SOCIALITH_PILOT_FFPROBE = 'C:\Tools\ffmpeg\bin\ffprobe.exe'
 pnpm.cmd --filter @socialith/desktop exec vitest run src/main/rendering/local-pilot.smoke.test.ts
 ```
 
-Each run saves the MP4, Reel poster and ordered JPEG slides in a new `.tmp/yin-48/render-*` folder. Set `SOCIALITH_PILOT_OUTPUT` to an absolute directory to save them elsewhere. The prototype runs through the smoke test. Content Studio integration, support for external media and rights metadata, and the rest of the templates are follow-up work for YIN-48.
+Each smoke run saves the MP4 and ordered JPEG slides in a new `.tmp/yin-48/render-*` folder. Set `SOCIALITH_PILOT_OUTPUT` to an absolute directory to save them elsewhere. Support for external media, rights metadata and the remaining templates is follow-up work for YIN-48.
 
 ## Review
 

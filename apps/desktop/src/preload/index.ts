@@ -18,6 +18,7 @@ const api: SocialithApi = {
   saveStudioDraft: (workspaceId, draft, fields, ideaId) => ipcRenderer.invoke(IPC.saveStudioDraft, workspaceId, draft, fields, ideaId),
   saveStudioTemplate: (workspaceId, input) => ipcRenderer.invoke(IPC.saveStudioTemplate, workspaceId, input),
   importStudioAsset: (workspaceId) => ipcRenderer.invoke(IPC.importStudioAsset, workspaceId),
+  renderStudioMedia: (workspaceId, input) => ipcRenderer.invoke(IPC.renderStudioMedia, workspaceId, input),
   readStudioPreview: (workspaceId, assetId) => ipcRenderer.invoke(IPC.readStudioPreview, workspaceId, assetId),
   exportStudioPackage: (workspaceId, draftId, versionId) => ipcRenderer.invoke(IPC.exportStudioPackage, workspaceId, draftId, versionId),
   listEditorialCalendar: (workspaceId) => ipcRenderer.invoke(IPC.listEditorialCalendar, workspaceId),

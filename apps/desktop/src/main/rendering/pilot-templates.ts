@@ -1,20 +1,4 @@
-import { z } from 'zod'
-
-const headline = z.string().trim().min(1).max(64)
-const panel = z.strictObject({ headline, body: z.string().trim().min(1).max(160) })
-
-export const carouselTemplateInput = z.strictObject({
-  topic: z.string().trim().min(1).max(32),
-  slides: z.array(panel).min(2).max(8)
-})
-
-export const reelTemplateInput = z.strictObject({
-  topic: z.string().trim().min(1).max(32),
-  scenes: z.array(panel).min(2).max(4)
-})
-
-export type CarouselTemplateInput = z.infer<typeof carouselTemplateInput>
-export type ReelTemplateInput = z.infer<typeof reelTemplateInput>
+import type { RenderPanel } from '../../shared/studio-render'
 
 function escapeText(text: string): string {
   return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
@@ -40,7 +24,7 @@ function templateDocument(css: string, markup: string): string {
     <style>${sharedCss}${css}</style></head><body>${markup}</body></html>`
 }
 
-export function carouselSlideMarkup(topic: string, slide: CarouselTemplateInput['slides'][number], index: number, total: number): string {
+export function carouselSlideMarkup(topic: string, slide: RenderPanel, index: number, total: number): string {
   return templateDocument(`
     main {
       display: grid; grid-template-rows: auto 1fr auto; gap: 72px; padding: 82px 85px;
@@ -59,7 +43,7 @@ export function carouselSlideMarkup(topic: string, slide: CarouselTemplateInput[
       step === index ? '<span class="current"></span>' : '<span></span>').join('')}</div></main>`)
 }
 
-export function reelSceneMarkup(topic: string, scene: ReelTemplateInput['scenes'][number], index: number, total: number): string {
+export function reelSceneMarkup(topic: string, scene: RenderPanel, index: number, total: number): string {
   return templateDocument(`
     main {
       position: relative; display: grid; grid-template-rows: auto 1fr auto; padding: 170px 84px 220px;

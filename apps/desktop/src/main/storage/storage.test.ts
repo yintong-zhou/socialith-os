@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { assetPath, assetRelPath, importAsset, listAssets } from './assets'
+import { assetPath, assetRelPath, importAsset, importAssets, listAssets } from './assets'
 import { createBackup, restoreBackup } from './backup'
 import { assets, uuidv7, workspaces } from './schema'
 import { DB_FILE, MIGRATIONS_TABLE, openStore, type Store } from './store'
@@ -66,6 +66,29 @@ const state = (store: Store) => ({
 })
 
 const count = (client: DatabaseSync, sql: string) => (client.prepare(sql).get() as { n: number }).n
+
+it('rolls back a generated asset batch if one file cannot be installed', async () => {
+  const store = open(tempDir())
+  const workspace = addWorkspace(store, 'Render workspace')
+  const first = syntheticFile('First slide')
+  const second = syntheticFile('Second slide')
+  const sources = [first, second].map((sourcePath) => ({ sourcePath, input: image }))
+  let renames = 0
+  fsControl.failRename = () => ++renames === 2
+  try {
+    await expect(importAssets(store, workspace.id, sources)).rejects.toThrow('Simulated rename failure')
+  } finally {
+    fsControl.failRename = null
+  }
+  expect(listAssets(store, workspace.id)).toEqual([])
+  expect(existsSync(assetPath(store, workspace.id, sha256(first)))).toBe(false)
+  expect(readdirSync(join(store.dataDir, 'tmp'))).toEqual([])
+
+  const installed = await importAssets(store, workspace.id, sources)
+  expect(installed.map(({ sha256: hash }) => hash)).toEqual([sha256(first), sha256(second)])
+  expect(await importAssets(store, workspace.id, sources)).toEqual(installed)
+})
+
 const appliedMigrationNames = (store: Store) =>
   store.client.prepare(`SELECT name FROM "${MIGRATIONS_TABLE}" ORDER BY name`).all().map((row) => row['name'])
 
