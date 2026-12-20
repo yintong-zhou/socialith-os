@@ -10,6 +10,7 @@ export const en = {
     analytics: 'Analytics',
     community: 'Community',
     automation: 'Automation',
+    agent: 'Agent',
     settings: 'Settings'
   },
   shell: {
@@ -151,6 +152,45 @@ export const en = {
       denied: 'Denied',
       failed: 'Failed'
     }
+  },
+  agent: {
+    intro: 'Run Codex on the selected workspace. Claude Code connects from your own terminal.',
+    noWorkspace: 'Create a workspace first.',
+    codex: 'Codex',
+    executable: 'Codex executable',
+    notChosen: 'Not chosen',
+    choose: 'Choose executable',
+    check: 'Check sign-in',
+    signIn: 'To sign in, run this in PowerShell. SocialithOS uses its own Codex profile, separate from your usual one.',
+    conversation: 'Conversation',
+    fresh: (workspace: string): string => `Each message starts a new Codex session in ${workspace}. Codex does not see earlier messages, and nothing here is saved.`,
+    empty: 'No messages yet.',
+    you: 'You',
+    checkEntry: 'Sign-in check',
+    prompt: 'Message',
+    tools: (count: number): string => count === 0 ? 'Tools: none' : `Tools: ${count}`,
+    toolsHint: 'Codex can use only the tools you select here. You confirm them before each message.',
+    send: 'Send',
+    sending: 'Running…',
+    cancel: 'Cancel',
+    statuses: {
+      completed: 'Done',
+      ready: 'Codex is ready.',
+      failed: 'Codex could not finish this message.',
+      cancelled: 'Cancelled.',
+      timed_out: 'Codex did not finish within 2 minutes.',
+      authentication_required: 'Sign in to the SocialithOS Codex profile, then try again.',
+      configuration_rejected: 'Codex reported settings SocialithOS does not allow. Check the Codex profile.',
+      unavailable: 'Codex could not start. Choose the native Codex executable again.',
+      protocol_error: 'Codex sent a response SocialithOS could not read. Update Codex and try again.',
+      declined: 'Tool access was not allowed. Nothing was sent.',
+      not_configured: 'Choose the Codex executable first.',
+      busy: 'Another message is still running.',
+      error: 'The request could not be completed.'
+    },
+    claude: 'Claude Code',
+    claudeBody: 'Claude Code runs in your own terminal and reaches this workspace through MCP access. Start MCP, grant the tools it needs, then add the server in Claude Code.',
+    openMcp: 'Open MCP access'
   },
   empty: {
     title: (module: string): string => `${module} isn't available yet`,

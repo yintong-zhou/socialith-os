@@ -1,16 +1,8 @@
 import type { ChildProcessWithoutNullStreams } from 'node:child_process'
 import { z } from 'zod'
+import type { CodexTurnStatus } from '../../shared/agent'
 
-export type CodexTurnStatus =
-  | 'completed'
-  | 'ready'
-  | 'failed'
-  | 'cancelled'
-  | 'timed_out'
-  | 'authentication_required'
-  | 'configuration_rejected'
-  | 'unavailable'
-  | 'protocol_error'
+export type { CodexTurnStatus }
 
 const MAX_LINE_LENGTH = 1024 * 1024
 const STOP_GRACE_MS = 1_000
@@ -53,7 +45,7 @@ const turnEventSchema = turnSchema.extend({ threadId: z.string() })
 const completedSchema = turnEventSchema.extend({
   turn: z.object({ id: z.string(), status: z.enum(['completed', 'failed', 'interrupted']) })
 })
-const deltaSchema = z.object({ threadId: z.string(), turnId: z.string(), delta: z.string() })
+const deltaSchema = z.object({ threadId: z.string(), turnId: z.string(), itemId: z.string().optional(), delta: z.string() })
 
 type StopStatus = 'cancelled' | 'timed_out'
 
@@ -76,6 +68,7 @@ class CodexTurn {
   private buffer = ''
   private threadId: string | undefined
   private turnId: string | undefined
+  private messageId: string | undefined
   private turnRequested = false
   private interruptSent = false
   private stopped: StopStatus | undefined
@@ -219,7 +212,10 @@ class CodexTurn {
     } else if (method === 'item/agentMessage/delta') {
       const event = deltaSchema.parse(value)
       if (event.threadId === this.threadId && this.acceptTurn(event.turnId) && !this.stopped) {
-        this.options.onText(event.delta)
+        // A turn can hold several agent messages. Keep them apart instead of running them together.
+        const separator = this.messageId !== undefined && event.itemId !== undefined && event.itemId !== this.messageId ? '\n\n' : ''
+        if (event.itemId !== undefined) this.messageId = event.itemId
+        this.options.onText(separator + event.delta)
       }
     } else if (method === 'turn/completed') {
       const event = completedSchema.parse(value)

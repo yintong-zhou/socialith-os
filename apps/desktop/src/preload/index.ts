@@ -1,4 +1,5 @@
-import { contextBridge, ipcRenderer } from 'electron'
+import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
+import type { AgentText } from '../shared/agent'
 import { IPC, type SocialithApi } from '../shared/ipc'
 
 // SECURITY.md §6: named functions only. Never expose ipcRenderer, a generic invoke or Node modules.
@@ -28,7 +29,17 @@ const api: SocialithApi = {
   exportApprovedPackage: (workspaceId, ref) => ipcRenderer.invoke(IPC.exportApprovedPackage, workspaceId, ref),
   listResearchIdeas: (workspaceId) => ipcRenderer.invoke(IPC.listResearchIdeas, workspaceId),
   addResearchIdea: (workspaceId, idea) => ipcRenderer.invoke(IPC.addResearchIdea, workspaceId, idea),
-  setResearchIdeaStatus: (workspaceId, ideaId, status) => ipcRenderer.invoke(IPC.setResearchIdeaStatus, workspaceId, ideaId, status)
+  setResearchIdeaStatus: (workspaceId, ideaId, status) => ipcRenderer.invoke(IPC.setResearchIdeaStatus, workspaceId, ideaId, status),
+  inspectAgent: () => ipcRenderer.invoke(IPC.inspectAgent),
+  chooseCodexExecutable: () => ipcRenderer.invoke(IPC.chooseCodexExecutable),
+  startAgentTurn: (turnId, request) => ipcRenderer.invoke(IPC.startAgentTurn, turnId, request),
+  cancelAgentTurn: (turnId) => ipcRenderer.invoke(IPC.cancelAgentTurn, turnId),
+  onAgentText: (listener) => {
+    // Pass only the payload: the IPC event object would expose ipcRenderer.
+    const forward = (_event: IpcRendererEvent, text: AgentText) => listener(text)
+    ipcRenderer.on(IPC.agentText, forward)
+    return () => { ipcRenderer.removeListener(IPC.agentText, forward) }
+  }
 }
 
 contextBridge.exposeInMainWorld('socialith', api)

@@ -12,6 +12,7 @@ export const it: Messages = {
     analytics: 'Analytics',
     community: 'Community',
     automation: 'Automazioni',
+    agent: 'Agente',
     settings: 'Impostazioni'
   },
   shell: {
@@ -153,6 +154,45 @@ export const it: Messages = {
       denied: 'Negato',
       failed: 'Fallito'
     }
+  },
+  agent: {
+    intro: 'Usa Codex sul workspace selezionato. Claude Code si collega dal tuo terminale.',
+    noWorkspace: 'Crea prima un workspace.',
+    codex: 'Codex',
+    executable: 'Eseguibile di Codex',
+    notChosen: 'Non scelto',
+    choose: 'Scegli eseguibile',
+    check: 'Verifica accesso',
+    signIn: 'Per accedere, esegui questo comando in PowerShell. SocialithOS usa un proprio profilo Codex, separato da quello abituale.',
+    conversation: 'Conversazione',
+    fresh: (workspace: string): string => `Ogni messaggio apre una nuova sessione Codex in ${workspace}. Codex non vede i messaggi precedenti e qui non viene salvato nulla.`,
+    empty: 'Ancora nessun messaggio.',
+    you: 'Tu',
+    checkEntry: 'Verifica accesso',
+    prompt: 'Messaggio',
+    tools: (count: number): string => count === 0 ? 'Strumenti: nessuno' : `Strumenti: ${count}`,
+    toolsHint: 'Codex può usare solo gli strumenti che selezioni qui. Li confermi prima di ogni messaggio.',
+    send: 'Invia',
+    sending: 'In esecuzione…',
+    cancel: 'Annulla',
+    statuses: {
+      completed: 'Completato',
+      ready: 'Codex è pronto.',
+      failed: 'Codex non è riuscito a completare il messaggio.',
+      cancelled: 'Annullato.',
+      timed_out: 'Codex non ha finito entro 2 minuti.',
+      authentication_required: 'Accedi al profilo Codex di SocialithOS, poi riprova.',
+      configuration_rejected: 'Codex ha impostazioni che SocialithOS non consente. Controlla il profilo Codex.',
+      unavailable: 'Codex non si è avviato. Scegli di nuovo l’eseguibile nativo di Codex.',
+      protocol_error: 'Codex ha inviato una risposta che SocialithOS non riesce a leggere. Aggiorna Codex e riprova.',
+      declined: 'Accesso agli strumenti non consentito. Non è stato inviato nulla.',
+      not_configured: 'Scegli prima l’eseguibile di Codex.',
+      busy: 'Un altro messaggio è ancora in esecuzione.',
+      error: 'Non è stato possibile completare la richiesta.'
+    },
+    claude: 'Claude Code',
+    claudeBody: 'Claude Code gira nel tuo terminale e raggiunge questo workspace tramite l’accesso MCP. Avvia MCP, concedi gli strumenti necessari, poi aggiungi il server in Claude Code.',
+    openMcp: 'Apri accesso MCP'
   },
   empty: {
     title: (module: string): string => `${module}: non ancora disponibile`,

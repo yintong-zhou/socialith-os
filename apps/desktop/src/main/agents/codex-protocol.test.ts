@@ -129,6 +129,23 @@ describe('Codex App Server protocol', () => {
       .toMatchObject({ ephemeral: true, approvalPolicy: 'never', approvalsReviewer: 'user', sandbox: 'read-only' })
   })
 
+  it('separates consecutive agent messages in one turn', async () => {
+    const fake = new FakeCodex()
+    const onText = vi.fn()
+    const message = (itemId: string, delta: string) =>
+      fake.emitMessage({ method: 'item/agentMessage/delta', params: { threadId, turnId, itemId, delta } })
+    fake.onTurnStart = (request) => {
+      fake.reply(request, { turn: { id: turnId } })
+      message('item-1', 'Checking')
+      message('item-1', ' first.')
+      message('item-2', 'Done.')
+      fake.complete()
+    }
+
+    expect(await run(fake, { onText })).toBe('completed')
+    expect(onText.mock.calls.flat().join('')).toBe('Checking first.\n\nDone.')
+  })
+
   it('interrupts a turn when cancellation arrives before its id', async () => {
     const fake = new FakeCodex()
     const abort = new AbortController()

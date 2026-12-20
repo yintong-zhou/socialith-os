@@ -200,6 +200,7 @@ All pairs meet AA. Re-test any new pair, in both themes and in every state, befo
 | Analytics | `chart-line` |
 | Community | `users` |
 | Automation | `workflow` |
+| Agent | `square-terminal` |
 | Settings | `settings-2` |
 | AI suggestions | `sparkles` |
 
