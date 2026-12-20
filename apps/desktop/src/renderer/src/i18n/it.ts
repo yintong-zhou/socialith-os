@@ -134,6 +134,7 @@ export const it: Messages = {
       score_hooks: 'Valuta hook',
       time_script: 'Cronometra script',
       humanize_text: 'Suggerisci testo più semplice',
+      check_writing: 'Controlla la scrittura',
       create_draft: 'Crea bozze',
       update_draft: 'Modifica bozze',
       archive_draft: 'Archivia bozze',
@@ -258,6 +259,32 @@ export const it: Messages = {
       },
       uniformSentences: (variation: string): string => `Le frasi hanno tutte più o meno la stessa lunghezza (variazione ${variation}). Spezzane una e lasciane correre un’altra.`,
       note: 'Regole locali pensate per l’inglese. Non cambia nulla finché non usi il testo suggerito e salvi una revisione.'
+    },
+    writingChecks: {
+      title: 'Controlli di scrittura',
+      score: (score: string): string => `${score} / 100`,
+      verdicts: { ready: 'Pronto', review: 'Da rivedere', fix: 'Da correggere' },
+      noVerdict: 'Troppo breve per un verdetto',
+      names: { sentenceVariety: 'Varietà delle frasi', specifics: 'Dati concreti', stockPhrases: 'Frasi fatte', typography: 'Tipografia', voice: 'Voce' },
+      tooShort: 'Troppo breve per giudicare.',
+      sentenceVariety: (variation: string, sentences: number): string => `La lunghezza varia di ${variation} su ${sentences} frasi; punta a 0,55 o più.`,
+      specifics: (markers: number, per100: string): string => `${markers === 1 ? '1 numero o nome' : `${markers} numeri e nomi`}, ${per100} ogni 100 parole; punta a 4 o più.`,
+      stockPhrases: (hits: number, per100: string, found: string): string => hits === 0 ? 'Nessuna frase fatta.' : `${hits === 1 ? '1 frase fatta' : `${hits} frasi fatte`}, ${per100} ogni 100 parole: ${found}.`,
+      typography: (counts: { invisible: number; emDashes: number; curlyQuotes: number; ellipses: number; hardSpaces: number }): string => {
+        const parts = [
+          counts.invisible && (counts.invisible === 1 ? '1 invisibile' : `${counts.invisible} invisibili`),
+          counts.emDashes && (counts.emDashes === 1 ? '1 trattino lungo' : `${counts.emDashes} trattini lunghi`),
+          counts.curlyQuotes && (counts.curlyQuotes === 1 ? '1 virgoletta curva' : `${counts.curlyQuotes} virgolette curve`),
+          counts.ellipses && `${counts.ellipses} puntini di sospensione`,
+          counts.hardSpaces && (counts.hardSpaces === 1 ? '1 spazio rigido' : `${counts.hardSpaces} spazi rigidi`)
+        ].filter(Boolean)
+        return parts.length ? `${parts.join(', ')}.` : 'Nessun carattere invisibile, trattino lungo, virgoletta curva, puntino di sospensione o spazio rigido.'
+      },
+      voice: (contractions: string, pronouns: string, tells: number): string =>
+        `${contractions} contrazioni e ${pronouns} pronomi personali ogni 100 parole, ${tells === 1 ? '1 schema' : `${tells} schemi`} da riscrivere.`,
+      uniformBullets: 'Gli elenchi puntati hanno tutti la stessa lunghezza.',
+      weakest: (name: string): string => `Punto più debole: ${name}. Parti da lì.`,
+      note: 'Euristiche locali pensate per l’inglese. Descrivono come si legge il testo, non chi o cosa l’ha scritto.'
     },
     version: (number: number): string => `Versione ${number}`,
     history: 'Cronologia versioni',

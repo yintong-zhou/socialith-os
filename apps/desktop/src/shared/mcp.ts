@@ -7,6 +7,7 @@ export const MCP_TOOLS = [
   'score_hooks',
   'time_script',
   'humanize_text',
+  'check_writing',
   'create_draft',
   'update_draft',
   'archive_draft'

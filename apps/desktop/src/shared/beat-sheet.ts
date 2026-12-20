@@ -19,7 +19,7 @@ const ABSTRACT_RUN = 3 // Beats in a row with nothing checkable in them.
 // eslint-disable-next-line no-control-regex
 const LINE_BREAK = /\r\n|[\n\r\v\f\x1c-\x1e\x85\u2028\u2029]/
 const SENTENCE = /[^.!?]+[.!?]*/g
-const BOUNDARY = String.raw`(?:(?<=${WORD})(?!${WORD})|(?<!${WORD})(?=${WORD}))`
+export const BOUNDARY = String.raw`(?:(?<=${WORD})(?!${WORD})|(?<!${WORD})(?=${WORD}))`
 const CONCRETE = new RegExp(String.raw`\$\s?\p{Nd}|${START}\p{Nd}[\p{Nd},.]*${BOUNDARY}|(?<!^)${START}[A-Z][a-z]{2,}${END}`, 'gu')
 const STOPWORDS = new Set(['the', 'a', 'an', 'and', 'or', 'but', 'if', 'of', 'to', 'in', 'on', 'for', 'with', 'that', 'this',
   'it', 'is', 'are', 'was', 'were', 'be', 'been', 'you', 'your', 'i', 'my', 'me', 'we', 'our', 'they', 'them', 'he', 'she',
@@ -71,12 +71,12 @@ export const beatSheetOutput = z.strictObject({
 export type BeatSheet = z.infer<typeof beatSheetOutput>
 type Beat = BeatSheet['beats'][number]
 
-// Python's round(x, 2): correctly rounded on the exact binary value, exact ties to even.
-export function round2(value: number): number {
-  const rounded = Number(value.toFixed(2)) // toFixed rounds exact ties up.
-  if (!/\.\d\d50*$/.test(value.toFixed(100))) return rounded
-  const cents = Math.round(rounded * 100)
-  return cents % 2 ? (cents - 1) / 100 : rounded
+// Python's round(x, digits) for non-negative x: correctly rounded on the exact binary value, exact ties to even.
+export function pyRound(value: number, digits = 2): number {
+  const rounded = Number(value.toFixed(digits)) // toFixed rounds exact ties up.
+  if (!new RegExp(String.raw`\.\d{${digits}}50*$`).test(value.toFixed(100))) return rounded
+  const units = Math.round(rounded * 10 ** digits)
+  return units % 2 ? (units - 1) / 10 ** digits : rounded
 }
 
 // Python's re.sub(r"(\d)(?=(\d{3})+$)", r"\1,", token): put the thousands separator back for display.
@@ -113,7 +113,7 @@ export function buildBeatSheet(input: z.input<typeof beatSheetInput>): BeatSheet
   const beats: Beat[] = splitBeats(script, wps).map((text, index) => {
     const n = words(text).length
     const duration = n / wps
-    const row: Beat = { n: index + 1, start: round2(clock), duration: round2(duration), words: n, text,
+    const row: Beat = { n: index + 1, start: pyRound(clock), duration: pyRound(duration), words: n, text,
       concrete: Array.from(text.matchAll(CONCRETE)).length, label: null, flags: [] }
     clock += duration
     return row
@@ -161,14 +161,14 @@ export function buildBeatSheet(input: z.input<typeof beatSheetInput>): BeatSheet
   if (target) {
     const delta = total - target
     if (Math.abs(delta) <= target * 0.1) notes.push({ id: 'onTarget' })
-    else notes.push({ id: delta > 0 ? 'overTarget' : 'underTarget', seconds: round2(Math.abs(delta)),
+    else notes.push({ id: delta > 0 ? 'overTarget' : 'underTarget', seconds: pyRound(Math.abs(delta)),
       words: Math.trunc(Math.abs(delta) * wps) })
   }
 
   return {
     wpm,
     target: target ?? null,
-    totalSeconds: round2(total),
+    totalSeconds: pyRound(total),
     totalWords: beats.reduce((sum, row) => sum + row.words, 0),
     beats,
     notes

@@ -108,14 +108,14 @@ describe('MCP protocol', () => {
 
     const { tools } = await client.listTools()
     expect(tools.map(({ name }) => name).sort()).toEqual([
-      'archive_draft', 'create_draft', 'get_draft', 'get_workspace', 'humanize_text', 'lint_caption', 'list_assets', 'list_drafts', 'score_hooks',
-      'time_script', 'update_draft'
+      'archive_draft', 'check_writing', 'create_draft', 'get_draft', 'get_workspace', 'humanize_text', 'lint_caption', 'list_assets', 'list_drafts',
+      'score_hooks', 'time_script', 'update_draft'
     ])
     for (const { name, inputSchema, outputSchema, annotations } of tools) {
       expect(inputSchema).toMatchObject({ type: 'object', additionalProperties: false })
       expect(inputSchema.properties).not.toHaveProperty('workspaceId')
       expect(outputSchema).toMatchObject({ type: 'object' })
-      const readOnly = name.startsWith('get_') || name.startsWith('list_') || ['lint_caption', 'score_hooks', 'time_script', 'humanize_text'].includes(name)
+      const readOnly = name.startsWith('get_') || name.startsWith('list_') || ['lint_caption', 'score_hooks', 'time_script', 'humanize_text', 'check_writing'].includes(name)
       expect(annotations).toEqual({
         readOnlyHint: readOnly,
         destructiveHint: name === 'archive_draft',
@@ -146,6 +146,8 @@ describe('MCP protocol', () => {
         lexical: [{ find: 'leverage', replace: 'use', family: 'verbs', count: 1 }],
         structures: [{ id: 'followBait', count: 1 }]
       })
+    expect(await call(client, 'check_writing', { text: 'Synthetic caption.' }))
+      .toMatchObject({ overall: 62, verdict: 'review', weakest: 'sentenceVariety' })
   })
 
   it('creates, reads and revises drafts while preserving omitted fields and attachment order', async (context) => {

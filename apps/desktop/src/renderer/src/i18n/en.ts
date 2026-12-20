@@ -132,6 +132,7 @@ export const en = {
       score_hooks: 'Score hooks',
       time_script: 'Time scripts',
       humanize_text: 'Suggest plainer text',
+      check_writing: 'Check writing',
       create_draft: 'Create drafts',
       update_draft: 'Revise drafts',
       archive_draft: 'Archive drafts',
@@ -256,6 +257,32 @@ export const en = {
       },
       uniformSentences: (variation: string): string => `Sentences are all about the same length (variation ${variation}). Break one in half and let another run long.`,
       note: 'Local rules tuned for English. Nothing changes until you use the suggested text and save a revision.'
+    },
+    writingChecks: {
+      title: 'Writing checks',
+      score: (score: string): string => `${score} / 100`,
+      verdicts: { ready: 'Ready', review: 'Review', fix: 'Fix' },
+      noVerdict: 'Too short for a verdict',
+      names: { sentenceVariety: 'Sentence variety', specifics: 'Specifics', stockPhrases: 'Stock phrases', typography: 'Typography', voice: 'Voice' },
+      tooShort: 'Too short to judge.',
+      sentenceVariety: (variation: string, sentences: number): string => `Length varies by ${variation} across ${sentences} sentences; aim for 0.55 or more.`,
+      specifics: (markers: number, per100: string): string => `${markers === 1 ? '1 number or name' : `${markers} numbers and names`}, ${per100} per 100 words; aim for 4 or more.`,
+      stockPhrases: (hits: number, per100: string, found: string): string => hits === 0 ? 'No stock phrases.' : `${hits === 1 ? '1 stock phrase' : `${hits} stock phrases`}, ${per100} per 100 words: ${found}.`,
+      typography: (counts: { invisible: number; emDashes: number; curlyQuotes: number; ellipses: number; hardSpaces: number }): string => {
+        const parts = [
+          counts.invisible && `${counts.invisible} invisible`,
+          counts.emDashes && (counts.emDashes === 1 ? '1 em dash' : `${counts.emDashes} em dashes`),
+          counts.curlyQuotes && (counts.curlyQuotes === 1 ? '1 curly quote' : `${counts.curlyQuotes} curly quotes`),
+          counts.ellipses && (counts.ellipses === 1 ? '1 ellipsis' : `${counts.ellipses} ellipses`),
+          counts.hardSpaces && (counts.hardSpaces === 1 ? '1 hard space' : `${counts.hardSpaces} hard spaces`)
+        ].filter(Boolean)
+        return parts.length ? `${parts.join(', ')}.` : 'No invisible characters, em dashes, curly quotes, ellipses or hard spaces.'
+      },
+      voice: (contractions: string, pronouns: string, tells: number): string =>
+        `${contractions} contractions and ${pronouns} personal pronouns per 100 words, ${tells === 1 ? '1 pattern' : `${tells} patterns`} to rewrite.`,
+      uniformBullets: 'Bullets are all the same length.',
+      weakest: (name: string): string => `Weakest: ${name}. Fix that first.`,
+      note: 'Local heuristics tuned for English. They describe how the text reads, not who or what wrote it.'
     },
     version: (number: number): string => `Version ${number}`,
     history: 'Version history',

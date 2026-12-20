@@ -7,7 +7,7 @@
 // deviates from slop.json where upstream changed meaning, broke grammar or deleted calls to action
 // (docs/SKILL_SPEC.md §6). It says nothing about how any detector scores the text.
 import { z } from 'zod'
-import { round2 } from './beat-sheet'
+import { pyRound } from './beat-sheet'
 import { CAPTION_HASHTAG_LIMIT, END, START, WORD } from './caption-lint'
 import { MAX_SCRIPT_LENGTH } from './studio'
 
@@ -203,7 +203,7 @@ const STRUCTURE_PATTERNS: ReadonlyArray<readonly [Structure, RegExp]> = ([
 const URL = /https?:\/\/\S+|www\.\S+|\S+@\S+\.\S+/gu
 const SENTENCE = /[^.!?\n]+[.!?]*/g
 // Emoji that need a joiner or tag characters: ZWJ sequences and subdivision flags. Their invisible characters stay.
-const EMOJI_SEQUENCE = /(\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier})?(?:\u200D\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier})?)+|\u{1F3F4}[\u{E0061}-\u{E007A}]{2}[\u{E0030}-\u{E0039}\u{E0061}-\u{E007A}]{1,3}\u{E007F})/u
+export const EMOJI_SEQUENCE = /(\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier})?(?:\u200D\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier})?)+|\u{1F3F4}[\u{E0061}-\u{E007A}]{2}[\u{E0030}-\u{E0039}\u{E0061}-\u{E007A}]{1,3}\u{E007F})/u
 
 const escape = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 // Python's sort is stable too, so equal lengths keep lexicon order.
@@ -311,20 +311,27 @@ function restoreCapitals(original: string, text: string): string {
   return text.replace(/(?:^|(?<=[.!?] )|(?<=[.!?]\n)|(?<=\n))\s*([a-z])/g, (match, letter: string) => match.slice(0, -1) + letter.toUpperCase())
 }
 
+export function matchStructures(text: string): Array<{ id: Structure; count: number }> {
+  return STRUCTURE_PATTERNS.map(([id, pattern]) => ({ id, count: text.match(pattern)?.length ?? 0 })).filter(({ count }) => count > 0)
+}
+
+// Word counts of the sentences longer than two words.
+export const sentenceLengths = (text: string): number[] =>
+  (text.match(SENTENCE) ?? []).map((sentence) => sentence.split(/\s+/).filter(Boolean).length).filter((n) => n > 2)
+
+const mean = (values: number[]): number => values.reduce((sum, n) => sum + n, 0) / values.length
+// Population standard deviation, and the coefficient of variation built on it.
+export function pstdev(values: number[]): number {
+  const average = mean(values)
+  return Math.sqrt(values.reduce((sum, n) => sum + (n - average) ** 2, 0) / values.length)
+}
+export const variation = (values: number[]): number => pstdev(values) / mean(values)
+
 function scanStructures(text: string): Humanized['structures'] {
-  const flags: Humanized['structures'] = []
-  for (const [id, pattern] of STRUCTURE_PATTERNS) {
-    const found = text.match(pattern)?.length ?? 0
-    if (found) flags.push({ id, count: found })
-  }
+  const flags: Humanized['structures'] = matchStructures(text)
   // Sentence-length uniformity is structural too.
-  const lengths = (text.match(SENTENCE) ?? []).map((sentence) => sentence.split(/\s+/).filter(Boolean).length).filter((n) => n > 2)
-  if (lengths.length >= 4) {
-    const mean = lengths.reduce((sum, n) => sum + n, 0) / lengths.length
-    const variance = lengths.reduce((sum, n) => sum + (n - mean) ** 2, 0) / lengths.length
-    const variation = Math.sqrt(variance) / mean
-    if (variation < 0.35) flags.push({ id: 'uniformSentences', count: lengths.length, variation: round2(variation) })
-  }
+  const lengths = sentenceLengths(text)
+  if (lengths.length >= 4 && variation(lengths) < 0.35) flags.push({ id: 'uniformSentences', count: lengths.length, variation: pyRound(variation(lengths)) })
   return flags
 }
 

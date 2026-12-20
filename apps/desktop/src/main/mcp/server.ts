@@ -19,6 +19,7 @@ import { beatSheetInput, beatSheetOutput, buildBeatSheet } from '../../shared/be
 import { hookScoreInput, hookScoreOutput, scoreHooks } from '../../shared/hook-score'
 import { humanize, humanizeInput, humanizeOutput } from '../../shared/humanize'
 import type { McpTool } from '../../shared/mcp'
+import { checkWriting, writingChecksInput, writingChecksOutput } from '../../shared/writing-checks'
 import {
   ServiceError,
   archiveDraft,
@@ -207,6 +208,16 @@ function registerReadTools(server: McpServer, store: Store, workspaceId: string)
       annotations: readOnly
     },
     (input) => toolResult(humanizeOutput, () => humanize(input))
+  )
+  server.registerTool(
+    'check_writing',
+    {
+      description: 'Score caption or script text from 0 to 100 on five local, English-tuned writing checks: sentence variety, specifics (numbers and names), stock phrases, typography that the plain writing check would change, and voice (contractions, personal pronouns, patterns such as reflex calls to action). Returns each score with its measurements, an overall score, a ready, review or fix verdict and the weakest check. Texts under 25 words or 4 sentences are too short for some checks. Describes how the text reads; says nothing about who or what wrote it or how any detector scores it. Reads no workspace data.',
+      inputSchema: writingChecksInput,
+      outputSchema: writingChecksOutput,
+      annotations: readOnly
+    },
+    (input) => toolResult(writingChecksOutput, () => checkWriting(input))
   )
 }
 

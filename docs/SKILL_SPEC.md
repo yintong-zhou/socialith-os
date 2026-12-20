@@ -119,7 +119,7 @@ Approved by the owner on 2026-12-20. Python subprocesses were rejected: every us
 | `ig-reel/hookscore.py` | `apps/desktop/src/shared/hook-score.ts`: the Content Studio hook score on the first script line of a Reel, and the `score_hooks` MCP tool | Done |
 | `ig-reel/beats.py` | `apps/desktop/src/shared/beat-sheet.ts`: the Content Studio beat sheet on the whole script of a Reel, at 165 words a minute with no target length, and the `time_script` MCP tool | Done |
 | `ig-human/humanize.py`, `slop.json` | `apps/desktop/src/shared/humanize.ts`: the Content Studio plain writing check on the caption and the script, and the `humanize_text` MCP tool. It returns suggested text only; using it fills the field, and saving makes a normal draft revision, so approval invalidation and the audit trail still apply. | Done |
-| `ig-human/detect.py` | | Planned, as writing checks. Never framed as an AI detector. |
+| `ig-human/detect.py` | `apps/desktop/src/shared/writing-checks.ts`: the Content Studio writing checks on the caption and the script, and the `check_writing` MCP tool. Framed as writing checks, never as an AI detector. | Done |
 | `ig-viral/swipe.py` | | Not planned until research capture needs it |
 
 Porting notes: Python counts code points and treats `\b`, `\w` and `\d` as Unicode, while JavaScript does not. The ports count with `Array.from` and use Unicode property classes, and the tests cover accented words and emoji. Review `hooks.json` line by line before a port ships it as data. `hookscore.py` does not read `hooks.json`; only `swipe.py` compiles its patterns, so that review waits until a hook formula classifier is scoped.
@@ -153,12 +153,24 @@ The humanizer deviates from upstream, as the owner approved on 2026-12-20, becau
 - **Structure fixes are app strings in EN and IT.** The hashtag wall starts past the caption check's limit of 5, not at 5, and its fix no longer mentions LinkedIn. The model self-reference fix says to keep any AI-use disclosure, instead of "Delete the sentence".
 - **Output and parity.** The report uses ids and counts, not English sentences. The suggestion is trimmed without the newline the CLI appends. Line anchors and `\s` follow JavaScript, which differs from Python only for rare separators such as a lone `\r` or U+0085. Kept from upstream: when a deletion triggers the capital restoration, it capitalizes every lower-case sentence start, including one after "...".
 
+The writing checks only score, so they keep upstream behaviour for parity, and their tests pin it. They deviate only where the framing or an approved humanizer change requires it.
+
+- **Framing.** Upstream calls itself an AI detection panel with a "human score" and PASS, REVIEW or FLAGGED. The port names five writing checks (sentence variety, specifics, stock phrases, typography, voice) with the caption checks' `ready`, `review` or `fix` verdict. The UI says the checks describe how the text reads, not who or what wrote it.
+- **The stock phrase list stays upstream's,** counted term by term on the raw text, so "delve into" also counts as "delve" and terms the humanizer no longer swaps still count. "what are your thoughts?" only matches before a word character, as Python's `\b` does.
+- **Typography ignores format characters inside emoji sequences,** as the humanizer does. Upstream counts every one at weight 4, so one family emoji in a short caption scored 0.
+- **Voice counts the port's structure patterns,** so the hashtag wall starts past 5 and the wider call-to-action pattern applies.
+- **Short texts.** Under 25 words, specifics and voice score a neutral 50; under 4 sentences of 3 or more words, sentence variety does. A 50 keeps the verdict from ever being `ready`, so the output marks those checks `tooShort`, and the UI shows a dash instead of their score and no verdict until every check can measure.
+- **Kept from upstream:**
+  - words are `[A-Za-z']`, so "don’t" with a curly apostrophe is not a contraction, and its apostrophe also counts in typography;
+  - "$18,000" counts as two number markers;
+  - a repeated name counts once.
+- Python's `statistics` module sums exactly, while the port sums in floating point, so an unrounded score can differ in its last digit.
+
 The Codex adapter keeps `skills.include_instructions=false` (SECURITY.md T10). Serving skill instructions will go through the MCP server and its grants instead.
 
 ## 7. Not covered yet
 
 - Serving verified `SKILL.md` instructions to agents through MCP, and enforcing restrictions at runtime.
-- The `detect.py` port, as writing checks.
 - Search terms in the Content Studio checks. `lint_caption` accepts them; the UI does not ask for them yet.
 - Speaking rate and target length in the Content Studio beat sheet. `time_script` accepts them; the UI uses 165 words a minute and no target.
 - Workspace-scoped storage for skill state.
