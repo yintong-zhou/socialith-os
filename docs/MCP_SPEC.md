@@ -104,6 +104,7 @@ The app must be running before the client connects.
 | `lint_caption` | `caption`, `keywords?` | Caption checks: the visible first 125 characters, hashtags, links, calls to action, emoji, search terms, and a `ready`, `review` or `fix` verdict. Reads no workspace data. | `true` | n/a | n/a |
 | `score_hooks` | `hooks` | `{ results: [...] }` in input order: a 0 to 100 score per hook, a `strong`, `ok` or `weak` verdict, the weakest of five checks, and dealbreaker flags. Reads no workspace data. | `true` | n/a | n/a |
 | `time_script` | `script`, `wpm?`, `target?` | A beat sheet: total words and seconds, and per beat its start, duration, word count, a count of concrete markers, a `hook`, `mid`, `cta` or `hookCta` label and `hookLong` or `longBeat` flags, plus notes with ids and values. Reads no workspace data. | `true` | n/a | n/a |
+| `humanize_text` | `text` | Suggested plainer text and a report: invisible characters removed or turned into spaces, typographic substitutions and lexicon swaps with counts, and structure ids with counts to rewrite by hand. Changes no draft. Reads no workspace data. | `true` | n/a | n/a |
 | `create_draft` | `caption`, `assetIds?` | The new draft. | `false` | `false` | `false` |
 | `update_draft` | `draftId`, `caption?`, `assetIds?` | The draft with its new version. | `false` | `false` | `false` |
 | `archive_draft` | `draftId` | The archived draft. | `false` | `true` | `true` |
@@ -120,6 +121,7 @@ Rules:
 - `keywords`: at most 10 search terms of 1 to 100 characters each. `lint_caption` uses the same English-tuned heuristics as the Content Studio caption checks, ported from an audited skill ([SKILL_SPEC.md](SKILL_SPEC.md)).
 - `hooks`: 1 to 10 hooks of 1 to 500 characters each, trimmed. `score_hooks` uses the same English-tuned heuristics as the Content Studio hook score. It catches weak openings and does not predict views.
 - `script`: 1 to 20,000 characters, trimmed, the Content Studio script limit. `wpm`: 60 to 400 spoken words a minute, 165 by default. `target`: an optional length of more than 0 and at most 600 seconds. `time_script` uses the same English-tuned estimate as the Content Studio beat sheet: timings come from word count, not from a recording.
+- `text`: 1 to 20,000 characters, not trimmed. `humanize_text` uses the same English lexicon and rules as the Content Studio plain writing check. It only suggests text: to use it in a caption, an agent calls `update_draft`, which adds a version. It makes no claim about AI detection.
 - `assetIds`: at most 20, Instagram's carousel limit. No duplicates. Every id must be an asset of the bound workspace. The order is kept.
 - `update_draft` adds a new version. Provide a caption, asset IDs or both. A field left out is copied from the latest version. An empty asset array clears the attachments. An archived draft is refused.
 - `archive_draft` sets `archived_at`. Nothing is deleted. Archiving an archived draft changes nothing. It is marked destructive so that clients ask the user first.

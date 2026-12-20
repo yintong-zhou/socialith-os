@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils'
 import { BeatSheet } from './beat-sheet'
 import { CaptionChecks } from './caption-checks'
 import { HookChecks } from './hook-checks'
+import { PlainWriting } from './plain-writing'
 import { CONTENT_FORMATS, MAX_CAPTION_LENGTH, MAX_SCRIPT_LENGTH, type DraftFields, type StudioError, type StudioTemplate } from '../../../../shared/studio'
 
 type DraftFormProps = {
@@ -57,6 +58,8 @@ export function DraftForm({ fields, onChange, templates, onSaveTemplate, readOnl
           onChange={(event) => onChange({ ...fields, caption: event.target.value })} />
       </label>
       <CaptionChecks caption={fields.caption} />
+      <PlainWriting label={studio.caption} text={fields.caption} max={MAX_CAPTION_LENGTH}
+        onApply={readOnly || disabled ? undefined : (caption) => onChange({ ...fields, caption })} />
       <label className="grid gap-1 text-label">
         {studio.script}
         <textarea className={textareaClass} value={fields.script} maxLength={MAX_SCRIPT_LENGTH}
@@ -64,6 +67,8 @@ export function DraftForm({ fields, onChange, templates, onSaveTemplate, readOnl
       </label>
       {fields.format === 'reel' && <HookChecks script={fields.script} />}
       {fields.format === 'reel' && <BeatSheet script={fields.script} />}
+      <PlainWriting label={studio.script} text={fields.script} max={MAX_SCRIPT_LENGTH}
+        onApply={readOnly || disabled ? undefined : (script) => onChange({ ...fields, script })} />
       {!readOnly && (
         <form className="flex flex-wrap items-end gap-2 border-t pt-4" onSubmit={(event) => {
           event.preventDefault()

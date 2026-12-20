@@ -88,7 +88,7 @@ A new commit is a new audit. Fetch the tarball for the exact commit into an empt
 | ig-story | allowed | |
 | ig-viral | restricted | Skip step 2: no agent-driven browsing of Instagram and no `yt-dlp`. Rank only rows the operator captured or pasted. Scripts never run; TypeScript ports replace them. Workspace state. |
 
-No skill is rejected. All 13 `SKILL.md` files, `caption.py`, `hookscore.py` and `beats.py` were read in full. The other three scripts were screened for imports and for file, network, subprocess and dynamic-code calls, and their argument parsing and entry points were read; each is read in full when it is ported. The JSON data files were not reviewed line by line. Two notes do not change a verdict:
+No skill is rejected. All 13 `SKILL.md` files, `caption.py`, `hookscore.py`, `beats.py`, `humanize.py` and `detect.py` were read in full. `swipe.py` was screened for imports and for file, network, subprocess and dynamic-code calls, and its argument parsing and entry point were read; it is read in full if it is ported. `slop.json` was reviewed line by line on 2026-12-20, with the findings in §6. `hooks.json` and `rubric.json` were not reviewed line by line. Two notes do not change a verdict:
 
 - `ig-caption` states that Instagram capped hashtags at five per post on 18 December 2025, and `caption.py` enforces that limit. The claim is unverified here.
 - `ig-human` rewrites stock phrasing and typography. It tells the agent never to call text undetectable, and it removes no disclosure label. Keep it that way.
@@ -118,10 +118,11 @@ Approved by the owner on 2026-12-20. Python subprocesses were rejected: every us
 | `ig-caption/caption.py` | `apps/desktop/src/shared/caption-lint.ts`: Content Studio caption checks and the `lint_caption` MCP tool | Done |
 | `ig-reel/hookscore.py` | `apps/desktop/src/shared/hook-score.ts`: the Content Studio hook score on the first script line of a Reel, and the `score_hooks` MCP tool | Done |
 | `ig-reel/beats.py` | `apps/desktop/src/shared/beat-sheet.ts`: the Content Studio beat sheet on the whole script of a Reel, at 165 words a minute with no target length, and the `time_script` MCP tool | Done |
-| `ig-human/humanize.py`, `detect.py` | | Planned. A humanizer returns suggested text only; applying it goes through a normal draft revision, so approval invalidation and the audit trail still apply. |
+| `ig-human/humanize.py`, `slop.json` | `apps/desktop/src/shared/humanize.ts`: the Content Studio plain writing check on the caption and the script, and the `humanize_text` MCP tool. It returns suggested text only; using it fills the field, and saving makes a normal draft revision, so approval invalidation and the audit trail still apply. | Done |
+| `ig-human/detect.py` | | Planned, as writing checks. Never framed as an AI detector. |
 | `ig-viral/swipe.py` | | Not planned until research capture needs it |
 
-Porting notes: Python counts code points and treats `\b`, `\w` and `\d` as Unicode, while JavaScript does not. The ports count with `Array.from` and use Unicode property classes, and the tests cover accented words and emoji. Review `hooks.json` and `slop.json` line by line before a port ships them as data. `hookscore.py` does not read `hooks.json`; only `swipe.py` compiles its patterns, so that review waits until a hook formula classifier is scoped.
+Porting notes: Python counts code points and treats `\b`, `\w` and `\d` as Unicode, while JavaScript does not. The ports count with `Array.from` and use Unicode property classes, and the tests cover accented words and emoji. Review `hooks.json` line by line before a port ships it as data. `hookscore.py` does not read `hooks.json`; only `swipe.py` compiles its patterns, so that review waits until a hook formula classifier is scoped.
 
 The hook score keeps two upstream quirks for parity, as the owner confirmed on 2026-12-20, and its tests pin them. Weak openers match by prefix, so "Someone" counts as "so" and "Your" as "yo". The proper-noun test for the payload word can never match, so a name is never the payload. Fixing either one is a deliberate deviation from upstream and must update the tests and this note.
 
@@ -134,12 +135,30 @@ The beat sheet keeps upstream behaviour for parity too, and its tests pin it. `b
 - A run of abstract beats is noted once and names only its first three beats.
 - A one-beat script is both hook and call to action, and it always loops.
 
+The humanizer deviates from upstream, as the owner approved on 2026-12-20, because upstream rewrote text in ways that damage it. The lexicon is a typed constant in `humanize.ts`, not loaded from JSON, and its tests pin each deviation.
+
+- **Emoji stay whole.** Upstream deletes every zero-width joiner, tag character and other format character, which splits ZWJ emoji (a family becomes three people) and subdivision flags. The port keeps those characters inside ZWJ sequences and well-formed subdivision flags and deletes them everywhere else, so hidden tag text is still removed.
+- **Calls to action are reported, not deleted.** Upstream deletes "save this for later", "follow for more", "hit follow for more", "share this with someone who needs it", "let me know in the comments", "drop a comment below", "what are your thoughts?", "tag someone who needs this" and "double tap if", so a cleaned caption can fail the caption check's one call to action. The `followBait` structure now also matches the phrases it missed, and "what are your thoughts?" is reported by `engagementBait`.
+- **Swaps that change meaning are removed:** landscape, journey, harness, foster, arsenal, ecosystem, tapestry, north star, empower, unlock, vital, bespoke, stunning and iconic. So are "underscore" and "underscores" (the `_` character) and "hack" (the verb, as in "hack my account").
+- **Swaps that break grammar are removed or fixed.**
+  - "no-brainer" and "must-have" are removed ("a obvious", "a worth having").
+  - "secret sauce" becomes "method", not "the actual method".
+  - "most importantly" becomes "above all" and "most notably" becomes "especially", instead of "most," and "most".
+  - Phrases keep the article in agreement: "a crucial", "a captivating", "an invaluable", "an ultimate guide", "a myriad of", "a plethora of" and "a synergy".
+  - "skyrocket" becomes "grow", not "raise", which needs an object.
+  - A deleted sentence opener no longer leaves "great. , it": the cleanup drops the orphaned comma.
+- **Italian words are left alone.** "innovative", "elevate", "curate" and "facilitate" are also Italian words, and drafts have no language field to tell them apart, so they are removed.
+- **Clean text comes back unchanged.** Upstream runs its comma cleanups, its punctuation and spacing cleanup and its capital restoration on every text, so "Thanks,\nJake" loses its comma, "." spacer lines disappear and "vs. the" becomes "vs. The". The port runs the comma cleanups only after a dash was replaced, the other cleanup only after a dash or a lexicon swap, and the capital restoration only after a lexicon deletion.
+- **"you're welcome" is kept,** because the skill also covers replies and DMs.
+- **Structure fixes are app strings in EN and IT.** The hashtag wall starts past the caption check's limit of 5, not at 5, and its fix no longer mentions LinkedIn. The model self-reference fix says to keep any AI-use disclosure, instead of "Delete the sentence".
+- **Output and parity.** The report uses ids and counts, not English sentences. The suggestion is trimmed without the newline the CLI appends. Line anchors and `\s` follow JavaScript, which differs from Python only for rare separators such as a lone `\r` or U+0085. Kept from upstream: when a deletion triggers the capital restoration, it capitalizes every lower-case sentence start, including one after "...".
+
 The Codex adapter keeps `skills.include_instructions=false` (SECURITY.md T10). Serving skill instructions will go through the MCP server and its grants instead.
 
 ## 7. Not covered yet
 
 - Serving verified `SKILL.md` instructions to agents through MCP, and enforcing restrictions at runtime.
-- The humanizer port.
+- The `detect.py` port, as writing checks.
 - Search terms in the Content Studio checks. `lint_caption` accepts them; the UI does not ask for them yet.
 - Speaking rate and target length in the Content Studio beat sheet. `time_script` accepts them; the UI uses 165 words a minute and no target.
 - Workspace-scoped storage for skill state.

@@ -17,6 +17,7 @@ import { version } from '../../../package.json'
 import { captionLintInput, captionLintOutput, lintCaption } from '../../shared/caption-lint'
 import { beatSheetInput, beatSheetOutput, buildBeatSheet } from '../../shared/beat-sheet'
 import { hookScoreInput, hookScoreOutput, scoreHooks } from '../../shared/hook-score'
+import { humanize, humanizeInput, humanizeOutput } from '../../shared/humanize'
 import type { McpTool } from '../../shared/mcp'
 import {
   ServiceError,
@@ -196,6 +197,16 @@ function registerReadTools(server: McpServer, store: Store, workspaceId: string)
       annotations: readOnly
     },
     (input) => toolResult(beatSheetOutput, () => buildBeatSheet(input))
+  )
+  server.registerTool(
+    'humanize_text',
+    {
+      description: 'Suggest a plainer version of caption or script text with local, English-tuned rules: removes invisible format characters (emoji sequences stay whole), straightens typography, swaps stock words and phrases for plain ones, and reports patterns to rewrite by hand, such as reflex calls to action, "not just X, it\'s Y" and uniform sentence length. Returns the suggested text and a report of every change; it changes no draft. To use the text, update the draft. Says nothing about how any detector scores the text. Reads no workspace data.',
+      inputSchema: humanizeInput,
+      outputSchema: humanizeOutput,
+      annotations: readOnly
+    },
+    (input) => toolResult(humanizeOutput, () => humanize(input))
   )
 }
 

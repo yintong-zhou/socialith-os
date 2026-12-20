@@ -72,7 +72,7 @@ export type BeatSheet = z.infer<typeof beatSheetOutput>
 type Beat = BeatSheet['beats'][number]
 
 // Python's round(x, 2): correctly rounded on the exact binary value, exact ties to even.
-function round2(value: number): number {
+export function round2(value: number): number {
   const rounded = Number(value.toFixed(2)) // toFixed rounds exact ties up.
   if (!/\.\d\d50*$/.test(value.toFixed(100))) return rounded
   const cents = Math.round(rounded * 100)

@@ -6,6 +6,7 @@ export const MCP_TOOLS = [
   'lint_caption',
   'score_hooks',
   'time_script',
+  'humanize_text',
   'create_draft',
   'update_draft',
   'archive_draft'

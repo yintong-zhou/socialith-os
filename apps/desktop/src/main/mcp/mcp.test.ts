@@ -108,13 +108,14 @@ describe('MCP protocol', () => {
 
     const { tools } = await client.listTools()
     expect(tools.map(({ name }) => name).sort()).toEqual([
-      'archive_draft', 'create_draft', 'get_draft', 'get_workspace', 'lint_caption', 'list_assets', 'list_drafts', 'score_hooks', 'time_script', 'update_draft'
+      'archive_draft', 'create_draft', 'get_draft', 'get_workspace', 'humanize_text', 'lint_caption', 'list_assets', 'list_drafts', 'score_hooks',
+      'time_script', 'update_draft'
     ])
     for (const { name, inputSchema, outputSchema, annotations } of tools) {
       expect(inputSchema).toMatchObject({ type: 'object', additionalProperties: false })
       expect(inputSchema.properties).not.toHaveProperty('workspaceId')
       expect(outputSchema).toMatchObject({ type: 'object' })
-      const readOnly = name.startsWith('get_') || name.startsWith('list_') || ['lint_caption', 'score_hooks', 'time_script'].includes(name)
+      const readOnly = name.startsWith('get_') || name.startsWith('list_') || ['lint_caption', 'score_hooks', 'time_script', 'humanize_text'].includes(name)
       expect(annotations).toEqual({
         readOnlyHint: readOnly,
         destructiveHint: name === 'archive_draft',
@@ -137,6 +138,14 @@ describe('MCP protocol', () => {
       .toMatchObject({ results: [{ score: 81.4, verdict: 'strong' }, { verdict: 'weak', flags: ['greeting'] }] })
     expect(await call(client, 'time_script', { script: 'Synthetic hook line\nSynthetic closing line', target: 30 }))
       .toMatchObject({ wpm: 165, target: 30, totalWords: 6, beats: [{ label: 'hook' }, { label: 'hookCta' }], notes: [{ id: 'hookAbstract' }, { id: 'loop', words: ['line', 'synthetic'] }, { id: 'underTarget' }] })
+    expect(await call(client, 'humanize_text', { text: 'Synthetic caption — leverage it. Follow for more.' }))
+      .toEqual({
+        text: 'Synthetic caption, use it. Follow for more.',
+        invisible: [],
+        typographic: [{ char: '—', replacement: ',', count: 1 }],
+        lexical: [{ find: 'leverage', replace: 'use', family: 'verbs', count: 1 }],
+        structures: [{ id: 'followBait', count: 1 }]
+      })
   })
 
   it('creates, reads and revises drafts while preserving omitted fields and attachment order', async (context) => {
