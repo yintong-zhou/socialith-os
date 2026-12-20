@@ -8,6 +8,12 @@ files:
   - out/**
   - resources/** # main loads the window icon from here
   - drizzle/**/migration.sql # applied at startup by src/main/storage/store.ts
+  - from: ../../skills
+    to: skills
+    filter:
+      - registry.json
+      - '*/LICENSE'
+      - '**/SKILL.md'
 win:
   icon: resources/icon.png
 # SECURITY.md T4. Flipped in the exe at packaging; verified on dist/win-unpacked.

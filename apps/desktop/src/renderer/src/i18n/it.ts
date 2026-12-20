@@ -135,6 +135,7 @@ export const it: Messages = {
       time_script: 'Cronometra script',
       humanize_text: 'Suggerisci testo più semplice',
       check_writing: 'Controlla la scrittura',
+      get_skill_instructions: 'Leggi le istruzioni verificate della skill',
       create_draft: 'Crea bozze',
       update_draft: 'Modifica bozze',
       archive_draft: 'Archivia bozze',

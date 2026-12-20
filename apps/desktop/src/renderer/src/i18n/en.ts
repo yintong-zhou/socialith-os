@@ -133,6 +133,7 @@ export const en = {
       time_script: 'Time scripts',
       humanize_text: 'Suggest plainer text',
       check_writing: 'Check writing',
+      get_skill_instructions: 'Read verified skill instructions',
       create_draft: 'Create drafts',
       update_draft: 'Revise drafts',
       archive_draft: 'Archive drafts',

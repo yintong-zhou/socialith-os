@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { request, type RequestOptions } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -14,6 +14,7 @@ import { createMcpHandler } from '@modelcontextprotocol/server'
 import { describe, expect, it, vi, type TestContext } from 'vitest'
 import { MCP_TOOLS, type McpTool } from '../../shared/mcp'
 import { draftSchema } from '../services/drafts'
+import { bundledSkillsRoot, skillRegistrySchema } from '../skills/registry'
 import { importAsset } from '../storage/assets'
 import { agentAuditEvents, contents, uuidv7, workspaces } from '../storage/schema'
 import { openStore, reconnect, type Store } from '../storage/store'
@@ -53,7 +54,7 @@ function fixture({ onTestFinished }: TestContext) {
     })
   }
 
-  return { store, workspace, otherWorkspace, seedAsset }
+  return { directory, store, workspace, otherWorkspace, seedAsset }
 }
 
 async function connect({ onTestFinished }: TestContext, mode: Mode, transport: StreamableHTTPClientTransport) {
@@ -63,8 +64,8 @@ async function connect({ onTestFinished }: TestContext, mode: Mode, transport: S
   return client
 }
 
-function connectInProcess(context: TestContext, store: Store, workspaceId: string, mode: Mode = 'auto') {
-  const handler = createMcpHandler(() => createMcpServer(store, workspaceId, { id: 'test-client', tools: MCP_TOOLS }), {
+function connectInProcess(context: TestContext, store: Store, workspaceId: string, mode: Mode = 'auto', skillsRoot?: string) {
+  const handler = createMcpHandler(() => createMcpServer(store, workspaceId, { id: 'test-client', tools: MCP_TOOLS }, skillsRoot), {
     legacy: 'stateless', logger: {}
   })
   context.onTestFinished(handler.close)
@@ -108,7 +109,7 @@ describe('MCP protocol', () => {
 
     const { tools } = await client.listTools()
     expect(tools.map(({ name }) => name).sort()).toEqual([
-      'archive_draft', 'check_writing', 'create_draft', 'get_draft', 'get_workspace', 'humanize_text', 'lint_caption', 'list_assets', 'list_drafts',
+      'archive_draft', 'check_writing', 'create_draft', 'get_draft', 'get_skill_instructions', 'get_workspace', 'humanize_text', 'lint_caption', 'list_assets', 'list_drafts',
       'score_hooks', 'time_script', 'update_draft'
     ])
     for (const { name, inputSchema, outputSchema, annotations } of tools) {
@@ -148,6 +149,43 @@ describe('MCP protocol', () => {
       })
     expect(await call(client, 'check_writing', { text: 'Synthetic caption.' }))
       .toMatchObject({ overall: 62, verdict: 'review', weakest: 'sentenceVariety' })
+    expect(await call(client, 'get_skill_instructions', { sourceId: 'instagram-agent-skill', skillName: 'ig-caption' }))
+      .toMatchObject({ sourceId: 'instagram-agent-skill', skillName: 'ig-caption', verdict: 'restricted', instructions: expect.stringContaining('name: ig-caption') })
+  })
+
+  it('refuses missing, changed, unknown or rejected skill instructions and audits reads without their content', async (context) => {
+    const { directory, store, workspace } = fixture(context)
+    const upstream = await bundledSkillsRoot()
+    const registry = skillRegistrySchema.parse(JSON.parse(readFileSync(join(upstream, 'registry.json'), 'utf8')))
+    const source = registry.sources.find(({ id }) => id === 'instagram-agent-skill')!
+    const skill = source.skills.find(({ name }) => name === 'ig-viral')!
+    const relativeDirectory = join(source.id, skill.path)
+    const instructions = readFileSync(join(upstream, relativeDirectory, 'SKILL.md'))
+    mkdirSync(join(directory, relativeDirectory), { recursive: true })
+    const registryPath = join(directory, 'registry.json')
+    const markdownPath = join(directory, relativeDirectory, 'SKILL.md')
+    writeFileSync(registryPath, JSON.stringify(registry))
+
+    const client = await connectInProcess(context, store, workspace.id, 'auto', directory)
+    const name = 'get_skill_instructions'
+    const args = { sourceId: source.id, skillName: skill.name }
+    expectToolError(await client.callTool({ name, arguments: args }), 'Request failed')
+    writeFileSync(markdownPath, instructions)
+    expect(await call(client, name, args)).toEqual({
+      ...args, commit: source.commit, verdict: skill.verdict, restrictions: skill.restrictions,
+      instructions: instructions.toString('utf8')
+    })
+    writeFileSync(markdownPath, 'Unexpected Markdown')
+    expectToolError(await client.callTool({ name, arguments: args }), 'Request failed')
+    expectToolError(await client.callTool({ name, arguments: { ...args, skillName: 'unknown' } }), 'Request failed')
+    writeFileSync(markdownPath, instructions)
+    skill.verdict = 'rejected'
+    writeFileSync(registryPath, JSON.stringify(registry))
+    expectToolError(await client.callTool({ name, arguments: args }), 'Request failed')
+
+    expect(store.db.select().from(agentAuditEvents).all()).toMatchObject(
+      ['failed', 'succeeded', 'failed', 'failed', 'failed'].map((outcome) => ({ operation: name, outcome, targetId: null }))
+    )
   })
 
   it('creates, reads and revises drafts while preserving omitted fields and attachment order', async (context) => {
@@ -376,6 +414,23 @@ function connectBearer(context: TestContext, port: number, bearer: string, mode:
 }
 
 describe('MCP grants and audit', () => {
+  it('requires an explicit skill grant and invalidates access when revoked', async (context) => {
+    const listener = await listen(context, [])
+    const name = 'get_skill_instructions'
+    const args = { sourceId: 'instagram-agent-skill', skillName: 'ig-profile' }
+    const existing = listener.grant(['get_workspace'])
+    const existingClient = await connectBearer(context, listener.port, existing.token)
+    expect((await existingClient.listTools()).tools.map((tool) => tool.name)).toEqual(['get_workspace'])
+    expectToolError(await existingClient.callTool({ name, arguments: args }), 'Action not permitted')
+
+    const grant = listener.grant([name])
+    const client = await connectBearer(context, listener.port, grant.token)
+    expect((await client.listTools()).tools.map((tool) => tool.name)).toEqual([name])
+    expect(await call(client, name, args)).toMatchObject({ verdict: 'allowed', restrictions: [] })
+    listener.revoke(grant.client.id)
+    expect(await postStatus(listener.port, '/mcp', { authorization: 'Bearer ' + grant.token })).toBe(401)
+  })
+
   it.for(protocols)('defaults to no access and hides ungranted tools and resources in the $era era', async ({ mode }, context) => {
     const listener = await listen(context, [])
     const client = await connectBearer(context, listener.port, token, mode)

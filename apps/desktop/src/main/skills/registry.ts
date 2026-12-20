@@ -5,11 +5,12 @@ import { z } from 'zod'
 
 // Third-party skills are untrusted until audited and pinned (SECURITY.md T11).
 // The registry pins each upstream source to a commit and every file to a sha256.
-// It only verifies files; nothing here loads or runs a skill (docs/SKILL_SPEC.md).
+// Only verified Markdown is exposed. Skill scripts are never loaded or run.
 
 const sha256 = z.string().regex(/^[0-9a-f]{64}$/)
 const relativePath = z.string().regex(/^[A-Za-z0-9_-][A-Za-z0-9._-]*(\/[A-Za-z0-9_-][A-Za-z0-9._-]*)*$/)
 const skillName = z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/).max(64)
+const commitHash = z.string().regex(/^[0-9a-f]{40}$/)
 
 const scriptEntry = z.object({
   file: relativePath,
@@ -37,7 +38,7 @@ const skillEntry = z.object({
 const sourceEntry = z.object({
   id: skillName,
   repository: z.url({ protocol: /^https$/ }),
-  commit: z.string().regex(/^[0-9a-f]{40}$/),
+  commit: commitHash,
   license: z.string().min(1),
   licenseFile: relativePath,
   licenseSha256: sha256,
@@ -52,6 +53,14 @@ export const skillRegistrySchema = z.object({
 
 export type SkillRegistry = z.infer<typeof skillRegistrySchema>
 export type SkillEntry = z.infer<typeof skillEntry>
+
+export const skillInstructionsInput = z.strictObject({ sourceId: skillName, skillName })
+export const skillInstructionsOutput = skillInstructionsInput.extend({
+  commit: commitHash,
+  verdict: z.enum(['allowed', 'restricted']),
+  restrictions: skillEntry.shape.restrictions,
+  instructions: z.string()
+})
 
 export const skillFrontmatterSchema = z.object({
   name: skillName,
@@ -85,7 +94,41 @@ export function parseSkillFrontmatter(text: string): z.infer<typeof skillFrontma
   return skillFrontmatterSchema.parse(fields)
 }
 
-const hashFile = (path: string): string => createHash('sha256').update(readFileSync(path)).digest('hex')
+const hashBytes = (bytes: Buffer): string => createHash('sha256').update(bytes).digest('hex')
+const hashFile = (path: string): string => hashBytes(readFileSync(path))
+
+export async function bundledSkillsRoot(): Promise<string> {
+  if (!process.versions.electron) return join(import.meta.dirname, '../../../../../skills')
+  const { app } = await import('electron')
+  return join(app.getAppPath(), app.isPackaged ? 'skills' : '../../skills')
+}
+
+export function readSkillInstructions(
+  root: string,
+  input: z.infer<typeof skillInstructionsInput>
+): z.infer<typeof skillInstructionsOutput> {
+  const registry = skillRegistrySchema.parse(JSON.parse(readFileSync(join(root, 'registry.json'), 'utf8')))
+  const sources = registry.sources.filter((source) => source.id === input.sourceId)
+  const [source] = sources
+  if (sources.length !== 1 || !source) throw new Error('Skill source unavailable')
+  const matches = source.skills.filter((skill) => skill.name === input.skillName)
+  const [skill] = matches
+  if (matches.length !== 1 || !skill || skill.verdict === 'rejected') throw new Error('Skill unavailable')
+
+  const bytes = readFileSync(join(root, source.id, skill.path, 'SKILL.md'))
+  if (hashBytes(bytes) !== skill.files['SKILL.md']) throw new Error('Skill instructions differ from pin')
+  const instructions = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes)
+  if (parseSkillFrontmatter(instructions).name !== skill.name) throw new Error('Skill name differs from pin')
+
+  return {
+    sourceId: source.id,
+    skillName: skill.name,
+    commit: source.commit,
+    verdict: skill.verdict,
+    restrictions: skill.restrictions,
+    instructions
+  }
+}
 
 /** Compares a local copy of one skill with its pinned entry. `root` is the source checkout. */
 export function verifySkill(root: string, skill: SkillEntry): string[] {

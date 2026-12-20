@@ -110,7 +110,7 @@ Copying Orca code later, for example terminal or session handling for YIN-46, ne
 Approved by the owner on 2026-12-20. Python subprocesses were rejected: every user would need `python3`, and the app would gain a new subprocess boundary.
 
 - **Scripts never run.** Each deterministic check a skill relies on is ported to TypeScript as a pure function with Zod input and output schemas. The UI calls it directly, and MCP exposes the same function as a read-only tool. Each ported source file carries the upstream copyright and MIT notice. The bundler strips that comment, so the packaged app's third-party notices file (YIN-40, YIN-41) must list instagram-agent-skill.
-- **Instructions are data.** Verified `SKILL.md` text, with its verdict and restrictions, will be offered to agents read-only. It can never grant a permission.
+- **Instructions are data.** The read-only MCP tool `get_skill_instructions` uses the source ID and skill name in the registry. It checks the SHA-256 of the bytes it reads before returning the Markdown, upstream commit, verdict and restrictions. Missing or changed Markdown, unknown entries and rejected skills fail closed. The installed app ships the registry, upstream licenses and Markdown inside `app.asar`. The tool serves data from the audited copy and cannot grant any permission.
 - **Results stay honest.** The ported heuristics are tuned for English. The UI says so, and a verdict describes the text, not its reach.
 
 | Upstream script | Port | Status |
@@ -166,11 +166,11 @@ The writing checks only score, so they keep upstream behaviour for parity, and t
   - a repeated name counts once.
 - Python's `statistics` module sums exactly, while the port sums in floating point, so an unrounded score can differ in its last digit.
 
-The Codex adapter keeps `skills.include_instructions=false` (SECURITY.md T10). Serving skill instructions will go through the MCP server and its grants instead.
+The Codex adapter keeps `skills.include_instructions=false` (SECURITY.md T10). A client can read skill instructions through MCP only with an explicit grant for `get_skill_instructions`. Existing grants keep their original tool lists. Restrictions accompany the Markdown as data. Available operations remain subject to the application's grants and approvals.
 
 ## 7. Not covered yet
 
-- Serving verified `SKILL.md` instructions to agents through MCP, and enforcing restrictions at runtime.
+- Runtime enforcement of restrictions that depend on capabilities outside the application.
 - Search terms in the Content Studio checks. `lint_caption` accepts them; the UI does not ask for them yet.
 - Speaking rate and target length in the Content Studio beat sheet. `time_script` accepts them; the UI uses 165 words a minute and no target.
 - Workspace-scoped storage for skill state.

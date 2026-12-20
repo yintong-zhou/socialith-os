@@ -3,6 +3,7 @@ export const MCP_TOOLS = [
   'list_assets',
   'list_drafts',
   'get_draft',
+  'get_skill_instructions',
   'lint_caption',
   'score_hooks',
   'time_script',
