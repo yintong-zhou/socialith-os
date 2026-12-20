@@ -4,10 +4,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { assetPath, assetRelPath, importAsset, listAssets } from './assets'
+import { assetPath, assetRelPath, importAsset, importAssets, listAssets } from './assets'
 import { createBackup, restoreBackup } from './backup'
 import { assets, uuidv7, workspaces } from './schema'
-import { DB_FILE, MIGRATIONS_TABLE, openStore, type Store } from './store'
+import { DB_FILE, MIGRATIONS_TABLE, openStore, reconnect, type Store } from './store'
 
 // renameSync passes through, unless a test sets failRename to simulate a locked file on Windows.
 const fsControl = vi.hoisted(() => ({ failRename: null as ((from: string) => boolean) | null }))
@@ -66,6 +66,44 @@ const state = (store: Store) => ({
 })
 
 const count = (client: DatabaseSync, sql: string) => (client.prepare(sql).get() as { n: number }).n
+
+it('rolls back a generated asset batch if one file cannot be installed', async () => {
+  const store = open(tempDir())
+  const workspace = addWorkspace(store, 'Render workspace')
+  const first = syntheticFile('First slide')
+  const second = syntheticFile('Second slide')
+  const sources = [first, second].map((sourcePath) => ({ sourcePath, input: image }))
+  let renames = 0
+  fsControl.failRename = () => ++renames === 2
+  try {
+    await expect(importAssets(store, workspace.id, sources)).rejects.toThrow('Simulated rename failure')
+  } finally {
+    fsControl.failRename = null
+  }
+  expect(listAssets(store, workspace.id)).toEqual([])
+  expect(existsSync(assetPath(store, workspace.id, sha256(first)))).toBe(false)
+  expect(readdirSync(join(store.dataDir, 'tmp'))).toEqual([])
+
+  const installed = await importAssets(store, workspace.id, sources)
+  expect(installed.map(({ sha256: hash }) => hash)).toEqual([sha256(first), sha256(second)])
+  expect(await importAssets(store, workspace.id, sources)).toEqual(installed)
+})
+
+it('discards staged assets when the workspace store reconnects during validation', async () => {
+  const store = open(tempDir())
+  const workspace = addWorkspace(store, 'Render workspace')
+  const file = syntheticFile()
+  await expect(importAsset(store, workspace.id, file, async () => {
+    store.close()
+    reconnect(store)
+    return image
+  })).rejects.toThrow('Asset store changed during import')
+  expect(listAssets(store, workspace.id)).toEqual([])
+  expect(existsSync(assetPath(store, workspace.id, sha256(file)))).toBe(false)
+  expect(readdirSync(join(store.dataDir, 'tmp'))).toEqual([])
+  await expect(importAsset(store, workspace.id, file, image)).resolves.toMatchObject({ sha256: sha256(file) })
+})
+
 const appliedMigrationNames = (store: Store) =>
   store.client.prepare(`SELECT name FROM "${MIGRATIONS_TABLE}" ORDER BY name`).all().map((row) => row['name'])
 
@@ -93,18 +131,30 @@ function editManifest(backupDir: string, edit: (files: Record<string, string>) =
 const rehashDb = (backupDir: string) => editManifest(backupDir, (files) => (files[DB_FILE] = sha256(join(backupDir, DB_FILE))))
 
 describe('storage', () => {
-  it('adds draft tables to an existing store while preserving its workspace and asset', async () => {
+  it('adds draft tables to an existing store while preserving its workspace and asset', () => {
     const dataDir = tempDir()
     const initialMigrations = tempDir()
     cpSync(join(migrations, '20261218121957_init'), join(initialMigrations, '20261218121957_init'), { recursive: true })
     const original = open(dataDir, initialMigrations)
     const workspace = addWorkspace(original, 'Before drafts')
-    const asset = await importAsset(original, workspace.id, syntheticFile(), image)
+    const file = syntheticFile()
+    const asset = {
+      ...image, id: uuidv7(), workspaceId: workspace.id, sha256: sha256(file),
+      size: readFileSync(file).length, createdAt: Date.now()
+    }
+    original.client.prepare(`
+      INSERT INTO assets (id, workspace_id, sha256, size, mime, original_name, origin, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(asset.id, asset.workspaceId, asset.sha256, asset.size, asset.mime, asset.originalName, asset.origin, asset.createdAt)
+    const path = assetPath(original, asset.workspaceId, asset.sha256)
+    mkdirSync(join(path, '..'), { recursive: true })
+    cpSync(file, path)
     original.close()
 
     const upgraded = open(dataDir)
     expect(appliedMigrationNames(upgraded)).toEqual(migrationNames)
-    expect(state(upgraded)).toEqual({ workspaces: [workspace], assets: [asset] })
+    expect(state(upgraded)).toEqual({ workspaces: [workspace], assets: [{ ...asset, backgroundProvenance: null }] })
+    expect(readFileSync(path)).toEqual(readFileSync(file))
     expect(count(upgraded.client, 'SELECT count(*) n FROM contents')).toBe(0)
     expect(readdirSync(join(dataDir, 'backups'))).toHaveLength(1)
   })

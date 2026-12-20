@@ -2,10 +2,12 @@ import { app, dialog, type BrowserWindow, type IpcMain, type OpenDialogOptions }
 import { z } from 'zod'
 import { IPC } from '../shared/ipc'
 import { saveTemplateInput, studioDraftFields, studioId, workspaceName, type StudioError, type StudioResult } from '../shared/studio'
+import { studioRenderInput } from '../shared/studio-render'
 import { createHandler } from './ipc'
 import { ensureWorkspace, getWorkspace, listDraftVersions, listWorkspaces, reviseDraft, ServiceError } from './services/drafts'
 import { createStudioDraft, exportStudioPackage, prepareStudioPackage, readStudioLibrary, saveStudioTemplate, studioAsset } from './services/studio'
 import { importStudioAsset, readStudioPreview, StudioFailure } from './services/studio-media'
+import { createStudioRenderer } from './services/studio-render'
 import type { Store } from './storage/store'
 
 export async function studioResult<T>(run: () => T | Promise<T>, missing: StudioError = 'draftMissing'): Promise<StudioResult<T>> {
@@ -34,6 +36,7 @@ export function registerStudio(
   const bind = <Args extends z.ZodTuple, Output>(
     channel: string, args: Args, run: (...args: z.output<Args>) => Output | Promise<Output>
   ): void => ipc.handle(channel, createHandler(origins, args, run))
+  const render = createStudioRenderer(store, process.env['SOCIALITH_RENDER_FFMPEG'])
 
   bind(IPC.listStudioWorkspaces, z.tuple([]), () => listWorkspaces(store))
   bind(IPC.createStudioWorkspace, z.tuple([workspaceName]), (name) => {
@@ -54,6 +57,8 @@ export function registerStudio(
     studioResult(() => saveStudioTemplate(store, workspaceId, input), 'workspaceMissing'))
   bind(IPC.readStudioPreview, z.tuple([studioId, studioId]), (workspaceId, assetId) =>
     studioResult(() => readStudioPreview(store, workspaceId, assetId)))
+  bind(IPC.renderStudioMedia, z.tuple([studioId, studioRenderInput]), (workspaceId, input) =>
+    studioResult(() => render(workspaceId, input), 'workspaceMissing'))
   bind(IPC.importStudioAsset, z.tuple([studioId]), (workspaceId) => studioResult(async () => {
     getWorkspace(store, workspaceId)
     const path = await chooseStudioPath(window(), {

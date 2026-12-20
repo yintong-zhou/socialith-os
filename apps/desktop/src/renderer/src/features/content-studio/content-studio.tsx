@@ -7,8 +7,11 @@ import { NativeSelect } from '@/components/ui/native-select'
 import { intlLocale, useI18n } from '@/i18n'
 import type { DraftFields, StudioError, StudioLibrary, StudioResult, StudioVersion } from '../../../../shared/studio'
 import type { ResearchReference } from '../../../../shared/research'
+import type { StudioRenderInput } from '../../../../shared/studio-render'
 import { AssetPanel } from './asset-panel'
 import { DraftForm } from './draft-form'
+import { RenderForm } from './render-form'
+import { RenderProvenance } from './render-provenance'
 
 export type StudioNavigation = { leave: (next: () => void) => void }
 const emptyDraft: DraftFields = { caption: '', script: '', format: null, assetIds: [] }
@@ -94,7 +97,7 @@ export function ContentStudio({
 }
 
 type Selection = { id: string; versions: StudioVersion[] }
-type Operation = 'open' | 'save' | 'import' | 'template' | 'export'
+type Operation = 'open' | 'save' | 'import' | 'template' | 'export' | 'render'
 
 function WorkspaceStudio({ workspaceId, ref, onReview, pendingIdea, clearPendingIdea }: {
   workspaceId: string; ref: Ref<StudioNavigation>; onReview: (id: string) => void
@@ -112,6 +115,8 @@ function WorkspaceStudio({ workspaceId, ref, onReview, pendingIdea, clearPending
   const [error, setError] = useState<StudioError>()
   const [status, setStatus] = useState('')
   const [continuation, setContinuation] = useState<(() => void) | null>(null)
+  const [renderCount, setRenderCount] = useState(0)
+  const preview = useRef<HTMLElement>(null)
   const busy = useRef(false)
   const latest = selection?.versions[0]
   const idea = selection ? library?.draftIdeas[selection.id] : pendingIdea
@@ -128,6 +133,10 @@ function WorkspaceStudio({ workspaceId, ref, onReview, pendingIdea, clearPending
     }).catch(() => { if (active) setLoadError('operationFailed') })
     return () => { active = false }
   }, [workspaceId, attempt])
+
+  useEffect(() => {
+    if (renderCount > 0) preview.current?.focus()
+  }, [renderCount])
 
   function leave(next: () => void): void {
     if (busy.current) return
@@ -215,6 +224,18 @@ function WorkspaceStudio({ workspaceId, ref, onReview, pendingIdea, clearPending
       if (result) setLibrary((previous) => previous && { ...previous, assets: [result, ...previous.assets.filter(({ id }) => id !== result.id)] })
     })
   }
+  const renderMedia = (input: StudioRenderInput): void => {
+    void run('render', () => window.socialith.renderStudioMedia(workspaceId, input)).then((generated) => {
+      if (!generated?.length) return
+      const assetIds = generated.map(({ id }) => id)
+      setLibrary((previous) => previous && {
+        ...previous, assets: [...generated, ...previous.assets.filter(({ id }) => !assetIds.includes(id))]
+      })
+      setFields((current) => ({ ...current, assetIds }))
+      setRenderCount((current) => current + 1)
+      setStatus(studio.render.attached)
+    })
+  }
   const saveTemplate = async (name: string): Promise<boolean> => {
     const result = await run('template', () =>
       window.socialith.saveStudioTemplate(workspaceId, { name, caption: fields.caption, script: fields.script, format: fields.format }))
@@ -268,11 +289,18 @@ function WorkspaceStudio({ workspaceId, ref, onReview, pendingIdea, clearPending
         }}>{research.openSource}</Button>
       </Card>}
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
-        <DraftForm fields={activeFields} onChange={setFields} templates={library.templates} onSaveTemplate={saveTemplate}
-          disabled={disabled} readOnly={viewing !== null} error={error} />
-        <AssetPanel key={viewing?.id ?? selection?.id ?? 'new'} workspaceId={workspaceId} assets={library.assets}
+        <div className="min-w-0 space-y-4">
+          <DraftForm fields={activeFields} onChange={setFields} templates={library.templates} onSaveTemplate={saveTemplate}
+            disabled={disabled} readOnly={viewing !== null} error={error} />
+          {!viewing && (fields.format === 'reel' || fields.format === 'carousel') && (
+            <RenderForm key={`${selection?.id ?? 'new'}:${fields.format}`} format={fields.format} onRender={renderMedia}
+              assets={library.assets} disabled={disabled} rendering={pending === 'render'} replacing={fields.assetIds.length > 0} />
+          )}
+          {(viewing || !dirty) && <RenderProvenance version={version ?? undefined} />}
+        </div>
+        <AssetPanel key={`${viewing?.id ?? selection?.id ?? 'new'}:${renderCount}`} workspaceId={workspaceId} assets={library.assets}
           assetIds={activeFields.assetIds} onChange={(ids) => setFields({ ...fields, assetIds: ids })} onImport={importAsset}
-          disabled={disabled} importing={pending === 'import'} readOnly={viewing !== null} />
+          disabled={disabled} importing={pending === 'import'} readOnly={viewing !== null} previewRef={preview} />
       </div>
       <div className="flex flex-wrap items-center gap-3 border-t py-3">
         {!viewing && <Button disabled={disabled || !dirty} loading={pending === 'save'} onClick={() => void save()}>

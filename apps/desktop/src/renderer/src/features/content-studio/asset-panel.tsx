@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowUp, Film, Image, Paperclip, Plus, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type Ref } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { intlLocale, useI18n } from '@/i18n'
@@ -50,9 +50,10 @@ type AssetPanelProps = {
   disabled: boolean
   importing: boolean
   readOnly: boolean
+  previewRef?: Ref<HTMLElement>
 }
 
-export function AssetPanel({ workspaceId, assets, assetIds, onChange, onImport, disabled, importing, readOnly }: AssetPanelProps) {
+export function AssetPanel({ workspaceId, assets, assetIds, onChange, onImport, disabled, importing, readOnly, previewRef }: AssetPanelProps) {
   const { locale, m: { studio } } = useI18n()
   const [previewId, setPreviewId] = useState<string>()
   const selected = assets.find(({ id }) => id === (previewId ?? assetIds[0]))
@@ -70,7 +71,7 @@ export function AssetPanel({ workspaceId, assets, assetIds, onChange, onImport, 
 
   return (
     <Card className="min-w-0 space-y-5">
-      <section aria-label={studio.preview}>
+      <section ref={previewRef} tabIndex={previewRef ? -1 : undefined} aria-label={studio.preview}>
         <h2 className="mb-3 text-section-title">{studio.preview}</h2>
         <div className="grid min-h-44 place-items-center overflow-hidden rounded-input border bg-bg">
           {selected ? <MediaView key={selected.id} workspaceId={workspaceId} asset={selected} /> :

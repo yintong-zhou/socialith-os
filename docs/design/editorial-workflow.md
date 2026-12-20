@@ -98,6 +98,30 @@ The local package contains a `manifest.json` with the draft and revision IDs, fo
 
 These are local package requirements. YIN-33 owns platform media constraints and publication. The preview loads files up to 32 MiB in the desktop renderer. Larger supported files remain available for export. Reusable templates save caption, script and format in the current workspace.
 
+### Local text rendering
+
+Choose **Reel** or **Carousel** in Content Studio, then select **Field notes**, **Checklist**, **Spotlight**, **Split panel**, or **Pull quote**. Each layout is available as a Reel with two to four scenes and as a carousel with two to eight slides. Enter a topic and the headline and body for each scene or slide. **Render media** stores the outputs in the active workspace, attaches them to the draft form in order, and opens the first preview. If the draft already has attachments, the button describes the replacement. Previous media stays in the library. **Save revision** records the current attachments for review and export. The render fields are local to the editor session.
+
+An optional **Background image** uses one imported JPEG or PNG from the current workspace for the full Reel or carousel. Images are limited to 8 MiB, 8,192 pixels per side, and 24 megapixels. Declare ownership or a license and provide a reference for a license. The selected image is centered, cropped and blended behind the text. A saved revision shows the declared rights, reference and source hash alongside the affected media positions in Content Studio and during editorial review. Each affected entry in the export's `manifest.json` includes the same values in `backgroundProvenance`. The package contains the rendered media. Render again and save another revision to change a declaration.
+
+Chromium captures the frames and JPEG slides offline. Reels use two seconds per scene and a silent H.264 MP4. Install the matching Playwright Chromium headless shell, then set the absolute path to a local FFmpeg build with `libx264` before starting the desktop app. Carousels need only Chromium. Rendering runs locally from the editor, and the renderer process receives no executable or filesystem paths.
+
+```powershell
+pnpm.cmd --filter @socialith/desktop exec playwright install chromium --only-shell
+$env:SOCIALITH_RENDER_FFMPEG = 'C:\Tools\ffmpeg\bin\ffmpeg.exe'
+pnpm.cmd dev
+```
+
+Run the smoke test from the worktree root on Windows. It verifies the formats, dimensions and Reel timing with ffprobe, then checks previews, workspace separation and byte-for-byte export after approval.
+
+```powershell
+$env:SOCIALITH_PILOT_FFMPEG = 'C:\Tools\ffmpeg\bin\ffmpeg.exe'
+$env:SOCIALITH_PILOT_FFPROBE = 'C:\Tools\ffmpeg\bin\ffprobe.exe'
+pnpm.cmd --filter @socialith/desktop exec vitest run src/main/rendering/local-pilot.smoke.test.ts
+```
+
+Each smoke run saves an MP4 and ordered JPEG slides for every layout in a new `.tmp/yin-48/render-*` folder. It checks the generated previews, formats, frame count, distinct layouts, workspace scoping and byte-for-byte export after approval. A second test exercises PNG and JPEG backgrounds, the saved rights declarations, and approval invalidation after a replacement render. Set `SOCIALITH_PILOT_OUTPUT` to an absolute directory to save the catalogue elsewhere.
+
 ## Review
 
 ```text

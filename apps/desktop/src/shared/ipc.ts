@@ -2,6 +2,7 @@ import type { McpAuditEvent, McpSettings, McpTool } from './mcp'
 import type { EditorialDecision, EditorialDetail, EditorialDraftRef, EditorialEntry, EditorialPlan, EditorialReviewRef } from './editorial'
 import type { AddIdeaResult, IdeaInput, IdeaStatus, ResearchIdea } from './research'
 import type { DraftFields, MediaPreview, StudioAsset, StudioDraft, StudioLibrary, StudioResult, StudioTemplate, StudioVersion, StudioWorkspace, TemplateInput } from './studio'
+import type { StudioRenderInput } from './studio-render'
 
 // The IPC allowlist (SECURITY.md §6): one channel per operation, listed only here.
 // The preload exposes each one as a named function; main registers one validated handler per channel.
@@ -20,6 +21,7 @@ export const IPC = {
   saveStudioDraft: 'studio:save-draft',
   saveStudioTemplate: 'studio:save-template',
   importStudioAsset: 'studio:import-asset',
+  renderStudioMedia: 'studio:render-media',
   readStudioPreview: 'studio:read-preview',
   exportStudioPackage: 'studio:export-package',
   listEditorialCalendar: 'editorial:list-calendar',
@@ -51,6 +53,7 @@ export type SocialithApi = {
   ) => Promise<StudioResult<StudioDraft>>
   saveStudioTemplate: (workspaceId: string, input: TemplateInput) => Promise<StudioResult<StudioTemplate>>
   importStudioAsset: (workspaceId: string) => Promise<StudioResult<StudioAsset | null>>
+  renderStudioMedia: (workspaceId: string, input: StudioRenderInput) => Promise<StudioResult<StudioAsset[]>>
   readStudioPreview: (workspaceId: string, assetId: string) => Promise<StudioResult<MediaPreview>>
   exportStudioPackage: (workspaceId: string, draftId: string, versionId: string) => Promise<StudioResult<{ folder: string } | null>>
   listEditorialCalendar: (workspaceId: string) => Promise<StudioResult<EditorialEntry[]>>

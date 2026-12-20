@@ -1,0 +1,138 @@
+import { Plus, X } from 'lucide-react'
+import { useId, useState } from 'react'
+import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
+import { Input, controlClass } from '@/components/ui/input'
+import { NativeSelect } from '@/components/ui/native-select'
+import { useI18n } from '@/i18n'
+import { cn } from '@/lib/utils'
+import {
+  isBackgroundMime, MAX_LICENSE_REFERENCE_LENGTH, MAX_RENDER_BODY_LENGTH, MAX_RENDER_HEADLINE_LENGTH, MAX_RENDER_PANELS, MAX_RENDER_TOPIC_LENGTH,
+  DEFAULT_RENDER_TEMPLATE, MIN_RENDER_PANELS, RENDER_TEMPLATES, studioRenderInput,
+  type RenderPanel, type RenderTemplate, type StudioRenderInput
+} from '../../../../shared/studio-render'
+import type { StudioAsset } from '../../../../shared/studio'
+
+type RenderFormProps = {
+  format: StudioRenderInput['format']
+  disabled: boolean
+  rendering: boolean
+  replacing: boolean
+  assets: StudioAsset[]
+  onRender: (input: StudioRenderInput) => void
+}
+
+type Panel = RenderPanel & { id: string }
+const emptyPanel = (id: string): Panel => ({ id, headline: '', body: '' })
+
+export function RenderForm({ format, disabled, rendering, replacing, assets, onRender }: RenderFormProps) {
+  const { m: { studio: { render, unnamedAsset } } } = useI18n()
+  const fieldPrefix = useId()
+  const [template, setTemplate] = useState<RenderTemplate>(DEFAULT_RENDER_TEMPLATE)
+  const [topic, setTopic] = useState('')
+  const [backgroundId, setBackgroundId] = useState('')
+  const [rightsType, setRightsType] = useState('')
+  const [reference, setReference] = useState('')
+  const [panels, setPanels] = useState(() => [emptyPanel('first'), emptyPanel('second')])
+  const backgrounds = assets.filter(({ origin, mime }) => origin === 'imported' && isBackgroundMime(mime))
+  const rights = rightsType === 'licensed' ? { type: rightsType, reference } : { type: rightsType }
+  const parsed = studioRenderInput.safeParse({
+    format, template, topic, panels: panels.map(({ headline, body }) => ({ headline, body })),
+    background: backgroundId ? { assetId: backgroundId, rights } : undefined
+  })
+  const panelName = format === 'reel' ? render.scene : render.slide
+  const changePanel = (id: string, field: keyof RenderPanel, value: string) => {
+    setPanels((current) => current.map((panel) => panel.id === id ? { ...panel, [field]: value } : panel))
+  }
+
+  return (
+    <Card className="min-w-0 space-y-3">
+      <h2 className="text-section-title">{format === 'reel' ? render.reel : render.carousel}</h2>
+      <form className="space-y-4" aria-busy={rendering} onSubmit={(event) => {
+        event.preventDefault()
+        if (parsed.success && !disabled) onRender(parsed.data)
+      }}>
+        <div className="grid gap-1 text-label">
+          <label htmlFor={`${fieldPrefix}-template`}>{render.template}</label>
+          <NativeSelect id={`${fieldPrefix}-template`} value={template} disabled={disabled}
+            onChange={(event) => {
+              const selected = RENDER_TEMPLATES.find((id) => id === event.target.value)
+              if (selected) setTemplate(selected)
+            }}>
+            {RENDER_TEMPLATES.map((id) => <option key={id} value={id}>{render.templates[id]}</option>)}
+          </NativeSelect>
+        </div>
+        <div className="grid gap-1 text-label">
+          <label htmlFor={`${fieldPrefix}-background`}>{render.background}</label>
+          <NativeSelect id={`${fieldPrefix}-background`} value={backgroundId} disabled={disabled}
+            aria-describedby={`${fieldPrefix}-background-hint`} onChange={(event) => {
+              setBackgroundId(event.target.value)
+              setRightsType('')
+              setReference('')
+            }}>
+            <option value="">{render.noBackground}</option>
+            {backgrounds.map(({ id, originalName }) => <option key={id} value={id}>{originalName || unnamedAsset}</option>)}
+          </NativeSelect>
+          <p id={`${fieldPrefix}-background-hint`} className="text-caption text-text-muted">{render.backgroundHint}</p>
+        </div>
+        {backgroundId && (
+          <fieldset disabled={disabled} className="min-w-0 space-y-3 rounded-input border p-3">
+            <legend className="px-1 text-label">{render.backgroundRights}</legend>
+            <div className="grid gap-1 text-label">
+              <label htmlFor={`${fieldPrefix}-rights`}>{render.rightsDeclaration}</label>
+              <NativeSelect id={`${fieldPrefix}-rights`} value={rightsType} required onChange={(event) => setRightsType(event.target.value)}>
+                <option value="">{render.chooseRights}</option>
+                <option value="owned">{render.rights.owned}</option>
+                <option value="licensed">{render.rights.licensed}</option>
+              </NativeSelect>
+            </div>
+            {rightsType === 'licensed' && <div className="grid gap-1 text-label">
+              <label htmlFor={`${fieldPrefix}-reference`}>{render.licenseReference}</label>
+              <Input id={`${fieldPrefix}-reference`} value={reference} required maxLength={MAX_LICENSE_REFERENCE_LENGTH}
+                onChange={(event) => setReference(event.target.value)} />
+            </div>}
+          </fieldset>
+        )}
+        <div className="grid gap-1 text-label">
+          <label htmlFor={`${fieldPrefix}-topic`}>{render.topic}</label>
+          <Input id={`${fieldPrefix}-topic`} value={topic} required maxLength={MAX_RENDER_TOPIC_LENGTH} disabled={disabled}
+            onChange={(event) => setTopic(event.target.value)} />
+        </div>
+        {panels.map(({ id, headline, body }, index) => (
+          <fieldset key={id} disabled={disabled} className="min-w-0 space-y-2 rounded-input border p-3">
+            <legend className="px-1 text-label">{panelName(index + 1)}</legend>
+            <div className="grid gap-1 text-label">
+              <label htmlFor={`${fieldPrefix}-${id}-headline`}>{render.headline}</label>
+              <Input id={`${fieldPrefix}-${id}-headline`} value={headline} required maxLength={MAX_RENDER_HEADLINE_LENGTH}
+                onChange={(event) => changePanel(id, 'headline', event.target.value)} />
+            </div>
+            <div className="grid gap-1 text-label">
+              <label htmlFor={`${fieldPrefix}-${id}-body`}>{render.body}</label>
+              <textarea id={`${fieldPrefix}-${id}-body`} className={cn(controlClass, 'h-auto min-h-20 resize-y px-3 py-2')}
+                value={body} required maxLength={MAX_RENDER_BODY_LENGTH}
+                onChange={(event) => changePanel(id, 'body', event.target.value)} />
+            </div>
+            {panels.length > MIN_RENDER_PANELS && (
+              <Button type="button" variant="ghost" onClick={() => setPanels((current) => current.filter((panel) => panel.id !== id))}>
+                <X aria-hidden />{render.removePanel(panelName(index + 1))}
+              </Button>
+            )}
+          </fieldset>
+        ))}
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" variant="secondary" disabled={disabled || panels.length >= MAX_RENDER_PANELS[format]}
+            onClick={() => {
+              const next = emptyPanel(crypto.randomUUID())
+              setPanels((current) => [...current, next])
+            }}>
+            <Plus aria-hidden />{format === 'reel' ? render.addScene : render.addSlide}
+          </Button>
+          <Button type="submit" disabled={disabled || !parsed.success} loading={rendering}>
+            {rendering ? render.rendering : replacing ? render.replace : render.generate}
+          </Button>
+        </div>
+        {rendering && <p className="sr-only" role="status">{render.rendering}</p>}
+      </form>
+    </Card>
+  )
+}

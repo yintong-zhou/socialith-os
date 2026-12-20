@@ -76,6 +76,8 @@ Content Studio writes the optional research reference in the same transaction as
 
 The editorial service assigns each submission a per-draft attempt number. It records the decision once and retains older attempts for inspection. The fingerprint covers the manual Instagram destination, workspace and revision IDs, caption, script, format, ordered asset IDs and hashes, and the optional planned time and zone.
 
+When a render uses an imported background, the generated asset records the source ID, basename, source SHA-256, and operator's rights declaration and reference in `assets.background_provenance`. The generated media carries an opaque fingerprint of that record so identical-looking renders with different declarations can coexist in the content-addressed library. Saving a revision copies the record to the corresponding `content_version_assets.background_provenance` entry. Approval fingerprints and export manifests include the revision snapshot. Earlier rows and text-only renders have no background provenance, and earlier approval fingerprints retain their original format.
+
 Other entities in ARCHITECTURE §3 get their tables in the issues that build them, each with its own migration.
 
 ### Agent audit events

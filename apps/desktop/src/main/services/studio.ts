@@ -4,6 +4,7 @@ import { copyFile, mkdir, mkdtemp, rename, rm, writeFile } from 'node:fs/promise
 import { join, win32 } from 'node:path'
 import { and, asc, eq } from 'drizzle-orm'
 import { MAX_DRAFT_ASSETS, studioDraftFields, type DraftFields, type StudioAsset, type StudioLibrary, type StudioVersion, type TemplateInput } from '../../shared/studio'
+import type { BackgroundProvenance } from '../../shared/studio-render'
 import { assetPath, getAsset, listAssets } from '../storage/assets'
 import { contentTemplates, draftResearchIdeas, researchIdeas, type Asset } from '../storage/schema'
 import type { Store } from '../storage/store'
@@ -71,7 +72,10 @@ function validateMediaFormat(mime: string, format: StudioVersion['format']): voi
   if (format === 'reel' && mime !== 'video/mp4') throw new StudioFailure('mediaForReel')
 }
 
-async function copyPackageAsset(store: Store, workspaceId: string, asset: Asset, staging: string, index: number, format: StudioVersion['format']) {
+async function copyPackageAsset(
+  store: Store, workspaceId: string, asset: Asset, staging: string, index: number, format: StudioVersion['format'],
+  backgroundProvenance?: BackgroundProvenance
+) {
   const source = assetPath(store, workspaceId, asset.sha256)
   const stagedFile = join(staging, String(index + 1).padStart(2, '0'))
   await copyFile(source, stagedFile)
@@ -85,7 +89,10 @@ async function copyPackageAsset(store: Store, workspaceId: string, asset: Asset,
   const file = `media/${String(index + 1).padStart(2, '0')}.${media.extension}`
   await rename(stagedFile, join(staging, file))
   const { originalName, origin } = studioAsset(asset)
-  return { file, originalName, mime: media.mime, size: media.size, sha256: asset.sha256, origin }
+  return {
+    file, originalName, mime: media.mime, size: media.size, sha256: asset.sha256, origin,
+    ...(backgroundProvenance && { backgroundProvenance })
+  }
 }
 
 export async function prepareStudioPackage(store: Store, workspaceId: string, draftId: string, versionId: string) {
@@ -133,7 +140,7 @@ export async function exportStudioPackage(
     await mkdir(join(staging, 'media'))
     const media: Awaited<ReturnType<typeof copyPackageAsset>>[] = []
     for (const [index, asset] of assets.entries()) {
-      media.push(await copyPackageAsset(store, workspaceId, asset, staging, index, version.format))
+      media.push(await copyPackageAsset(store, workspaceId, asset, staging, index, version.format, version.mediaProvenance?.[asset.id]))
     }
     const manifest = {
       schemaVersion: 1, workspaceId, draftId, versionId: version.id, revision: version.number,

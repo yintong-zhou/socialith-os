@@ -3,6 +3,7 @@ import { StatusBadge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { AssetPanel } from '@/features/content-studio/asset-panel'
+import { RenderProvenance } from '@/features/content-studio/render-provenance'
 import { intlLocale, useI18n } from '@/i18n'
 import { wallTime, wallTimeFormatter, type EditorialDecision, type EditorialDetail, type EditorialPlan } from '../../../../shared/editorial'
 import type { StudioError, StudioResult, StudioWorkspace } from '../../../../shared/studio'
@@ -142,6 +143,7 @@ export function EditorialReviewDialog({ workspace, draftId, onClose }: {
                 <h3 className="text-label">{studio.script}</h3>
                 <p className="whitespace-pre-wrap break-words text-text-secondary">{detail.version.script}</p>
               </>}
+              <RenderProvenance version={detail.version} />
             </div>
             <AssetPanel key={detail.version.id} workspaceId={workspace.id} assets={detail.assets} assetIds={detail.version.assetIds}
               onChange={() => {}} onImport={() => {}} readOnly disabled importing={false} />

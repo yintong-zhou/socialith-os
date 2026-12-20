@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import type { ResearchReference } from './research'
+import type { BackgroundProvenance } from './studio-render'
 
 export const MAX_CAPTION_LENGTH = 2200
 export const MAX_SCRIPT_LENGTH = 20_000
@@ -31,6 +32,7 @@ export type StudioVersion = DraftFields & {
   id: string
   number: number
   createdAt: string
+  mediaProvenance?: Record<string, BackgroundProvenance>
 }
 export type StudioDraft = {
   id: string
@@ -56,6 +58,8 @@ export type StudioError =
   | 'workspaceMissing' | 'draftMissing' | 'draftArchived' | 'draftChanged' | 'assetMissing'
   | 'unsupportedMedia' | 'previewUnavailable' | 'previewTooLarge' | 'formatRequired' | 'captionRequired'
   | 'mediaForImage' | 'mediaForCarousel' | 'mediaForReel' | 'templateExists'
+  | 'renderBusy' | 'renderBrowserUnavailable' | 'renderEncoderUnavailable' | 'renderTextOverflow' | 'renderFailed'
+  | 'renderBackgroundInvalid' | 'renderBackgroundTooLarge'
   | 'operationFailed' | 'invalidPlannedTime' | 'reviewChanged' | 'approvalRequired' | 'ideaMissing'
 export type StudioResult<T> = { ok: true; value: T } | { ok: false; error: StudioError }
 export type MediaPreview = { mime: string; bytes: Uint8Array<ArrayBuffer> }

@@ -24,7 +24,11 @@ export interface AssetInput {
   mime: string
   origin: Asset['origin']
   originalName?: string
+  backgroundProvenance?: NonNullable<Asset['backgroundProvenance']>
 }
+
+type AssetSource = { sourcePath: string; input: AssetInput | ((stagedPath: string) => Promise<AssetInput>) }
+type StagedAsset = AssetInput & { path: string; sha256: string; size: number }
 
 /**
  * Copies a file into the workspace, addressed by its SHA-256. Importing the same content into the same
@@ -34,12 +38,14 @@ export async function importAsset(
   store: Store,
   workspaceId: string,
   sourcePath: string,
-  input: AssetInput | ((stagedPath: string) => Promise<AssetInput>)
+  input: AssetSource['input']
 ): Promise<Asset> {
-  // The temp file stays inside the data folder, so the final rename is atomic (same volume).
-  const tmpDir = join(store.dataDir, 'tmp')
-  mkdirSync(tmpDir, { recursive: true })
-  const tmp = join(tmpDir, uuidv7())
+  const [asset] = await importAssets(store, workspaceId, [{ sourcePath, input }])
+  return asset!
+}
+
+async function stageAsset(tmpDir: string, { sourcePath, input }: AssetSource): Promise<StagedAsset> {
+  const path = join(tmpDir, uuidv7())
   const hash = createHash('sha256')
   let size = 0
   const measure = new Transform({
@@ -51,25 +57,51 @@ export async function importAsset(
   })
 
   try {
-    await pipeline(createReadStream(sourcePath), measure, createWriteStream(tmp))
-    const metadata = typeof input === 'function' ? await input(tmp) : input
-    const sha256 = hash.digest('hex')
-    const target = assetPath(store, workspaceId, sha256)
+    await pipeline(createReadStream(sourcePath), measure, createWriteStream(path))
+    const metadata = typeof input === 'function' ? await input(path) : input
+    return { ...metadata, path, sha256: hash.digest('hex'), size }
+  } catch (error) {
+    rmSync(path, { force: true })
+    throw error
+  }
+}
+
+/** Publishes a batch to the asset library in order after all its files have been staged and validated. */
+export async function importAssets(store: Store, workspaceId: string, sources: readonly AssetSource[]): Promise<Asset[]> {
+  const connection = store.client
+  const tmpDir = join(store.dataDir, 'tmp')
+  mkdirSync(tmpDir, { recursive: true })
+  const staged: StagedAsset[] = []
+  try {
+    for (const source of sources) staged.push(await stageAsset(tmpDir, source))
+    if (connection !== store.client || !connection.isOpen) throw new Error('Asset store changed during import')
     return store.db.transaction((tx) => {
-      const existing = tx
-        .select()
-        .from(assets)
-        .where(and(eq(assets.workspaceId, workspaceId), eq(assets.sha256, sha256)))
-        .get()
-      if (existing) return existing
-      // Insert first: an unknown workspace fails on the foreign key before any file moves.
-      const row = tx.insert(assets).values({ workspaceId, sha256, size, ...metadata }).returning().get()
-      mkdirSync(dirname(target), { recursive: true })
-      renameSync(tmp, target)
-      return row
+      const installed: string[] = []
+      try {
+        return staged.map(({ path, sha256, ...metadata }) => {
+          const target = assetPath(store, workspaceId, sha256)
+          const existing = tx.select().from(assets)
+            .where(and(eq(assets.workspaceId, workspaceId), eq(assets.sha256, sha256))).get()
+          if (existing) {
+            if (metadata.backgroundProvenance &&
+                JSON.stringify(existing.backgroundProvenance) !== JSON.stringify(metadata.backgroundProvenance)) {
+              throw new Error('Generated asset provenance does not match the stored asset')
+            }
+            return existing
+          }
+          const row = tx.insert(assets).values({ workspaceId, sha256, ...metadata }).returning().get()
+          mkdirSync(dirname(target), { recursive: true })
+          renameSync(path, target)
+          installed.push(target)
+          return row
+        })
+      } catch (error) {
+        for (const target of installed) rmSync(target, { force: true })
+        throw error
+      }
     }, { behavior: 'immediate' })
   } finally {
-    rmSync(tmp, { force: true })
+    for (const { path } of staged) rmSync(path, { force: true })
   }
 }
 

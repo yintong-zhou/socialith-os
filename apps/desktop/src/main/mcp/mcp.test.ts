@@ -252,9 +252,10 @@ describe('MCP protocol', () => {
     const foreignDraft = draftSchema.parse(await call(otherClient, 'create_draft', { caption: 'Other workspace caption' }))
     const draftId = foreignDraft.id
 
-    expect(await call(client, 'list_assets')).toEqual({
-      assets: [{ ...localAsset, originalName: 'local.jpg', createdAt: new Date(localAsset.createdAt).toISOString() }]
-    })
+    const { id, workspaceId, sha256, size, mime, origin, createdAt } = localAsset
+    expect(await call(client, 'list_assets')).toEqual({ assets: [{
+      id, workspaceId, sha256, size, mime, origin, originalName: 'local.jpg', createdAt: new Date(createdAt).toISOString()
+    }] })
     expect(await call(client, 'list_drafts')).toEqual({ drafts: [] })
     expect((await client.listResources()).resources.map(({ uri }) => uri)).toEqual([workspaceUri])
 
