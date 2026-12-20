@@ -82,7 +82,7 @@ export type HookScore = z.infer<typeof hookResult>
 const clamp = (value: number): number => Math.max(0, Math.min(100, value))
 const round1 = (value: number): number => Math.round(value * 10) / 10
 // "$18,000" is one word when spoken, so it is one word here too.
-const words = (text: string): string[] => text.replace(DIGIT_COMMA, '').match(WORD_TOKEN) ?? []
+export const words = (text: string): string[] => text.replace(DIGIT_COMMA, '').match(WORD_TOKEN) ?? []
 const lowered = (tokens: string[]): string[] => tokens.map((token) => token.toLowerCase().replace(/^['’]+|['’]+$/g, ''))
 
 function scoreHook(text: string): HookScore {

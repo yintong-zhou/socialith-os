@@ -108,13 +108,13 @@ describe('MCP protocol', () => {
 
     const { tools } = await client.listTools()
     expect(tools.map(({ name }) => name).sort()).toEqual([
-      'archive_draft', 'create_draft', 'get_draft', 'get_workspace', 'lint_caption', 'list_assets', 'list_drafts', 'score_hooks', 'update_draft'
+      'archive_draft', 'create_draft', 'get_draft', 'get_workspace', 'lint_caption', 'list_assets', 'list_drafts', 'score_hooks', 'time_script', 'update_draft'
     ])
     for (const { name, inputSchema, outputSchema, annotations } of tools) {
       expect(inputSchema).toMatchObject({ type: 'object', additionalProperties: false })
       expect(inputSchema.properties).not.toHaveProperty('workspaceId')
       expect(outputSchema).toMatchObject({ type: 'object' })
-      const readOnly = name.startsWith('get_') || name.startsWith('list_') || name === 'lint_caption' || name === 'score_hooks'
+      const readOnly = name.startsWith('get_') || name.startsWith('list_') || ['lint_caption', 'score_hooks', 'time_script'].includes(name)
       expect(annotations).toEqual({
         readOnlyHint: readOnly,
         destructiveHint: name === 'archive_draft',
@@ -135,6 +135,8 @@ describe('MCP protocol', () => {
       .toMatchObject({ verdict: 'fix', hashtags: ['#fyp'] })
     expect(await call(client, 'score_hooks', { hooks: ['I lost $18,000 on one missing contract.', 'Hey guys'] }))
       .toMatchObject({ results: [{ score: 81.4, verdict: 'strong' }, { verdict: 'weak', flags: ['greeting'] }] })
+    expect(await call(client, 'time_script', { script: 'Synthetic hook line\nSynthetic closing line', target: 30 }))
+      .toMatchObject({ wpm: 165, target: 30, totalWords: 6, beats: [{ label: 'hook' }, { label: 'hookCta' }], notes: [{ id: 'hookAbstract' }, { id: 'loop', words: ['line', 'synthetic'] }, { id: 'underTarget' }] })
   })
 
   it('creates, reads and revises drafts while preserving omitted fields and attachment order', async (context) => {

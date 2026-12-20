@@ -15,6 +15,7 @@ import {
 import { z } from 'zod'
 import { version } from '../../../package.json'
 import { captionLintInput, captionLintOutput, lintCaption } from '../../shared/caption-lint'
+import { beatSheetInput, beatSheetOutput, buildBeatSheet } from '../../shared/beat-sheet'
 import { hookScoreInput, hookScoreOutput, scoreHooks } from '../../shared/hook-score'
 import type { McpTool } from '../../shared/mcp'
 import {
@@ -185,6 +186,16 @@ function registerReadTools(server: McpServer, store: Store, workspaceId: string)
       annotations: readOnly
     },
     (input) => toolResult(hookScoreOutput, () => scoreHooks(input))
+  )
+  server.registerTool(
+    'time_script',
+    {
+      description: 'Time a Reel script into a beat sheet: one beat per line, long lines split at sentence ends, start and duration estimated from word count at a words-per-minute rate (default 165). Labels hook, middle and call-to-action beats, and notes a hook past 3 seconds, beats over 4 seconds, three beats in a row with nothing concrete, whether the last beat loops back to the hook, and the gap to an optional target length. English-tuned estimate, not a recording. Reads no workspace data.',
+      inputSchema: beatSheetInput,
+      outputSchema: beatSheetOutput,
+      annotations: readOnly
+    },
+    (input) => toolResult(beatSheetOutput, () => buildBeatSheet(input))
   )
 }
 

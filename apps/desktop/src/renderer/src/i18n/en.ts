@@ -130,6 +130,7 @@ export const en = {
       get_draft: 'Read drafts',
       lint_caption: 'Check captions',
       score_hooks: 'Score hooks',
+      time_script: 'Time scripts',
       create_draft: 'Create drafts',
       update_draft: 'Revise drafts',
       archive_draft: 'Archive drafts',
@@ -207,6 +208,20 @@ export const en = {
           `Weakest: front-loading. ${payload === null ? 'No word carries the payload' : `The payload is word ${payload}`}${opener ? `, after the weak opener “${opener}”` : ''}.`,
         address: 'Weakest: address. Speak to one viewer.'
       }
+    },
+    beatSheet: {
+      title: 'Beat sheet',
+      summary: (words: number, seconds: string, wpm: number): string => `${words} words, about ${seconds} s at ${wpm} words a minute`,
+      seconds: (seconds: string): string => `${seconds} s`,
+      labels: { hook: 'Hook', mid: 'Middle', cta: 'CTA', hookCta: 'Hook/CTA' },
+      flags: { hookLong: 'hook past 3 s', longBeat: 'over 4 s' },
+      hookLong: (seconds: string, words: number): string => `The hook takes ${seconds} s to say. Cut it to ${words} words or fewer, or it lands after the viewer has decided.`,
+      hookAbstract: 'The hook has no number and no name. Hooks without something checkable get scrolled past.',
+      longBeats: (beats: string): string => `Over 4 s on one beat: ${beats}. Split the line or change what is on screen. A static frame is where people leave.`,
+      abstractRun: (from: number, to: number): string => `Beats ${from}–${to} have nothing concrete. Put a number, a name or a price in one of them.`,
+      loop: (words: string): string => `Loops: the last beat repeats “${words}” from the hook.`,
+      noLoop: 'No loop. Echo one word from the hook in the last beat to earn a replay.',
+      note: 'Estimated from word count with local heuristics tuned for English. Time a real read before you shoot.'
     },
     version: (number: number): string => `Version ${number}`,
     history: 'Version history',

@@ -132,6 +132,7 @@ export const it: Messages = {
       get_draft: 'Leggi bozze',
       lint_caption: 'Controlla didascalie',
       score_hooks: 'Valuta hook',
+      time_script: 'Cronometra script',
       create_draft: 'Crea bozze',
       update_draft: 'Modifica bozze',
       archive_draft: 'Archivia bozze',
@@ -209,6 +210,20 @@ export const it: Messages = {
           `Punto più debole: apertura. ${payload === null ? 'Nessuna parola porta il contenuto' : `Il contenuto arriva alla parola ${payload}`}${opener ? `, dopo l’apertura debole “${opener}”` : ''}.`,
         address: 'Punto più debole: destinatario. Parla a una sola persona.'
       }
+    },
+    beatSheet: {
+      title: 'Scaletta dei tempi',
+      summary: (words: number, seconds: string, wpm: number): string => `${words} parole, circa ${seconds} s a ${wpm} parole al minuto`,
+      seconds: (seconds: string): string => `${seconds} s`,
+      labels: { hook: 'Hook', mid: 'Metà', cta: 'CTA', hookCta: 'Hook/CTA' },
+      flags: { hookLong: 'hook oltre 3 s', longBeat: 'oltre 4 s' },
+      hookLong: (seconds: string, words: number): string => `L’hook richiede ${seconds} s. Taglialo a ${words} parole o meno, o arriva quando chi guarda ha già deciso.`,
+      hookAbstract: 'L’hook non contiene né un numero né un nome. Gli hook senza qualcosa di verificabile vengono scrollati.',
+      longBeats: (beats: string): string => `Oltre 4 s su un solo beat: ${beats}. Dividi la riga o cambia ciò che è sullo schermo. Un’inquadratura statica è dove la gente se ne va.`,
+      abstractRun: (from: number, to: number): string => `I beat ${from}–${to} non hanno nulla di concreto. Metti un numero, un nome o un prezzo in uno di essi.`,
+      loop: (words: string): string => `Loop: l’ultimo beat riprende “${words}” dall’hook.`,
+      noLoop: 'Nessun loop. Riprendi una parola dell’hook nell’ultimo beat per invitare a rivedere il video.',
+      note: 'Stima dal numero di parole, con euristiche locali pensate per l’inglese. Cronometra una lettura reale prima di girare.'
     },
     version: (number: number): string => `Versione ${number}`,
     history: 'Cronologia versioni',

@@ -5,6 +5,7 @@ import { Input, controlClass } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
 import { useI18n } from '@/i18n'
 import { cn } from '@/lib/utils'
+import { BeatSheet } from './beat-sheet'
 import { CaptionChecks } from './caption-checks'
 import { HookChecks } from './hook-checks'
 import { CONTENT_FORMATS, MAX_CAPTION_LENGTH, MAX_SCRIPT_LENGTH, type DraftFields, type StudioError, type StudioTemplate } from '../../../../shared/studio'
@@ -62,6 +63,7 @@ export function DraftForm({ fields, onChange, templates, onSaveTemplate, readOnl
           readOnly={readOnly} disabled={disabled} onChange={(event) => onChange({ ...fields, script: event.target.value })} />
       </label>
       {fields.format === 'reel' && <HookChecks script={fields.script} />}
+      {fields.format === 'reel' && <BeatSheet script={fields.script} />}
       {!readOnly && (
         <form className="flex flex-wrap items-end gap-2 border-t pt-4" onSubmit={(event) => {
           event.preventDefault()
