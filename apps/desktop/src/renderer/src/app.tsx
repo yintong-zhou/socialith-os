@@ -157,6 +157,7 @@ function AppShell({ profile, onProfileChange, theme, onToggleTheme }: AppShellPr
                   onReview={setReviewDraftId} initialIdea={ideaDraft?.workspaceId === workspaceId ? ideaDraft.idea : undefined} /> : workspaceLoading
               ) : active === 'research' ? (
                 workspace ? <ResearchPage key={workspaceId} workspaceId={workspaceId} onAddWorkspace={() => setAddingResearchWorkspace(true)}
+                  onOpenAgent={() => navigate('agent')}
                   workspaceForm={addingResearchWorkspace && <WorkspaceForm onCreate={createWorkspace} onCancel={() => setAddingResearchWorkspace(false)} />}
                   onCreateDraft={(idea) => { setIdeaDraft({ workspaceId, idea }); setActive('contentStudio') }} /> :
                   <section className="space-y-4">

@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { sql } from 'drizzle-orm'
 import { check, foreignKey, index, integer, primaryKey, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
 import { IDEA_STATUSES } from '../../shared/research'
+import type { Competitor } from '../../shared/competitors'
 import { CONTENT_FORMATS, PLATFORMS } from '../../shared/studio'
 import type { BackgroundProvenance } from '../../shared/studio-render'
 
@@ -23,6 +24,14 @@ export const workspaces = sqliteTable('workspaces', {
   name: text('name').notNull(),
   createdAt: createdAt()
 })
+
+export const competitorComparisons = sqliteTable('competitor_comparisons', {
+  id: text('id').primaryKey(),
+  workspaceId: text('workspace_id').notNull().references(() => workspaces.id, { onDelete: 'cascade' }),
+  niche: text('niche').notNull(),
+  competitors: text('competitors', { mode: 'json' }).$type<Competitor[]>().notNull(),
+  createdAt: createdAt()
+}, (table) => [index('competitor_comparisons_workspace_date').on(table.workspaceId, table.createdAt)])
 
 export const researchIdeas = sqliteTable('research_ideas', {
   id: text('id').primaryKey().$defaultFn(() => uuidv7()),

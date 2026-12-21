@@ -10,6 +10,12 @@ Each call opens its own process. Passing a prompt starts an ephemeral turn and s
 
 Pass `mcpTools` with the operator-approved tool names to give a turn MCP access to the authorized workspace. An empty list, the default, opens no listener. The adapter opens an IPv4 loopback listener on an assigned port, issues a client grant for exactly those tools and passes its bearer token through the child process environment. The endpoint, grant and token are scoped to this call. The grant and every tool call are recorded in `agent_audit_events` under the turn's client ID ([MCP_SPEC](MCP_SPEC.md)). SocialithOS validates the effective MCP configuration before sending input and closes the listener when the call ends.
 
+## Competitor research
+
+The Research page also uses the configured Codex executable and dedicated profile. **Find competitors** sends the entered niche and UI language in an ephemeral turn with no workspace tools. This turn enables Codex's [cached web search](https://learn.chatgpt.com/docs/config-file/config-basic) over its pre-indexed results. Browser and shell tools stay disabled. Research and chat share the session slot and cancellation mechanism. The research deadline is five minutes.
+
+The app requires a completed search event and validates the [structured answer](https://learn.chatgpt.com/docs/app-server) before saving up to 20 candidates to the selected workspace. A source URL that also appeared in an indexed open-page or find-in-page action is labeled in the table. The other links are labeled as suggestions from Codex. The operator checks whether the pages support the claims. Empty, failed and cancelled searches do not create a comparison.
+
 ## Desktop Agent area
 
 The **Agent** area ([YIN-46](https://linear.app/yintong/issue/YIN-46/integrated-ai-chat-and-terminal)) runs Codex turns on the selected workspace through [createAgentSessions](../apps/desktop/src/main/agents/sessions.ts) and [agent-ipc.ts](../apps/desktop/src/main/agent-ipc.ts).

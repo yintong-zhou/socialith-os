@@ -28,15 +28,15 @@ async function withSyntheticStore(check: (store: Store, root: string) => Promise
   }
 }
 
-it.skipIf(!executable)('checks the installed CLI and refuses to start a turn with a fresh Codex home', async () => {
+it.skipIf(!executable).each(['chat', 'research'])('validates the installed CLI in %s mode before sign-in', async (mode) => {
   await withSyntheticStore(async (store, root) => {
     const workspace = ensureWorkspace(store, 'Synthetic workspace')
     const onText = vi.fn()
     const status = await runWorkspaceCodexTurn(
       store,
       { executable: executable!, codexHome: join(root, 'codex') },
-      { workspaceId: workspace.id, mcpTools: ['get_workspace'], timeoutMs: 10_000 },
-      { onText }
+      { workspaceId: workspace.id, mcpTools: mode === 'chat' ? ['get_workspace'] : [], timeoutMs: 10_000 },
+      { onText, research: mode === 'research' ? { onSearch: vi.fn(), onAnswer: vi.fn() } : undefined }
     )
 
     expect(status).toBe('authentication_required')

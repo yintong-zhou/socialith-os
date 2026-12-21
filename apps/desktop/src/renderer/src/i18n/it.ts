@@ -80,6 +80,19 @@ export const it: Messages = {
       status: 'Stato'
     }
   },
+  competitors: {
+    heading: 'Ricerca competitor con AI', niche: 'Nicchia da esplorare', search: 'Trova competitor', searching: 'Ricerca in corso…',
+    hint: 'Codex cerca nel suo indice web usando la nicchia che inserisci. I confronti vengono salvati in questo workspace.',
+    setup: 'Configura Codex in Agente', history: 'Confronto salvato', competitor: 'Competitor', audience: 'Pubblico',
+    offer: 'Offerta o formato', evidence: 'Evidenza e fonte', direct: 'Diretto', adjacent: 'Affine',
+    tracedSource: 'URL presente nella traccia di ricerca', suggestedSource: 'URL suggerito da Codex',
+    candidates: (count: number): string => `Candidati proposti dall’AI da verificare (${count})`,
+    outcomes: {
+      timed_out: 'La ricerca ha superato i cinque minuti. Prova con una nicchia più specifica.',
+      no_results: 'Nessun candidato con una fonte. Prova con una nicchia più ampia.',
+      invalid_result: 'Codex non ha restituito un confronto utilizzabile dalla ricerca web. Riprova.'
+    }
+  },
   research: {
     addIdea: 'Aggiungi idea',
     title: 'Titolo dell’idea',

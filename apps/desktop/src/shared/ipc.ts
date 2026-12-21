@@ -1,4 +1,5 @@
 import type { AgentSettings, AgentText, AgentTurnRequest, AgentTurnStatus, ClaudeEvent, ClaudeSessionRequest, ClaudeSettings, ClaudeStartStatus } from './agent'
+import type { Comparison, ComparisonResult } from './competitors'
 import type { McpAuditEvent, McpSettings, McpTool } from './mcp'
 import type { EditorialDecision, EditorialDetail, EditorialDraftRef, EditorialEntry, EditorialPlan, EditorialReviewRef } from './editorial'
 import type { LocalProfile } from './profile'
@@ -35,6 +36,8 @@ export const IPC = {
   decideEditorialReview: 'editorial:decide-review',
   exportApprovedPackage: 'editorial:export-approved-package',
   listResearchIdeas: 'research:list-ideas',
+  listComparisons: 'research:list-comparisons',
+  researchCompetitors: 'research:find-competitors',
   addResearchIdea: 'research:add-idea',
   setResearchIdeaStatus: 'research:set-idea-status',
   inspectAgent: 'agent:inspect',
@@ -88,6 +91,8 @@ export type SocialithApi = {
   ) => Promise<StudioResult<EditorialDetail | null>>
   exportApprovedPackage: (workspaceId: string, ref: EditorialReviewRef) => Promise<StudioResult<{ folder: string } | null>>
   listResearchIdeas: (workspaceId: string) => Promise<ResearchIdea[]>
+  listComparisons: (workspaceId: string) => Promise<Comparison[]>
+  researchCompetitors: (turnId: string, workspaceId: string, niche: string, locale: 'en' | 'it') => Promise<ComparisonResult>
   addResearchIdea: (workspaceId: string, idea: IdeaInput) => Promise<AddIdeaResult>
   setResearchIdeaStatus: (workspaceId: string, ideaId: string, status: IdeaStatus) => Promise<ResearchIdea>
   inspectAgent: () => Promise<AgentSettings>

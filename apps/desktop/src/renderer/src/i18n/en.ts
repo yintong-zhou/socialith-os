@@ -78,6 +78,19 @@ export const en = {
       status: 'Status'
     }
   },
+  competitors: {
+    heading: 'AI competitor research', niche: 'Niche to explore', search: 'Find competitors', searching: 'Searching…',
+    hint: 'Codex searches its web index using the niche you enter. Comparisons are saved in this workspace.',
+    setup: 'Set up Codex in Agent', history: 'Saved comparison', competitor: 'Competitor', audience: 'Audience',
+    offer: 'Offer or format', evidence: 'Evidence and source', direct: 'Direct', adjacent: 'Adjacent',
+    tracedSource: 'URL recorded in search activity', suggestedSource: 'URL suggested by Codex',
+    candidates: (count: number): string => `AI candidates to verify (${count})`,
+    outcomes: {
+      timed_out: 'Research timed out after five minutes. Try a narrower niche.',
+      no_results: 'No sourced candidates found. Try a broader niche.',
+      invalid_result: 'Codex did not return a usable comparison from web search. Try again.'
+    }
+  },
   research: {
     addIdea: 'Add idea',
     title: 'Idea title',

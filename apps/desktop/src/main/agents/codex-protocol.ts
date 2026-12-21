@@ -1,6 +1,7 @@
 import type { ChildProcessWithoutNullStreams } from 'node:child_process'
 import { z } from 'zod'
 import type { CodexTurnStatus } from '../../shared/agent'
+import { competitorOutput } from '../../shared/competitors'
 
 export type { CodexTurnStatus }
 
@@ -25,6 +26,7 @@ const configSchema = z.object({ config: z.object({
   model_provider: z.literal('openai'),
   forced_login_method: z.literal('chatgpt'),
   cli_auth_credentials_store: z.literal('keyring'),
+  web_search: z.enum(['disabled', 'cached']),
   features: z.record(z.string(), z.unknown()),
   mcp_servers: z.record(z.string(), z.unknown()).nullish()
 }) })
@@ -49,6 +51,19 @@ const deltaSchema = z.object({ threadId: z.string(), turnId: z.string(), itemId:
 
 type StopStatus = 'cancelled' | 'timed_out'
 
+export interface ResearchObserver {
+  onSearch: (pageUrl?: string) => void
+  onAnswer: (text: string) => void
+}
+
+const completedItem = z.object({
+  threadId: z.string(), turnId: z.string(),
+  item: z.object({
+    type: z.string(), text: z.string().optional(), phase: z.string().nullish(),
+    action: z.object({ type: z.string(), url: z.string().nullish() }).nullish()
+  })
+})
+
 interface TurnOptions {
   cwd: string
   mcpUrl?: string
@@ -56,6 +71,7 @@ interface TurnOptions {
   signal?: AbortSignal
   timeoutMs: number
   onText: (delta: string) => void
+  research?: ResearchObserver
 }
 
 export function runCodexProtocol(child: ChildProcessWithoutNullStreams, options: TurnOptions): Promise<CodexTurnStatus> {
@@ -155,7 +171,8 @@ class CodexTurn {
     this.send({ method: 'initialized' })
     this.request('config/read', { cwd: this.options.cwd, includeLayers: false }, (result) => {
       const parsed = configSchema.safeParse(result)
-      if (!parsed.success || DISABLED_FEATURES.some((feature) => parsed.data.config.features[feature] !== false)) {
+      if (!parsed.success || parsed.data.config.web_search !== (this.options.research ? 'cached' : 'disabled')
+        || DISABLED_FEATURES.some((feature) => parsed.data.config.features[feature] !== false)) {
         this.finish('configuration_rejected')
         return
       }
@@ -198,7 +215,8 @@ class CodexTurn {
         this.turnRequested = true
         this.request('turn/start', {
           threadId: this.threadId,
-          input: [{ type: 'text', text: prompt }]
+          input: [{ type: 'text', text: prompt }],
+          ...(this.options.research && { outputSchema: z.toJSONSchema(competitorOutput) })
         }, (result) => this.acceptTurn(turnSchema.parse(result).turn.id))
       })
     })
@@ -209,6 +227,17 @@ class CodexTurn {
     if (method === 'turn/started') {
       const event = turnEventSchema.parse(value)
       if (event.threadId === this.threadId) this.acceptTurn(event.turn.id)
+    } else if (method === 'item/completed' && this.options.research && !this.stopped) {
+      const event = completedItem.safeParse(value)
+      if (!event.success || event.data.threadId !== this.threadId || !this.acceptTurn(event.data.turnId)) return
+      const { item } = event.data
+      if (item.type === 'webSearch') {
+        const page = item.action?.type === 'openPage' || item.action?.type === 'findInPage'
+        this.options.research.onSearch(page ? item.action?.url ?? undefined : undefined)
+      }
+      if (item.type === 'agentMessage' && item.phase !== 'commentary' && item.text !== undefined) {
+        this.options.research.onAnswer(item.text)
+      }
     } else if (method === 'item/agentMessage/delta') {
       const event = deltaSchema.parse(value)
       if (event.threadId === this.threadId && this.acceptTurn(event.turnId) && !this.stopped) {

@@ -26,6 +26,7 @@ class FakeCodex extends EventEmitter {
   replyToInterrupt = true
   closeOnEnd = true
   sandbox = 'readOnly'
+  webSearch = 'disabled'
 
   constructor() {
     super()
@@ -52,6 +53,7 @@ class FakeCodex extends EventEmitter {
         this.reply(message, { config: {
           model_provider: 'openai',
           forced_login_method: 'chatgpt',
+          web_search: this.webSearch,
           cli_auth_credentials_store: 'keyring',
           features: Object.fromEntries(DISABLED_FEATURES.map((feature) => [feature, false])),
           mcp_servers: this.mcpServers
@@ -105,6 +107,32 @@ const run = (
 afterEach(() => vi.useRealTimers())
 
 describe('Codex App Server protocol', () => {
+  it('only enables cached search for research and uses final items from the same turn', async () => {
+    const fake = new FakeCodex()
+    const research = { onSearch: vi.fn(), onAnswer: vi.fn() }
+    fake.webSearch = 'cached'
+    fake.onTurnStart = (request) => {
+      expect(request.params?.outputSchema).toMatchObject({ type: 'object', required: ['competitors'] })
+      fake.reply(request, { turn: { id: turnId } })
+      const item = (data: object, owner = threadId) =>
+        fake.emitMessage({ method: 'item/completed', params: { threadId: owner, turnId, item: data } })
+      item({ type: 'webSearch' }, 'foreign')
+      item({ type: 'webSearch', action: { type: 'openPage', url: 'https://example.test/guide' } })
+      item({ type: 'agentMessage', phase: 'commentary', text: 'Working' })
+      item({ type: 'agentMessage', phase: 'final_answer', text: 'answer' })
+      fake.complete()
+    }
+    expect(await run(fake, { research })).toBe('completed')
+    expect(research.onSearch.mock.calls).toEqual([['https://example.test/guide']])
+    expect(research.onAnswer.mock.calls).toEqual([['answer']])
+  })
+
+  it('rejects a research turn with live search before sending the prompt', async () => {
+    const fake = new FakeCodex()
+    fake.webSearch = 'live'
+    expect(await run(fake, { research: { onAnswer: vi.fn(), onSearch: vi.fn() } })).toBe('configuration_rejected')
+    expect(fake.requests.some((request) => request.method === 'turn/start')).toBe(false)
+  })
   it('streams UTF-8 fragments before the start response and forwards only assistant text', async () => {
     const fake = new FakeCodex()
     const onText = vi.fn()
