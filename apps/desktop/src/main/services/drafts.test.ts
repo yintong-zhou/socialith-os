@@ -66,6 +66,30 @@ describe('draft service', () => {
     expect(originalLinks.map(({ assetId }) => assetId)).toEqual([second, first])
   })
 
+  it('persists the platform, keeps it across revisions and rejects unsupported platforms', () => {
+    const { id: workspaceId } = ensureWorkspace(store, 'Studio')
+    const draft = createDraft(store, workspaceId, { platform: 'instagram', caption: 'Original', format: 'reel' })
+    expect(draft.version).toMatchObject({ platform: 'instagram', format: 'reel' })
+    const revised = reviseDraft(store, workspaceId, { draftId: draft.id, caption: 'Revised' })
+    expect(revised.version).toMatchObject({ number: 2, platform: 'instagram', format: 'reel' })
+    expect(getDraft(store, workspaceId, draft.id)).toEqual(revised)
+    expect(createDraft(store, workspaceId, { caption: 'Default' }).version.platform).toBe('instagram')
+
+    const invalid = expect.objectContaining({ code: 'INVALID_INPUT' })
+    // @ts-expect-error unsupported platform
+    expect(() => createDraft(store, workspaceId, { platform: 'tiktok', caption: 'x' })).toThrow(invalid)
+    // @ts-expect-error unsupported platform
+    expect(() => reviseDraft(store, workspaceId, { draftId: draft.id, platform: 'tiktok' })).toThrow(invalid)
+  })
+
+  it('reads a version stored without a platform as Instagram', () => {
+    const { id: workspaceId } = ensureWorkspace(store, 'Studio')
+    const draft = createDraft(store, workspaceId, { caption: 'Existing' })
+    store.client.prepare('INSERT INTO content_versions (id, content_id, workspace_id, number, caption, created_at) VALUES (?, ?, ?, 2, ?, 1)')
+      .run(uuidv7(), draft.id, workspaceId, 'Legacy row')
+    expect(getDraft(store, workspaceId, draft.id).version).toMatchObject({ number: 2, platform: 'instagram', caption: 'Legacy row' })
+  })
+
   it('returns the same errors for foreign and missing IDs and rolls back a failed creation', () => {
     const { id: workspaceId } = ensureWorkspace(store, 'Studio')
     const other = ensureWorkspace(store, 'Other')

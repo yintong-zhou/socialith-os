@@ -7,6 +7,10 @@ export const MAX_SCRIPT_LENGTH = 20_000
 export const MAX_DRAFT_ASSETS = 20
 export const CONTENT_FORMATS = ['image', 'carousel', 'reel'] as const
 export type ContentFormat = typeof CONTENT_FORMATS[number]
+/** Only platforms with a working workflow, and the formats each one supports. */
+export const PLATFORMS = ['instagram'] as const
+export type Platform = typeof PLATFORMS[number]
+export const PLATFORM_FORMATS: Record<Platform, readonly ContentFormat[]> = { instagram: CONTENT_FORMATS }
 
 export const studioId = z.uuid()
 export const workspaceName = z.string().trim().min(1).max(80)
@@ -21,7 +25,7 @@ const textFields = {
   format: z.enum(CONTENT_FORMATS).nullable()
 }
 
-export const studioDraftFields = z.strictObject({ ...textFields, assetIds: assetIdsInput })
+export const studioDraftFields = z.strictObject({ platform: z.enum(PLATFORMS), ...textFields, assetIds: assetIdsInput })
 export const saveTemplateInput = z.strictObject({ name: templateName, ...textFields })
 export type DraftFields = z.infer<typeof studioDraftFields>
 export type TemplateInput = z.infer<typeof saveTemplateInput>

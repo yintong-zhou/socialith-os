@@ -57,7 +57,7 @@ function validateExportFields(version: StudioVersion): void {
   if (version.format === null) throw new StudioFailure('formatRequired')
   if (!version.caption.trim()) throw new StudioFailure('captionRequired')
   if (!studioDraftFields.safeParse({
-    format: version.format, caption: version.caption, script: version.script, assetIds: version.assetIds
+    platform: version.platform, format: version.format, caption: version.caption, script: version.script, assetIds: version.assetIds
   }).success) throw new StudioFailure('operationFailed')
   const count = version.assetIds.length
   if (version.format === 'image' && count !== 1) throw new StudioFailure('mediaForImage')

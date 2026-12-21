@@ -224,6 +224,8 @@ export const en = {
     newDraft: 'New draft',
     untitled: 'Untitled draft',
     noDrafts: 'No drafts in this workspace.',
+    platform: 'Platform',
+    platforms: { instagram: 'Instagram' },
     format: 'Format',
     chooseFormat: 'Choose a format',
     formats: { image: 'Image', carousel: 'Carousel', reel: 'Reel' },
@@ -470,7 +472,26 @@ export const en = {
     manualTarget: (workspace: string): string => `${workspace} · Instagram manual publishing`,
     preparePost: 'Export for manual publishing',
     close: 'Close review',
-    reload: 'Reload review'
+    reload: 'Reload review',
+    view: 'Calendar view',
+    listView: 'List',
+    monthView: 'Month',
+    moreEntries: (count: number): string => `+${count} more`,
+    fewerEntries: 'Show fewer'
+  },
+  phonePreview: {
+    title: 'Phone preview',
+    notPublished: 'Preview — not published',
+    disclaimer: 'A mockup of the current draft. It is not an Instagram screen and nothing is published.',
+    mockup: (format: string): string => `Phone mockup, ${format}`,
+    noFormat: 'Choose a format to see the draft on a phone.',
+    noMedia: 'No media attached yet. Attach media to see it here.',
+    noCaption: 'No caption yet.',
+    more: 'more',
+    less: 'less',
+    previous: 'Previous media',
+    next: 'Next media',
+    position: (current: number, total: number): string => `Media ${current} of ${total}`
   }
 }
 

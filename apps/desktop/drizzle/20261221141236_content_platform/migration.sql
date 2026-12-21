@@ -1,0 +1,1 @@
+ALTER TABLE `content_versions` ADD `platform` text DEFAULT 'instagram' NOT NULL;

@@ -11,9 +11,9 @@ export const draftIdInput = z.strictObject({ draftId: id })
 export const createDraftInput = z.strictObject({ caption, assetIds: assetIds.optional() })
 export const updateDraftInput = draftIdInput.extend({ caption: caption.optional(), assetIds: assetIds.optional() })
   .refine((input) => input.caption !== undefined || input.assetIds !== undefined, 'Provide a caption or asset IDs')
-const createVersionInput = studioDraftFields.partial({ script: true, format: true, assetIds: true })
+const createVersionInput = studioDraftFields.partial({ platform: true, script: true, format: true, assetIds: true })
 const reviseVersionInput = studioDraftFields.partial().extend({ draftId: id, expectedVersionId: id.optional() })
-  .refine((input) => [input.caption, input.assetIds, input.script, input.format].some((value) => value !== undefined))
+  .refine((input) => [input.caption, input.assetIds, input.script, input.format, input.platform].some((value) => value !== undefined))
 
 export const workspaceSchema = z.strictObject({ id, name: z.string(), createdAt: dateTime })
 export const draftSchema = z.strictObject({
@@ -78,8 +78,8 @@ export function ensureWorkspace(store: Store, name: string): Workspace {
 }
 
 function toVersion(row: VersionRow, assetIds: string[]): Draft['version'] {
-  const { id, number, caption, script, format, createdAt } = row
-  return { id, number, caption, script, format, assetIds, createdAt: toIsoDate(createdAt) }
+  const { id, number, platform, caption, script, format, createdAt } = row
+  return { id, number, platform, caption, script, format, assetIds, createdAt: toIsoDate(createdAt) }
 }
 
 function toDraft(row: DraftRow, version: Draft['version']): Draft {
@@ -154,17 +154,17 @@ function insertVersion(db: Writer, values: typeof contentVersions.$inferInsert, 
 }
 
 export function createDraft(store: DraftStore, workspaceId: string, input: z.input<typeof createVersionInput>): Draft {
-  const { caption, script = '', format = null, assetIds = [] } = parseDraftInput(createVersionInput, input)
+  const { platform = 'instagram', caption, script = '', format = null, assetIds = [] } = parseDraftInput(createVersionInput, input)
   return store.db.transaction((tx) => {
     requireWorkspace(tx, workspaceId)
     const content = tx.insert(contents).values({ workspaceId }).returning().get()
-    const version = insertVersion(tx, { workspaceId, contentId: content.id, number: 1, caption, script, format }, assetIds)
+    const version = insertVersion(tx, { workspaceId, contentId: content.id, number: 1, platform, caption, script, format }, assetIds)
     return toDraft(content, version)
   }, { behavior: 'immediate' })
 }
 
 export function reviseDraft(store: DraftStore, workspaceId: string, input: z.input<typeof reviseVersionInput>): Draft {
-  const { draftId, expectedVersionId, caption, script, format, assetIds } = parseDraftInput(reviseVersionInput, input)
+  const { draftId, expectedVersionId, platform, caption, script, format, assetIds } = parseDraftInput(reviseVersionInput, input)
   return store.db.transaction((tx) => {
     const draft = readDraft(tx, workspaceId, draftId)
     if (draft.archivedAt !== null) throw new ServiceError('ARCHIVED', 'Draft is archived')
@@ -175,6 +175,7 @@ export function reviseDraft(store: DraftStore, workspaceId: string, input: z.inp
       workspaceId,
       contentId: draftId,
       number: draft.version.number + 1,
+      platform: platform ?? draft.version.platform,
       caption: caption ?? draft.version.caption,
       script: script ?? draft.version.script,
       format: format === undefined ? draft.version.format : format

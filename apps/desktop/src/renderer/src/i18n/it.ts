@@ -226,6 +226,8 @@ export const it: Messages = {
     newDraft: 'Nuova bozza',
     untitled: 'Bozza senza titolo',
     noDrafts: 'Nessuna bozza in questo workspace.',
+    platform: 'Piattaforma',
+    platforms: { instagram: 'Instagram' },
     format: 'Formato',
     chooseFormat: 'Scegli un formato',
     formats: { image: 'Immagine', carousel: 'Carosello', reel: 'Reel' },
@@ -472,6 +474,25 @@ export const it: Messages = {
     manualTarget: (workspace: string): string => `${workspace} · Pubblicazione manuale su Instagram`,
     preparePost: 'Esporta per la pubblicazione manuale',
     close: 'Chiudi revisione',
-    reload: 'Ricarica revisione'
+    reload: 'Ricarica revisione',
+    view: 'Vista del calendario',
+    listView: 'Elenco',
+    monthView: 'Mese',
+    moreEntries: (count: number): string => `Altri ${count}`,
+    fewerEntries: 'Mostra meno'
+  },
+  phonePreview: {
+    title: 'Anteprima su telefono',
+    notPublished: 'Anteprima — non pubblicato',
+    disclaimer: 'Simulazione della bozza attuale. Non è una schermata di Instagram e non viene pubblicato nulla.',
+    mockup: (format: string): string => `Simulazione su telefono, ${format}`,
+    noFormat: 'Scegli un formato per vedere la bozza su un telefono.',
+    noMedia: 'Nessun media allegato. Allegane uno per vederlo qui.',
+    noCaption: 'Nessuna didascalia.',
+    more: 'altro',
+    less: 'meno',
+    previous: 'Media precedente',
+    next: 'Media successivo',
+    position: (current: number, total: number): string => `Media ${current} di ${total}`
   }
 }
