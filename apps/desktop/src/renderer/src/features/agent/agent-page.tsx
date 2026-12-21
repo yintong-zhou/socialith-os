@@ -45,10 +45,10 @@ export function AgentPage({ workspace, onOpenMcp }: { workspace?: StudioWorkspac
     }
   }, [])
 
-  async function choose(): Promise<void> {
+  async function choose(detected = false): Promise<void> {
     setFailed(false)
     try {
-      setSettings(await window.socialith.chooseCodexExecutable())
+      setSettings(await (detected ? window.socialith.saveDetectedCodexExecutable() : window.socialith.chooseCodexExecutable()))
     } catch {
       setFailed(true)
     }
@@ -103,6 +103,14 @@ export function AgentPage({ workspace, onOpenMcp }: { workspace?: StudioWorkspac
             </Button>
           </div>
         </div>
+        {settings && !settings.executable && (settings.detected ? (
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="min-w-0 text-sm text-text-secondary">
+              {labels.detected} <code className="break-all">{settings.detected}</code>
+            </p>
+            <Button variant="secondary" disabled={Boolean(running)} onClick={() => void choose(true)}>{labels.useDetected}</Button>
+          </div>
+        ) : <p className="text-sm text-text-secondary">{labels.notFound}</p>)}
         {settings?.signInCommand && (
           <div className="grid gap-2">
             <p className="text-sm text-text-secondary">{labels.signIn}</p>

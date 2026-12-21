@@ -35,12 +35,14 @@ export const IPC = {
   setResearchIdeaStatus: 'research:set-idea-status',
   inspectAgent: 'agent:inspect',
   chooseCodexExecutable: 'agent:choose-codex-executable',
+  saveDetectedCodexExecutable: 'agent:save-detected-codex-executable',
   startAgentTurn: 'agent:start-turn',
   cancelAgentTurn: 'agent:cancel-turn',
   /** Main to renderer only: streamed text for a turn. */
   agentText: 'agent:text',
   inspectClaude: 'claude:inspect',
   chooseClaudeExecutable: 'claude:choose-executable',
+  saveDetectedClaudeExecutable: 'claude:save-detected-executable',
   startClaudeSession: 'claude:start',
   writeClaudeSession: 'claude:write',
   resizeClaudeSession: 'claude:resize',
@@ -84,6 +86,8 @@ export type SocialithApi = {
   inspectAgent: () => Promise<AgentSettings>
   /** Opens a native file dialog in main. The renderer never supplies the path. */
   chooseCodexExecutable: () => Promise<AgentSettings>
+  /** Main runs discovery again and saves what it finds. The renderer never supplies the path. */
+  saveDetectedCodexExecutable: () => Promise<AgentSettings>
   /** Resolves when the turn ends. Text arrives through onAgentText meanwhile. */
   startAgentTurn: (turnId: string, request: AgentTurnRequest) => Promise<AgentTurnStatus>
   cancelAgentTurn: (turnId: string) => Promise<void>
@@ -92,6 +96,8 @@ export type SocialithApi = {
   inspectClaude: () => Promise<ClaudeSettings>
   /** Opens a native file dialog in main. The renderer never supplies the path. */
   chooseClaudeExecutable: () => Promise<ClaudeSettings>
+  /** Main runs discovery again and saves what it finds. The renderer never supplies the path. */
+  saveDetectedClaudeExecutable: () => Promise<ClaudeSettings>
   /** Resolves once the process is running or refused. Output arrives through onClaudeEvent. */
   startClaudeSession: (sessionId: string, request: ClaudeSessionRequest) => Promise<ClaudeStartStatus>
   /** The user's keystrokes only (ADR 0005). */

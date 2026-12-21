@@ -7,6 +7,7 @@ import { IPC } from '../shared/ipc'
 import { MCP_TOOLS, type McpTool } from '../shared/mcp'
 import { createClaudeTerminal, readClaudeAuth } from './agents/claude'
 import { runWorkspaceCodexTurn } from './agents/codex'
+import { discoverExecutable } from './agents/discover'
 import { createAgentSessions } from './agents/sessions'
 import { createHandler } from './ipc'
 import { mcpTool } from './mcp/access'
@@ -127,20 +128,26 @@ export function registerAgent(
     }
   }
 
+  /** Saved only when the user asks. Discovery runs again here and checks the file, so the renderer never sends a path. */
+  async function saveDetected(path: string, name: 'codex' | 'claude'): Promise<void> {
+    const found = await discoverExecutable(name)
+    if (found) await writeFile(path, JSON.stringify({ executable: found }), 'utf8')
+  }
+
   async function inspect(): Promise<AgentSettings> {
     const path = await savedExecutable(file)
-    if (!path) return { executable: null, signInCommand: null }
+    if (!path) return { executable: null, signInCommand: null, detected: await discoverExecutable('codex') }
     // Codex refuses a CODEX_HOME that does not exist, so the sign-in command needs it first.
     await mkdir(codexHome, { recursive: true })
-    return { executable: path, signInCommand: signInCommand(path, codexHome) }
+    return { executable: path, signInCommand: signInCommand(path, codexHome), detected: null }
   }
 
   async function inspectClaude(): Promise<ClaudeSettings> {
-    if (!claudeAvailable) return { available: false, executable: null, signInCommand: null }
+    if (!claudeAvailable) return { available: false, executable: null, signInCommand: null, detected: null }
     const path = await savedExecutable(claudeFile)
-    if (!path) return { available: true, executable: null, signInCommand: null }
+    if (!path) return { available: true, executable: null, signInCommand: null, detected: await discoverExecutable('claude') }
     await mkdir(claudeHome, { recursive: true })
-    return { available: true, executable: path, signInCommand: claudeSignInCommand(path, claudeHome) }
+    return { available: true, executable: path, signInCommand: claudeSignInCommand(path, claudeHome), detected: null }
   }
 
   async function confirmTools(
@@ -212,6 +219,11 @@ export function registerAgent(
     return inspect()
   }))
 
+  ipc.handle(IPC.saveDetectedCodexExecutable, createHandler(origins, z.tuple([]), async () => {
+    await saveDetected(file, 'codex')
+    return inspect()
+  }))
+
   // Streams text to the page that started the turn. Closing that page cancels the turn.
   ipc.handle(IPC.startAgentTurn, (event, ...input) => createHandler(origins, turnArgs, async (turnId, request) => {
     const sender = event.sender
@@ -232,6 +244,11 @@ export function registerAgent(
 
   ipc.handle(IPC.chooseClaudeExecutable, createHandler(origins, z.tuple([]), async () => {
     if (claudeAvailable) await chooseExecutable(claudeFile, 'Claude Code')
+    return inspectClaude()
+  }))
+
+  ipc.handle(IPC.saveDetectedClaudeExecutable, createHandler(origins, z.tuple([]), async () => {
+    if (claudeAvailable) await saveDetected(claudeFile, 'claude')
     return inspectClaude()
   }))
 

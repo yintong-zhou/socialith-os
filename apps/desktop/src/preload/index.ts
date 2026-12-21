@@ -32,6 +32,7 @@ const api: SocialithApi = {
   setResearchIdeaStatus: (workspaceId, ideaId, status) => ipcRenderer.invoke(IPC.setResearchIdeaStatus, workspaceId, ideaId, status),
   inspectAgent: () => ipcRenderer.invoke(IPC.inspectAgent),
   chooseCodexExecutable: () => ipcRenderer.invoke(IPC.chooseCodexExecutable),
+  saveDetectedCodexExecutable: () => ipcRenderer.invoke(IPC.saveDetectedCodexExecutable),
   startAgentTurn: (turnId, request) => ipcRenderer.invoke(IPC.startAgentTurn, turnId, request),
   cancelAgentTurn: (turnId) => ipcRenderer.invoke(IPC.cancelAgentTurn, turnId),
   onAgentText: (listener) => {
@@ -42,6 +43,7 @@ const api: SocialithApi = {
   },
   inspectClaude: () => ipcRenderer.invoke(IPC.inspectClaude),
   chooseClaudeExecutable: () => ipcRenderer.invoke(IPC.chooseClaudeExecutable),
+  saveDetectedClaudeExecutable: () => ipcRenderer.invoke(IPC.saveDetectedClaudeExecutable),
   startClaudeSession: (sessionId, request) => ipcRenderer.invoke(IPC.startClaudeSession, sessionId, request),
   writeClaudeSession: (sessionId, data) => ipcRenderer.invoke(IPC.writeClaudeSession, sessionId, data),
   resizeClaudeSession: (sessionId, cols, rows) => ipcRenderer.invoke(IPC.resizeClaudeSession, sessionId, cols, rows),

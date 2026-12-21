@@ -87,9 +87,9 @@ export function ClaudeTerminal({ workspace, onOpenMcp }: { workspace: StudioWork
     }
   }, [])
 
-  async function choose(): Promise<void> {
+  async function choose(detected = false): Promise<void> {
     try {
-      setSettings(await window.socialith.chooseClaudeExecutable())
+      setSettings(await (detected ? window.socialith.saveDetectedClaudeExecutable() : window.socialith.chooseClaudeExecutable()))
     } catch {
       setStatus('error')
     }
@@ -185,6 +185,14 @@ export function ClaudeTerminal({ workspace, onOpenMcp }: { workspace: StudioWork
         </div>
         <Button variant="secondary" disabled={busy} onClick={() => void choose()}>{labels.choose}</Button>
       </div>
+      {settings && !settings.executable && (settings.detected ? (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="min-w-0 text-sm text-text-secondary">
+            {labels.detected} <code className="break-all">{settings.detected}</code>
+          </p>
+          <Button variant="secondary" disabled={busy} onClick={() => void choose(true)}>{labels.useDetected}</Button>
+        </div>
+      ) : <p className="text-sm text-text-secondary">{labels.notFound}</p>)}
       {settings?.signInCommand && (
         <div className="grid gap-2">
           <p className="text-sm text-text-secondary">{labels.claudeSignIn}</p>

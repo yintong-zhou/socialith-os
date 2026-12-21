@@ -32,6 +32,8 @@ export type AgentSettings = {
   executable: string | null
   /** PowerShell command that signs in the dedicated Codex profile. */
   signInCommand: string | null
+  /** Executable found on PATH or in the installer's folder while none is chosen. Saved only when the user asks. */
+  detected: string | null
 }
 
 /** Embedded Claude Code terminal (ADR 0005). Off in packaged builds unless the owner enables it. */
@@ -41,6 +43,8 @@ export type ClaudeSettings = {
   executable: string | null
   /** PowerShell command that signs in the dedicated Claude profile with the user's subscription. */
   signInCommand: string | null
+  /** Executable found on PATH or in the installer's folder while none is chosen. Saved only when the user asks. */
+  detected: string | null
 }
 
 export type ClaudeStartStatus = 'started' | 'cancelled' | 'not_configured' | 'authentication_required' | 'declined' | 'busy' | 'unavailable'
