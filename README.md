@@ -127,7 +127,7 @@ The app can run a local MCP server, so that Claude Code or Codex can read one wo
 
 ### Scripts
 
-Run them from the repository root; Turborepo runs them in every workspace package.
+Run them from the repository root. The dev command starts the desktop package directly to avoid a Turbo startup crash observed in Windows terminals; the other workspace checks run through Turborepo.
 
 | Command | What it does |
 | --- | --- |
