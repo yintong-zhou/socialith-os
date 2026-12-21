@@ -104,6 +104,8 @@ export function createClaudeTerminal(deps: Dependencies) {
       const cwd = await deps.prepareWorkspace(request.workspaceId)
       const auth = await deps.authenticate(settings.executable, claudeEnv(settings.configDir))
       if (auth !== 'ready') return auth
+      // Ended during the sign-in check: do not ask about tools for a workspace the user left.
+      if (session.ended) return 'cancelled'
       if (request.tools.length > 0 && !(await deps.confirmTools(request))) return 'declined'
       if (session.ended) return 'cancelled'
       if (request.tools.length > 0) mcp = await deps.openMcp(request.workspaceId, request.tools)

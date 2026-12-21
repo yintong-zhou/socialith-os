@@ -1,7 +1,38 @@
 import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('electron', () => ({ dialog: {} }))
-const { claudeInputArgs, claudeResizeArgs, claudeSignInCommand, claudeStartArgs, signInCommand, turnArgs } = await import('./agent-ipc')
+const { claudeInputArgs, claudeResizeArgs, claudeSignInCommand, claudeStartArgs, onPageLost, signInCommand, turnArgs } = await import('./agent-ipc')
+const { EventEmitter } = await import('node:events')
+
+describe('onPageLost', () => {
+  const page = () => Object.assign(new EventEmitter(), { isDestroyed: () => false })
+  const navigation = (isMainFrame: boolean, isSameDocument: boolean) => ({ isMainFrame, isSameDocument })
+
+  it.each([
+    ['a reload', (p: InstanceType<typeof EventEmitter>) => p.emit('did-start-navigation', navigation(true, false))],
+    ['a renderer crash', (p: InstanceType<typeof EventEmitter>) => p.emit('render-process-gone')],
+    ['closing the page', (p: InstanceType<typeof EventEmitter>) => p.emit('destroyed')]
+  ])('ends the session on %s', (_name, happen) => {
+    const sender = page()
+    const lost = vi.fn()
+    onPageLost(sender as never, lost)
+    happen(sender)
+    expect(lost).toHaveBeenCalledOnce()
+  })
+
+  it('ignores in-page and subframe navigation, and stops after unsubscribing', () => {
+    const sender = page()
+    const lost = vi.fn()
+    const unwatch = onPageLost(sender as never, lost)
+    sender.emit('did-start-navigation', navigation(true, true))
+    sender.emit('did-start-navigation', navigation(false, false))
+    unwatch()
+    sender.emit('did-start-navigation', navigation(true, false))
+    sender.emit('destroyed')
+    expect(lost).not.toHaveBeenCalled()
+    expect(sender.eventNames()).toEqual([])
+  })
+})
 
 describe('claudeSignInCommand', () => {
   it('signs in the dedicated profile with the Claude subscription', () => {

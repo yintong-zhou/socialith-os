@@ -189,7 +189,7 @@ describe('createClaudeTerminal', () => {
     await expect(terminal.start(crypto.randomUUID(), request, sink)).resolves.toBe('started')
   })
 
-  it('cancels a session ended while the tool dialog is open, and closes its listener', async () => {
+  it('cancels a session ended while the tool dialog is open, without opening MCP', async () => {
     let confirm!: (value: boolean) => void
     const { terminal, deps, sink } = setup({ confirmTools: vi.fn(() => new Promise<boolean>((resolve) => { confirm = resolve })) })
     const id = crypto.randomUUID()
@@ -198,7 +198,20 @@ describe('createClaudeTerminal', () => {
     terminal.end(id)
     confirm(true)
     await expect(started).resolves.toBe('cancelled')
+    expect(deps.openMcp).not.toHaveBeenCalled()
     expect(deps.spawn).not.toHaveBeenCalled()
+  })
+
+  it('does not show the tool dialog for a session ended during the sign-in check', async () => {
+    let signedIn!: (value: ClaudeAuth) => void
+    const { terminal, deps, sink } = setup({ authenticate: vi.fn(() => new Promise<ClaudeAuth>((resolve) => { signedIn = resolve })) })
+    const id = crypto.randomUUID()
+    const started = terminal.start(id, { ...request, tools: ['get_workspace'] }, sink)
+    await vi.waitFor(() => expect(deps.authenticate).toHaveBeenCalled())
+    terminal.end(id)
+    signedIn('ready')
+    await expect(started).resolves.toBe('cancelled')
+    expect(deps.confirmTools).not.toHaveBeenCalled()
   })
 
   it('kills a process whose session ended while it was spawning, and frees the slot', async () => {

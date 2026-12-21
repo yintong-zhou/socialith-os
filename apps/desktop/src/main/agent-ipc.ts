@@ -72,6 +72,27 @@ export function claudeSignInCommand(executable: string, configDir: string): stri
   return '$env:CLAUDE_CONFIG_DIR = ' + quote(configDir) + '; & ' + quote(executable) + ' auth login --claudeai'
 }
 
+type PageEvents = Pick<WebContents, 'on' | 'once' | 'removeListener' | 'isDestroyed'>
+
+/**
+ * Calls `lost` when the page that started a session goes away: closed, crashed or reloaded.
+ * A reload or a crash keeps the WebContents, so `destroyed` alone would orphan the session. Returns an unsubscribe.
+ */
+export function onPageLost(sender: PageEvents, lost: () => void): () => void {
+  const navigated = (details: { isMainFrame: boolean; isSameDocument: boolean }) => {
+    if (details.isMainFrame && !details.isSameDocument) lost()
+  }
+  sender.once('destroyed', lost)
+  sender.once('render-process-gone', lost)
+  sender.on('did-start-navigation', navigated)
+  return () => {
+    if (sender.isDestroyed()) return
+    sender.removeListener('destroyed', lost)
+    sender.removeListener('render-process-gone', lost)
+    sender.removeListener('did-start-navigation', navigated)
+  }
+}
+
 export function registerAgent(
   ipc: IpcMain, origins: readonly string[], store: Store, window: () => BrowserWindow | null, dataDir: string
 ): void {
@@ -221,16 +242,15 @@ export function registerAgent(
     const send = (message: ClaudeEvent) => {
       if (!sender.isDestroyed()) sender.send(IPC.claudeEvent, message)
     }
-    const end = () => claude.end(sessionId)
-    sender.once('destroyed', end)
+    const unwatch = onPageLost(sender, () => claude.end(sessionId))
     const status = await claude.start(sessionId, request, {
       output: (data) => send({ sessionId, data }),
       exit: (exitCode) => {
-        if (!sender.isDestroyed()) sender.removeListener('destroyed', end)
+        unwatch()
         send({ sessionId, exitCode })
       }
     })
-    if (status !== 'started' && !sender.isDestroyed()) sender.removeListener('destroyed', end)
+    if (status !== 'started') unwatch()
     return status
   })(event, ...input))
 
