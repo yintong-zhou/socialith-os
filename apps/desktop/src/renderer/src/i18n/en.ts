@@ -106,6 +106,23 @@ export const en = {
     retry: 'Try again',
     newWorkspace: 'New workspace'
   },
+  profile: {
+    title: 'Profile',
+    setupTitle: 'Welcome to SocialithOS',
+    setupBody: 'Choose the name for your local profile. It stays on this computer and you can change it later in Settings.',
+    displayName: 'Display name',
+    hint: (max: number): string => `1 to ${max} characters.`,
+    invalid: (max: number): string => `Enter a display name of 1 to ${max} characters.`,
+    create: 'Continue',
+    creating: 'Saving…',
+    save: 'Save name',
+    saving: 'Saving…',
+    saved: 'Profile saved.',
+    saveError: 'The profile could not be saved. Try again.',
+    loading: 'Loading your profile…',
+    loadError: 'Your profile could not be loaded.',
+    retry: 'Try again'
+  },
   mcp: {
     title: 'MCP access',
     workspace: 'Local workspace',
