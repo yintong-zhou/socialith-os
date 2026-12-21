@@ -10,6 +10,7 @@ import type { ResearchReference } from '../../../../shared/research'
 import type { StudioRenderInput } from '../../../../shared/studio-render'
 import { AssetPanel } from './asset-panel'
 import { DraftForm } from './draft-form'
+import { PhonePreview } from './phone-preview'
 import { RenderForm } from './render-form'
 import { RenderProvenance } from './render-provenance'
 
@@ -62,9 +63,9 @@ export function WorkspaceForm({ onCreate, onCancel }: { onCreate: (name: string)
 }
 
 export function ContentStudio({
-  workspaceId, onCreate, onReview, ref, initialIdea
+  workspaceId, workspaceName, onCreate, onReview, ref, initialIdea
 }: {
-  workspaceId: string; onCreate: (name: string) => Promise<void>; onReview: (id: string) => void
+  workspaceId: string; workspaceName: string; onCreate: (name: string) => Promise<void>; onReview: (id: string) => void
   ref: Ref<StudioNavigation>; initialIdea?: ResearchReference
 }) {
   const { m } = useI18n()
@@ -90,7 +91,7 @@ export function ContentStudio({
           <WorkspaceForm onCreate={async (name) => { await onCreate(name); setAdding(false) }}
             onCancel={workspaceId ? () => setAdding(false) : undefined} />
         </div>
-      ) : <WorkspaceStudio key={workspaceId} workspaceId={workspaceId} ref={editor} onReview={onReview}
+      ) : <WorkspaceStudio key={workspaceId} workspaceId={workspaceId} workspaceName={workspaceName} ref={editor} onReview={onReview}
         pendingIdea={pendingIdea} clearPendingIdea={() => setPendingIdea(undefined)} />}
     </div>
   )
@@ -99,8 +100,8 @@ export function ContentStudio({
 type Selection = { id: string; versions: StudioVersion[] }
 type Operation = 'open' | 'save' | 'import' | 'template' | 'export' | 'render'
 
-function WorkspaceStudio({ workspaceId, ref, onReview, pendingIdea, clearPendingIdea }: {
-  workspaceId: string; ref: Ref<StudioNavigation>; onReview: (id: string) => void
+function WorkspaceStudio({ workspaceId, workspaceName, ref, onReview, pendingIdea, clearPendingIdea }: {
+  workspaceId: string; workspaceName: string; ref: Ref<StudioNavigation>; onReview: (id: string) => void
   pendingIdea?: ResearchReference; clearPendingIdea: () => void
 }) {
   const { locale, m: { studio, editorial, research } } = useI18n()
@@ -298,9 +299,12 @@ function WorkspaceStudio({ workspaceId, ref, onReview, pendingIdea, clearPending
           )}
           {(viewing || !dirty) && <RenderProvenance version={version ?? undefined} />}
         </div>
-        <AssetPanel key={`${viewing?.id ?? selection?.id ?? 'new'}:${renderCount}`} workspaceId={workspaceId} assets={library.assets}
-          assetIds={activeFields.assetIds} onChange={(ids) => setFields({ ...fields, assetIds: ids })} onImport={importAsset}
-          disabled={disabled} importing={pending === 'import'} readOnly={viewing !== null} previewRef={preview} />
+        <div className="min-w-0 space-y-4">
+          <PhonePreview workspaceId={workspaceId} workspaceName={workspaceName} fields={activeFields} assets={library.assets} />
+          <AssetPanel key={`${viewing?.id ?? selection?.id ?? 'new'}:${renderCount}`} workspaceId={workspaceId} assets={library.assets}
+            assetIds={activeFields.assetIds} onChange={(ids) => setFields({ ...fields, assetIds: ids })} onImport={importAsset}
+            disabled={disabled} importing={pending === 'import'} readOnly={viewing !== null} previewRef={preview} />
+        </div>
       </div>
       <div className="flex flex-wrap items-center gap-3 border-t py-3">
         {!viewing && <Button disabled={disabled || !dirty} loading={pending === 'save'} onClick={() => void save()}>

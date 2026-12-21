@@ -1,43 +1,24 @@
 import { ArrowDown, ArrowUp, Film, Image, Paperclip, Plus, X } from 'lucide-react'
-import { useEffect, useState, type Ref } from 'react'
+import { useState, type Ref } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { intlLocale, useI18n } from '@/i18n'
 import { cn } from '@/lib/utils'
-import { MAX_DRAFT_ASSETS, type StudioAsset, type StudioError } from '../../../../shared/studio'
+import { MAX_DRAFT_ASSETS, type StudioAsset } from '../../../../shared/studio'
+import { useMediaPreview } from './use-media-preview'
 
 function MediaView({ workspaceId, asset }: { workspaceId: string; asset: StudioAsset }) {
   const { m: { studio } } = useI18n()
-  const [preview, setPreview] = useState<{ url: string; mime: string }>()
-  const [error, setError] = useState<StudioError>()
-
-  useEffect(() => {
-    let active = true
-    let url: string | undefined
-    void window.socialith.readStudioPreview(workspaceId, asset.id).then((result) => {
-      if (!active) return
-      if (!result.ok) {
-        setError(result.error)
-        return
-      }
-      const { mime, bytes } = result.value
-      url = URL.createObjectURL(new Blob([bytes], { type: mime }))
-      setPreview({ url, mime })
-    }).catch(() => { if (active) setError('previewUnavailable') })
-    return () => {
-      active = false
-      if (url) URL.revokeObjectURL(url)
-    }
-  }, [workspaceId, asset.id])
+  const { preview, error, fail } = useMediaPreview(workspaceId, asset.id)
 
   if (error) return <p className="p-4 text-text-secondary" role="status">{studio.errors[error]}</p>
   if (!preview) return <p className="p-4 text-text-secondary" role="status">{studio.loading}</p>
   const label = asset.originalName ?? studio.unnamedAsset
   return preview.mime.startsWith('video/') ? (
     <video src={preview.url} controls preload="metadata" aria-label={label}
-      className="max-h-80 w-full" onError={() => setError('previewUnavailable')} />
+      className="max-h-80 w-full" onError={fail} />
   ) : (
-    <img src={preview.url} alt={label} className="max-h-80 w-full object-contain" onError={() => setError('previewUnavailable')} />
+    <img src={preview.url} alt={label} className="max-h-80 w-full object-contain" onError={fail} />
   )
 }
 

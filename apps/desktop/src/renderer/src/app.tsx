@@ -153,7 +153,7 @@ function AppShell({ profile, onProfileChange, theme, onToggleTheme }: AppShellPr
                   <McpSettingsPage onWorkspacesChange={setWorkspaces} />
                 </div>
               ) : active === 'contentStudio' ? (
-                workspaces ? <ContentStudio key={workspaceId} ref={studio} workspaceId={workspaceId} onCreate={createWorkspace}
+                workspaces ? <ContentStudio key={workspaceId} ref={studio} workspaceId={workspaceId} workspaceName={workspace?.name ?? ''} onCreate={createWorkspace}
                   onReview={setReviewDraftId} initialIdea={ideaDraft?.workspaceId === workspaceId ? ideaDraft.idea : undefined} /> : workspaceLoading
               ) : active === 'research' ? (
                 workspace ? <ResearchPage key={workspaceId} workspaceId={workspaceId} onAddWorkspace={() => setAddingResearchWorkspace(true)}
