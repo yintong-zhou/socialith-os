@@ -1,3 +1,4 @@
+import type { AppLockStatus, RemovePasswordResult, SetPasswordResult, UnlockResult } from './app-lock'
 import type { AgentSettings, AgentText, AgentTurnRequest, AgentTurnStatus, ClaudeEvent, ClaudeSessionRequest, ClaudeSettings, ClaudeStartStatus } from './agent'
 import type { OpenRouterModelsResult, OpenRouterStatus, SecretSaveResult } from './ai-provider'
 import type { Comparison, ComparisonResult } from './competitors'
@@ -14,6 +15,10 @@ import type { StudioRenderInput } from './studio-render'
 // The preload exposes each one as a named function; main registers one validated handler per channel.
 export const IPC = {
   openExternal: 'shell:open-external',
+  appLockStatus: 'lock:status',
+  unlockApp: 'lock:unlock',
+  setAppPassword: 'lock:set-password',
+  removeAppPassword: 'lock:remove-password',
   readProfile: 'profile:read',
   createProfile: 'profile:create',
   updateProfile: 'profile:update',
@@ -77,6 +82,11 @@ export const IPC = {
 export type SocialithApi = {
   /** Opens an https URL in the default browser. Main rejects anything else. */
   openExternal: (url: string) => Promise<void>
+  appLockStatus: () => Promise<AppLockStatus>
+  unlockApp: (password: string) => Promise<UnlockResult>
+  /** `current` is null only when no password is set yet. */
+  setAppPassword: (current: string | null, next: string) => Promise<SetPasswordResult>
+  removeAppPassword: (current: string) => Promise<RemovePasswordResult>
   readProfile: () => Promise<LocalProfile | null>
   createProfile: (displayName: string) => Promise<LocalProfile>
   updateProfile: (displayName: string) => Promise<LocalProfile>

@@ -7,12 +7,14 @@ import { IPC } from '../shared/ipc'
 import { registerAgent } from './agent-ipc'
 import { createSecretStore } from './agents/secret-store'
 import { registerEditorial } from './editorial-ipc'
-import { createHandler, externalUrl } from './ipc'
+import { createHandler, externalUrl, setLockCheck } from './ipc'
 import { registerResearch } from './research-ipc'
 import { McpStartupError } from './mcp/http'
 import { createMcpSettings, registerMcpSettings } from './mcp/settings'
+import { registerAppLock } from './app-lock-ipc'
 import { registerProfile } from './profile-ipc'
 import { RENDERER_INDEX_URL, RENDERER_ORIGIN, RENDERER_SCHEME, resolveRendererFile } from './renderer-file'
+import { createAppLock } from './services/app-lock'
 import { ServiceError } from './services/drafts'
 import { openStore, type Store } from './storage/store'
 import { registerStrategy } from './strategy-ipc'
@@ -98,7 +100,10 @@ app.whenReady().then(() => {
     return file ? net.fetch(pathToFileURL(file).toString()) : new Response('Not found', { status: 404 })
   })
 
-  // SECURITY.md §6: one validated handler per channel in shared/ipc.ts.
+  // SECURITY.md §6: one validated handler per channel in shared/ipc.ts. The lock is set before any handler can run.
+  const lock = createAppLock(join(app.getPath('userData'), 'app-lock.json'))
+  setLockCheck(lock.isLocked)
+  registerAppLock(ipcMain, trustedOrigins, lock)
   ipcMain.handle(
     IPC.openExternal,
     createHandler(trustedOrigins, z.tuple([externalUrl]), (url) => shell.openExternal(url))

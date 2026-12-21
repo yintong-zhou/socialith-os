@@ -21,20 +21,29 @@ export function isTrustedSender(event: InvokeEvent, allowedOrigins: readonly str
   return origin !== null && allowedOrigins.includes(origin)
 }
 
+let isLocked: () => boolean = () => false
+
+/** Main sets this once at startup. While it returns true, only handlers created with `whileLocked` run (SECURITY.md §6). */
+export function setLockCheck(check: () => boolean): void {
+  isLocked = check
+}
+
 /**
- * Wraps one operation for `ipcMain.handle`: checks the sender, validates the argument list with a Zod tuple,
- * and never sends internals back to the renderer (SECURITY.md §6, rules 3 and 5).
+ * Wraps one operation for `ipcMain.handle`: checks the sender, refuses it while the app is locked,
+ * validates the argument list with a Zod tuple, and never sends internals back to the renderer (SECURITY.md §6, rules 3 and 5).
  */
 export function createHandler<S extends z.ZodTuple, R>(
   allowedOrigins: readonly string[],
   args: S,
-  run: (...args: z.output<S>) => R | Promise<R>
+  run: (...args: z.output<S>) => R | Promise<R>,
+  { whileLocked = false } = {}
 ) {
   return async (event: InvokeEvent, ...input: unknown[]): Promise<Awaited<R>> => {
     if (!isTrustedSender(event, allowedOrigins)) {
       console.warn('IPC call refused')
       throw new Error('Request refused')
     }
+    if (!whileLocked && isLocked()) throw new Error('App locked')
     const parsed = args.safeParse(input)
     if (!parsed.success) throw new Error('Invalid request')
     try {

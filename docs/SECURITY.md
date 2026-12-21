@@ -105,7 +105,11 @@ Every new channel follows these rules. Rules 1 to 3 and 5 are enforced by `src/p
 5. Responses contain data for display only: no secrets, no file handles, no raw errors with internals. Rejected calls and unexpected failures use generic diagnostics so frame URLs and raw error causes stay out of Electron logs.
 6. Anything that touches the filesystem, a subprocess or the network happens in main, through an application service.
 
-The desktop profile stores a display name in the local database. Access follows the operating system session. Anyone using the same session can open the app and edit the name. The setup screen gates the desktop UI. Workspace operations validate their own inputs and permissions in main.
+The desktop profile stores a display name in the local database. After setup, the operator can create an optional security password in **Settings › Profile**. Changing or removing it there requires the current password.
+
+With a password set, each new desktop process starts locked and shows the unlock screen before loading the profile. While locked, main accepts only lock status and unlock requests from the trusted renderer. Main stores a salted scrypt verifier in `app-lock.json` in Electron's `userData` directory, outside the database. Failed password checks are serialized and delayed.
+
+The password protects interactive desktop access. SQLite and workspace files remain readable on disk to anyone with filesystem access. MCP started from the environment follows its own authentication and workspace grants while the desktop is locked. To reset a forgotten password, close SocialithOS, remove `app-lock.json` from its data directory, and reopen the app. A corrupt verifier also requires this reset. The database and workspace files are preserved.
 
 ## 7. Accepted and residual risks
 
