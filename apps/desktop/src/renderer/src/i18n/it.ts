@@ -276,7 +276,7 @@ export const it: Messages = {
       claudeUnavailable: 'Usalo dal suo terminale tramite MCP',
       claudeHint: 'Per usare Claude Code, avvialo tu con l’accesso MCP di SocialithOS e concedi get_draft e update_draft (Impostazioni → Accesso MCP). Salva prima questa bozza, poi chiedi a Claude Code di scrivere titolo, descrizione e hashtag nella didascalia: update_draft aggiunge una nuova versione. I termini di Anthropic non permettono a SocialithOS di inviare richieste sul tuo piano Claude, quindi lo guidi tu.',
       effort: 'Livello di ragionamento',
-      effortDefault: (effort: string): string => `Predefinito del modello (${effort})`,
+      effortDefault: (effort: string): string => `Predefinito (${effort})`,
       effortUnavailable: 'Questo modello non permette di scegliere il livello di ragionamento.',
       efforts: { none: 'Nessuno', minimal: 'Minimo', low: 'Basso', medium: 'Medio', high: 'Alto', xhigh: 'Molto alto', max: 'Massimo', ultra: 'Ultra', persistent: 'Persistente' } as Record<string, string>,
       tone: 'Tono di voce',
