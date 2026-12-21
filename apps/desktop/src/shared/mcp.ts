@@ -3,6 +3,7 @@ export const MCP_TOOLS = [
   'list_assets',
   'list_drafts',
   'get_draft',
+  'get_niche_brief',
   'get_skill_instructions',
   'lint_caption',
   'score_hooks',
@@ -11,7 +12,8 @@ export const MCP_TOOLS = [
   'check_writing',
   'create_draft',
   'update_draft',
-  'archive_draft'
+  'archive_draft',
+  'update_niche_brief'
 ] as const
 
 export type McpTool = (typeof MCP_TOOLS)[number]

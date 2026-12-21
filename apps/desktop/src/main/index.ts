@@ -1,10 +1,11 @@
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { app, BrowserWindow, dialog, ipcMain, net, protocol, session, shell } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, net, protocol, safeStorage, session, shell } from 'electron'
 import { z } from 'zod'
 import icon from '../../resources/icon.png?asset'
 import { IPC } from '../shared/ipc'
 import { registerAgent } from './agent-ipc'
+import { createSecretStore } from './agents/secret-store'
 import { registerEditorial } from './editorial-ipc'
 import { createHandler, externalUrl } from './ipc'
 import { registerResearch } from './research-ipc'
@@ -14,6 +15,7 @@ import { registerProfile } from './profile-ipc'
 import { RENDERER_INDEX_URL, RENDERER_ORIGIN, RENDERER_SCHEME, resolveRendererFile } from './renderer-file'
 import { ServiceError } from './services/drafts'
 import { openStore, type Store } from './storage/store'
+import { registerStrategy } from './strategy-ipc'
 import { registerStudio } from './studio-ipc'
 
 // Development gets its own data folder, so dev migrations never touch the installed app's data.
@@ -106,7 +108,10 @@ app.whenReady().then(() => {
   registerStudio(ipcMain, trustedOrigins, store, () => BrowserWindow.getFocusedWindow())
   registerEditorial(ipcMain, trustedOrigins, store, () => BrowserWindow.getFocusedWindow())
   registerResearch(ipcMain, trustedOrigins, store)
-  registerAgent(ipcMain, trustedOrigins, store, () => BrowserWindow.getFocusedWindow(), app.getPath('userData'))
+  const sessions = registerAgent(ipcMain, trustedOrigins, store, () => BrowserWindow.getFocusedWindow(), app.getPath('userData'))
+  // After whenReady: on Windows safeStorage reports no encryption before then (ADR 0006).
+  const secrets = createSecretStore({ safeStorage, file: join(app.getPath('userData'), 'openrouter-key.bin') })
+  registerStrategy(ipcMain, trustedOrigins, store, () => BrowserWindow.getFocusedWindow(), sessions, secrets)
 
   createWindow()
   app.on('activate', () => {

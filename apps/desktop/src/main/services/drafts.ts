@@ -47,7 +47,7 @@ function parseDraftInput<Schema extends z.ZodType>(schema: Schema, input: z.inpu
   return parsed.data
 }
 
-function requireWorkspace(db: Reader, workspaceId: string): typeof workspaces.$inferSelect {
+export function requireWorkspace(db: Reader, workspaceId: string): typeof workspaces.$inferSelect {
   const workspace = db.select().from(workspaces).where(eq(workspaces.id, workspaceId)).get()
   if (!workspace) throw new ServiceError('NOT_FOUND', 'Workspace not found')
   return workspace

@@ -1,5 +1,7 @@
 import type { AgentSettings, AgentText, AgentTurnRequest, AgentTurnStatus, ClaudeEvent, ClaudeSessionRequest, ClaudeSettings, ClaudeStartStatus } from './agent'
+import type { OpenRouterModelsResult, OpenRouterStatus, SecretSaveResult } from './ai-provider'
 import type { Comparison, ComparisonResult } from './competitors'
+import type { NicheBrief, NicheBriefInput, NicheDecision, NicheSide, NicheSuggestionRequest, NicheSuggestionResult } from './niche'
 import type { GenerateFieldsRequest, GenerateFieldsResult, ModelListResult } from './content-fields'
 import type { McpAuditEvent, McpSettings, McpTool } from './mcp'
 import type { EditorialDecision, EditorialDetail, EditorialDraftRef, EditorialEntry, EditorialPlan, EditorialReviewRef } from './editorial'
@@ -43,6 +45,16 @@ export const IPC = {
   researchCompetitors: 'research:find-competitors',
   addResearchIdea: 'research:add-idea',
   setResearchIdeaStatus: 'research:set-idea-status',
+  getNicheBrief: 'strategy:get-brief',
+  saveNicheBrief: 'strategy:save-brief',
+  setNicheDecision: 'strategy:set-decision',
+  compareNiches: 'strategy:compare',
+  suggestNicheBrief: 'strategy:suggest',
+  cancelNicheSuggestion: 'strategy:cancel-suggestion',
+  inspectOpenRouter: 'openrouter:inspect',
+  setOpenRouterKey: 'openrouter:set-key',
+  clearOpenRouterKey: 'openrouter:clear-key',
+  listOpenRouterModels: 'openrouter:list-models',
   inspectAgent: 'agent:inspect',
   chooseCodexExecutable: 'agent:choose-codex-executable',
   saveDetectedCodexExecutable: 'agent:save-detected-codex-executable',
@@ -102,6 +114,20 @@ export type SocialithApi = {
   researchCompetitors: (turnId: string, workspaceId: string, niche: string, locale: 'en' | 'it') => Promise<ComparisonResult>
   addResearchIdea: (workspaceId: string, idea: IdeaInput) => Promise<AddIdeaResult>
   setResearchIdeaStatus: (workspaceId: string, ideaId: string, status: IdeaStatus) => Promise<ResearchIdea>
+  getNicheBrief: (workspaceId: string) => Promise<NicheBrief | null>
+  /** Changing the content or the linked comparison resets a go/no-go decision. */
+  saveNicheBrief: (workspaceId: string, input: NicheBriefInput) => Promise<NicheBrief>
+  /** Operator only: no AI or MCP path sets the decision. */
+  setNicheDecision: (workspaceId: string, input: { decision: NicheDecision; note: string }) => Promise<NicheBrief>
+  compareNiches: (workspaceIdA: string, workspaceIdB: string) => Promise<[NicheSide, NicheSide]>
+  /** Suggestions only, nothing is saved. Main confirms paid OpenRouter calls in a native dialog. */
+  suggestNicheBrief: (requestId: string, workspaceId: string, request: NicheSuggestionRequest, locale: 'en' | 'it') => Promise<NicheSuggestionResult>
+  cancelNicheSuggestion: (requestId: string) => Promise<void>
+  inspectOpenRouter: () => Promise<OpenRouterStatus>
+  /** Set-only: main never returns the key (ADR 0006). */
+  setOpenRouterKey: (key: string) => Promise<OpenRouterStatus & { saved: SecretSaveResult }>
+  clearOpenRouterKey: () => Promise<OpenRouterStatus>
+  listOpenRouterModels: () => Promise<OpenRouterModelsResult>
   inspectAgent: () => Promise<AgentSettings>
   /** Opens a native file dialog in main. The renderer never supplies the path. */
   chooseCodexExecutable: () => Promise<AgentSettings>

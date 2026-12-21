@@ -1,0 +1,35 @@
+import type { AgentTurnStatus } from './agent'
+
+/** Providers the app drives itself (ADR 0006). Claude Code is never driven by the app; it works through MCP. */
+export type ProviderId = 'codex' | 'openrouter'
+
+/** One structured run on either provider. OpenRouter adds metered-API outcomes to the Codex statuses. */
+export type ProviderRunStatus = AgentTurnStatus | 'insufficient_credits' | 'rate_limited' | 'provider_error'
+
+/** The operator's explicit choice. There is never an automatic switch between providers. */
+export type ProviderChoice =
+  | { provider: 'codex'; model: string; effort?: string }
+  | { provider: 'openrouter'; model: string }
+
+/** OpenRouter model that supports JSON-schema structured output. Prices are USD per token as decimal strings, as OpenRouter reports them. */
+export type OpenRouterModel = {
+  id: string
+  name: string
+  promptPrice: string | null
+  completionPrice: string | null
+  contextLength: number | null
+}
+
+export type OpenRouterStatus = { configured: boolean; encryptionAvailable: boolean }
+export type SecretSaveResult = 'saved' | 'invalid' | 'encryption_unavailable'
+
+export type OpenRouterModelsResult =
+  | { status: 'completed'; models: OpenRouterModel[] }
+  | { status: Exclude<ProviderRunStatus, 'completed'> }
+
+/** USD per token as reported, shown per 1M tokens without float noise. Used by the consent dialog and the model picker. */
+export function perMillion(price: string | null): string | null {
+  if (price === null) return null
+  const value = Number(price) * 1e6
+  return Number.isFinite(value) ? String(Number(value.toPrecision(12))) : null
+}

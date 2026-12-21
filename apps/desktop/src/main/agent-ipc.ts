@@ -100,7 +100,7 @@ export function onPageLost(sender: PageEvents, lost: () => void): () => void {
 
 export function registerAgent(
   ipc: IpcMain, origins: readonly string[], store: Store, window: () => BrowserWindow | null, dataDir: string
-): void {
+): ReturnType<typeof createAgentSessions> {
   const file = join(dataDir, 'agent-settings.json')
   const codexHome = join(dataDir, 'codex-home')
   const claudeFile = join(dataDir, 'claude-settings.json')
@@ -291,4 +291,6 @@ export function registerAgent(
   ipc.handle(IPC.writeClaudeSession, createHandler(origins, claudeInputArgs, (sessionId, data) => claude.write(sessionId, data)))
   ipc.handle(IPC.resizeClaudeSession, createHandler(origins, claudeResizeArgs, (sessionId, c, r) => claude.resize(sessionId, c, r)))
   ipc.handle(IPC.endClaudeSession, createHandler(origins, z.tuple([z.uuid()]), (sessionId) => claude.end(sessionId)))
+  // The Strategy page shares the single Codex session slot.
+  return sessions
 }

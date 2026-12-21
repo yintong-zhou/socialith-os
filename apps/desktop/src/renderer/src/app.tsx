@@ -14,6 +14,7 @@ import { ResearchPage } from '@/features/research/research-page'
 import { ProfileSection } from '@/features/profile/profile-section'
 import { ProfileSetup } from '@/features/profile/profile-setup'
 import { McpSettingsPage } from '@/features/settings/mcp-settings'
+import { StrategyPage } from '@/features/strategy/strategy-page'
 import { useTheme, type Theme } from '@/hooks/use-theme'
 import { useI18n } from '@/i18n'
 import { fade } from '@/lib/motion'
@@ -162,6 +163,13 @@ function AppShell({ profile, onProfileChange, theme, onToggleTheme }: AppShellPr
                   onCreateDraft={(idea) => { setIdeaDraft({ workspaceId, idea }); setActive('contentStudio') }} /> :
                   <section className="space-y-4">
                     <h1 className="text-page-title">{m.nav.research}</h1>
+                    {workspaces ? <WorkspaceForm onCreate={createWorkspace} /> : workspaceLoading}
+                  </section>
+              ) : active === 'strategy' ? (
+                workspace ? <StrategyPage key={workspaceId} workspaceId={workspaceId} workspaces={workspaces ?? []}
+                  onOpenAgent={() => navigate('agent')} /> :
+                  <section className="space-y-4">
+                    <h1 className="text-page-title">{m.nav.strategy}</h1>
                     {workspaces ? <WorkspaceForm onCreate={createWorkspace} /> : workspaceLoading}
                   </section>
               ) : active === 'agent' ? (
