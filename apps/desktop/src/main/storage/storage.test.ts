@@ -204,6 +204,8 @@ describe('storage', () => {
   it('restores a backup over changed data', async () => {
     const { dataDir, store, workspace, asset, backupDir } = await backedUp()
     const before = state(store)
+    const notes = join('workspaces', workspace.id, 'assets', 'notes.txt')
+    writeFileSync(join(backupDir, notes), 'Backup operator notes')
 
     addWorkspace(store, 'Created after the backup')
     store.db.delete(assets).run()
@@ -211,6 +213,7 @@ describe('storage', () => {
 
     expect(state(store)).toEqual(before)
     expect(readFileSync(assetPath(store, workspace.id, asset.sha256), 'utf8')).toBe('synthetic image bytes')
+    expect(existsSync(join(dataDir, notes))).toBe(false)
     expect(readdirSync(dataDir).filter((name) => name.startsWith('restore-previous-'))).toHaveLength(1)
 
     // The restored store keeps working.

@@ -45,7 +45,19 @@ describe('createHandler', () => {
     const failing = createHandler(origins, z.tuple([]), () => {
       throw new Error('C:\\Users\\secret\\path')
     })
-    await expect(failing(top('app://renderer/index.html'))).rejects.toThrow(/^Request failed$/)
+    const result = failing(top('app://renderer/index.html'))
+    await expect(result).rejects.toThrow(/^Request failed$/)
+    await expect(result).rejects.not.toHaveProperty('cause')
+  })
+
+  it('omits frame URLs from rejected request logs', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      await expect(handler(top('https://example.com/?ref=private'), 'abc')).rejects.toThrow('Request refused')
+      expect(warn.mock.calls).toEqual([['IPC call refused']])
+    } finally {
+      warn.mockRestore()
+    }
   })
 })
 

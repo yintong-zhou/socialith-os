@@ -40,8 +40,8 @@ const confirmation = {
   }
 }
 
-/** PowerShell single-quoted literal. */
-const quote = (value: string): string => "'" + value.replaceAll("'", "''") + "'"
+/** PowerShell treats typographic single quotes as delimiters too. */
+const quote = (value: string): string => "'" + value.replace(/['\u2018-\u201b]/g, (mark) => mark + mark) + "'"
 
 /** Signs in the dedicated profile with keyring storage, as the adapter expects (docs/AGENT_RUNTIME.md). */
 export function signInCommand(executable: string, codexHome: string): string {

@@ -102,7 +102,7 @@ Every new channel follows these rules. Rules 1 to 3 and 5 are enforced by `src/p
 2. One IPC channel per operation. Channels are listed in one place, `src/shared/ipc.ts`, and are an allowlist.
 3. Main validates every payload with a Zod schema before doing anything, and validates the sender frame.
 4. Workspace operations carry a workspace id and are authorized in main, never decided in the renderer. The local profile is scoped to the desktop database. The app exposes it through the desktop IPC allowlist.
-5. Responses contain data for display only: no secrets, no file handles, no raw errors with internals.
+5. Responses contain data for display only: no secrets, no file handles, no raw errors with internals. Rejected calls and unexpected failures use generic diagnostics so frame URLs and raw error causes stay out of Electron logs.
 6. Anything that touches the filesystem, a subprocess or the network happens in main, through an application service.
 
 The desktop profile stores a display name in the local database. Access follows the operating system session. Anyone using the same session can open the app and edit the name. The setup screen gates the desktop UI. Workspace operations validate their own inputs and permissions in main.

@@ -32,16 +32,16 @@ export function createHandler<S extends z.ZodTuple, R>(
 ) {
   return async (event: InvokeEvent, ...input: unknown[]): Promise<Awaited<R>> => {
     if (!isTrustedSender(event, allowedOrigins)) {
-      console.warn('IPC call refused from', event.senderFrame?.url ?? 'a destroyed frame')
+      console.warn('IPC call refused')
       throw new Error('Request refused')
     }
     const parsed = args.safeParse(input)
     if (!parsed.success) throw new Error('Invalid request')
     try {
       return await run(...parsed.data)
-    } catch (error) {
-      // Electron logs handler errors in main, cause included, and sends only the message to the renderer.
-      throw new Error('Request failed', { cause: error })
+    } catch {
+      // Electron logs handler errors in main, so keep request data and internal details out of the error.
+      throw new Error('Request failed')
     }
   }
 }

@@ -13,6 +13,13 @@ describe('signInCommand', () => {
   it('keeps quotes in paths literal', () => {
     expect(signInCommand("C:\\O'Brien\\codex.exe", 'C:\\home')).toContain("& 'C:\\O''Brien\\codex.exe'")
   })
+
+  it.each(['\u2018', '\u2019', '\u201a', '\u201b'])('keeps the typographic quote %s in both paths', (mark) => {
+    const command = signInCommand('C:\\O' + mark + 'Brien\\codex.exe', 'C:\\O' + mark + 'Brien\\home')
+    const folder = 'C:\\O' + mark + mark + 'Brien'
+    expect(command).toContain("$env:CODEX_HOME = '" + folder + "\\home'")
+    expect(command).toContain("& '" + folder + "\\codex.exe'")
+  })
 })
 
 describe('turnArgs', () => {
