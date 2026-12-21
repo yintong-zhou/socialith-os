@@ -474,7 +474,12 @@ export const it: Messages = {
     manualTarget: (workspace: string): string => `${workspace} · Pubblicazione manuale su Instagram`,
     preparePost: 'Esporta per la pubblicazione manuale',
     close: 'Chiudi revisione',
-    reload: 'Ricarica revisione'
+    reload: 'Ricarica revisione',
+    view: 'Vista del calendario',
+    listView: 'Elenco',
+    monthView: 'Mese',
+    moreEntries: (count: number): string => `Altri ${count}`,
+    fewerEntries: 'Mostra meno'
   },
   phonePreview: {
     title: 'Anteprima su telefono',
