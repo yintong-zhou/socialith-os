@@ -36,7 +36,7 @@ it.skipIf(!executable).each(['chat', 'research'])('validates the installed CLI i
       store,
       { executable: executable!, codexHome: join(root, 'codex') },
       { workspaceId: workspace.id, mcpTools: mode === 'chat' ? ['get_workspace'] : [], timeoutMs: 10_000 },
-      { onText, research: mode === 'research' ? { onSearch: vi.fn(), onAnswer: vi.fn() } : undefined }
+      { onText, structured: mode === 'research' ? { outputSchema: {}, webSearch: true, onSearch: vi.fn(), onAnswer: vi.fn() } : undefined }
     )
 
     expect(status).toBe('authentication_required')

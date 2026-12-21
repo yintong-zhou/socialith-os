@@ -291,7 +291,7 @@ function WorkspaceStudio({ workspaceId, workspaceName, ref, onReview, pendingIde
       </Card>}
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
         <div className="min-w-0 space-y-4">
-          <DraftForm fields={activeFields} onChange={setFields} templates={library.templates} onSaveTemplate={saveTemplate}
+          <DraftForm key={selection?.id ?? 'new'} workspaceId={workspaceId} fields={activeFields} onChange={setFields} templates={library.templates} onSaveTemplate={saveTemplate}
             disabled={disabled} readOnly={viewing !== null} error={error} />
           {!viewing && (fields.format === 'reel' || fields.format === 'carousel') && (
             <RenderForm key={`${selection?.id ?? 'new'}:${fields.format}`} format={fields.format} onRender={renderMedia}

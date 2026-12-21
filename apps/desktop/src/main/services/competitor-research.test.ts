@@ -20,10 +20,11 @@ beforeEach(() => {
 afterEach(() => { store.close(); rmSync(folder, { recursive: true, force: true }) })
 
 function provider(answer: string, searched = true, status: 'completed' | 'cancelled' = 'completed') {
-  const start = vi.fn<Parameters<typeof researchCompetitors>[1]['start']>(async (_id, request, _text, research) => {
+  const start = vi.fn<Parameters<typeof researchCompetitors>[1]['start']>(async (_id, request, _text, options) => {
     expect(request.tools).toEqual([])
-    if (searched) research?.onSearch(row.sourceUrl)
-    research?.onAnswer(answer)
+    expect(options?.structured).toMatchObject({ webSearch: true, outputSchema: { required: ['competitors'] } })
+    if (searched) options?.structured?.onSearch?.(row.sourceUrl)
+    options?.structured?.onAnswer(answer)
     return status
   })
   return { start }

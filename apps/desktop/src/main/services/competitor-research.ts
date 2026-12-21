@@ -1,6 +1,6 @@
 import { desc, eq } from 'drizzle-orm'
 import { z } from 'zod'
-import { competitorNiche, competitorRow, MAX_COMPETITORS, type ComparisonResult, type Competitor } from '../../shared/competitors'
+import { competitorNiche, competitorOutput, competitorRow, MAX_COMPETITORS, type ComparisonResult, type Competitor } from '../../shared/competitors'
 import { normalizeResearchText } from '../../shared/research'
 import type { createAgentSessions } from '../agents/sessions'
 import { externalUrl } from '../ipc'
@@ -69,14 +69,16 @@ export async function researchCompetitors(
   let answer = ''
   const searchPages = new Set<string>()
   const status = await sessions.start(turnId, { workspaceId, prompt: promptFor(niche, locale), tools: [], locale },
-    () => {}, {
+    () => {}, { structured: {
+      outputSchema: z.toJSONSchema(competitorOutput),
+      webSearch: true,
       onSearch: (pageUrl) => {
         searched = true
         const page = externalUrl.safeParse(pageUrl)
         if (page.success) searchPages.add(page.data)
       },
       onAnswer: (text) => { answer = text }
-    })
+    } })
   if (status !== 'completed') return { status }
   const competitors = searched ? readCandidates(answer, searchPages) : null
   if (!competitors) return { status: 'invalid_result' }

@@ -6,6 +6,8 @@ import type { AgentSettings, AgentText, AgentTurnRequest, ClaudeEvent, ClaudeSet
 import { IPC } from '../shared/ipc'
 import { competitorNiche } from '../shared/competitors'
 import { researchCompetitors } from './services/competitor-research'
+import { generateFieldsRequest } from '../shared/content-fields'
+import { generateContentFields, listGenerationModels } from './services/content-fields'
 import { MCP_TOOLS, type McpTool } from '../shared/mcp'
 import { createClaudeTerminal, readClaudeAuth } from './agents/claude'
 import { runWorkspaceCodexTurn } from './agents/codex'
@@ -244,6 +246,14 @@ export function registerAgent(
   const researchArgs = z.tuple([z.uuid(), z.uuid(), competitorNiche, z.enum(['en', 'it'])])
   ipc.handle(IPC.researchCompetitors, (event, ...input) => createHandler(origins, researchArgs, (turnId, workspaceId, niche, locale) =>
     whileOpen(event.sender, turnId, () => researchCompetitors(store, sessions, turnId, workspaceId, niche, locale)))(event, ...input))
+
+  const locale = z.enum(['en', 'it'])
+  ipc.handle(IPC.listGenerationModels, (event, ...input) => createHandler(origins, z.tuple([z.uuid(), z.uuid(), locale]),
+    (turnId, workspaceId, language) => whileOpen(event.sender, turnId, () =>
+      listGenerationModels(sessions, turnId, getWorkspace(store, workspaceId).id, language)))(event, ...input))
+  ipc.handle(IPC.generateContentFields, (event, ...input) => createHandler(origins, z.tuple([z.uuid(), z.uuid(), generateFieldsRequest, locale]),
+    (turnId, workspaceId, request, language) => whileOpen(event.sender, turnId, () =>
+      generateContentFields(sessions, turnId, getWorkspace(store, workspaceId).id, request, language)))(event, ...input))
 
   ipc.handle(IPC.cancelAgentTurn, createHandler(origins, z.tuple([z.uuid()]), (turnId) => sessions.cancel(turnId)))
 

@@ -16,6 +16,20 @@ The Research page also uses the configured Codex executable and dedicated profil
 
 The app requires a completed search event and validates the [structured answer](https://learn.chatgpt.com/docs/app-server) before saving up to 20 candidates to the selected workspace. A source URL that also appeared in an indexed open-page or find-in-page action is labeled in the table. The other links are labeled as suggestions from Codex. The operator checks whether the pages support the claims. Empty, failed and cancelled searches do not create a comparison.
 
+## Content fields
+
+Content Studio's **Generate with AI** panel ([YIN-64](https://linear.app/yintong/issue/YIN-64/generate-titles-descriptions-and-hashtags-with-ai)) uses the same executable, profile and session slot. Opening the panel runs a call without a prompt that also sends `model/list`, so the operator can pick a visible model and, when the model offers more than one, a reasoning effort. Listing models starts no thread and uses no plan quota.
+
+**Generate all** and each field's **Regenerate** start an ephemeral turn with no workspace tools and web search disabled. The turn passes the chosen `model`, `effort` and an `outputSchema` with only the requested fields. The prompt carries the draft's caption and script as quoted data, the platform, the format, the tone of voice, the UI language and the current field values, so one regenerated field stays consistent with the others. Main validates the answer before returning it:
+
+- The title is the caption's first line: one line of at most 125 characters, not starting with `#` or `@`.
+- The description has at most 1,800 characters, which leaves room for the title and hashtags in one 2,200-character caption.
+- Hashtags are deduplicated, limited to the characters caption-lint counts and capped at Instagram's limit of five (`CAPTION_HASHTAG_LIMIT`).
+
+Suggestions live in the panel's memory. **Apply to caption** only fills the caption field. Saving a revision is the write, and approval stays in the editorial review. The prompt forbids invented facts and promises of reach.
+
+Claude Code appears in the model list as a disabled entry that points to the MCP path. The operator runs Claude Code themselves with MCP access to the workspace, grants `get_draft` and `update_draft`, and asks it to write the title, description and hashtags into a saved draft's caption. `update_draft` adds a version, which Content Studio already reports as a newer version. SocialithOS never sends Claude a request: Anthropic's [product terms](https://code.claude.com/docs/en/legal-and-compliance) do not let a third-party app compose requests on a user's Claude plan. ADR 0003 keeps Claude Code as a user-driven client, and the embedded terminal proposed in YIN-56 keeps it user-driven too. A compliant structured path would need a Console API key with explicit cost opt-in, under its own ADR.
+
 ## Desktop Agent area
 
 The **Agent** area ([YIN-46](https://linear.app/yintong/issue/YIN-46/integrated-ai-chat-and-terminal)) runs Codex turns on the selected workspace through [createAgentSessions](../apps/desktop/src/main/agents/sessions.ts) and [agent-ipc.ts](../apps/desktop/src/main/agent-ipc.ts).

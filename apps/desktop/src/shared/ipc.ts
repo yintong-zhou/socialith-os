@@ -1,5 +1,6 @@
 import type { AgentSettings, AgentText, AgentTurnRequest, AgentTurnStatus, ClaudeEvent, ClaudeSessionRequest, ClaudeSettings, ClaudeStartStatus } from './agent'
 import type { Comparison, ComparisonResult } from './competitors'
+import type { GenerateFieldsRequest, GenerateFieldsResult, ModelListResult } from './content-fields'
 import type { McpAuditEvent, McpSettings, McpTool } from './mcp'
 import type { EditorialDecision, EditorialDetail, EditorialDraftRef, EditorialEntry, EditorialPlan, EditorialReviewRef } from './editorial'
 import type { LocalProfile } from './profile'
@@ -30,6 +31,8 @@ export const IPC = {
   renderStudioMedia: 'studio:render-media',
   readStudioPreview: 'studio:read-preview',
   exportStudioPackage: 'studio:export-package',
+  listGenerationModels: 'studio:list-generation-models',
+  generateContentFields: 'studio:generate-fields',
   listEditorialCalendar: 'editorial:list-calendar',
   readEditorialDetail: 'editorial:read-detail',
   submitEditorialReview: 'editorial:submit-review',
@@ -83,6 +86,10 @@ export type SocialithApi = {
   renderStudioMedia: (workspaceId: string, input: StudioRenderInput) => Promise<StudioResult<StudioAsset[]>>
   readStudioPreview: (workspaceId: string, assetId: string) => Promise<StudioResult<MediaPreview>>
   exportStudioPackage: (workspaceId: string, draftId: string, versionId: string) => Promise<StudioResult<{ folder: string } | null>>
+  /** Codex sign-in check that also lists models. Cancel with cancelAgentTurn. */
+  listGenerationModels: (turnId: string, workspaceId: string, locale: 'en' | 'it') => Promise<ModelListResult>
+  /** Returns suggestions only: nothing is saved, approved or published. Cancel with cancelAgentTurn. */
+  generateContentFields: (turnId: string, workspaceId: string, request: GenerateFieldsRequest, locale: 'en' | 'it') => Promise<GenerateFieldsResult>
   listEditorialCalendar: (workspaceId: string) => Promise<StudioResult<EditorialEntry[]>>
   readEditorialDetail: (workspaceId: string, draftId: string) => Promise<StudioResult<EditorialDetail>>
   submitEditorialReview: (workspaceId: string, ref: EditorialDraftRef, plan: EditorialPlan) => Promise<StudioResult<EditorialDetail>>

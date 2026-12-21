@@ -1,7 +1,7 @@
 import type { ChildProcessWithoutNullStreams } from 'node:child_process'
 import { z } from 'zod'
 import type { CodexTurnStatus } from '../../shared/agent'
-import { competitorOutput } from '../../shared/competitors'
+import type { CodexModel } from '../../shared/content-fields'
 
 export type { CodexTurnStatus }
 
@@ -51,10 +51,20 @@ const deltaSchema = z.object({ threadId: z.string(), turnId: z.string(), itemId:
 
 type StopStatus = 'cancelled' | 'timed_out'
 
-export interface ResearchObserver {
-  onSearch: (pageUrl?: string) => void
+/** A turn whose final answer must match a JSON schema (YIN-65 research, YIN-64 content fields). */
+export interface StructuredTurn {
+  outputSchema: object
+  /** Cached web search. Otherwise the turn requires search to be disabled. */
+  webSearch: boolean
+  onSearch?: (pageUrl?: string) => void
   onAnswer: (text: string) => void
 }
+
+const modelListSchema = z.object({ data: z.array(z.object({
+  id: z.string().min(1), displayName: z.string(), hidden: z.boolean(), isDefault: z.boolean(),
+  defaultReasoningEffort: z.string().min(1),
+  supportedReasoningEfforts: z.array(z.object({ reasoningEffort: z.string().min(1) }))
+})) })
 
 const completedItem = z.object({
   threadId: z.string(), turnId: z.string(),
@@ -71,7 +81,11 @@ interface TurnOptions {
   signal?: AbortSignal
   timeoutMs: number
   onText: (delta: string) => void
-  research?: ResearchObserver
+  structured?: StructuredTurn
+  model?: string
+  effort?: string
+  /** On a check without a prompt, also lists the models the profile can use. */
+  onModels?: (models: CodexModel[]) => void
 }
 
 export function runCodexProtocol(child: ChildProcessWithoutNullStreams, options: TurnOptions): Promise<CodexTurnStatus> {
@@ -171,7 +185,7 @@ class CodexTurn {
     this.send({ method: 'initialized' })
     this.request('config/read', { cwd: this.options.cwd, includeLayers: false }, (result) => {
       const parsed = configSchema.safeParse(result)
-      if (!parsed.success || parsed.data.config.web_search !== (this.options.research ? 'cached' : 'disabled')
+      if (!parsed.success || parsed.data.config.web_search !== (this.options.structured?.webSearch ? 'cached' : 'disabled')
         || DISABLED_FEATURES.some((feature) => parsed.data.config.features[feature] !== false)) {
         this.finish('configuration_rejected')
         return
@@ -196,7 +210,8 @@ class CodexTurn {
       }
       const { prompt } = this.options
       if (prompt === undefined) {
-        this.finish('ready')
+        if (this.options.onModels) this.listModels(this.options.onModels)
+        else this.finish('ready')
         return
       }
       this.request('thread/start', {
@@ -217,9 +232,28 @@ class CodexTurn {
           threadId: this.threadId,
           input: [{ type: 'text', text: prompt }],
           // Drop the `$schema` dialect key: structured output only needs the schema body.
-          ...(this.options.research && { outputSchema: { ...z.toJSONSchema(competitorOutput), $schema: undefined } })
+          ...(this.options.structured && { outputSchema: { ...this.options.structured.outputSchema, $schema: undefined } }),
+          ...(this.options.model && { model: this.options.model }),
+          ...(this.options.effort && { effort: this.options.effort })
         }, (result) => this.acceptTurn(turnSchema.parse(result).turn.id))
       })
+    })
+  }
+
+  // ponytail: first page only; add the cursor loop if a profile ever offers more than 100 models.
+  private listModels(onModels: (models: CodexModel[]) => void): void {
+    this.request('model/list', { includeHidden: false, limit: 100 }, (result) => {
+      const parsed = modelListSchema.safeParse(result)
+      if (!parsed.success) {
+        this.finish('protocol_error')
+        return
+      }
+      onModels(parsed.data.data.filter((model) => !model.hidden).map((model) => ({
+        id: model.id, name: model.displayName || model.id, isDefault: model.isDefault,
+        efforts: model.supportedReasoningEfforts.map(({ reasoningEffort }) => reasoningEffort),
+        defaultEffort: model.defaultReasoningEffort
+      })))
+      this.finish('ready')
     })
   }
 
@@ -228,16 +262,16 @@ class CodexTurn {
     if (method === 'turn/started') {
       const event = turnEventSchema.parse(value)
       if (event.threadId === this.threadId) this.acceptTurn(event.turn.id)
-    } else if (method === 'item/completed' && this.options.research && !this.stopped) {
+    } else if (method === 'item/completed' && this.options.structured && !this.stopped) {
       const event = completedItem.safeParse(value)
       if (!event.success || event.data.threadId !== this.threadId || !this.acceptTurn(event.data.turnId)) return
       const { item } = event.data
       if (item.type === 'webSearch') {
         const page = item.action?.type === 'openPage' || item.action?.type === 'findInPage'
-        this.options.research.onSearch(page ? item.action?.url ?? undefined : undefined)
+        this.options.structured.onSearch?.(page ? item.action?.url ?? undefined : undefined)
       }
       if (item.type === 'agentMessage' && item.phase !== 'commentary' && item.text !== undefined) {
-        this.options.research.onAnswer(item.text)
+        this.options.structured.onAnswer(item.text)
       }
     } else if (method === 'item/agentMessage/delta') {
       const event = deltaSchema.parse(value)

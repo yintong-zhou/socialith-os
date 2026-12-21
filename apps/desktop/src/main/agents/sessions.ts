@@ -1,10 +1,13 @@
 import type { AgentTurnRequest, AgentTurnStatus, CodexTurnStatus } from '../../shared/agent'
 import type { McpTool } from '../../shared/mcp'
-import type { ResearchObserver } from './codex-protocol'
+import type { CodexModel } from '../../shared/content-fields'
+import type { StructuredTurn } from './codex-protocol'
 
 export type CodexSettings = { executable: string; codexHome: string }
-type TurnInput = { workspaceId: string; prompt?: string; mcpTools: McpTool[]; timeoutMs?: number }
-type Observer = { onText: (delta: string) => void; signal: AbortSignal; research?: ResearchObserver }
+type TurnInput = { workspaceId: string; prompt?: string; mcpTools: McpTool[]; model?: string; effort?: string; timeoutMs?: number }
+type Observer = { onText: (delta: string) => void; signal: AbortSignal; structured?: StructuredTurn; onModels?: (models: CodexModel[]) => void }
+/** Options for main-process features that run their own turns. The renderer's chat never sets them. */
+export type TurnOptions = { structured?: StructuredTurn; model?: string; effort?: string; onModels?: (models: CodexModel[]) => void }
 
 interface Dependencies {
   /** The operator's Codex executable and the app's dedicated Codex home, or null before setup. */
@@ -21,7 +24,9 @@ interface Dependencies {
 export function createAgentSessions({ settings, confirmTools, runTurn }: Dependencies) {
   let active: { id: string; controller: AbortController } | undefined
 
-  async function start(turnId: string, request: AgentTurnRequest, onText: (delta: string) => void, research?: ResearchObserver): Promise<AgentTurnStatus> {
+  async function start(
+    turnId: string, request: AgentTurnRequest, onText: (delta: string) => void, { structured, model, effort, onModels }: TurnOptions = {}
+  ): Promise<AgentTurnStatus> {
     if (active) return 'busy'
     const controller = new AbortController()
     active = { id: turnId, controller }
@@ -32,8 +37,9 @@ export function createAgentSessions({ settings, confirmTools, runTurn }: Depende
       if (tools.length > 0 && !(await confirmTools({ ...request, tools }))) return 'declined'
       if (controller.signal.aborted) return 'cancelled'
       const result = await runTurn(codex, {
-        workspaceId: request.workspaceId, prompt: request.prompt, mcpTools: tools, ...(research && { timeoutMs: 300_000 })
-      }, { onText, signal: controller.signal, research })
+        workspaceId: request.workspaceId, prompt: request.prompt, mcpTools: tools,
+        ...(model && { model }), ...(effort && { effort }), ...(structured?.webSearch && { timeoutMs: 300_000 })
+      }, { onText, signal: controller.signal, structured, onModels })
       return controller.signal.aborted ? 'cancelled' : result
     } finally {
       active = undefined

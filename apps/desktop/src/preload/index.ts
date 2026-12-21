@@ -25,6 +25,9 @@ const api: SocialithApi = {
   renderStudioMedia: (workspaceId, input) => ipcRenderer.invoke(IPC.renderStudioMedia, workspaceId, input),
   readStudioPreview: (workspaceId, assetId) => ipcRenderer.invoke(IPC.readStudioPreview, workspaceId, assetId),
   exportStudioPackage: (workspaceId, draftId, versionId) => ipcRenderer.invoke(IPC.exportStudioPackage, workspaceId, draftId, versionId),
+  listGenerationModels: (turnId, workspaceId, locale) => ipcRenderer.invoke(IPC.listGenerationModels, turnId, workspaceId, locale),
+  generateContentFields: (turnId, workspaceId, request, locale) =>
+    ipcRenderer.invoke(IPC.generateContentFields, turnId, workspaceId, request, locale),
   listEditorialCalendar: (workspaceId) => ipcRenderer.invoke(IPC.listEditorialCalendar, workspaceId),
   readEditorialDetail: (workspaceId, draftId) => ipcRenderer.invoke(IPC.readEditorialDetail, workspaceId, draftId),
   submitEditorialReview: (workspaceId, ref, plan) => ipcRenderer.invoke(IPC.submitEditorialReview, workspaceId, ref, plan),

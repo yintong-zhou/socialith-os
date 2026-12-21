@@ -6,7 +6,8 @@ import { mcpTool } from '../mcp/access'
 import { startMcpServer } from '../mcp/http'
 import { getWorkspace } from '../services/drafts'
 import type { Store } from '../storage/store'
-import { DISABLED_FEATURES, MCP_TOKEN_VARIABLE, runCodexProtocol, type CodexTurnStatus, type ResearchObserver } from './codex-protocol'
+import { DISABLED_FEATURES, MCP_TOKEN_VARIABLE, runCodexProtocol, type CodexTurnStatus, type StructuredTurn } from './codex-protocol'
+import type { CodexModel } from '../../shared/content-fields'
 
 const PLATFORM_ENV = new Set([
   'APPDATA', 'HOME', 'LANG', 'LC_ALL', 'LOCALAPPDATA', 'LOGNAME', 'PATH', 'SYSTEMROOT',
@@ -24,6 +25,9 @@ const inputSchema = z.object({
   prompt: z.string().trim().min(1).max(16_384).optional(),
   /** Operator-approved MCP tools for this turn. Empty means no MCP listener. */
   mcpTools: z.array(mcpTool).default([]),
+  /** Codex model ID and reasoning effort as listed by model/list. Codex rejects values it does not offer. */
+  model: z.string().regex(/^[\w.:-]{1,100}$/).optional(),
+  effort: z.string().regex(/^[a-z_]{1,20}$/).optional(),
   timeoutMs: z.number().int().min(1).max(600_000).default(120_000)
 })
 type TurnInput = z.input<typeof inputSchema>
@@ -31,7 +35,8 @@ type TurnInput = z.input<typeof inputSchema>
 interface TurnObserver {
   onText: (delta: string) => void
   signal?: AbortSignal
-  research?: ResearchObserver
+  structured?: StructuredTurn
+  onModels?: (models: CodexModel[]) => void
 }
 
 const serverArgs = [
@@ -56,12 +61,12 @@ export async function runWorkspaceCodexTurn(
   store: Store,
   settings: Settings,
   input: TurnInput,
-  { onText, signal, research }: TurnObserver
+  { onText, signal, structured, onModels }: TurnObserver
 ): Promise<CodexTurnStatus> {
   const { executable, codexHome } = settingsSchema.parse(settings)
-  const { workspaceId, prompt, mcpTools, timeoutMs } = inputSchema.parse(input)
+  const { workspaceId, prompt, mcpTools, model, effort, timeoutMs } = inputSchema.parse(input)
   const workspace = getWorkspace(store, workspaceId)
-  if (research && mcpTools.length) return 'configuration_rejected'
+  if (structured && mcpTools.length) return 'configuration_rejected'
   if (signal?.aborted) return 'cancelled'
 
   await mkdir(codexHome, { recursive: true })
@@ -69,7 +74,7 @@ export async function runWorkspaceCodexTurn(
   let mcp: Awaited<ReturnType<typeof startMcpServer>> | undefined
   let mcpUrl: string | undefined
   try {
-    const args = [...serverArgs, '-c', research ? 'web_search="cached"' : 'web_search="disabled"']
+    const args = [...serverArgs, '-c', structured?.webSearch ? 'web_search="cached"' : 'web_search="disabled"']
     const env: NodeJS.ProcessEnv = { ...platformEnv(), CODEX_HOME: codexHome }
     if (mcpTools.length > 0) {
       mcp = await startMcpServer({ store, workspaceId: workspace.id, port: 0 })
@@ -84,7 +89,7 @@ export async function runWorkspaceCodexTurn(
     }
     if (signal?.aborted) return 'cancelled'
     const child = spawn(executable, args, { cwd, env, shell: false, windowsHide: true })
-    return await runCodexProtocol(child, { cwd, mcpUrl, prompt, signal, timeoutMs, onText, research })
+    return await runCodexProtocol(child, { cwd, mcpUrl, prompt, signal, timeoutMs, onText, structured, model, effort, onModels })
   } finally {
     try {
       await mcp?.close()
