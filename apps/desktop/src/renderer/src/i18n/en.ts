@@ -470,7 +470,12 @@ export const en = {
     manualTarget: (workspace: string): string => `${workspace} · Instagram manual publishing`,
     preparePost: 'Export for manual publishing',
     close: 'Close review',
-    reload: 'Reload review'
+    reload: 'Reload review',
+    view: 'Calendar view',
+    listView: 'List',
+    monthView: 'Month',
+    moreEntries: (count: number): string => `+${count} more`,
+    fewerEntries: 'Show fewer'
   }
 }
 

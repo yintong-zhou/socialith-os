@@ -1,0 +1,83 @@
+import { describe, expect, it } from 'vitest'
+import type { EditorialEntry, EditorialStatus } from './editorial'
+import { monthGrid, plannedByDay } from './editorial-grid'
+
+const keys = (weeks: ReturnType<typeof monthGrid>): string[] => weeks.flat().map(({ key }) => key)
+const inMonth = (weeks: ReturnType<typeof monthGrid>): string[] => weeks.flat().filter((day) => day.inMonth).map(({ key }) => key)
+
+function entry(draftId: string, at: number | null, status: EditorialStatus = 'approved'): EditorialEntry {
+  return {
+    draftId, versionId: `${draftId}-v`, revision: 1, caption: draftId, status,
+    review: { id: `${draftId}-r`, versionId: `${draftId}-v`, revision: 1, submittedAt: 0, decision: null, decidedAt: null,
+      planned: at === null ? null : { at, timeZone: 'UTC' } }
+  }
+}
+
+describe('monthGrid', () => {
+  it('fills whole weeks with flagged adjacent-month days', () => {
+    // December 2026 starts on a Tuesday and ends on a Thursday.
+    const weeks = monthGrid(2026, 11, 1)
+    expect(weeks).toHaveLength(5)
+    expect(weeks.every((week) => week.length === 7)).toBe(true)
+    expect(weeks[0]!.slice(0, 2)).toMatchObject([{ key: '2026-11-30', inMonth: false }, { key: '2026-12-01', inMonth: true }])
+    expect(weeks[4]!.slice(3)).toMatchObject([
+      { key: '2026-12-31', inMonth: true }, { key: '2027-01-01', inMonth: false },
+      { key: '2027-01-02', inMonth: false }, { key: '2027-01-03', inMonth: false }
+    ])
+    expect(weeks[0]![0]!.at).toBe(Date.UTC(2026, 10, 30))
+  })
+
+  it('starts weeks on Sunday or Monday', () => {
+    // February 2026 starts on a Sunday and has exactly four weeks.
+    const sunday = monthGrid(2026, 1, 0)
+    expect(sunday).toHaveLength(4)
+    expect(sunday[0]![0]).toMatchObject({ key: '2026-02-01', inMonth: true })
+    const monday = monthGrid(2026, 1, 1)
+    expect(monday).toHaveLength(5)
+    expect(monday[0]!.filter((day) => !day.inMonth)).toHaveLength(6)
+    expect(monday[0]![0]!.key).toBe('2026-01-26')
+    expect(monday[0]![6]!.key).toBe('2026-02-01')
+  })
+
+  it('handles a leap-year February and the six-week case', () => {
+    expect(inMonth(monthGrid(2024, 1, 1)).at(-1)).toBe('2024-02-29')
+    expect(inMonth(monthGrid(2024, 1, 1))).toHaveLength(29)
+    expect(inMonth(monthGrid(2026, 1, 1))).toHaveLength(28)
+    // August 2026 starts on a Saturday: 5 leading days with Monday start, so 6 weeks.
+    expect(monthGrid(2026, 7, 1)).toHaveLength(6)
+  })
+
+  it('keeps consecutive dates across a DST change', () => {
+    const days = keys(monthGrid(2026, 2, 1))
+    expect(new Set(days).size).toBe(days.length)
+    for (let index = 1; index < days.length; index++) {
+      expect(Date.parse(days[index]!) - Date.parse(days[index - 1]!)).toBe(86_400_000)
+    }
+    expect(inMonth(monthGrid(2026, 2, 1))).toHaveLength(31)
+  })
+})
+
+describe('plannedByDay', () => {
+  it('groups by the local date in the chosen time zone', () => {
+    const entries = [entry('nye', Date.UTC(2026, 11, 31, 23, 30))]
+    expect([...plannedByDay(entries, 'UTC').keys()]).toEqual(['2026-12-31'])
+    expect([...plannedByDay(entries, 'America/Los_Angeles').keys()]).toEqual(['2026-12-31'])
+    expect([...plannedByDay(entries, 'Europe/Rome').keys()]).toEqual(['2027-01-01'])
+    expect([...plannedByDay(entries, 'Pacific/Kiritimati').keys()]).toEqual(['2027-01-01'])
+  })
+
+  it('keeps both sides of a DST shift on the same local day', () => {
+    // Rome springs forward at 2026-03-29T01:00Z (02:00 local becomes 03:00).
+    const grouped = plannedByDay([entry('after', Date.UTC(2026, 2, 29, 1, 30)), entry('before', Date.UTC(2026, 2, 29, 0, 30))], 'Europe/Rome')
+    expect([...grouped.keys()]).toEqual(['2026-03-29'])
+    expect(grouped.get('2026-03-29')!.map(({ draftId }) => draftId)).toEqual(['before', 'after'])
+  })
+
+  it('excludes drafts and entries without a planned time', () => {
+    const grouped = plannedByDay([
+      entry('draft', Date.UTC(2026, 11, 1), 'draft'), entry('unplanned', null, 'inReview'),
+      entry('review', Date.UTC(2026, 11, 1, 9), 'inReview')
+    ], 'UTC')
+    expect([...grouped.values()].flat().map(({ draftId }) => draftId)).toEqual(['review'])
+  })
+})

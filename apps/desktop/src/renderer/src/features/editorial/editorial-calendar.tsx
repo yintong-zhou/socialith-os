@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, Download, RefreshCw } from 'lucide-react'
+import { CalendarDays, ChevronLeft, ChevronRight, Download, List, RefreshCw } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { StatusBadge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -6,6 +6,7 @@ import { Card } from '@/components/ui/card'
 import { intlLocale, useI18n } from '@/i18n'
 import { wallTime, wallTimeFormatter, type EditorialEntry } from '../../../../shared/editorial'
 import type { StudioError, StudioWorkspace } from '../../../../shared/studio'
+import { MonthGrid } from './month-grid'
 import { deviceTimeZone, TimeZoneSelect } from './time-zone-select'
 
 function currentMonth(timeZone: string): number {
@@ -75,6 +76,7 @@ export function EditorialCalendar({ workspace, refresh, onReview }: {
   const workspaceId = workspace?.id
   const [timeZone, setTimeZone] = useState(deviceTimeZone)
   const [month, setMonth] = useState(() => currentMonth(deviceTimeZone))
+  const [view, setView] = useState<'month' | 'list'>('list')
   const [entries, setEntries] = useState<EditorialEntry[]>()
   const [attempt, setAttempt] = useState(0)
   const [error, setError] = useState<StudioError>()
@@ -147,12 +149,20 @@ export function EditorialCalendar({ workspace, refresh, onReview }: {
         <Button variant="icon" title={editorial.nextMonth} aria-label={editorial.nextMonth}
           onClick={() => setMonth(shiftMonth(month, 1))}><ChevronRight aria-hidden /></Button>
         <Button variant="ghost" onClick={() => setMonth(currentMonth(timeZone))}>{editorial.currentMonth}</Button>
+        <div role="group" aria-label={editorial.view} className="ml-auto flex gap-1">
+          {([['month', CalendarDays, editorial.monthView], ['list', List, editorial.listView]] as const).map(([value, Icon, label]) => (
+            <Button key={value} variant={view === value ? 'secondary' : 'ghost'} aria-pressed={view === value}
+              onClick={() => setView(value)}><Icon aria-hidden />{label}</Button>
+          ))}
+        </div>
       </div>
       {error && <p role="alert" className="text-danger">{studio.errors[error]}</p>}
       {notice && <p role="status" className="text-success">{notice}</p>}
       {entries ? <>
-        <Agenda entries={planned} title={editorial.planned} empty={editorial.noPlanned}
-          timeZone={timeZone} busy={exporting} onOpen={onReview} onExport={(entry) => void exportPost(entry)} />
+        {view === 'month'
+          ? <MonthGrid entries={scheduled} month={month} timeZone={timeZone} label={`${editorial.planned}, ${monthLabel}`} onOpen={onReview} />
+          : <Agenda entries={planned} title={editorial.planned} empty={editorial.noPlanned}
+            timeZone={timeZone} busy={exporting} onOpen={onReview} onExport={(entry) => void exportPost(entry)} />}
         <Agenda entries={unplanned} title={editorial.unscheduled} empty={editorial.noUnscheduled}
           timeZone={timeZone} busy={exporting} onOpen={onReview} onExport={(entry) => void exportPost(entry)} />
       </> : !error && <p role="status">{studio.loading}</p>}
