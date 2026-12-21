@@ -46,9 +46,9 @@ const serverArgs = [
   '-c', 'history.persistence="none"'
 ]
 
-function platformEnv(home: string): NodeJS.ProcessEnv {
-  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => PLATFORM_ENV.has(key.toUpperCase())))
-  return { ...env, CODEX_HOME: home }
+/** Only the platform entries a CLI needs. Provider keys such as ANTHROPIC_API_KEY or OPENAI_API_KEY never pass. */
+export function platformEnv(): NodeJS.ProcessEnv {
+  return Object.fromEntries(Object.entries(process.env).filter(([key]) => PLATFORM_ENV.has(key.toUpperCase())))
 }
 
 /** Main-process entry point. The caller supplies the authorized workspace and requests each turn. */
@@ -69,7 +69,7 @@ export async function runWorkspaceCodexTurn(
   let mcpUrl: string | undefined
   try {
     const args = [...serverArgs]
-    const env = platformEnv(codexHome)
+    const env: NodeJS.ProcessEnv = { ...platformEnv(), CODEX_HOME: codexHome }
     if (mcpTools.length > 0) {
       mcp = await startMcpServer({ store, workspaceId: workspace.id, port: 0 })
       mcpUrl = 'http://127.0.0.1:' + mcp.port + '/mcp'

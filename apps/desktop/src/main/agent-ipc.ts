@@ -1,18 +1,25 @@
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises'
 import { isAbsolute, join } from 'node:path'
-import { dialog, type BrowserWindow, type IpcMain } from 'electron'
+import { app, dialog, type BrowserWindow, type IpcMain, type WebContents } from 'electron'
 import { z } from 'zod'
-import type { AgentSettings, AgentText, AgentTurnRequest } from '../shared/agent'
+import type { AgentSettings, AgentText, AgentTurnRequest, ClaudeEvent, ClaudeSettings } from '../shared/agent'
 import { IPC } from '../shared/ipc'
-import { MCP_TOOLS } from '../shared/mcp'
+import { MCP_TOOLS, type McpTool } from '../shared/mcp'
+import { createClaudeTerminal, readClaudeAuth } from './agents/claude'
 import { runWorkspaceCodexTurn } from './agents/codex'
+import { discoverExecutable } from './agents/discover'
 import { createAgentSessions } from './agents/sessions'
 import { createHandler } from './ipc'
 import { mcpTool } from './mcp/access'
+import { startMcpServer } from './mcp/http'
 import { getWorkspace } from './services/drafts'
 import type { Store } from './storage/store'
 
 const savedSettings = z.object({ executable: z.string().refine(isAbsolute) })
+const toolList = z.array(mcpTool).max(MCP_TOOLS.length).refine((tools) => new Set(tools).size === tools.length)
+const locale = z.enum(['en', 'it'])
+const cols = z.int().min(2).max(500)
+const rows = z.int().min(2).max(200)
 
 /** startAgentTurn arguments: the renderer's turn ID and the request. */
 export const turnArgs = z.tuple([
@@ -20,21 +27,34 @@ export const turnArgs = z.tuple([
   z.strictObject({
     workspaceId: z.uuid(),
     prompt: z.string().trim().min(1).max(16_384).optional(),
-    tools: z.array(mcpTool).max(MCP_TOOLS.length).refine((tools) => new Set(tools).size === tools.length),
-    locale: z.enum(['en', 'it'])
+    tools: toolList,
+    locale
   })
 ])
 
+/** startClaudeSession arguments: the renderer's session ID and the request. */
+export const claudeStartArgs = z.tuple([
+  z.uuid(),
+  z.strictObject({ workspaceId: z.uuid(), tools: toolList, resume: z.boolean(), dark: z.boolean(), cols, rows, locale })
+])
+/** Keystrokes or one paste. */
+export const claudeInputArgs = z.tuple([z.uuid(), z.string().min(1).max(65_536)])
+export const claudeResizeArgs = z.tuple([z.uuid(), cols, rows])
+
 const confirmation = {
   en: {
-    title: 'Allow Codex tools',
-    message: (workspace: string) => 'Allow Codex to use these tools in ' + workspace + ' for this message?',
+    title: (agent: string) => 'Allow ' + agent + ' tools',
+    message: (agent: string, workspace: string, scope: string) =>
+      'Allow ' + agent + ' to use these tools in ' + workspace + ' for this ' + scope + '?',
+    scopes: { message: 'message', session: 'session' },
     allow: 'Allow',
     cancel: 'Cancel'
   },
   it: {
-    title: 'Consenti strumenti a Codex',
-    message: (workspace: string) => 'Consentire a Codex di usare questi strumenti in ' + workspace + ' per questo messaggio?',
+    title: (agent: string) => 'Consenti strumenti a ' + agent,
+    message: (agent: string, workspace: string, scope: string) =>
+      'Consentire a ' + agent + ' di usare questi strumenti in ' + workspace + ' per ' + scope + '?',
+    scopes: { message: 'questo messaggio', session: 'questa sessione' },
     allow: 'Consenti',
     cancel: 'Annulla'
   }
@@ -48,38 +68,99 @@ export function signInCommand(executable: string, codexHome: string): string {
   return '$env:CODEX_HOME = ' + quote(codexHome) + '; & ' + quote(executable) + ' -c cli_auth_credentials_store=keyring login'
 }
 
+/** Signs in the dedicated Claude profile with the user's subscription, in the user's own terminal (ADR 0005). */
+export function claudeSignInCommand(executable: string, configDir: string): string {
+  return '$env:CLAUDE_CONFIG_DIR = ' + quote(configDir) + '; & ' + quote(executable) + ' auth login --claudeai'
+}
+
+type PageEvents = Pick<WebContents, 'on' | 'once' | 'removeListener' | 'isDestroyed'>
+
+/**
+ * Calls `lost` when the page that started a session goes away: closed, crashed or reloaded.
+ * A reload or a crash keeps the WebContents, so `destroyed` alone would orphan the session. Returns an unsubscribe.
+ */
+export function onPageLost(sender: PageEvents, lost: () => void): () => void {
+  const navigated = (details: { isMainFrame: boolean; isSameDocument: boolean }) => {
+    if (details.isMainFrame && !details.isSameDocument) lost()
+  }
+  sender.once('destroyed', lost)
+  sender.once('render-process-gone', lost)
+  sender.on('did-start-navigation', navigated)
+  return () => {
+    if (sender.isDestroyed()) return
+    sender.removeListener('destroyed', lost)
+    sender.removeListener('render-process-gone', lost)
+    sender.removeListener('did-start-navigation', navigated)
+  }
+}
+
 export function registerAgent(
   ipc: IpcMain, origins: readonly string[], store: Store, window: () => BrowserWindow | null, dataDir: string
 ): void {
   const file = join(dataDir, 'agent-settings.json')
   const codexHome = join(dataDir, 'codex-home')
+  const claudeFile = join(dataDir, 'claude-settings.json')
+  const claudeHome = join(dataDir, 'claude-home')
+  const claudeSessions = join(dataDir, 'claude-sessions')
+  // ADR 0005: a personal pilot. Packaged builds hide the terminal unless the owner opts in.
+  const claudeAvailable = !app.isPackaged || process.env['SOCIALITH_CLAUDE_TERMINAL'] === '1'
 
-  async function executable(): Promise<string | null> {
+  async function savedExecutable(path: string): Promise<string | null> {
     try {
-      const parsed = savedSettings.safeParse(JSON.parse(await readFile(file, 'utf8')))
+      const parsed = savedSettings.safeParse(JSON.parse(await readFile(path, 'utf8')))
       return parsed.success ? parsed.data.executable : null
     } catch {
       return null
     }
   }
 
-  async function inspect(): Promise<AgentSettings> {
-    const path = await executable()
-    if (!path) return { executable: null, signInCommand: null }
-    // Codex refuses a CODEX_HOME that does not exist, so the sign-in command needs it first.
-    await mkdir(codexHome, { recursive: true })
-    return { executable: path, signInCommand: signInCommand(path, codexHome) }
+  /** The path comes from a native dialog in main, never from the renderer. */
+  async function chooseExecutable(path: string, name: string): Promise<void> {
+    const owner = window()
+    if (!owner) return
+    const result = await dialog.showOpenDialog(owner, {
+      properties: ['openFile'],
+      filters: process.platform === 'win32' ? [{ name, extensions: ['exe'] }] : []
+    })
+    const chosen = result.filePaths[0]
+    if (!result.canceled && chosen && (await stat(chosen)).isFile()) {
+      await writeFile(path, JSON.stringify({ executable: chosen }), 'utf8')
+    }
   }
 
-  async function confirmTools({ workspaceId, tools, locale }: AgentTurnRequest): Promise<boolean> {
+  /** Saved only when the user asks. Discovery runs again here and checks the file, so the renderer never sends a path. */
+  async function saveDetected(path: string, name: 'codex' | 'claude'): Promise<void> {
+    const found = await discoverExecutable(name)
+    if (found) await writeFile(path, JSON.stringify({ executable: found }), 'utf8')
+  }
+
+  async function inspect(): Promise<AgentSettings> {
+    const path = await savedExecutable(file)
+    if (!path) return { executable: null, signInCommand: null, detected: await discoverExecutable('codex') }
+    // Codex refuses a CODEX_HOME that does not exist, so the sign-in command needs it first.
+    await mkdir(codexHome, { recursive: true })
+    return { executable: path, signInCommand: signInCommand(path, codexHome), detected: null }
+  }
+
+  async function inspectClaude(): Promise<ClaudeSettings> {
+    if (!claudeAvailable) return { available: false, executable: null, signInCommand: null, detected: null }
+    const path = await savedExecutable(claudeFile)
+    if (!path) return { available: true, executable: null, signInCommand: null, detected: await discoverExecutable('claude') }
+    await mkdir(claudeHome, { recursive: true })
+    return { available: true, executable: path, signInCommand: claudeSignInCommand(path, claudeHome), detected: null }
+  }
+
+  async function confirmTools(
+    agent: string, scope: 'message' | 'session', request: { workspaceId: string; tools: McpTool[]; locale: 'en' | 'it' }
+  ): Promise<boolean> {
     const owner = window()
     if (!owner) return false
-    const labels = confirmation[locale]
+    const labels = confirmation[request.locale]
     const result = await dialog.showMessageBox(owner, {
       type: 'question',
-      title: labels.title,
-      message: labels.message(getWorkspace(store, workspaceId).name),
-      detail: tools.join('\n'),
+      title: labels.title(agent),
+      message: labels.message(agent, getWorkspace(store, request.workspaceId).name, labels.scopes[scope]),
+      detail: request.tools.join('\n'),
       buttons: [labels.cancel, labels.allow],
       defaultId: 0,
       cancelId: 0,
@@ -90,27 +171,56 @@ export function registerAgent(
 
   const sessions = createAgentSessions({
     settings: async () => {
-      const path = await executable()
+      const path = await savedExecutable(file)
       return path ? { executable: path, codexHome } : null
     },
-    confirmTools,
+    confirmTools: (request: AgentTurnRequest) => confirmTools('Codex', 'message', request),
     runTurn: (settings, input, observer) => runWorkspaceCodexTurn(store, settings, input, observer)
   })
 
+  const claude = createClaudeTerminal({
+    settings: async () => {
+      const path = await savedExecutable(claudeFile)
+      if (!path) return null
+      await mkdir(claudeHome, { recursive: true })
+      return { executable: path, configDir: claudeHome }
+    },
+    authenticate: readClaudeAuth,
+    confirmTools: (request) => confirmTools('Claude Code', 'session', request),
+    prepareWorkspace: async (workspaceId) => {
+      const cwd = join(claudeSessions, getWorkspace(store, workspaceId).id)
+      await mkdir(cwd, { recursive: true })
+      return cwd
+    },
+    openMcp: async (workspaceId, tools) => {
+      const mcp = await startMcpServer({ store, workspaceId, port: 0 })
+      try {
+        // One audited client grant for the session (ADR 0005).
+        return { url: 'http://127.0.0.1:' + mcp.port + '/mcp', token: mcp.grant(tools).token, close: mcp.close }
+      } catch (error) {
+        await mcp.close()
+        throw error
+      }
+    },
+    // Loaded on first use: a native module that fails to load disables only the terminal, not the app.
+    // The bundled ConPTY DLL: with the system one, kill() forks process.execPath as Node, which the packaged app's
+    // runAsNode fuse turns into a second app instance (ADR 0005).
+    spawn: async (executable, args, { cwd, env, cols, rows }) => {
+      const { spawn } = await import('node-pty')
+      return spawn(executable, args, { name: 'xterm-256color', cwd, env, cols, rows, useConpty: true, useConptyDll: true })
+    }
+  })
+  app.on('before-quit', () => claude.endAll())
+
   ipc.handle(IPC.inspectAgent, createHandler(origins, z.tuple([]), inspect))
 
-  // The path comes from a native dialog in main, never from the renderer.
   ipc.handle(IPC.chooseCodexExecutable, createHandler(origins, z.tuple([]), async () => {
-    const owner = window()
-    if (!owner) return inspect()
-    const result = await dialog.showOpenDialog(owner, {
-      properties: ['openFile'],
-      filters: process.platform === 'win32' ? [{ name: 'Codex', extensions: ['exe'] }] : []
-    })
-    const path = result.filePaths[0]
-    if (!result.canceled && path && (await stat(path)).isFile()) {
-      await writeFile(file, JSON.stringify({ executable: path }), 'utf8')
-    }
+    await chooseExecutable(file, 'Codex')
+    return inspect()
+  }))
+
+  ipc.handle(IPC.saveDetectedCodexExecutable, createHandler(origins, z.tuple([]), async () => {
+    await saveDetected(file, 'codex')
     return inspect()
   }))
 
@@ -129,4 +239,39 @@ export function registerAgent(
   })(event, ...input))
 
   ipc.handle(IPC.cancelAgentTurn, createHandler(origins, z.tuple([z.uuid()]), (turnId) => sessions.cancel(turnId)))
+
+  ipc.handle(IPC.inspectClaude, createHandler(origins, z.tuple([]), inspectClaude))
+
+  ipc.handle(IPC.chooseClaudeExecutable, createHandler(origins, z.tuple([]), async () => {
+    if (claudeAvailable) await chooseExecutable(claudeFile, 'Claude Code')
+    return inspectClaude()
+  }))
+
+  ipc.handle(IPC.saveDetectedClaudeExecutable, createHandler(origins, z.tuple([]), async () => {
+    if (claudeAvailable) await saveDetected(claudeFile, 'claude')
+    return inspectClaude()
+  }))
+
+  // Output goes only to the page that started the session. Closing that page ends it.
+  ipc.handle(IPC.startClaudeSession, (event, ...input) => createHandler(origins, claudeStartArgs, async (sessionId, request) => {
+    if (!claudeAvailable) return 'unavailable'
+    const sender: WebContents = event.sender
+    const send = (message: ClaudeEvent) => {
+      if (!sender.isDestroyed()) sender.send(IPC.claudeEvent, message)
+    }
+    const unwatch = onPageLost(sender, () => claude.end(sessionId))
+    const status = await claude.start(sessionId, request, {
+      output: (data) => send({ sessionId, data }),
+      exit: (exitCode) => {
+        unwatch()
+        send({ sessionId, exitCode })
+      }
+    })
+    if (status !== 'started') unwatch()
+    return status
+  })(event, ...input))
+
+  ipc.handle(IPC.writeClaudeSession, createHandler(origins, claudeInputArgs, (sessionId, data) => claude.write(sessionId, data)))
+  ipc.handle(IPC.resizeClaudeSession, createHandler(origins, claudeResizeArgs, (sessionId, c, r) => claude.resize(sessionId, c, r)))
+  ipc.handle(IPC.endClaudeSession, createHandler(origins, z.tuple([z.uuid()]), (sessionId) => claude.end(sessionId)))
 }

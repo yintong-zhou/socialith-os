@@ -1,6 +1,6 @@
 # Local agent runtime
 
-[ADR 0003](adr/0003-local-agent-integration.md) selects the official Codex App Server over stdio for the local pilot. Claude Code runs in the user's own terminal as a SocialithOS MCP client. [MCP client setup](MCP_SPEC.md#3-connect-a-client).
+[ADR 0003](adr/0003-local-agent-integration.md) selects the official Codex App Server over stdio for the local pilot. [ADR 0005](adr/0005-embedded-claude-code-terminal.md) embeds the unmodified Claude Code CLI in a terminal, on the user's own Claude subscription. Claude Code can also run in the user's own terminal as a SocialithOS MCP client. [MCP client setup](MCP_SPEC.md#3-connect-a-client).
 
 ## Codex adapter
 
@@ -14,16 +14,31 @@ Pass `mcpTools` with the operator-approved tool names to give a turn MCP access 
 
 The **Agent** area ([YIN-46](https://linear.app/yintong/issue/YIN-46/integrated-ai-chat-and-terminal)) runs Codex turns on the selected workspace through [createAgentSessions](../apps/desktop/src/main/agents/sessions.ts) and [agent-ipc.ts](../apps/desktop/src/main/agent-ipc.ts).
 
-- **Executable.** The operator picks the native Codex executable in a native file dialog. Main saves the path in `agent-settings.json` in the app data folder. The renderer never sends a path.
+- **Executable.** While no path is saved, main looks for the native executable ([discoverExecutable](../apps/desktop/src/main/agents/discover.ts)) and the page shows it, or a not-found state. Main saves it in `agent-settings.json` in the app data folder only when the operator clicks **Use detected path**; **Choose executable** opens a native file dialog that overrides it. The renderer never sends a path.
+- **Discovery.** System PATH first, then installer folders: on Windows `%USERPROFILE%\.local\bin` and `%LOCALAPPDATA%\Programs\OpenAI\Codex\bin`; on macOS and Linux `~/.local/bin`, `/opt/homebrew/bin` and `/usr/local/bin`. Empty and relative PATH entries are skipped. Windows accepts only `.exe` files, because the adapters spawn without a shell and cannot run npm `.cmd` shims; macOS and Linux require an executable file. Discovery never runs the executable or reads its sign-in.
 - **Codex home.** Main uses `codex-home` in the app data folder. The page shows the PowerShell command that signs in that profile with keyring storage. **Check sign-in** runs a call without a prompt, which returns `ready` or `authentication_required`.
 - **Turns.** One turn runs at a time. Text streams to the page that started the turn on `agent:text`. Cancel, leaving the page or closing the window aborts the turn. The adapter's 120-second deadline applies.
 - **Tools.** The operator selects MCP tools for each message. When the list is not empty, main asks for native confirmation before the turn and declines when the operator cancels. A sign-in check never gets tools.
 - **Memory.** Each message is a new ephemeral thread, so Codex does not see earlier messages. The conversation lives only in the page's memory and is never stored.
-- **Claude Code** stays an external client. The page links to **Settings → MCP access** ([MCP_SPEC](MCP_SPEC.md#3-connect-a-client)).
+- **Claude Code** runs in the embedded terminal described below. Packaged builds show the external-client card instead, linking to **Settings → MCP access** ([MCP_SPEC](MCP_SPEC.md#3-connect-a-client)).
 
 Verified on Windows on 2026-12-20 with Codex CLI 0.179.0 and a signed-in dedicated profile. A turn granted `get_workspace` and `create_draft` streamed its reply and created a draft that appeared in Content Studio. The audit trail recorded the grant and both calls under one agent client ID. Cancelling mid-stream stopped the text and ended the App Server process. Quitting the app mid-turn left no App Server process either.
 
-An embedded terminal, persistent sessions and an embedded Claude Code session need a new ADR first ([YIN-56](https://linear.app/yintong/issue/YIN-56/embedded-agent-terminal-and-persistent-sessions)).
+## Claude Code terminal
+
+The Agent area hosts the user-installed `claude` executable in a terminal ([ADR 0005](adr/0005-embedded-claude-code-terminal.md), [YIN-56](https://linear.app/yintong/issue/YIN-56/embedded-agent-terminal-and-persistent-sessions)). The adapter is [createClaudeTerminal](../apps/desktop/src/main/agents/claude.ts); the view is [claude-terminal.tsx](../apps/desktop/src/renderer/src/features/agent/claude-terminal.tsx).
+
+- **Your subscription, your keystrokes.** The page forwards only what you type. SocialithOS never sends prompts, never uses `-p` and never reads your Claude sign-in.
+- **Executable and profile.** Use the detected executable (same discovery rules as Codex) or pick one in a native file dialog. Main saves it in `claude-settings.json` and uses `claude-home` in the app data folder as `CLAUDE_CONFIG_DIR`, separate from your usual `~/.claude`. Sign in once with the PowerShell command the page shows (`auth login --claudeai`).
+- **Start checks.** Main runs `claude auth status --json` and starts only with a first-party Claude subscription login. API keys and cloud providers are refused, and the environment allowlist drops `ANTHROPIC_*` variables.
+- **Arguments.** `--restricted --strict-mcp-config --permission-mode manual` and an ANSI theme. **Continue last conversation** adds `--continue`.
+- **Folder.** Each workspace has its own working directory, `claude-sessions/<workspaceId>`. The first start asks whether to trust it.
+- **Tools.** Selected tools are confirmed in a native dialog and granted for the session, for at most one hour, through a loopback listener whose token stays in the environment.
+- **Lifecycle.** One session at a time. **End session**, leaving the page, switching workspace, closing the window or quitting the app ends the process.
+- **Storage.** SocialithOS stores nothing from the terminal. Claude Code keeps its transcripts in `claude-home`; `claude purge <folder>` with the same `CLAUDE_CONFIG_DIR` removes them.
+- **Packaged builds.** The terminal is hidden unless the app starts with `SOCIALITH_CLAUDE_TERMINAL=1`, until Anthropic confirms the distribution path (ADR 0005).
+
+The opt-in native test in [claude.test.ts](../apps/desktop/src/main/agents/claude.test.ts) runs with `SOCIALITH_TEST_CLAUDE_BIN` and checks that a fresh dedicated profile reports signed out. It runs no model.
 
 ## Verification without inference
 

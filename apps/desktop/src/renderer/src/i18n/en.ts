@@ -171,12 +171,15 @@ export const en = {
     }
   },
   agent: {
-    intro: 'Run Codex on the selected workspace. Claude Code connects from your own terminal.',
+    intro: 'Run Codex and Claude Code on the selected workspace.',
     noWorkspace: 'Create a workspace first.',
     codex: 'Codex',
     executable: 'Codex executable',
     notChosen: 'Not chosen',
     choose: 'Choose executable',
+    detected: 'Detected:',
+    useDetected: 'Use detected path',
+    notFound: 'No native executable found. npm installs are not detected. Choose the executable manually.',
     check: 'Check sign-in',
     signIn: 'To sign in, run this in PowerShell. SocialithOS uses its own Codex profile, separate from your usual one.',
     conversation: 'Conversation',
@@ -207,7 +210,28 @@ export const en = {
     },
     claude: 'Claude Code',
     claudeBody: 'Claude Code runs in your own terminal and reaches this workspace through MCP access. Start MCP, grant the tools it needs, then add the server in Claude Code.',
-    openMcp: 'Open MCP access'
+    openMcp: 'Open MCP access',
+    claudeIntro: 'Claude Code runs here in a terminal on your own Claude subscription. You type every message. SocialithOS never sends prompts or reads your sign-in.',
+    claudeExecutable: 'Claude Code executable',
+    claudeSignIn: 'To sign in with your Claude subscription, run this in PowerShell. SocialithOS uses its own Claude profile, separate from your usual one.',
+    claudeToolsHint: 'Claude Code can use only the tools you select here, for the whole session and for at most one hour. You confirm them when the session starts.',
+    claudeStart: 'Start session',
+    claudeResume: 'Continue last conversation',
+    claudeEnd: 'End session',
+    claudeTrust: 'The first time, Claude Code asks whether to trust the folder. SocialithOS creates that folder for this workspace. Nothing is saved here; Claude Code keeps conversations in the SocialithOS profile.',
+    claudeTerminal: (workspace: string): string => `Claude Code terminal for ${workspace}`,
+    claudeStatuses: {
+      starting: 'Starting…',
+      started: 'Session running.',
+      ended: 'Session ended.',
+      cancelled: 'Session not started.',
+      not_configured: 'Choose the Claude Code executable first.',
+      authentication_required: 'Sign in to the SocialithOS Claude profile with your Claude subscription, then try again. API keys are not accepted.',
+      declined: 'Tool access was not allowed. The session did not start.',
+      busy: 'Another Claude Code session is open. End it first.',
+      unavailable: 'Claude Code could not start. Choose the native Claude Code executable again.',
+      error: 'The request could not be completed.'
+    }
   },
   empty: {
     title: (module: string): string => `${module} isn't available yet`,

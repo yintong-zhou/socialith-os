@@ -7,6 +7,7 @@ import { cn } from '@/lib/utils'
 import type { AgentSettings, AgentTurnStatus } from '../../../../shared/agent'
 import { MCP_TOOLS, type McpTool } from '../../../../shared/mcp'
 import type { StudioWorkspace } from '../../../../shared/studio'
+import { ClaudeTerminal } from './claude-terminal'
 
 type Outcome = AgentTurnStatus | 'error'
 /** One prompt and its streamed reply, kept in memory only (ADR 0003). An empty prompt is a sign-in check. */
@@ -44,10 +45,10 @@ export function AgentPage({ workspace, onOpenMcp }: { workspace?: StudioWorkspac
     }
   }, [])
 
-  async function choose(): Promise<void> {
+  async function choose(detected = false): Promise<void> {
     setFailed(false)
     try {
-      setSettings(await window.socialith.chooseCodexExecutable())
+      setSettings(await (detected ? window.socialith.saveDetectedCodexExecutable() : window.socialith.chooseCodexExecutable()))
     } catch {
       setFailed(true)
     }
@@ -102,6 +103,14 @@ export function AgentPage({ workspace, onOpenMcp }: { workspace?: StudioWorkspac
             </Button>
           </div>
         </div>
+        {settings && !settings.executable && (settings.detected ? (
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="min-w-0 text-sm text-text-secondary">
+              {labels.detected} <code className="break-all">{settings.detected}</code>
+            </p>
+            <Button variant="secondary" disabled={Boolean(running)} onClick={() => void choose(true)}>{labels.useDetected}</Button>
+          </div>
+        ) : <p className="text-sm text-text-secondary">{labels.notFound}</p>)}
         {settings?.signInCommand && (
           <div className="grid gap-2">
             <p className="text-sm text-text-secondary">{labels.signIn}</p>
@@ -167,11 +176,7 @@ export function AgentPage({ workspace, onOpenMcp }: { workspace?: StudioWorkspac
         </form>
       </Card>
 
-      <Card className="grid gap-3">
-        <h2 className="text-base font-semibold">{labels.claude}</h2>
-        <p className="text-sm text-text-secondary">{labels.claudeBody}</p>
-        <Button variant="secondary" className="justify-self-start" onClick={onOpenMcp}>{labels.openMcp}</Button>
-      </Card>
+      <ClaudeTerminal workspace={workspace} onOpenMcp={onOpenMcp} />
     </div>
   )
 }

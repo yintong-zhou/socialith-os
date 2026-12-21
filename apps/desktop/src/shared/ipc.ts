@@ -1,4 +1,4 @@
-import type { AgentSettings, AgentText, AgentTurnRequest, AgentTurnStatus } from './agent'
+import type { AgentSettings, AgentText, AgentTurnRequest, AgentTurnStatus, ClaudeEvent, ClaudeSessionRequest, ClaudeSettings, ClaudeStartStatus } from './agent'
 import type { McpAuditEvent, McpSettings, McpTool } from './mcp'
 import type { EditorialDecision, EditorialDetail, EditorialDraftRef, EditorialEntry, EditorialPlan, EditorialReviewRef } from './editorial'
 import type { LocalProfile } from './profile'
@@ -39,10 +39,20 @@ export const IPC = {
   setResearchIdeaStatus: 'research:set-idea-status',
   inspectAgent: 'agent:inspect',
   chooseCodexExecutable: 'agent:choose-codex-executable',
+  saveDetectedCodexExecutable: 'agent:save-detected-codex-executable',
   startAgentTurn: 'agent:start-turn',
   cancelAgentTurn: 'agent:cancel-turn',
   /** Main to renderer only: streamed text for a turn. */
-  agentText: 'agent:text'
+  agentText: 'agent:text',
+  inspectClaude: 'claude:inspect',
+  chooseClaudeExecutable: 'claude:choose-executable',
+  saveDetectedClaudeExecutable: 'claude:save-detected-executable',
+  startClaudeSession: 'claude:start',
+  writeClaudeSession: 'claude:write',
+  resizeClaudeSession: 'claude:resize',
+  endClaudeSession: 'claude:end',
+  /** Main to renderer only: terminal output and session end. */
+  claudeEvent: 'claude:event'
 } as const
 
 /** What the preload exposes on `window.socialith`. */
@@ -83,9 +93,24 @@ export type SocialithApi = {
   inspectAgent: () => Promise<AgentSettings>
   /** Opens a native file dialog in main. The renderer never supplies the path. */
   chooseCodexExecutable: () => Promise<AgentSettings>
+  /** Main runs discovery again and saves what it finds. The renderer never supplies the path. */
+  saveDetectedCodexExecutable: () => Promise<AgentSettings>
   /** Resolves when the turn ends. Text arrives through onAgentText meanwhile. */
   startAgentTurn: (turnId: string, request: AgentTurnRequest) => Promise<AgentTurnStatus>
   cancelAgentTurn: (turnId: string) => Promise<void>
   /** Returns the unsubscribe function. */
   onAgentText: (listener: (text: AgentText) => void) => () => void
+  inspectClaude: () => Promise<ClaudeSettings>
+  /** Opens a native file dialog in main. The renderer never supplies the path. */
+  chooseClaudeExecutable: () => Promise<ClaudeSettings>
+  /** Main runs discovery again and saves what it finds. The renderer never supplies the path. */
+  saveDetectedClaudeExecutable: () => Promise<ClaudeSettings>
+  /** Resolves once the process is running or refused. Output arrives through onClaudeEvent. */
+  startClaudeSession: (sessionId: string, request: ClaudeSessionRequest) => Promise<ClaudeStartStatus>
+  /** The user's keystrokes only (ADR 0005). */
+  writeClaudeSession: (sessionId: string, data: string) => Promise<void>
+  resizeClaudeSession: (sessionId: string, cols: number, rows: number) => Promise<void>
+  endClaudeSession: (sessionId: string) => Promise<void>
+  /** Returns the unsubscribe function. */
+  onClaudeEvent: (listener: (event: ClaudeEvent) => void) => () => void
 }

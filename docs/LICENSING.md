@@ -21,6 +21,8 @@
 | `@modelcontextprotocol/server`, `@modelcontextprotocol/core`, `@opentelemetry/api` | `app.asar` (main) | Apache-2.0 |
 | `drizzle-orm`, `playwright`, `playwright-core` | `app.asar` (main) | Apache-2.0 |
 | `zod`, `animejs` | `app.asar` and renderer bundle | MIT |
+| `node-pty` 1.1.0 with its prebuilt binaries, and `node-addon-api` | `app.asar.unpacked` (main, ADR 0005) | MIT. The prebuilds include winpty (MIT, copyright Ryan Prichard) and `conpty.dll` with `OpenConsole.exe` from Microsoft Terminal (MIT). The package ships no license file for the last two, so the notices file must add Microsoft Terminal's MIT notice |
+| `@xterm/xterm`, `@xterm/addon-fit` | renderer bundle | MIT |
 | `react`, `react-dom`, `scheduler` | renderer bundle | MIT |
 | `motion`, `framer-motion`, `motion-dom`, `motion-utils` | renderer bundle | MIT |
 | `d3-array`, `d3-scale`, `d3-shape` and their d3 dependencies, `internmap` | renderer bundle | ISC |
