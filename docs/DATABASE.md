@@ -106,16 +106,18 @@ socialith.db      consistent snapshot (VACUUM INTO, WAL included)
 workspaces/...    the asset files referenced by the snapshot
 ```
 
-`restoreBackup(store, folder)` checks the whole backup **before it touches current data**. Any failure leaves the current data unchanged:
+`restoreBackup(store, folder)` copies only the files declared in the manifest to a private, uniquely named `restore-staging-*/` directory. It checks the staged copy **before replacing current data**:
 
 1. the manifest format is known;
-2. every listed path is the database or an asset path (nothing outside the folder), and every file exists with the listed SHA-256;
+2. every listed path is the database or an asset path, its source is a regular file beneath ordinary directories, and the staged file matches the listed SHA-256;
 3. `PRAGMA integrity_check` on the snapshot returns `ok`;
 4. every migration recorded in the snapshot is known to this app (by name), so a backup from a newer version is refused;
 5. `PRAGMA foreign_key_check` finds no broken references, including cross-workspace draft attachments;
-6. every asset row in the snapshot has its file in the manifest.
+6. every asset row in the snapshot has a corresponding staged file whose hash agrees with the database.
 
-It then copies the backup into `restore-staging/` and applies forward migrations there, while the current store stays open. After that it closes the store, moves the current data to `restore-previous-<timestamp>/`, moves the staged data in and reconnects. Every completed rename is recorded. If anything fails after the checks, for example a file that Windows still holds open, exactly those renames are undone and the store reconnects to the previous data. The store object is switched in place, so callers keep using the same reference.
+After verification it applies forward migrations to the staged database while the current store stays open. It then closes the store, moves the current data to `restore-previous-<timestamp>/`, moves the staged data in and reconnects. Every completed rename is recorded. If the swap fails, for example when Windows still holds a file open, those renames are undone and the store reconnects to the previous data. Each restore uses its own staging directory and checks that its live database connection is still current before swapping it.
+
+The manifest checks file consistency. Restore expects a backup from a trusted source.
 
 `src/main/storage/storage.test.ts` covers restart, restore, each refused backup case, the pre-migration snapshot and workspace isolation. Each refusal case is built so that only one check can catch it, and removing that check makes its test fail. The tests also pass on Electron's own runtime:
 

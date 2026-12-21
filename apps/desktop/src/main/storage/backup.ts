@@ -1,8 +1,10 @@
 import { createHash } from 'node:crypto'
-import { createReadStream, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
-import { copyFile, cp } from 'node:fs/promises'
+import { createReadStream, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
+import { z } from 'zod'
 import { assetRelPath } from './assets'
 import { assets } from './schema'
 import { DB_FILE, openStore, reconnect, snapshotDb, type Store, timestamp, unknownMigrations } from './store'
@@ -55,23 +57,40 @@ function isBackupFile(rel: string): boolean {
   }
 }
 
-/**
- * Checks a backup without touching the store: format, file hashes, SQLite integrity and foreign keys,
- * migrations known to this app, and a file for every asset row. Throws on the first problem.
- */
-export async function verifyBackup(backupDir: string, migrationsFolder: string): Promise<void> {
-  const manifest = JSON.parse(readFileSync(join(backupDir, MANIFEST), 'utf8')) as Manifest
-  if (manifest.format !== FORMAT) throw new Error(`Unsupported backup format: ${manifest.format}`)
-  if (!manifest.files?.[DB_FILE]) throw new Error('Backup has no database')
+/** The path already passed the backup layout check. Only accept ordinary files and directories. */
+function backupFile(root: string, rel: string): string {
+  const parts = rel.split('/')
+  let path = root
+  for (const [index, part] of parts.entries()) {
+    path = join(path, part)
+    const entry = lstatSync(path, { throwIfNoEntry: false })
+    if (!(index === parts.length - 1 ? entry?.isFile() : entry?.isDirectory())) {
+      throw new Error('Backup file missing or changed: ' + rel)
+    }
+  }
+  return path
+}
 
-  for (const [rel, expected] of Object.entries(manifest.files)) {
-    // Only the known layout, so a crafted manifest cannot point outside the backup folder.
-    if (!isBackupFile(rel)) throw new Error(`Unexpected file in backup: ${rel}`)
-    const path = join(backupDir, rel)
-    if (!existsSync(path) || (await sha256File(path)) !== expected) throw new Error(`Backup file missing or changed: ${rel}`)
+const backupFiles = z.record(z.string(), z.string().regex(/^[0-9a-f]{64}$/))
+
+async function stageBackup(backupDir: string, staging: string, migrationsFolder: string): Promise<void> {
+  const source = realpathSync(backupDir)
+  const manifest = JSON.parse(readFileSync(backupFile(source, MANIFEST), 'utf8')) as { format?: unknown; files?: unknown } | null
+  if (manifest?.format !== FORMAT) throw new Error('Unsupported backup format')
+  const files = backupFiles.parse(manifest.files)
+  if (!Object.hasOwn(files, DB_FILE)) throw new Error('Backup has no database')
+
+  // Stage only declared files. Hash the bytes that will be installed and open SQLite without source sidecars.
+  for (const [rel, expected] of Object.entries(files)) {
+    if (!isBackupFile(rel)) throw new Error('Unexpected file in backup: ' + rel)
+    const from = backupFile(source, rel)
+    const to = join(staging, rel)
+    mkdirSync(dirname(to), { recursive: true })
+    await copyFile(from, to)
+    if (await sha256File(to) !== expected) throw new Error('Backup file missing or changed: ' + rel)
   }
 
-  const snapshot = new DatabaseSync(join(backupDir, DB_FILE), { readOnly: true })
+  const snapshot = new DatabaseSync(join(staging, DB_FILE), { readOnly: true })
   try {
     let integrity: unknown
     try {
@@ -90,10 +109,22 @@ export async function verifyBackup(backupDir: string, migrationsFolder: string):
 
     const rows = snapshot.prepare('SELECT workspace_id, sha256 FROM assets').all() as { workspace_id: string; sha256: string }[]
     for (const row of rows) {
-      if (!manifest.files[assetRelPath(row.workspace_id, row.sha256)]) throw new Error('Backup is missing an asset file')
+      const expected = files[assetRelPath(row.workspace_id, row.sha256)]
+      if (expected === undefined) throw new Error('Backup is missing an asset file')
+      if (expected !== row.sha256) throw new Error('Backup asset hash differs from the database')
     }
   } finally {
     snapshot.close()
+  }
+}
+
+/** Checks a backup in an isolated directory without touching the live store. */
+export async function verifyBackup(backupDir: string, migrationsFolder: string): Promise<void> {
+  const staging = mkdtempSync(join(tmpdir(), 'socialith-verify-'))
+  try {
+    await stageBackup(backupDir, staging, migrationsFolder)
+  } finally {
+    rmSync(staging, { recursive: true, force: true })
   }
 }
 
@@ -103,18 +134,21 @@ export async function verifyBackup(backupDir: string, migrationsFolder: string):
  * If anything fails after the checks, the previous data is put back and the store reopened on it.
  */
 export async function restoreBackup(store: Store, backupDir: string): Promise<void> {
-  await verifyBackup(backupDir, store.migrationsFolder)
+  const { client, dataDir, migrationsFolder } = store
+  const staging = mkdtempSync(join(dataDir, 'restore-staging-'))
+  try {
+    await stageBackup(backupDir, staging, migrationsFolder)
+    openStore(staging, migrationsFolder).close()
+    rmSync(join(staging, 'backups'), { recursive: true, force: true })
+    if (client !== store.client || !client.isOpen) throw new Error('Store changed during restore')
+    installBackup(store, staging)
+  } finally {
+    rmSync(staging, { recursive: true, force: true })
+  }
+}
+
+function installBackup(store: Store, staging: string): void {
   const { dataDir } = store
-
-  // Copy and migrate in a staging folder first, while the live store stays open.
-  const staging = join(dataDir, 'restore-staging')
-  rmSync(staging, { recursive: true, force: true })
-  mkdirSync(staging)
-  await copyFile(join(backupDir, DB_FILE), join(staging, DB_FILE))
-  if (existsSync(join(backupDir, 'workspaces'))) await cp(join(backupDir, 'workspaces'), join(staging, 'workspaces'), { recursive: true })
-  openStore(staging, store.migrationsFolder).close()
-  rmSync(join(staging, 'backups'), { recursive: true, force: true })
-
   // Windows cannot rename an open database file: close, swap, reconnect.
   // Every completed rename is recorded, so a failure undoes exactly those and nothing else.
   const previous = join(dataDir, `restore-previous-${timestamp()}`)
@@ -139,7 +173,6 @@ export async function restoreBackup(store: Store, backupDir: string): Promise<vo
     reconnect(store)
     throw new Error('Restore failed; the previous data was kept', { cause: error })
   }
-  rmSync(staging, { recursive: true, force: true })
   for (const name of readdirSync(dataDir)) {
     if (name.startsWith('restore-previous-') && join(dataDir, name) !== previous) {
       rmSync(join(dataDir, name), { recursive: true, force: true })
