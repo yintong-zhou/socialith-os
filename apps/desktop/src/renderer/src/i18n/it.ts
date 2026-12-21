@@ -108,6 +108,23 @@ export const it: Messages = {
     retry: 'Riprova',
     newWorkspace: 'Nuovo workspace'
   },
+  profile: {
+    title: 'Profilo',
+    setupTitle: 'Benvenuto in SocialithOS',
+    setupBody: 'Scegli il nome del tuo profilo locale. Resta su questo computer e potrai cambiarlo in seguito nelle Impostazioni.',
+    displayName: 'Nome visualizzato',
+    hint: (max: number): string => `Da 1 a ${max} caratteri.`,
+    invalid: (max: number): string => `Inserisci un nome visualizzato da 1 a ${max} caratteri.`,
+    create: 'Continua',
+    creating: 'Salvataggio…',
+    save: 'Salva nome',
+    saving: 'Salvataggio…',
+    saved: 'Profilo salvato.',
+    saveError: 'Non è stato possibile salvare il profilo. Riprova.',
+    loading: 'Caricamento del profilo…',
+    loadError: 'Non è stato possibile caricare il profilo.',
+    retry: 'Riprova'
+  },
   mcp: {
     title: 'Accesso MCP',
     workspace: 'Workspace locale',

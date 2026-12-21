@@ -10,6 +10,7 @@ import { createHandler, externalUrl } from './ipc'
 import { registerResearch } from './research-ipc'
 import { McpStartupError } from './mcp/http'
 import { createMcpSettings, registerMcpSettings } from './mcp/settings'
+import { registerProfile } from './profile-ipc'
 import { RENDERER_INDEX_URL, RENDERER_ORIGIN, RENDERER_SCHEME, resolveRendererFile } from './renderer-file'
 import { ServiceError } from './services/drafts'
 import { openStore, type Store } from './storage/store'
@@ -101,6 +102,7 @@ app.whenReady().then(() => {
     createHandler(trustedOrigins, z.tuple([externalUrl]), (url) => shell.openExternal(url))
   )
   registerMcpSettings(ipcMain, trustedOrigins, mcp, () => BrowserWindow.getFocusedWindow())
+  registerProfile(ipcMain, trustedOrigins, store)
   registerStudio(ipcMain, trustedOrigins, store, () => BrowserWindow.getFocusedWindow())
   registerEditorial(ipcMain, trustedOrigins, store, () => BrowserWindow.getFocusedWindow())
   registerResearch(ipcMain, trustedOrigins, store)

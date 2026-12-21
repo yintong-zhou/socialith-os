@@ -6,9 +6,23 @@ import { useI18n } from '@/i18n'
 
 const shortcut = navigator.userAgent.includes('Mac') ? '⌘K' : 'Ctrl K'
 
-type TopbarProps = { workspaceName: string; pageTitle: string; theme: Theme; onToggleTheme: () => void }
+type TopbarProps = {
+  workspaceName: string
+  pageTitle: string
+  theme: Theme
+  onToggleTheme: () => void
+  profileName: string
+  onOpenProfile: () => void
+}
 
-export function Topbar({ workspaceName, pageTitle, theme, onToggleTheme }: TopbarProps) {
+/** Up to two initials from the first and last word of the display name. */
+function initials(name: string): string {
+  const words = name.trim().split(/\s+/)
+  const letters = [words[0] ?? '', words.length > 1 ? (words.at(-1) ?? '') : ''].map((word) => Array.from(word)[0] ?? '')
+  return letters.join('').toLocaleUpperCase()
+}
+
+export function Topbar({ workspaceName, pageTitle, theme, onToggleTheme, profileName, onOpenProfile }: TopbarProps) {
   const { m, locale, setLocale } = useI18n()
   const otherLocale = locale === 'en' ? 'it' : 'en'
 
@@ -52,13 +66,14 @@ export function Topbar({ workspaceName, pageTitle, theme, onToggleTheme }: Topba
         <Button variant="icon" aria-label={m.shell.notifications}>
           <Bell aria-hidden />
         </Button>
-        <span
-          role="img"
-          aria-label={m.shell.account}
-          className="ml-2 grid size-10 place-items-center rounded-full border bg-surface-raised text-label"
+        <Button
+          variant="icon"
+          aria-label={`${m.profile.title}: ${profileName}`}
+          className="ml-2 rounded-full border bg-surface-raised text-label"
+          onClick={onOpenProfile}
         >
-          TZ
-        </span>
+          {initials(profileName)}
+        </Button>
       </div>
     </header>
   )

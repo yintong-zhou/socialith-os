@@ -188,3 +188,8 @@ export const agentAuditEvents = sqliteTable(
     check('agent_audit_outcome', sql`${table.outcome} in ('succeeded', 'denied', 'failed')`)
   ]
 )
+
+export const localProfile = sqliteTable('local_profile', {
+  id: integer('id').primaryKey(),
+  displayName: text('display_name').notNull()
+}, (table) => [check('local_profile_singleton', sql`${table.id} = 1`)])

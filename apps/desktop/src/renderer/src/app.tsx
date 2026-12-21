@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Sidebar } from '@/components/layout/sidebar'
 import { Topbar } from '@/components/layout/topbar'
 import { EmptyState } from '@/components/patterns/empty-state'
+import { Button } from '@/components/ui/button'
 import { NativeSelect } from '@/components/ui/native-select'
 import { AgentPage } from '@/features/agent/agent-page'
 import { ContentStudio, WorkspaceForm, type StudioNavigation } from '@/features/content-studio/content-studio'
@@ -10,11 +11,14 @@ import { EditorialCalendar } from '@/features/editorial/editorial-calendar'
 import { EditorialReviewDialog } from '@/features/editorial/review-dialog'
 import { OverviewPage } from '@/features/overview/overview-page'
 import { ResearchPage } from '@/features/research/research-page'
+import { ProfileSection } from '@/features/profile/profile-section'
+import { ProfileSetup } from '@/features/profile/profile-setup'
 import { McpSettingsPage } from '@/features/settings/mcp-settings'
-import { useTheme } from '@/hooks/use-theme'
+import { useTheme, type Theme } from '@/hooks/use-theme'
 import { useI18n } from '@/i18n'
 import { fade } from '@/lib/motion'
 import { modules, type ModuleId } from '@/modules'
+import type { LocalProfile } from '../../shared/profile'
 import type { ResearchReference } from '../../shared/research'
 import type { StudioWorkspace } from '../../shared/studio'
 
@@ -22,7 +26,45 @@ const activeWorkspaceKey = 'socialith.workspace'
 
 export function App() {
   const { m } = useI18n()
+  // Initialized above the gate so the setup page also applies the stored theme.
   const { theme, toggleTheme } = useTheme()
+  const [profile, setProfile] = useState<LocalProfile | null | undefined>()
+  const [profileError, setProfileError] = useState(false)
+  const [profileAttempt, setProfileAttempt] = useState(0)
+
+  useEffect(() => {
+    let current = true
+    void window.socialith.readProfile().then((value) => {
+      if (current) setProfile(value)
+    }).catch(() => { if (current) setProfileError(true) })
+    return () => { current = false }
+  }, [profileAttempt])
+
+  if (profile) return <AppShell profile={profile} onProfileChange={setProfile} theme={theme} onToggleTheme={toggleTheme} />
+  if (profile === null) return <ProfileSetup onCreated={setProfile} />
+  return (
+    <main className="grid min-h-dvh place-items-center px-4">
+      <div className="flex items-center gap-3 text-sm text-text-secondary">
+        <p role={profileError ? 'alert' : 'status'}>{profileError ? m.profile.loadError : m.profile.loading}</p>
+        {profileError && (
+          <Button variant="secondary" onClick={() => { setProfileError(false); setProfileAttempt((value) => value + 1) }}>
+            {m.profile.retry}
+          </Button>
+        )}
+      </div>
+    </main>
+  )
+}
+
+type AppShellProps = {
+  profile: LocalProfile
+  onProfileChange: (profile: LocalProfile) => void
+  theme: Theme
+  onToggleTheme: () => void
+}
+
+function AppShell({ profile, onProfileChange, theme, onToggleTheme }: AppShellProps) {
+  const { m } = useI18n()
   // ponytail: useState instead of a router; add one when screens need deep links or history.
   const [active, setActive] = useState<ModuleId>('overview')
   const [workspaces, setWorkspaces] = useState<StudioWorkspace[] | null>(null)
@@ -90,7 +132,8 @@ export function App() {
       <Sidebar active={active} onNavigate={navigate} workspaces={workspaces ?? []}
         workspaceId={workspaceId} onWorkspaceChange={switchWorkspace} />
       <div className="flex min-h-0 flex-col">
-        <Topbar workspaceName={workspace?.name ?? ''} pageTitle={m.nav[active]} theme={theme} onToggleTheme={toggleTheme} />
+        <Topbar workspaceName={workspace?.name ?? ''} pageTitle={m.nav[active]} theme={theme} onToggleTheme={onToggleTheme}
+          profileName={profile.displayName} onOpenProfile={() => navigate('settings')} />
         {Boolean(workspaces?.length) && (
           <div className="border-b px-4 py-2 xl:hidden">
             <NativeSelect className="max-w-full" aria-label={m.studio.workspace} value={workspaceId}
@@ -105,7 +148,10 @@ export function App() {
               {active === 'overview' ? (
                 <OverviewPage onNavigate={navigate} />
               ) : active === 'settings' ? (
-                <McpSettingsPage onWorkspacesChange={setWorkspaces} />
+                <div className="mx-auto grid max-w-3xl gap-5">
+                  <ProfileSection profile={profile} onChange={onProfileChange} />
+                  <McpSettingsPage onWorkspacesChange={setWorkspaces} />
+                </div>
               ) : active === 'contentStudio' ? (
                 workspaces ? <ContentStudio key={workspaceId} ref={studio} workspaceId={workspaceId} onCreate={createWorkspace}
                   onReview={setReviewDraftId} initialIdea={ideaDraft?.workspaceId === workspaceId ? ideaDraft.idea : undefined} /> : workspaceLoading

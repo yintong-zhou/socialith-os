@@ -1,6 +1,7 @@
 import type { AgentSettings, AgentText, AgentTurnRequest, AgentTurnStatus } from './agent'
 import type { McpAuditEvent, McpSettings, McpTool } from './mcp'
 import type { EditorialDecision, EditorialDetail, EditorialDraftRef, EditorialEntry, EditorialPlan, EditorialReviewRef } from './editorial'
+import type { LocalProfile } from './profile'
 import type { AddIdeaResult, IdeaInput, IdeaStatus, ResearchIdea } from './research'
 import type { DraftFields, MediaPreview, StudioAsset, StudioDraft, StudioLibrary, StudioResult, StudioTemplate, StudioVersion, StudioWorkspace, TemplateInput } from './studio'
 import type { StudioRenderInput } from './studio-render'
@@ -9,6 +10,9 @@ import type { StudioRenderInput } from './studio-render'
 // The preload exposes each one as a named function; main registers one validated handler per channel.
 export const IPC = {
   openExternal: 'shell:open-external',
+  readProfile: 'profile:read',
+  createProfile: 'profile:create',
+  updateProfile: 'profile:update',
   inspectMcp: 'mcp:inspect',
   setMcpWorkspace: 'mcp:set-workspace',
   grantMcpClient: 'mcp:grant-client',
@@ -45,6 +49,9 @@ export const IPC = {
 export type SocialithApi = {
   /** Opens an https URL in the default browser. Main rejects anything else. */
   openExternal: (url: string) => Promise<void>
+  readProfile: () => Promise<LocalProfile | null>
+  createProfile: (displayName: string) => Promise<LocalProfile>
+  updateProfile: (displayName: string) => Promise<LocalProfile>
   inspectMcp: () => Promise<McpSettings>
   setMcpWorkspace: (workspaceId: string | null) => Promise<McpSettings>
   grantMcpClient: (workspaceId: string, tools: McpTool[], locale: 'en' | 'it') => Promise<boolean>

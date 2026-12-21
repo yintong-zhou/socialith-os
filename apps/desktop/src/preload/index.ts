@@ -6,6 +6,9 @@ import { IPC, type SocialithApi } from '../shared/ipc'
 // Built as CommonJS: a sandboxed preload cannot be an ES module.
 const api: SocialithApi = {
   openExternal: (url) => ipcRenderer.invoke(IPC.openExternal, url),
+  readProfile: () => ipcRenderer.invoke(IPC.readProfile),
+  createProfile: (displayName) => ipcRenderer.invoke(IPC.createProfile, displayName),
+  updateProfile: (displayName) => ipcRenderer.invoke(IPC.updateProfile, displayName),
   inspectMcp: () => ipcRenderer.invoke(IPC.inspectMcp),
   setMcpWorkspace: (workspaceId) => ipcRenderer.invoke(IPC.setMcpWorkspace, workspaceId),
   grantMcpClient: (workspaceId, tools, locale) => ipcRenderer.invoke(IPC.grantMcpClient, workspaceId, tools, locale),

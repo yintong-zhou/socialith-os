@@ -46,6 +46,7 @@ Real user data never goes into the repository. Tests use temporary folders and s
 
 | Table | Columns | Notes |
 | --- | --- | --- |
+| `local_profile` | `id`, `display_name` | One desktop profile per database. The primary key is constrained to 1. Its absence triggers the initial setup, including after migrating an existing workspace database. Backups and restores include the profile with the database snapshot. |
 | `workspaces` | `id`, `name`, `created_at` | The unit of isolation. |
 | `assets` | `id`, `workspace_id`, `sha256`, `size`, `mime`, `original_name`, `origin`, `created_at` | `origin` is `imported` or `generated` (CHECK). Unique on (`workspace_id`, `sha256`): the same content is stored once per workspace and never shared across workspaces. Unique on (`id`, `workspace_id`), the target of a composite foreign key. |
 | `contents` | `id`, `workspace_id`, `created_at`, `archived_at` | A draft. `archived_at` is empty until the draft is archived. Unique on (`id`, `workspace_id`). |
