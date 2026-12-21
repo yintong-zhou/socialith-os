@@ -162,7 +162,7 @@ export const en = {
     choose: 'Choose executable',
     detected: 'Detected:',
     useDetected: 'Use detected path',
-    notFound: 'Not found on this computer. Choose the executable manually.',
+    notFound: 'No native executable found. npm installs are not detected. Choose the executable manually.',
     check: 'Check sign-in',
     signIn: 'To sign in, run this in PowerShell. SocialithOS uses its own Codex profile, separate from your usual one.',
     conversation: 'Conversation',

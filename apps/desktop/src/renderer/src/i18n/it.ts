@@ -164,7 +164,7 @@ export const it: Messages = {
     choose: 'Scegli eseguibile',
     detected: 'Rilevato:',
     useDetected: 'Usa percorso rilevato',
-    notFound: 'Non trovato su questo computer. Scegli l’eseguibile manualmente.',
+    notFound: 'Nessun eseguibile nativo trovato. Le installazioni npm non vengono rilevate. Scegli l’eseguibile manualmente.',
     check: 'Verifica accesso',
     signIn: 'Per accedere, esegui questo comando in PowerShell. SocialithOS usa un proprio profilo Codex, separato da quello abituale.',
     conversation: 'Conversazione',

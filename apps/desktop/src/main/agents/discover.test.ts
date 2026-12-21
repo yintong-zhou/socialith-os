@@ -45,8 +45,8 @@ describe('discoverExecutable on Windows', () => {
     expect(await discoverExecutable('claude', fs)).toBe('D:\\bin\\claude.exe')
   })
 
-  it('skips empty, relative and unexpanded entries and directories', async () => {
-    const fs = deps('win32', { PATH: ';.;bin;%USERPROFILE%\\bin;C:\\dir' }, { 'C:\\dir\\codex.exe': 0o040755 }, home)
+  it('skips empty, relative, drive-relative, UNC and unexpanded entries and directories', async () => {
+    const fs = deps('win32', { PATH: ';.;bin;\\tools;\\\\server\\share;%USERPROFILE%\\bin;C:\\dir' }, { 'C:\\dir\\codex.exe': 0o040755 }, home)
     expect(await discoverExecutable('codex', fs)).toBeNull()
     expect(fs.seen).toEqual(['C:\\dir\\codex.exe', 'C:\\Users\\me\\.local\\bin\\codex.exe'])
   })

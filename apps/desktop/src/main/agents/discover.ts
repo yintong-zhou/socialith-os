@@ -40,7 +40,8 @@ export async function discoverExecutable(name: 'codex' | 'claude', deps: Discove
 
   for (const dir of dirs) {
     // Empty or relative entries resolve against the working directory: never trust them.
-    if (!dir || !paths.isAbsolute(dir)) continue
+    // On Windows require a drive letter: `\dir` is drive-relative, and a UNC share can stall on the network.
+    if (!dir || (windows ? !/^[a-z]:[\\/]/i.test(dir) : !paths.isAbsolute(dir))) continue
     const candidate = paths.join(dir, file)
     const info = await deps.stat(candidate)
     if (info?.isFile() && (windows || (info.mode & 0o111) !== 0)) return candidate
