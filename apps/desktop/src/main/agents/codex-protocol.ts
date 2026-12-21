@@ -216,7 +216,8 @@ class CodexTurn {
         this.request('turn/start', {
           threadId: this.threadId,
           input: [{ type: 'text', text: prompt }],
-          ...(this.options.research && { outputSchema: z.toJSONSchema(competitorOutput) })
+          // Drop the `$schema` dialect key: structured output only needs the schema body.
+          ...(this.options.research && { outputSchema: { ...z.toJSONSchema(competitorOutput), $schema: undefined } })
         }, (result) => this.acceptTurn(turnSchema.parse(result).turn.id))
       })
     })

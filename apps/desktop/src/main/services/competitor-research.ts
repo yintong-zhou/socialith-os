@@ -1,4 +1,4 @@
-import { and, desc, eq } from 'drizzle-orm'
+import { desc, eq } from 'drizzle-orm'
 import { z } from 'zod'
 import { competitorNiche, competitorRow, MAX_COMPETITORS, type ComparisonResult, type Competitor } from '../../shared/competitors'
 import { normalizeResearchText } from '../../shared/research'
@@ -26,7 +26,7 @@ function readCandidates(answer: string, searchPages: ReadonlySet<string>): Compe
   if (!answer || answer.length > 200_000) return null
   let value: unknown
   try { value = JSON.parse(answer) } catch { return null }
-  const parsed = z.object({ competitors: z.array(z.unknown()).max(MAX_COMPETITORS) }).safeParse(value)
+  const parsed = z.object({ competitors: z.array(z.unknown()) }).safeParse(value)
   if (!parsed.success) return null
   const rows = new Map<string, Competitor>()
   for (const raw of parsed.data.competitors) {
@@ -35,7 +35,7 @@ function readCandidates(answer: string, searchPages: ReadonlySet<string>): Compe
     const key = normalizeResearchText(row.data.name)
     if (!rows.has(key)) rows.set(key, { ...row.data, sourceInSearchTrace: searchPages.has(row.data.sourceUrl) })
   }
-  return parsed.data.competitors.length && !rows.size ? null : [...rows.values()]
+  return parsed.data.competitors.length && !rows.size ? null : [...rows.values()].slice(0, MAX_COMPETITORS)
 }
 
 function promptFor(niche: string, locale: 'en' | 'it') {
@@ -57,9 +57,13 @@ export async function researchCompetitors(
 ): Promise<ComparisonResult> {
   const niche = competitorNiche.parse(input)
   getWorkspace(store, workspaceId)
-  const previous = store.db.select(fields).from(comparisons)
-    .where(and(eq(comparisons.workspaceId, workspaceId), eq(comparisons.id, turnId))).get()
-  if (previous) return previous.niche === niche ? { status: 'completed', comparison: previous } : { status: 'invalid_result' }
+  // The id is a global primary key: a turn id saved in another workspace must not start a turn that cannot be stored.
+  const previous = store.db.select({ ...fields, workspaceId: comparisons.workspaceId }).from(comparisons)
+    .where(eq(comparisons.id, turnId)).get()
+  if (previous) {
+    const { workspaceId: owner, ...comparison } = previous
+    return owner === workspaceId && comparison.niche === niche ? { status: 'completed', comparison } : { status: 'invalid_result' }
+  }
 
   let searched = false
   let answer = ''

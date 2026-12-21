@@ -113,6 +113,7 @@ describe('Codex App Server protocol', () => {
     fake.webSearch = 'cached'
     fake.onTurnStart = (request) => {
       expect(request.params?.outputSchema).toMatchObject({ type: 'object', required: ['competitors'] })
+      expect(request.params?.outputSchema).not.toHaveProperty('$schema')
       fake.reply(request, { turn: { id: turnId } })
       const item = (data: object, owner = threadId) =>
         fake.emitMessage({ method: 'item/completed', params: { threadId: owner, turnId, item: data } })
@@ -125,6 +126,13 @@ describe('Codex App Server protocol', () => {
     expect(await run(fake, { research })).toBe('completed')
     expect(research.onSearch.mock.calls).toEqual([['https://example.test/guide']])
     expect(research.onAnswer.mock.calls).toEqual([['answer']])
+  })
+
+  it('rejects a chat turn when the profile has web search enabled', async () => {
+    const fake = new FakeCodex()
+    fake.webSearch = 'cached'
+    expect(await run(fake)).toBe('configuration_rejected')
+    expect(fake.requests.some((request) => request.method === 'turn/start')).toBe(false)
   })
 
   it('rejects a research turn with live search before sending the prompt', async () => {

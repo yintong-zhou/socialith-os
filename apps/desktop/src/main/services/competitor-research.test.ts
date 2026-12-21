@@ -41,7 +41,14 @@ it('retains a dated, deduplicated comparison only in its workspace across restar
   expect(listComparisons(store, other)).toEqual([])
   expect(listComparisons(store, workspace)).toHaveLength(1)
   expect(await researchCompetitors(store, session, id, workspace, 'Field work', 'en')).toEqual(result)
+  expect(await researchCompetitors(store, session, id, other, 'Field work', 'en')).toEqual({ status: 'invalid_result' })
   expect(session.start).toHaveBeenCalledTimes(1)
+})
+
+it('keeps the first 20 valid rows when Codex returns more', async () => {
+  const rows = Array.from({ length: 22 }, (_, index) => ({ ...row, name: `Desk ${index}` }))
+  const result = await researchCompetitors(store, provider(JSON.stringify({ competitors: rows })), crypto.randomUUID(), workspace, 'Work', 'en')
+  expect(result.status === 'completed' && result.comparison.competitors.map((c) => c.name)).toEqual(rows.slice(0, 20).map((r) => r.name))
 })
 
 it('does not save unsourced, malformed, empty or interrupted responses', async () => {
