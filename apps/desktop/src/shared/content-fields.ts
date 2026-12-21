@@ -1,0 +1,46 @@
+import { z } from 'zod'
+import type { AgentTurnStatus } from './agent'
+import { CAPTION_HASHTAG_LIMIT, CAPTION_VISIBLE_CHARACTERS } from './caption-lint'
+import { CONTENT_FORMATS, MAX_CAPTION_LENGTH, MAX_SCRIPT_LENGTH, PLATFORMS } from './studio'
+
+/** AI-generated title, description and hashtags for a draft (YIN-64). Generating never saves, approves or publishes. */
+export const TONES = ['professional', 'friendly', 'playful', 'inspirational', 'informative'] as const
+export const CONTENT_FIELDS = ['title', 'description', 'hashtags'] as const
+export type Tone = typeof TONES[number]
+export type ContentField = typeof CONTENT_FIELDS[number]
+
+/** On Instagram the title is the caption's first line: the part shown before "more". */
+export const MAX_TITLE_LENGTH = CAPTION_VISIBLE_CHARACTERS
+/** Leaves room for the title and hashtags in one caption. */
+export const MAX_DESCRIPTION_LENGTH = 1800
+export const MAX_HASHTAGS = CAPTION_HASHTAG_LIMIT
+/** The characters caption-lint counts as a hashtag. */
+export const HASHTAG = /^#[A-Za-z0-9_]{1,50}$/
+
+export type CodexModel = { id: string; name: string; isDefault: boolean; efforts: string[]; defaultEffort: string }
+export type ModelListResult = { status: 'ready'; models: CodexModel[] } | { status: Exclude<AgentTurnStatus, 'ready'> }
+
+export const generateFieldsRequest = z.strictObject({
+  platform: z.enum(PLATFORMS),
+  format: z.enum(CONTENT_FORMATS).nullable(),
+  tone: z.enum(TONES),
+  model: z.string().regex(/^[\w.:-]{1,100}$/),
+  effort: z.string().regex(/^[a-z_]{1,20}$/).nullable(),
+  fields: z.array(z.enum(CONTENT_FIELDS)).min(1).refine((fields) => new Set(fields).size === fields.length),
+  /** The draft's caption and script. */
+  brief: z.string().trim().min(1).max(MAX_CAPTION_LENGTH + MAX_SCRIPT_LENGTH + 2),
+  /** Current field values, so a regenerated field stays consistent with the others. */
+  current: z.strictObject({
+    title: z.string().max(MAX_TITLE_LENGTH), description: z.string().max(MAX_DESCRIPTION_LENGTH), hashtags: z.string().max(400)
+  })
+})
+export type GenerateFieldsRequest = z.infer<typeof generateFieldsRequest>
+export type GeneratedFields = { title: string; description: string; hashtags: string[] }
+export type GenerateFieldsResult =
+  | { status: 'completed'; fields: Partial<GeneratedFields> }
+  | { status: Exclude<AgentTurnStatus, 'completed'> | 'invalid_result' }
+
+/** Title, description and hashtags as one caption, hashtags last and below the fold. */
+export function composeCaption({ title, description, hashtags }: { title: string; description: string; hashtags: string }): string {
+  return [title, description, hashtags].map((part) => part.trim()).filter(Boolean).join('\n\n')
+}

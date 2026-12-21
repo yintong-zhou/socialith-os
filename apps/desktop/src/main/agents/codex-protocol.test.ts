@@ -26,6 +26,8 @@ class FakeCodex extends EventEmitter {
   replyToInterrupt = true
   closeOnEnd = true
   sandbox = 'readOnly'
+  webSearch = 'disabled'
+  models: unknown[] = []
 
   constructor() {
     super()
@@ -52,6 +54,7 @@ class FakeCodex extends EventEmitter {
         this.reply(message, { config: {
           model_provider: 'openai',
           forced_login_method: 'chatgpt',
+          web_search: this.webSearch,
           cli_auth_credentials_store: 'keyring',
           features: Object.fromEntries(DISABLED_FEATURES.map((feature) => [feature, false])),
           mcp_servers: this.mcpServers
@@ -70,6 +73,9 @@ class FakeCodex extends EventEmitter {
         break
       case 'turn/start':
         this.onTurnStart(message)
+        break
+      case 'model/list':
+        this.reply(message, { data: this.models, nextCursor: null })
         break
       case 'turn/interrupt':
         if (this.replyToInterrupt) {
@@ -105,6 +111,72 @@ const run = (
 afterEach(() => vi.useRealTimers())
 
 describe('Codex App Server protocol', () => {
+  it('only enables cached search for research and uses final items from the same turn', async () => {
+    const fake = new FakeCodex()
+    const research = { outputSchema: { $schema: 'https://json-schema.org/draft/2020-12/schema', type: 'object', required: ['competitors'] }, webSearch: true, onSearch: vi.fn(), onAnswer: vi.fn() }
+    fake.webSearch = 'cached'
+    fake.onTurnStart = (request) => {
+      expect(request.params?.outputSchema).toEqual({ type: 'object', required: ['competitors'] })
+      fake.reply(request, { turn: { id: turnId } })
+      const item = (data: object, owner = threadId) =>
+        fake.emitMessage({ method: 'item/completed', params: { threadId: owner, turnId, item: data } })
+      item({ type: 'webSearch' }, 'foreign')
+      item({ type: 'webSearch', action: { type: 'openPage', url: 'https://example.test/guide' } })
+      item({ type: 'agentMessage', phase: 'commentary', text: 'Working' })
+      item({ type: 'agentMessage', phase: 'final_answer', text: 'answer' })
+      fake.complete()
+    }
+    expect(await run(fake, { structured: research })).toBe('completed')
+    expect(research.onSearch.mock.calls).toEqual([['https://example.test/guide']])
+    expect(research.onAnswer.mock.calls).toEqual([['answer']])
+  })
+
+  it('rejects a chat turn when the profile has web search enabled', async () => {
+    const fake = new FakeCodex()
+    fake.webSearch = 'cached'
+    expect(await run(fake)).toBe('configuration_rejected')
+    expect(fake.requests.some((request) => request.method === 'turn/start')).toBe(false)
+  })
+
+  it('rejects a research turn with live search before sending the prompt', async () => {
+    const fake = new FakeCodex()
+    fake.webSearch = 'live'
+    expect(await run(fake, { structured: { outputSchema: {}, webSearch: true, onAnswer: vi.fn() } })).toBe('configuration_rejected')
+    expect(fake.requests.some((request) => request.method === 'turn/start')).toBe(false)
+  })
+
+  it('sends the schema, model and effort of a structured turn without web search', async () => {
+    const fake = new FakeCodex()
+    const onAnswer = vi.fn()
+    fake.onTurnStart = (request) => {
+      expect(request.params).toMatchObject({ outputSchema: { type: 'object' }, model: 'gpt-synthetic', effort: 'low' })
+      fake.reply(request, { turn: { id: turnId } })
+      fake.emitMessage({ method: 'item/completed', params: { threadId, turnId, item: { type: 'agentMessage', text: '{}' } } })
+      fake.complete()
+    }
+    const structured = { outputSchema: { type: 'object' }, webSearch: false, onAnswer }
+    expect(await run(fake, { structured, model: 'gpt-synthetic', effort: 'low' })).toBe('completed')
+    expect(onAnswer).toHaveBeenCalledWith('{}')
+    // A profile with search disabled cannot serve a turn that asks for it, and vice versa.
+    expect(await run(new FakeCodex(), { structured: { ...structured, webSearch: true } })).toBe('configuration_rejected')
+  })
+
+  it('lists visible models on a check without a prompt', async () => {
+    const fake = new FakeCodex()
+    const model = (id: string, hidden = false) => ({
+      id, model: id, displayName: id.toUpperCase(), description: '', hidden, isDefault: id === 'a',
+      defaultReasoningEffort: 'medium', supportedReasoningEfforts: [{ reasoningEffort: 'low', description: '' }, { reasoningEffort: 'medium', description: '' }]
+    })
+    fake.models = [model('a'), model('b', true)]
+    const onModels = vi.fn()
+    expect(await run(fake, { prompt: undefined, onModels })).toBe('ready')
+    expect(onModels).toHaveBeenCalledWith([{ id: 'a', name: 'A', isDefault: true, efforts: ['low', 'medium'], defaultEffort: 'medium' }])
+    expect(fake.requests.some((request) => request.method === 'thread/start')).toBe(false)
+
+    const broken = new FakeCodex()
+    broken.models = [{ id: 'x' }]
+    expect(await run(broken, { prompt: undefined, onModels: vi.fn() })).toBe('protocol_error')
+  })
   it('streams UTF-8 fragments before the start response and forwards only assistant text', async () => {
     const fake = new FakeCodex()
     const onText = vi.fn()

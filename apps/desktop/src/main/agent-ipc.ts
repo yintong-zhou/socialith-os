@@ -4,6 +4,10 @@ import { app, dialog, type BrowserWindow, type IpcMain, type WebContents } from 
 import { z } from 'zod'
 import type { AgentSettings, AgentText, AgentTurnRequest, ClaudeEvent, ClaudeSettings } from '../shared/agent'
 import { IPC } from '../shared/ipc'
+import { competitorNiche } from '../shared/competitors'
+import { researchCompetitors } from './services/competitor-research'
+import { generateFieldsRequest } from '../shared/content-fields'
+import { generateContentFields, listGenerationModels } from './services/content-fields'
 import { MCP_TOOLS, type McpTool } from '../shared/mcp'
 import { createClaudeTerminal, readClaudeAuth } from './agents/claude'
 import { runWorkspaceCodexTurn } from './agents/codex'
@@ -224,19 +228,32 @@ export function registerAgent(
     return inspect()
   }))
 
-  // Streams text to the page that started the turn. Closing that page cancels the turn.
-  ipc.handle(IPC.startAgentTurn, (event, ...input) => createHandler(origins, turnArgs, async (turnId, request) => {
-    const sender = event.sender
+  async function whileOpen<T>(sender: WebContents, turnId: string, run: () => Promise<T>): Promise<T> {
     const cancel = () => sessions.cancel(turnId)
     sender.once('destroyed', cancel)
     try {
-      return await sessions.start(turnId, request, (delta) => {
-        if (!sender.isDestroyed()) sender.send(IPC.agentText, { turnId, delta } satisfies AgentText)
-      })
+      return await run()
     } finally {
       if (!sender.isDestroyed()) sender.removeListener('destroyed', cancel)
     }
-  })(event, ...input))
+  }
+
+  ipc.handle(IPC.startAgentTurn, (event, ...input) => createHandler(origins, turnArgs, (turnId, request) =>
+    whileOpen(event.sender, turnId, () => sessions.start(turnId, request, (delta) => {
+      if (!event.sender.isDestroyed()) event.sender.send(IPC.agentText, { turnId, delta } satisfies AgentText)
+    })))(event, ...input))
+
+  const researchArgs = z.tuple([z.uuid(), z.uuid(), competitorNiche, z.enum(['en', 'it'])])
+  ipc.handle(IPC.researchCompetitors, (event, ...input) => createHandler(origins, researchArgs, (turnId, workspaceId, niche, locale) =>
+    whileOpen(event.sender, turnId, () => researchCompetitors(store, sessions, turnId, workspaceId, niche, locale)))(event, ...input))
+
+  const locale = z.enum(['en', 'it'])
+  ipc.handle(IPC.listGenerationModels, (event, ...input) => createHandler(origins, z.tuple([z.uuid(), z.uuid(), locale]),
+    (turnId, workspaceId, language) => whileOpen(event.sender, turnId, () =>
+      listGenerationModels(sessions, turnId, getWorkspace(store, workspaceId).id, language)))(event, ...input))
+  ipc.handle(IPC.generateContentFields, (event, ...input) => createHandler(origins, z.tuple([z.uuid(), z.uuid(), generateFieldsRequest, locale]),
+    (turnId, workspaceId, request, language) => whileOpen(event.sender, turnId, () =>
+      generateContentFields(sessions, turnId, getWorkspace(store, workspaceId).id, request, language)))(event, ...input))
 
   ipc.handle(IPC.cancelAgentTurn, createHandler(origins, z.tuple([z.uuid()]), (turnId) => sessions.cancel(turnId)))
 

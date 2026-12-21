@@ -78,6 +78,19 @@ export const en = {
       status: 'Status'
     }
   },
+  competitors: {
+    heading: 'AI competitor research', niche: 'Niche to explore', search: 'Find competitors', searching: 'Searching…',
+    hint: 'Codex searches its web index using the niche you enter. Comparisons are saved in this workspace.',
+    setup: 'Set up Codex in Agent', history: 'Saved comparison', competitor: 'Competitor', audience: 'Audience',
+    offer: 'Offer or format', evidence: 'Evidence and source', direct: 'Direct', adjacent: 'Adjacent',
+    tracedSource: 'URL recorded in search activity', suggestedSource: 'URL suggested by Codex',
+    candidates: (count: number): string => `AI candidates to verify (${count})`,
+    outcomes: {
+      timed_out: 'Research timed out after five minutes. Try a narrower niche.',
+      no_results: 'No sourced candidates found. Try a broader niche.',
+      invalid_result: 'Codex did not return a usable comparison from web search. Try again.'
+    }
+  },
   research: {
     addIdea: 'Add idea',
     title: 'Idea title',
@@ -250,6 +263,35 @@ export const en = {
     noDrafts: 'No drafts in this workspace.',
     platform: 'Platform',
     platforms: { instagram: 'Instagram' },
+    ai: {
+      heading: 'Generate with AI',
+      hint: 'Codex writes a title, description and hashtags from this draft’s caption and script, using your ChatGPT plan. Suggestions are not saved, approved or published until you apply them and save the draft. They are no guarantee of reach.',
+      model: 'Model',
+      loadingModels: 'Loading Codex models…',
+      reloadModels: 'Load models',
+      codex: 'Codex',
+      claude: 'Claude Code',
+      claudeUnavailable: 'Use it from its terminal through MCP',
+      claudeHint: 'To use Claude Code, run it yourself with SocialithOS MCP access and grant get_draft and update_draft (Settings → MCP access). Save this draft first, then ask Claude Code to write the title, description and hashtags into its caption: update_draft adds a new version. Anthropic’s terms do not let SocialithOS send requests on your Claude plan, so you drive it.',
+      effort: 'Reasoning effort',
+      effortDefault: (effort: string): string => `Model default (${effort})`,
+      effortUnavailable: 'This model does not offer a reasoning effort choice.',
+      efforts: { none: 'None', minimal: 'Minimal', low: 'Low', medium: 'Medium', high: 'High', xhigh: 'Extra high', max: 'Max', ultra: 'Ultra', persistent: 'Persistent' } as Record<string, string>,
+      tone: 'Tone of voice',
+      tones: { professional: 'Professional', friendly: 'Friendly', playful: 'Playful', inspirational: 'Inspirational', informative: 'Informative' },
+      fields: { title: 'Title (first line)', description: 'Description', hashtags: 'Hashtags' },
+      generate: 'Generate all',
+      generating: 'Generating…',
+      regenerate: (field: string): string => `Regenerate ${field.toLowerCase()}`,
+      cancel: 'Cancel',
+      needsBrief: 'Write a caption or script first. Codex uses it as the brief.',
+      apply: 'Apply to caption',
+      applyHint: 'Replaces the caption with the title, description and hashtags. Save the draft to keep it.',
+      tooLong: (max: number): string => `The combined caption is longer than ${max} characters.`,
+      outcomes: {
+        invalid_result: 'Codex did not return usable fields. Try again.'
+      }
+    },
     format: 'Format',
     chooseFormat: 'Choose a format',
     formats: { image: 'Image', carousel: 'Carousel', reel: 'Reel' },

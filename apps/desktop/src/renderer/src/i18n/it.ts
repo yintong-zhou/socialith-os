@@ -80,6 +80,19 @@ export const it: Messages = {
       status: 'Stato'
     }
   },
+  competitors: {
+    heading: 'Ricerca competitor con AI', niche: 'Nicchia da esplorare', search: 'Trova competitor', searching: 'Ricerca in corso…',
+    hint: 'Codex cerca nel suo indice web usando la nicchia che inserisci. I confronti vengono salvati in questo workspace.',
+    setup: 'Configura Codex in Agente', history: 'Confronto salvato', competitor: 'Competitor', audience: 'Pubblico',
+    offer: 'Offerta o formato', evidence: 'Evidenza e fonte', direct: 'Diretto', adjacent: 'Affine',
+    tracedSource: 'URL presente nella traccia di ricerca', suggestedSource: 'URL suggerito da Codex',
+    candidates: (count: number): string => `Candidati proposti dall’AI da verificare (${count})`,
+    outcomes: {
+      timed_out: 'La ricerca ha superato i cinque minuti. Prova con una nicchia più specifica.',
+      no_results: 'Nessun candidato con una fonte. Prova con una nicchia più ampia.',
+      invalid_result: 'Codex non ha restituito un confronto utilizzabile dalla ricerca web. Riprova.'
+    }
+  },
   research: {
     addIdea: 'Aggiungi idea',
     title: 'Titolo dell’idea',
@@ -252,6 +265,35 @@ export const it: Messages = {
     noDrafts: 'Nessuna bozza in questo workspace.',
     platform: 'Piattaforma',
     platforms: { instagram: 'Instagram' },
+    ai: {
+      heading: 'Genera con l’AI',
+      hint: 'Codex scrive titolo, descrizione e hashtag a partire da didascalia e script di questa bozza, usando il tuo piano ChatGPT. I suggerimenti non vengono salvati, approvati o pubblicati finché non li applichi e salvi la bozza. Non garantiscono copertura.',
+      model: 'Modello',
+      loadingModels: 'Caricamento dei modelli Codex…',
+      reloadModels: 'Carica modelli',
+      codex: 'Codex',
+      claude: 'Claude Code',
+      claudeUnavailable: 'Usalo dal suo terminale tramite MCP',
+      claudeHint: 'Per usare Claude Code, avvialo tu con l’accesso MCP di SocialithOS e concedi get_draft e update_draft (Impostazioni → Accesso MCP). Salva prima questa bozza, poi chiedi a Claude Code di scrivere titolo, descrizione e hashtag nella didascalia: update_draft aggiunge una nuova versione. I termini di Anthropic non permettono a SocialithOS di inviare richieste sul tuo piano Claude, quindi lo guidi tu.',
+      effort: 'Livello di ragionamento',
+      effortDefault: (effort: string): string => `Predefinito (${effort})`,
+      effortUnavailable: 'Questo modello non permette di scegliere il livello di ragionamento.',
+      efforts: { none: 'Nessuno', minimal: 'Minimo', low: 'Basso', medium: 'Medio', high: 'Alto', xhigh: 'Molto alto', max: 'Massimo', ultra: 'Ultra', persistent: 'Persistente' } as Record<string, string>,
+      tone: 'Tono di voce',
+      tones: { professional: 'Professionale', friendly: 'Cordiale', playful: 'Giocoso', inspirational: 'Ispirazionale', informative: 'Informativo' },
+      fields: { title: 'Titolo (prima riga)', description: 'Descrizione', hashtags: 'Hashtag' },
+      generate: 'Genera tutto',
+      generating: 'Generazione…',
+      regenerate: (field: string): string => `Rigenera ${field.toLowerCase()}`,
+      cancel: 'Annulla',
+      needsBrief: 'Scrivi prima una didascalia o uno script. Codex li usa come brief.',
+      apply: 'Applica alla didascalia',
+      applyHint: 'Sostituisce la didascalia con titolo, descrizione e hashtag. Salva la bozza per conservarla.',
+      tooLong: (max: number): string => `La didascalia combinata supera ${max} caratteri.`,
+      outcomes: {
+        invalid_result: 'Codex non ha restituito campi utilizzabili. Riprova.'
+      }
+    },
     format: 'Formato',
     chooseFormat: 'Scegli un formato',
     formats: { image: 'Immagine', carousel: 'Carosello', reel: 'Reel' },
