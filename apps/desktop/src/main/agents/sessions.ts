@@ -38,7 +38,7 @@ export function createAgentSessions({ settings, confirmTools, runTurn }: Depende
       if (controller.signal.aborted) return 'cancelled'
       const result = await runTurn(codex, {
         workspaceId: request.workspaceId, prompt: request.prompt, mcpTools: tools,
-        ...(model && { model }), ...(effort && { effort }), ...(structured?.webSearch && { timeoutMs: 300_000 })
+        ...(model && { model }), ...(effort && { effort }), ...(structured && { timeoutMs: 300_000 })
       }, { onText, signal: controller.signal, structured, onModels })
       return controller.signal.aborted ? 'cancelled' : result
     } finally {

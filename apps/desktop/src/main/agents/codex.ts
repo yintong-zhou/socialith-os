@@ -20,9 +20,11 @@ const settingsSchema = z.object({
 })
 type Settings = z.input<typeof settingsSchema>
 
+export const MAX_PROMPT_LENGTH = 16_384
+
 const inputSchema = z.object({
   workspaceId: z.string().uuid(),
-  prompt: z.string().trim().min(1).max(16_384).optional(),
+  prompt: z.string().trim().min(1).max(MAX_PROMPT_LENGTH).optional(),
   /** Operator-approved MCP tools for this turn. Empty means no MCP listener. */
   mcpTools: z.array(mcpTool).default([]),
   /** Codex model ID and reasoning effort as listed by model/list. Codex rejects values it does not offer. */
