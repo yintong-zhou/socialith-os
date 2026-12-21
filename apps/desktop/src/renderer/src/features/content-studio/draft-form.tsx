@@ -10,7 +10,7 @@ import { CaptionChecks } from './caption-checks'
 import { HookChecks } from './hook-checks'
 import { PlainWriting } from './plain-writing'
 import { WritingChecks } from './writing-checks'
-import { CONTENT_FORMATS, MAX_CAPTION_LENGTH, MAX_SCRIPT_LENGTH, type DraftFields, type StudioError, type StudioTemplate } from '../../../../shared/studio'
+import { MAX_CAPTION_LENGTH, PLATFORM_FORMATS, PLATFORMS, MAX_SCRIPT_LENGTH, type DraftFields, type StudioError, type StudioTemplate } from '../../../../shared/studio'
 
 type DraftFormProps = {
   fields: DraftFields
@@ -27,6 +27,7 @@ export function DraftForm({ fields, onChange, templates, onSaveTemplate, readOnl
   const [name, setName] = useState('')
   const canSaveTemplate = Boolean(name.trim() && (fields.caption.trim() || fields.script.trim() || fields.format))
   const textareaClass = cn(controlClass, 'h-auto min-h-32 resize-y px-3 py-2')
+  const formats = PLATFORM_FORMATS[fields.platform]
 
   return (
     <Card className="min-w-0 space-y-5">
@@ -42,14 +43,27 @@ export function DraftForm({ fields, onChange, templates, onSaveTemplate, readOnl
           </NativeSelect>
         </label>
       )}
-      <label className="grid gap-1 text-label">
-        {studio.format}
-        <NativeSelect value={fields.format ?? ''} disabled={disabled || readOnly} aria-invalid={error === 'formatRequired'}
-          onChange={(event) => onChange({ ...fields, format: CONTENT_FORMATS.find((format) => format === event.target.value) ?? null })}>
-          <option value="">{studio.chooseFormat}</option>
-          {CONTENT_FORMATS.map((format) => <option key={format} value={format}>{studio.formats[format]}</option>)}
-        </NativeSelect>
-      </label>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <label className="grid gap-1 text-label">
+          {studio.platform}
+          <NativeSelect value={fields.platform} disabled={disabled || readOnly} onChange={(event) => {
+            const platform = PLATFORMS.find((option) => option === event.target.value)
+            if (!platform) return
+            const format = fields.format && PLATFORM_FORMATS[platform].includes(fields.format) ? fields.format : null
+            onChange({ ...fields, platform, format })
+          }}>
+            {PLATFORMS.map((platform) => <option key={platform} value={platform}>{studio.platforms[platform]}</option>)}
+          </NativeSelect>
+        </label>
+        <label className="grid gap-1 text-label">
+          {studio.format}
+          <NativeSelect value={fields.format ?? ''} disabled={disabled || readOnly} aria-invalid={error === 'formatRequired'}
+            onChange={(event) => onChange({ ...fields, format: formats.find((format) => format === event.target.value) ?? null })}>
+            <option value="">{studio.chooseFormat}</option>
+            {formats.map((format) => <option key={format} value={format}>{studio.formats[format]}</option>)}
+          </NativeSelect>
+        </label>
+      </div>
       <label className="grid gap-1 text-label">
         <span className="flex justify-between gap-2">{studio.caption}
           <span className="text-caption text-text-muted tabular-nums">{fields.caption.length} / {MAX_CAPTION_LENGTH}</span>

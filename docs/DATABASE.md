@@ -50,7 +50,7 @@ Real user data never goes into the repository. Tests use temporary folders and s
 | `workspaces` | `id`, `name`, `created_at` | The unit of isolation. |
 | `assets` | `id`, `workspace_id`, `sha256`, `size`, `mime`, `original_name`, `origin`, `created_at` | `origin` is `imported` or `generated` (CHECK). Unique on (`workspace_id`, `sha256`): the same content is stored once per workspace and never shared across workspaces. Unique on (`id`, `workspace_id`), the target of a composite foreign key. |
 | `contents` | `id`, `workspace_id`, `created_at`, `archived_at` | A draft. `archived_at` is empty until the draft is archived. Unique on (`id`, `workspace_id`). |
-| `content_versions` | `id`, `content_id`, `workspace_id`, `number`, `caption`, `script`, `format`, `created_at` | One immutable version of a draft. Unique on (`content_id`, `number`) and on (`id`, `workspace_id`). Pre-Studio revisions keep their captions and assets, with an empty script and no format. |
+| `content_versions` | `id`, `content_id`, `workspace_id`, `number`, `caption`, `script`, `format`, `platform`, `created_at` | One immutable version of a draft. Unique on (`content_id`, `number`) and on (`id`, `workspace_id`). Pre-Studio revisions keep their captions and assets, with an empty script and no format. `platform` is the target social platform; `instagram` is the only value the application accepts, and the column default gives it to revisions saved before the column existed. |
 | `content_version_assets` | `version_id`, `asset_id`, `workspace_id`, `position` | The assets of a version, in order. Primary key (`version_id`, `position`). |
 | `content_templates` | `id`, `workspace_id`, `name`, `caption`, `script`, `format` | Reusable draft fields. Unique on (`workspace_id`, `name`). Applying a template copies its fields into the editor. |
 | `research_ideas` | `id`, `workspace_id`, `title`, `title_key`, `source_url`, `source_key`, `niche`, `evidence`, `status`, `created_at` | Unique by workspace, normalized title and normalized source. Status is `saved`, `shortlisted` or `archived`. |
@@ -71,7 +71,7 @@ A version cannot point to a draft or an asset of another workspace, even through
 
 The asset key uses `NO ACTION`, not `RESTRICT`. SQLite checks it at the end of the statement, so deleting a whole workspace still works: its versions are deleted in the same statement.
 
-Versions are immutable. Every revision inserts a new `content_versions` row with the next `number`. The latest version is the one with the highest `number`. Ids are not used for ordering, because UUIDv7 is not monotonic within one millisecond. Archiving a draft only sets `archived_at`. An editor save checks that the version being edited is still current inside the same transaction. An MCP edit copies the existing script and format into its new version.
+Versions are immutable. Every revision inserts a new `content_versions` row with the next `number`. The latest version is the one with the highest `number`. Ids are not used for ordering, because UUIDv7 is not monotonic within one millisecond. Archiving a draft only sets `archived_at`. An editor save checks that the version being edited is still current inside the same transaction. An MCP edit copies the existing script, format and platform into its new version.
 
 Content Studio writes the optional research reference in the same transaction as the first version. Later revisions retain it at draft level. Several drafts can use the same idea. The reference stays in local storage and is available alongside the editor.
 
