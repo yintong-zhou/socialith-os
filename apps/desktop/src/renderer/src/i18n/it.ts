@@ -226,6 +226,8 @@ export const it: Messages = {
     newDraft: 'Nuova bozza',
     untitled: 'Bozza senza titolo',
     noDrafts: 'Nessuna bozza in questo workspace.',
+    platform: 'Piattaforma',
+    platforms: { instagram: 'Instagram' },
     format: 'Formato',
     chooseFormat: 'Scegli un formato',
     formats: { image: 'Immagine', carousel: 'Carosello', reel: 'Reel' },

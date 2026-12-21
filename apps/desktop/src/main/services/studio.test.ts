@@ -109,7 +109,7 @@ it('opens a pre-Studio database and preserves its existing draft versions', () =
   const upgraded = openStore(data, migrations)
   try {
     expect(listDraftVersions(upgraded, id, existing)).toMatchObject([
-      { number: 1, caption: 'Existing caption', script: '', format: null, assetIds: [] }
+      { number: 1, platform: 'instagram', caption: 'Existing caption', script: '', format: null, assetIds: [] }
     ])
   } finally {
     upgraded.close()
@@ -120,7 +120,7 @@ const ideaInput = {
   title: 'Trail checklist', sourceUrl: 'https://example.test/guide', niche: 'Hiking',
   evidence: 'Readers ask about short hikes.', status: 'saved' as const
 }
-const draftFields = { caption: 'Original copy', script: '', format: null, assetIds: [] }
+const draftFields = { platform: 'instagram' as const, caption: 'Original copy', script: '', format: null, assetIds: [] }
 
 it('keeps a research reference across revisions and rejects links across workspaces', () => {
   const { id } = ensureWorkspace(store, 'First workspace')

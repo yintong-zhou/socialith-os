@@ -14,10 +14,10 @@ import { RenderForm } from './render-form'
 import { RenderProvenance } from './render-provenance'
 
 export type StudioNavigation = { leave: (next: () => void) => void }
-const emptyDraft: DraftFields = { caption: '', script: '', format: null, assetIds: [] }
+const emptyDraft: DraftFields = { platform: 'instagram', caption: '', script: '', format: null, assetIds: [] }
 
-function draftFields({ caption, script, format, assetIds }: DraftFields): DraftFields {
-  return { caption, script, format, assetIds }
+function draftFields({ platform, caption, script, format, assetIds }: DraftFields): DraftFields {
+  return { platform, caption, script, format, assetIds }
 }
 
 function UnsavedDialog({ onSave, onDiscard, onStay }: { onSave: () => void; onDiscard: () => void; onStay: () => void }) {

@@ -224,6 +224,8 @@ export const en = {
     newDraft: 'New draft',
     untitled: 'Untitled draft',
     noDrafts: 'No drafts in this workspace.',
+    platform: 'Platform',
+    platforms: { instagram: 'Instagram' },
     format: 'Format',
     chooseFormat: 'Choose a format',
     formats: { image: 'Image', carousel: 'Carousel', reel: 'Reel' },

@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { sql } from 'drizzle-orm'
 import { check, foreignKey, index, integer, primaryKey, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
 import { IDEA_STATUSES } from '../../shared/research'
-import { CONTENT_FORMATS } from '../../shared/studio'
+import { CONTENT_FORMATS, PLATFORMS } from '../../shared/studio'
 import type { BackgroundProvenance } from '../../shared/studio-render'
 
 /** RFC 9562 UUIDv7: 48-bit Unix milliseconds, then random bits. Text ids sort by creation time (ARCHITECTURE §5). */
@@ -103,6 +103,7 @@ export const contentVersions = sqliteTable(
     caption: text('caption').notNull(),
     script: text('script').notNull().default(''),
     format: text('format', { enum: CONTENT_FORMATS }),
+    platform: text('platform', { enum: PLATFORMS }).notNull().default('instagram'),
     createdAt: createdAt()
   },
   (table) => [
