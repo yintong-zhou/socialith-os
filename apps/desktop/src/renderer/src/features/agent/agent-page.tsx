@@ -7,6 +7,7 @@ import { cn } from '@/lib/utils'
 import type { AgentSettings, AgentTurnStatus } from '../../../../shared/agent'
 import { MCP_TOOLS, type McpTool } from '../../../../shared/mcp'
 import type { StudioWorkspace } from '../../../../shared/studio'
+import { ClaudeTerminal } from './claude-terminal'
 
 type Outcome = AgentTurnStatus | 'error'
 /** One prompt and its streamed reply, kept in memory only (ADR 0003). An empty prompt is a sign-in check. */
@@ -167,11 +168,7 @@ export function AgentPage({ workspace, onOpenMcp }: { workspace?: StudioWorkspac
         </form>
       </Card>
 
-      <Card className="grid gap-3">
-        <h2 className="text-base font-semibold">{labels.claude}</h2>
-        <p className="text-sm text-text-secondary">{labels.claudeBody}</p>
-        <Button variant="secondary" className="justify-self-start" onClick={onOpenMcp}>{labels.openMcp}</Button>
-      </Card>
+      <ClaudeTerminal workspace={workspace} onOpenMcp={onOpenMcp} />
     </div>
   )
 }

@@ -1,7 +1,45 @@
 import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('electron', () => ({ dialog: {} }))
-const { signInCommand, turnArgs } = await import('./agent-ipc')
+const { claudeInputArgs, claudeResizeArgs, claudeSignInCommand, claudeStartArgs, signInCommand, turnArgs } = await import('./agent-ipc')
+
+describe('claudeSignInCommand', () => {
+  it('signs in the dedicated profile with the Claude subscription', () => {
+    expect(claudeSignInCommand("C:\\O'Brien\\claude.exe", 'C:\\Users\\me\\AppData\\Roaming\\SocialithOS\\claude-home')).toBe(
+      "$env:CLAUDE_CONFIG_DIR = 'C:\\Users\\me\\AppData\\Roaming\\SocialithOS\\claude-home'; & 'C:\\O''Brien\\claude.exe' auth login --claudeai"
+    )
+  })
+})
+
+describe('Claude session arguments', () => {
+  const id = crypto.randomUUID()
+  const valid = { workspaceId: crypto.randomUUID(), tools: ['get_workspace'], resume: false, dark: true, cols: 100, rows: 30, locale: 'it' }
+
+  it('accepts a session request, keystrokes and a resize', () => {
+    expect(claudeStartArgs.safeParse([id, valid]).success).toBe(true)
+    expect(claudeInputArgs.safeParse([id, '\r']).success).toBe(true)
+    expect(claudeResizeArgs.safeParse([id, 80, 24]).success).toBe(true)
+  })
+
+  it.each([
+    ['a prompt', [id, { ...valid, prompt: 'Write a caption' }]],
+    ['an executable', [id, { ...valid, executable: 'C:\\evil.exe' }]],
+    ['extra arguments', [id, { ...valid, args: ['--dangerously-skip-permissions'] }]],
+    ['an unknown tool', [id, { ...valid, tools: ['publish_post'] }]],
+    ['a missing resume flag', [id, { ...valid, resume: undefined }]],
+    ['an oversized terminal', [id, { ...valid, cols: 5000 }]],
+    ['a fractional size', [id, { ...valid, rows: 10.5 }]],
+    ['a non-UUID session', ['session-1', valid]]
+  ])('rejects a start with %s', (_name, args) => {
+    expect(claudeStartArgs.safeParse(args).success).toBe(false)
+  })
+
+  it('rejects empty or oversized input and bad sizes', () => {
+    expect(claudeInputArgs.safeParse([id, '']).success).toBe(false)
+    expect(claudeInputArgs.safeParse([id, 'x'.repeat(65_537)]).success).toBe(false)
+    expect(claudeResizeArgs.safeParse([id, 0, 24]).success).toBe(false)
+  })
+})
 
 describe('signInCommand', () => {
   it('signs in the dedicated profile with keyring storage', () => {

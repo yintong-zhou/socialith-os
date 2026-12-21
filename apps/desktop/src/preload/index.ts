@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
-import type { AgentText } from '../shared/agent'
+import type { AgentText, ClaudeEvent } from '../shared/agent'
 import { IPC, type SocialithApi } from '../shared/ipc'
 
 // SECURITY.md §6: named functions only. Never expose ipcRenderer, a generic invoke or Node modules.
@@ -39,6 +39,17 @@ const api: SocialithApi = {
     const forward = (_event: IpcRendererEvent, text: AgentText) => listener(text)
     ipcRenderer.on(IPC.agentText, forward)
     return () => { ipcRenderer.removeListener(IPC.agentText, forward) }
+  },
+  inspectClaude: () => ipcRenderer.invoke(IPC.inspectClaude),
+  chooseClaudeExecutable: () => ipcRenderer.invoke(IPC.chooseClaudeExecutable),
+  startClaudeSession: (sessionId, request) => ipcRenderer.invoke(IPC.startClaudeSession, sessionId, request),
+  writeClaudeSession: (sessionId, data) => ipcRenderer.invoke(IPC.writeClaudeSession, sessionId, data),
+  resizeClaudeSession: (sessionId, cols, rows) => ipcRenderer.invoke(IPC.resizeClaudeSession, sessionId, cols, rows),
+  endClaudeSession: (sessionId) => ipcRenderer.invoke(IPC.endClaudeSession, sessionId),
+  onClaudeEvent: (listener) => {
+    const forward = (_event: IpcRendererEvent, message: ClaudeEvent) => listener(message)
+    ipcRenderer.on(IPC.claudeEvent, forward)
+    return () => { ipcRenderer.removeListener(IPC.claudeEvent, forward) }
   }
 }
 

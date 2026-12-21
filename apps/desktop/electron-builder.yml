@@ -14,6 +14,12 @@ files:
       - registry.json
       - '*/LICENSE'
       - '**/SKILL.md'
+# node-pty loads its .node files, conpty.dll and OpenConsole.exe from disk, never from inside app.asar (ADR 0005).
+asarUnpack:
+  - node_modules/node-pty/**
+# node-pty is the only native dependency and ships N-API prebuilds, which load in any Electron ABI.
+# Rebuilding would need Visual Studio in CI for no gain.
+npmRebuild: false
 win:
   icon: resources/icon.png
 # SECURITY.md T4. Flipped in the exe at packaging; verified on dist/win-unpacked.

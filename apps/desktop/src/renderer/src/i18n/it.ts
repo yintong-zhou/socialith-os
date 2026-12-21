@@ -156,7 +156,7 @@ export const it: Messages = {
     }
   },
   agent: {
-    intro: 'Usa Codex sul workspace selezionato. Claude Code si collega dal tuo terminale.',
+    intro: 'Usa Codex e Claude Code sul workspace selezionato.',
     noWorkspace: 'Crea prima un workspace.',
     codex: 'Codex',
     executable: 'Eseguibile di Codex',
@@ -192,7 +192,28 @@ export const it: Messages = {
     },
     claude: 'Claude Code',
     claudeBody: 'Claude Code gira nel tuo terminale e raggiunge questo workspace tramite l’accesso MCP. Avvia MCP, concedi gli strumenti necessari, poi aggiungi il server in Claude Code.',
-    openMcp: 'Apri accesso MCP'
+    openMcp: 'Apri accesso MCP',
+    claudeIntro: 'Claude Code gira qui in un terminale con il tuo abbonamento Claude. Scrivi tu ogni messaggio: SocialithOS non invia prompt e non legge il tuo accesso.',
+    claudeExecutable: 'Eseguibile di Claude Code',
+    claudeSignIn: 'Per accedere con il tuo abbonamento Claude, esegui questo comando in PowerShell. SocialithOS usa un proprio profilo Claude, separato da quello abituale.',
+    claudeToolsHint: 'Claude Code può usare solo gli strumenti che selezioni qui, per tutta la sessione e al massimo per un’ora. Li confermi all’avvio.',
+    claudeStart: 'Avvia sessione',
+    claudeResume: 'Riprendi l’ultima conversazione',
+    claudeEnd: 'Termina sessione',
+    claudeTrust: 'Al primo avvio Claude Code chiede se fidarsi della cartella: è una cartella che SocialithOS crea per questo workspace. Qui non viene salvato nulla; Claude Code conserva le conversazioni nel profilo di SocialithOS.',
+    claudeTerminal: (workspace: string): string => `Terminale Claude Code per ${workspace}`,
+    claudeStatuses: {
+      starting: 'Avvio…',
+      started: 'Sessione in corso.',
+      ended: 'Sessione terminata.',
+      cancelled: 'Sessione non avviata.',
+      not_configured: 'Scegli prima l’eseguibile di Claude Code.',
+      authentication_required: 'Accedi al profilo Claude di SocialithOS con il tuo abbonamento Claude, poi riprova. Le API key non sono accettate.',
+      declined: 'Accesso agli strumenti non consentito. La sessione non è partita.',
+      busy: 'C’è già una sessione Claude Code aperta. Terminala prima.',
+      unavailable: 'Claude Code non si è avviato. Scegli di nuovo l’eseguibile nativo di Claude Code.',
+      error: 'Non è stato possibile completare la richiesta.'
+    }
   },
   empty: {
     title: (module: string): string => `${module}: non ancora disponibile`,

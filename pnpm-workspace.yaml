@@ -3,6 +3,7 @@ packages:
   - packages/*
 allowBuilds:
   electron-winstaller: false
+  node-pty: false # ships N-API prebuilds with ConPTY; its install scripts only rebuild or copy them
 permissions:
   drizzle-kit:
     skills: false
