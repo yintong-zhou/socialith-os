@@ -3,6 +3,7 @@ import { sql } from 'drizzle-orm'
 import { check, foreignKey, index, integer, primaryKey, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
 import { IDEA_STATUSES } from '../../shared/research'
 import type { Competitor } from '../../shared/competitors'
+import { NICHE_DECISIONS, type NicheAssessment, type NicheFormat } from '../../shared/niche'
 import { CONTENT_FORMATS, PLATFORMS } from '../../shared/studio'
 import type { BackgroundProvenance } from '../../shared/studio-render'
 
@@ -32,6 +33,25 @@ export const competitorComparisons = sqliteTable('competitor_comparisons', {
   competitors: text('competitors', { mode: 'json' }).$type<Competitor[]>().notNull(),
   createdAt: createdAt()
 }, (table) => [index('competitor_comparisons_workspace_date').on(table.workspaceId, table.createdAt)])
+
+// One brief per workspace (YIN-51). The assessment is an AI hypothesis; decision and decided_at are operator-only.
+export const nicheBriefs = sqliteTable('niche_briefs', {
+  workspaceId: text('workspace_id').primaryKey().references(() => workspaces.id, { onDelete: 'cascade' }),
+  // The service keeps the comparison in the same workspace.
+  comparisonId: text('comparison_id').references(() => competitorComparisons.id, { onDelete: 'set null' }),
+  niche: text('niche').notNull(),
+  audience: text('audience').notNull(),
+  positioning: text('positioning').notNull(),
+  voice: text('voice').notNull(),
+  pillars: text('pillars', { mode: 'json' }).$type<string[]>().notNull(),
+  formats: text('formats', { mode: 'json' }).$type<NicheFormat[]>().notNull(),
+  assessment: text('assessment', { mode: 'json' }).$type<NicheAssessment>(),
+  decision: text('decision', { enum: NICHE_DECISIONS }).notNull(),
+  decisionNote: text('decision_note').notNull(),
+  decidedAt: integer('decided_at'),
+  updatedAt: integer('updated_at').notNull()
+}, (table) => [check('niche_briefs_decision', sql`(${table.decision} = 'undecided' and ${table.decidedAt} is null) or
+  (${table.decision} in ('go', 'no_go') and ${table.decidedAt} is not null)`)])
 
 export const researchIdeas = sqliteTable('research_ideas', {
   id: text('id').primaryKey().$defaultFn(() => uuidv7()),

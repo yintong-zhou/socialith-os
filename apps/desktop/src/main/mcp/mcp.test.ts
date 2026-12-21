@@ -14,6 +14,7 @@ import { createMcpHandler } from '@modelcontextprotocol/server'
 import { describe, expect, it, vi, type TestContext } from 'vitest'
 import { MCP_TOOLS, type McpTool } from '../../shared/mcp'
 import { draftSchema } from '../services/drafts'
+import { setNicheDecision } from '../services/niche-validation'
 import { bundledSkillsRoot, skillRegistrySchema } from '../skills/registry'
 import { importAsset } from '../storage/assets'
 import { agentAuditEvents, contents, uuidv7, workspaces } from '../storage/schema'
@@ -109,8 +110,8 @@ describe('MCP protocol', () => {
 
     const { tools } = await client.listTools()
     expect(tools.map(({ name }) => name).sort()).toEqual([
-      'archive_draft', 'check_writing', 'create_draft', 'get_draft', 'get_skill_instructions', 'get_workspace', 'humanize_text', 'lint_caption', 'list_assets', 'list_drafts',
-      'score_hooks', 'time_script', 'update_draft'
+      'archive_draft', 'check_writing', 'create_draft', 'get_draft', 'get_niche_brief', 'get_skill_instructions', 'get_workspace', 'humanize_text', 'lint_caption',
+      'list_assets', 'list_drafts', 'score_hooks', 'time_script', 'update_draft', 'update_niche_brief'
     ])
     for (const { name, inputSchema, outputSchema, annotations } of tools) {
       expect(inputSchema).toMatchObject({ type: 'object', additionalProperties: false })
@@ -302,6 +303,34 @@ describe('MCP protocol', () => {
       arguments: { caption, assetIds: Array.from({ length: 33 }, () => uuidv7()) }
     }), /maximum of 32 elements/i)
     expect(await call(client, 'list_drafts')).toEqual({ drafts: [draft] })
+  })
+
+  it('writes only niche brief content, bound to the workspace, and resets an operator decision', async (context) => {
+    const { store, workspace, otherWorkspace } = fixture(context)
+    const client = await connectInProcess(context, store, workspace.id)
+    const otherClient = await connectInProcess(context, store, otherWorkspace.id)
+    // The largest valid brief has exactly 32 input elements, the server's limit.
+    const brief = {
+      niche: 'Field work', audience: 'Technicians', positioning: 'Practical tips', voice: 'Plain',
+      pillars: ['A', 'B', 'C', 'D', 'E', 'F'],
+      formats: [1, 2, 3, 4, 5].map((n) => ({ name: `Format ${n}`, description: 'Carousel', cadence: 'weekly' }))
+    }
+    expect(await call(client, 'get_niche_brief')).toEqual({ brief: null })
+    const saved = await call(client, 'update_niche_brief', brief)
+    expect(saved).toMatchObject({ brief: { ...brief, comparisonId: null, assessment: null, decision: 'undecided', decidedAt: null } })
+    expect(await call(client, 'get_niche_brief')).toEqual(saved)
+    expect(await call(otherClient, 'get_niche_brief')).toEqual({ brief: null })
+
+    setNicheDecision(store, workspace.id, 'go', 'Operator call')
+    expect(await call(client, 'update_niche_brief', brief)).toMatchObject({ brief: { decision: 'go', decisionNote: 'Operator call' } })
+    expect(await call(client, 'update_niche_brief', { ...brief, voice: 'Warmer' })).toMatchObject({ brief: { decision: 'undecided', decidedAt: null } })
+
+    for (const extra of [{ decision: 'go' }, { decisionNote: 'x' }, { assessment: null }, { comparisonId: null }, { workspaceId: otherWorkspace.id }]) {
+      expectToolError(await client.callTool({ name: 'update_niche_brief', arguments: { ...brief, pillars: ['A', 'B', 'C'], ...extra } }), /input validation error/i)
+    }
+    expect(await call(client, 'get_niche_brief')).toMatchObject({ brief: { voice: 'Warmer', decision: 'undecided' } })
+    expect(store.db.select().from(agentAuditEvents).all().filter(({ operation }) => operation === 'update_niche_brief').map(({ outcome }) => outcome))
+      .toEqual([...Array(3).fill('succeeded'), ...Array(5).fill('failed')])
   })
 
   it('sanitizes unexpected storage failures in tool and resource responses', async (context) => {

@@ -34,6 +34,8 @@ import {
   updateDraftInput,
   workspaceSchema
 } from '../services/drafts'
+import { getNicheBrief, nicheBriefOutput, nicheBriefView, saveNicheBrief } from '../services/niche-validation'
+import { nicheBriefFields } from '../../shared/niche'
 import { bundledSkillsRoot, readSkillInstructions, skillInstructionsInput, skillInstructionsOutput } from '../skills/registry'
 import { listAssets } from '../storage/assets'
 import type { Store } from '../storage/store'
@@ -77,7 +79,7 @@ const archiveWrite: ToolAnnotations = {
 const jsonMimeType = 'application/json'
 const workspaceUri = 'socialith://workspace'
 const draftsUri = 'socialith://drafts'
-const writeTools = new Set<McpTool>(['create_draft', 'update_draft', 'archive_draft'])
+const writeTools = new Set<McpTool>(['create_draft', 'update_draft', 'archive_draft', 'update_niche_brief'])
 const noAccess: McpPrincipal = { id: 'unidentified', tools: [] }
 
 function canUse(principal: McpPrincipal, tool: McpTool): boolean {
@@ -169,6 +171,16 @@ function registerReadTools(server: McpServer, store: Store, workspaceId: string,
       annotations: readOnly
     },
     ({ draftId }) => toolResult(draftSchema, () => getDraft(store, workspaceId, draftId))
+  )
+  server.registerTool(
+    'get_niche_brief',
+    {
+      description: 'Read the connected workspace\'s niche brief, or null. The assessment is an AI hypothesis, not evidence. The go/no-go decision is the operator\'s.',
+      inputSchema: emptyInput,
+      outputSchema: nicheBriefOutput,
+      annotations: readOnly
+    },
+    () => toolResult(nicheBriefOutput, () => nicheBriefView(getNicheBrief(store, workspaceId)))
   )
   server.registerTool(
     'get_skill_instructions',
@@ -276,6 +288,21 @@ function registerWriteTools(server: McpServer, store: Store, workspaceId: string
       annotations: archiveWrite
     },
     ({ draftId }) => write('archive_draft', (scopedStore) => archiveDraft(scopedStore, workspaceId, draftId))
+  )
+  server.registerTool(
+    'update_niche_brief',
+    {
+      description: 'Save the content of the connected workspace\'s niche brief: niche, audience, positioning, voice, 3 to 6 pillars and 3 to 5 recurring formats. Keeps the linked competitor comparison. A content change removes the stored AI assessment, which described the old content, and resets the operator\'s go/no-go decision to undecided; no tool can set a decision.',
+      inputSchema: nicheBriefFields,
+      outputSchema: nicheBriefOutput,
+      annotations: versionWrite
+    },
+    (input) => toolResult(nicheBriefOutput, () => store.db.transaction((tx) => {
+      if (!canUse(principal, 'update_niche_brief')) throw new ServiceError('INVALID_INPUT', 'Action not permitted')
+      const brief = nicheBriefView(saveNicheBrief({ db: tx }, workspaceId, input))
+      auditAgent(tx, workspaceId, principal.id, 'update_niche_brief', 'succeeded', workspaceId)
+      return brief
+    }, { behavior: 'immediate' }))
   )
 }
 
@@ -388,7 +415,7 @@ export function createMcpServer(store: Store, workspaceId: string, principal = n
     { name: 'SocialithOS', version },
     {
       capabilities: { tools: { listChanged: false }, resources: { listChanged: false } },
-      // The largest valid input has three fields and 20 attachment IDs.
+      // The largest valid input is a niche brief: six fields, six pillars and five formats of three fields (32 elements).
       maxToolInputElements: 32
     }
   )

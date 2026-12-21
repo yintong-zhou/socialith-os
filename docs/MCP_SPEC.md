@@ -110,6 +110,8 @@ The app must be running before the client connects.
 | `create_draft` | `caption`, `assetIds?` | The new draft. | `false` | `false` | `false` |
 | `update_draft` | `draftId`, `caption?`, `assetIds?` | The draft with its new version. | `false` | `false` | `false` |
 | `archive_draft` | `draftId` | The archived draft. | `false` | `true` | `true` |
+| `get_niche_brief` | none | `{ brief }`: the workspace's niche brief, or `null`, with its linked comparison ID, assessment, decision and timestamps. | `true` | n/a | n/a |
+| `update_niche_brief` | `niche`, `audience`, `positioning`, `voice`, `pillars`, `formats` | `{ brief }` as saved. | `false` | `false` | `false` |
 
 `openWorldHint` is `false` on every tool: no tool reaches outside the app. All annotations are set explicitly, because the MCP specification defaults `destructiveHint` and `openWorldHint` to `true`.
 
@@ -129,6 +131,7 @@ Rules:
 - `assetIds`: at most 20, Instagram's carousel limit. No duplicates. Every id must be an asset of the bound workspace. The order is kept.
 - `update_draft` adds a new version. Provide a caption, asset IDs or both. A field left out is copied from the latest version. An empty asset array clears the attachments. An archived draft is refused.
 - `archive_draft` sets `archived_at`. Nothing is deleted. Archiving an archived draft changes nothing. It is marked destructive so that clients ask the user first.
+- `update_niche_brief` replaces the brief's content: `niche` (1 to 200 characters), `audience`, `positioning`, `voice`, 3 to 6 `pillars` and 3 to 5 `formats` of `name`, `description` and `cadence`. It keeps the linked comparison. Changed content removes the stored AI assessment, which described the old content, and resets an operator go/no-go decision to `undecided`. The input cannot carry a decision, note, assessment, provenance or comparison: those are operator actions in the Strategy page. The largest brief is exactly the 32-element limit. The assessment returned by `get_niche_brief` is an AI hypothesis, not evidence.
 
 ## 5. Resources
 
@@ -158,7 +161,7 @@ An authenticated client sees only its granted tools. Resource discovery and read
 - **T7 (loopback exposure):** bound to `127.0.0.1`, with the checks in section 6. Off by default.
 - **T6 (secrets):** a token comes from the caller's environment or is copied by the native app after confirmation. The renderer receives only client IDs, tools, and expiry.
 - **T12 (workspace isolation):** one workspace per server, no workspace id in any input. The service checks that every draft and asset belongs to it, and composite foreign keys enforce the same rule in the database (DATABASE §4).
-- **T8 (approval):** no tool approves, schedules, publishes or messages.
+- **T8 (approval):** no tool approves, schedules, publishes or messages. No tool sets a niche go/no-go decision, and no tool reads or compares another workspace's brief.
 - **T9 (prompt injection):** stored captions, asset names and verified skill instructions are returned as data. The strongest write archives a draft, and nothing is deleted.
 - **T20 (audit):** SQLite stores append-only outcomes for tool calls, resource reads, and client grant changes. The workspace's Settings page shows the 50 newest events. Mutations and their success records share one transaction. Records contain operation names and IDs, with unknown names replaced by a fixed label. The app excludes bearer tokens, prompts, tool arguments, resource URLs, results and error text.
 

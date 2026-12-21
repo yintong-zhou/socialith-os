@@ -8,6 +8,7 @@ import type { AgentSettings, AgentTurnStatus } from '../../../../shared/agent'
 import { MCP_TOOLS, type McpTool } from '../../../../shared/mcp'
 import type { StudioWorkspace } from '../../../../shared/studio'
 import { ClaudeTerminal } from './claude-terminal'
+import { OpenRouterSettings } from './openrouter-settings'
 
 type Outcome = AgentTurnStatus | 'error'
 /** One prompt and its streamed reply, kept in memory only (ADR 0003). An empty prompt is a sign-in check. */
@@ -118,6 +119,8 @@ export function AgentPage({ workspace, onOpenMcp }: { workspace?: StudioWorkspac
           </div>
         )}
       </Card>
+
+      <OpenRouterSettings />
 
       <Card className="grid gap-4">
         <div className="grid gap-1">
