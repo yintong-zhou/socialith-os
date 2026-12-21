@@ -475,5 +475,19 @@ export const it: Messages = {
     preparePost: 'Esporta per la pubblicazione manuale',
     close: 'Chiudi revisione',
     reload: 'Ricarica revisione'
+  },
+  phonePreview: {
+    title: 'Anteprima su telefono',
+    notPublished: 'Anteprima — non pubblicato',
+    disclaimer: 'Simulazione della bozza attuale. Non è una schermata di Instagram e non viene pubblicato nulla.',
+    mockup: (format: string): string => `Simulazione su telefono, ${format}`,
+    noFormat: 'Scegli un formato per vedere la bozza su un telefono.',
+    noMedia: 'Nessun media allegato. Allegane uno per vederlo qui.',
+    noCaption: 'Nessuna didascalia.',
+    more: 'altro',
+    less: 'meno',
+    previous: 'Media precedente',
+    next: 'Media successivo',
+    position: (current: number, total: number): string => `Media ${current} di ${total}`
   }
 }
