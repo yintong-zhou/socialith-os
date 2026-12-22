@@ -1,11 +1,12 @@
 import type { ReactNode } from 'react'
-import { Bot, Plug, UserRound, type LucideIcon } from 'lucide-react'
+import { Bot, Plug, ScrollText, UserRound, type LucideIcon } from 'lucide-react'
 import { AgentPage } from '@/features/agent/agent-page'
 import { ProfileSection } from '@/features/profile/profile-section'
 import { useI18n } from '@/i18n'
 import { cn } from '@/lib/utils'
 import type { LocalProfile } from '../../../../shared/profile'
 import type { StudioWorkspace } from '../../../../shared/studio'
+import { LogsPage } from './logs-page'
 import { McpSettingsPage } from './mcp-settings'
 
 type SectionProps = {
@@ -14,18 +15,20 @@ type SectionProps = {
   onWorkspacesChange: (items: StudioWorkspace[]) => void
   /** Empty before the first workspace exists. */
   workspaceId: string
+  onOpenAi: () => void
 }
 
 /** Settings categories. The id doubles as the `settings` message key; add a category here only. */
 export const settingsSections = [
   { id: 'profile', icon: UserRound, render: (p: SectionProps) => <ProfileSection profile={p.profile} onChange={p.onProfileChange} /> },
   { id: 'ai', icon: Bot, render: (p: SectionProps) => <AgentPage workspaceId={p.workspaceId} /> },
-  { id: 'mcp', icon: Plug, render: (p: SectionProps) => <McpSettingsPage onWorkspacesChange={p.onWorkspacesChange} /> }
+  { id: 'mcp', icon: Plug, render: (p: SectionProps) => <McpSettingsPage onWorkspacesChange={p.onWorkspacesChange} /> },
+  { id: 'logs', icon: ScrollText, render: (p: SectionProps) => <LogsPage workspaceId={p.workspaceId} onOpenAi={p.onOpenAi} /> }
 ] as const satisfies readonly { id: string; icon: LucideIcon; render: (props: SectionProps) => ReactNode }[]
 
 export type SettingsSectionId = (typeof settingsSections)[number]['id']
 
-export function SettingsPage({ section, onSectionChange, ...props }: SectionProps & {
+export function SettingsPage({ section, onSectionChange, ...props }: Omit<SectionProps, 'onOpenAi'> & {
   section: SettingsSectionId
   onSectionChange: (section: SettingsSectionId) => void
 }) {
@@ -50,7 +53,7 @@ export function SettingsPage({ section, onSectionChange, ...props }: SectionProp
           ))}
         </ul>
       </nav>
-      <div key={current.id} className="min-w-0">{current.render(props)}</div>
+      <div key={current.id} className="min-w-0">{current.render({ ...props, onOpenAi: () => onSectionChange('ai') })}</div>
     </div>
   )
 }

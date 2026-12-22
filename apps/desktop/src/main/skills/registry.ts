@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
 import { z } from 'zod'
+import { ServiceError } from '../services/drafts'
 
 // Third-party skills are untrusted until audited and pinned (SECURITY.md T11).
 // The registry pins each upstream source to a commit and every file to a sha256.
@@ -110,10 +111,12 @@ export function readSkillInstructions(
   const registry = skillRegistrySchema.parse(JSON.parse(readFileSync(join(root, 'registry.json'), 'utf8')))
   const sources = registry.sources.filter((source) => source.id === input.sourceId)
   const [source] = sources
-  if (sources.length !== 1 || !source) throw new Error('Skill source unavailable')
+  // A wrong name is the client's mistake, not a failure of the app: only the checks below reach the local log.
+  const unavailable = () => new ServiceError('NOT_FOUND', 'Request failed')
+  if (sources.length !== 1 || !source) throw unavailable()
   const matches = source.skills.filter((skill) => skill.name === input.skillName)
   const [skill] = matches
-  if (matches.length !== 1 || !skill || skill.verdict === 'rejected') throw new Error('Skill unavailable')
+  if (matches.length !== 1 || !skill || skill.verdict === 'rejected') throw unavailable()
 
   const bytes = readFileSync(join(root, source.id, skill.path, 'SKILL.md'))
   if (hashBytes(bytes) !== skill.files['SKILL.md']) throw new Error('Skill instructions differ from pin')

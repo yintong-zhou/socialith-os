@@ -6,6 +6,7 @@ import type { createAgentSessions } from '../agents/sessions'
 import { externalUrl } from '../ipc'
 import { competitorComparisons as comparisons } from '../storage/schema'
 import type { Store } from '../storage/store'
+import { logProviderOutcome } from './app-log'
 import { getWorkspace } from './drafts'
 
 const fields = { id: comparisons.id, niche: comparisons.niche, createdAt: comparisons.createdAt, competitors: comparisons.competitors }
@@ -83,7 +84,10 @@ export async function researchCompetitors(
     } })
   if (status !== 'completed') return { status }
   const competitors = searched ? readCandidates(answer, searchPages) : null
-  if (!competitors) return { status: 'invalid_result' }
+  if (!competitors) {
+    logProviderOutcome('codex', 'invalid_result')
+    return { status: 'invalid_result' }
+  }
   if (!competitors.length) return { status: 'no_results' }
   const comparison = store.db.insert(comparisons).values({ id: turnId, workspaceId, niche, competitors }).returning(fields).get()
   return { status, comparison }

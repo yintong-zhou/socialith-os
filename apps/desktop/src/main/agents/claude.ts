@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process'
 import { z } from 'zod'
 import type { AgentAccount, ClaudeSessionRequest, ClaudeStartStatus } from '../../shared/agent'
 import type { McpTool } from '../../shared/mcp'
+import { errorDetails, logEvent } from '../services/app-log'
 import { platformEnv } from './codex'
 import { MCP_TOKEN_VARIABLE } from './codex-protocol'
 
@@ -95,6 +96,11 @@ interface Dependencies {
   spawn: (executable: string, args: string[], options: { cwd: string; env: NodeJS.ProcessEnv; cols: number; rows: number }) => Promise<Pty>
 }
 
+function closeFailed(error: unknown): void {
+  console.error('Could not close the Claude MCP listener')
+  logEvent({ level: 'warning', source: 'claude', event: 'mcp_close_failed', ...errorDetails(error) })
+}
+
 type Session = { id: string; ended: boolean; pty?: Pty }
 
 /** One session at a time. The MCP grant lives exactly as long as the process. */
@@ -132,17 +138,19 @@ export function createClaudeTerminal(deps: Dependencies) {
       pty.onData((data) => sink.output(data))
       pty.onExit(({ exitCode }) => {
         if (active === session) active = undefined
-        void grant?.close().catch(() => console.error('Could not close the Claude MCP listener'))
+        void grant?.close().catch(closeFailed)
         sink.exit(exitCode)
       })
       return 'started'
     } catch (error) {
-      console.error('Claude Code session failed to start', error)
+      // The error can hold paths and the loopback URL (SECURITY.md §6, rule 5).
+      console.error('Claude Code session failed to start')
+      logEvent({ level: 'error', source: 'claude', event: 'claude_session_failed', ...errorDetails(error) })
       return 'unavailable'
     } finally {
       if (!started) {
         if (active === session) active = undefined
-        await mcp?.close().catch(() => console.error('Could not close the Claude MCP listener'))
+        await mcp?.close().catch(closeFailed)
       }
     }
   }

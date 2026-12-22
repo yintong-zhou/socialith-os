@@ -8,6 +8,7 @@ import {
   type McpHttpHandler
 } from '@modelcontextprotocol/server'
 import type { McpTool } from '../../shared/mcp'
+import { errorDetails, logEvent } from '../services/app-log'
 import { getWorkspace } from '../services/drafts'
 import { agentAuditEvents } from '../storage/schema'
 import type { Store } from '../storage/store'
@@ -166,8 +167,9 @@ export async function startMcpServer({ store, workspaceId, token, port, tools }:
         unauthorized(response)
         return
       }
-      void forward(request, response, handler, authorize).catch(() => {
+      void forward(request, response, handler, authorize).catch((error: unknown) => {
         if (response.destroyed) return
+        logEvent({ level: 'error', source: 'mcp', event: 'mcp_request_failed', ...errorDetails(error) })
         if (response.headersSent) response.destroy()
         else response.writeHead(500).end('Request failed')
       })
@@ -185,7 +187,7 @@ export async function startMcpServer({ store, workspaceId, token, port, tools }:
   } catch (error) {
     await handler.close()
     const code = (error as NodeJS.ErrnoException).code
-    throw new McpStartupError(code === 'EADDRINUSE' ? 'The MCP port is already in use' : 'Could not open the MCP listener')
+    throw new McpStartupError(code === 'EADDRINUSE' ? 'The MCP port is already in use' : 'Could not open the MCP listener', { cause: error })
   }
 
   function close(): Promise<void> {
@@ -198,9 +200,13 @@ export async function startMcpServer({ store, workspaceId, token, port, tools }:
     return closing
   }
 
-  server.on('error', () => {
+  server.on('error', (error) => {
     console.error('MCP listener failed')
-    void close().catch(() => console.error('Could not close the MCP listener'))
+    logEvent({ level: 'error', source: 'mcp', event: 'mcp_listener_failed', ...errorDetails(error) })
+    void close().catch((error: unknown) => {
+      console.error('Could not close the MCP listener')
+      logEvent({ level: 'warning', source: 'mcp', event: 'mcp_close_failed', ...errorDetails(error) })
+    })
   })
   function auditClient(operation: 'grant_client' | 'revoke_client', clientId: string): void {
     store.db.insert(agentAuditEvents).values({

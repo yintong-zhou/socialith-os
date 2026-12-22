@@ -1,9 +1,9 @@
-import { app, dialog, type BrowserWindow, type IpcMain } from 'electron'
+import { app, dialog, type BrowserWindow } from 'electron'
 import { z } from 'zod'
 import { editorialDecision, editorialDraftRef, editorialPlan, editorialReviewRef, type PlannedTime } from '../shared/editorial'
 import { IPC } from '../shared/ipc'
 import { studioId, type StudioVersion } from '../shared/studio'
-import { createHandler } from './ipc'
+import { createHandler, type IpcHandlers } from './ipc'
 import { decideEditorialReview, exportApprovedPackage, listEditorialCalendar, readEditorialDetail, submitEditorialReview } from './services/editorial'
 import { chooseStudioPath, studioResult } from './studio-ipc'
 import type { Store } from './storage/store'
@@ -39,7 +39,7 @@ async function confirmEditorialApproval(
 }
 
 export function registerEditorial(
-  ipc: IpcMain, origins: readonly string[], store: Store, window: () => BrowserWindow | null
+  ipc: IpcHandlers, origins: readonly string[], store: Store, window: () => BrowserWindow | null
 ): void {
   ipc.handle(IPC.listEditorialCalendar, createHandler(origins, z.tuple([studioId]), (workspaceId) =>
     studioResult(() => listEditorialCalendar(store, workspaceId), 'workspaceMissing')))

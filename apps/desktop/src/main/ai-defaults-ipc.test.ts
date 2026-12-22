@@ -15,7 +15,7 @@ const { registerAgent } = await import('./agent-ipc')
 const { openStore } = await import('./storage/store')
 const { ensureWorkspace } = await import('./services/drafts')
 
-const none = { codex: null, openRouter: null, sections: { research: null, contentStudio: null, strategy: null } }
+const none = { codex: null, openRouter: null, sections: { research: null, contentStudio: null, strategy: null, troubleshooting: null } }
 const origin = 'app://renderer'
 const event = {
   senderFrame: { url: origin + '/index.html', parent: null },

@@ -1,9 +1,9 @@
-import { app, dialog, type BrowserWindow, type IpcMain, type OpenDialogOptions } from 'electron'
+import { app, dialog, type BrowserWindow, type OpenDialogOptions } from 'electron'
 import { z } from 'zod'
 import { IPC } from '../shared/ipc'
 import { saveTemplateInput, studioDraftFields, studioId, workspaceName, type StudioError, type StudioResult } from '../shared/studio'
 import { studioRenderInput } from '../shared/studio-render'
-import { createHandler } from './ipc'
+import { createHandler, unexpectedFailure, type IpcHandlers } from './ipc'
 import { ensureWorkspace, getWorkspace, listDraftVersions, listWorkspaces, reviseDraft, ServiceError } from './services/drafts'
 import { createStudioDraft, exportStudioPackage, prepareStudioPackage, readStudioLibrary, saveStudioTemplate, studioAsset } from './services/studio'
 import { importStudioAsset, readStudioPreview, StudioFailure } from './services/studio-media'
@@ -20,7 +20,7 @@ export async function studioResult<T>(run: () => T | Promise<T>, missing: Studio
       if (error.code === 'ARCHIVED') return { ok: false, error: 'draftArchived' }
       if (error.code === 'NOT_FOUND') return { ok: false, error: missing }
     }
-    return { ok: false, error: 'operationFailed' }
+    return unexpectedFailure({ ok: false, error: 'operationFailed' }, error)
   }
 }
 
@@ -31,7 +31,7 @@ export async function chooseStudioPath(owner: BrowserWindow | null, options: Ope
 }
 
 export function registerStudio(
-  ipc: IpcMain, origins: readonly string[], store: Store, window: () => BrowserWindow | null
+  ipc: IpcHandlers, origins: readonly string[], store: Store, window: () => BrowserWindow | null
 ): void {
   const bind = <Args extends z.ZodTuple, Output>(
     channel: string, args: Args, run: (...args: z.output<Args>) => Output | Promise<Output>

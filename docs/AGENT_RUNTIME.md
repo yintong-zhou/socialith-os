@@ -23,10 +23,11 @@ A turn with an explicit `model` first sends `model/list` on the same process. If
 | Research | Codex | Main applies it to **Find competitors**. The page shows the model in use and links to Settings. |
 | Content Studio | Codex | The picker starts from it. |
 | Strategy | Codex, OpenRouter | It sets the starting provider and model of the single author. In panel mode it sets the author on the same provider; the other author starts from its own provider default. The critic always starts from the provider defaults. |
+| Log troubleshooting | Codex, OpenRouter | The advice panel in **Settings › Logs** starts from it. |
 
 The conversation component is not mounted, so it has no section: its turns keep the Codex default. Claude Code is never selectable, because the app does not drive it.
 
-- **Pickers** in Content Studio and Strategy change a single run. Only Settings saves a choice. A saved model or effort that the loaded list does not offer stays selected, marked as not available, and generation is blocked until the operator chooses another one.
+- **Pickers** in Content Studio, Strategy and Logs change a single run. Only Settings saves a choice. A saved model or effort that the loaded list does not offer stays selected, marked as not available, and generation is blocked until the operator chooses another one.
 - **In Settings**, each list loads only when the operator asks for it. The Codex list needs a workspace and takes the single session slot; leaving the page cancels it. The OpenRouter list is fetched only when a key is saved. The section rows reuse those lists. Changing the model resets the effort.
 - A saved choice never changes billing on its own. An OpenRouter default alone moves no section to OpenRouter, a section uses it only when the operator chooses it there, and every paid run still needs the native confirmation in main.
 
@@ -61,15 +62,25 @@ The **Strategy** page ([YIN-51](https://linear.app/yintong/issue/YIN-51)) holds 
 - **Decision.** **Compare niches** shows two workspaces side by side. Go, no-go and reset, each with a note, are operator actions in this page only. Saving changed content or a different comparison resets the decision to undecided.
 - **Claude Code** never receives a prompt from SocialithOS. The operator opens the Claude Code terminal or an external MCP client, grants `get_niche_brief` and `update_niche_brief`, and can paste the prompt the page suggests. `update_niche_brief` edits the content only; it cannot set the decision, the assessment or the linked comparison ([MCP_SPEC](MCP_SPEC.md)).
 
+## Log troubleshooting
+
+**Settings › Logs** ([YIN-66](https://linear.app/yintong/issue/YIN-66)) lists the [local application log](SECURITY.md#local-application-log). **Ask AI for advice** sends the entries the operator selects, at most 50, to Codex or OpenRouter. Main runs [logs-ipc.ts](../apps/desktop/src/main/logs-ipc.ts) and [log-advice.ts](../apps/desktop/src/main/services/log-advice.ts).
+
+- **Preview first.** The renderer sends entry IDs, never text. Main builds the whole prompt, and the panel shows it with its provider and model. On send, main builds it again. If the text, provider, model or effort differs from the preview, it sends nothing and shows the new text. The operator then has to send again.
+- **What is sent.** The previewed text and the JSON schema of the answer. No workspace data is included. The Codex CLI also adds its own instructions and session details, as in every turn, and the app cannot show them. They can include the working folder it receives: an empty temporary folder in the app data folder, whose path may contain the OS user name. The preview says so.
+- **Codex** runs an ephemeral turn with no workspace tools, web search or shell. It needs a workspace to open its session; without one the panel says so and sends nothing.
+- **OpenRouter** makes one request, after the native paid confirmation.
+- **The answer** is untrusted. Main validates its structure and length. The panel shows it as plain text, labeled as an AI recommendation that may be wrong, with no links or actions. It is not saved and starts nothing.
+
 ## OpenRouter
 
-OpenRouter is an optional, user-provided paid provider ([ADR 0006](adr/0006-user-provided-api-providers.md)). Its key is set in **Settings › AI providers**. Main encrypts it with Electron `safeStorage` (the OS keychain) and reports whether a key is saved. Saving is disabled when secure storage is unavailable. Main reads the key before each request, and every paid request needs the operator's confirmation in a native dialog. There is never an automatic switch between Codex and OpenRouter.
+OpenRouter is an optional, user-provided paid provider ([ADR 0006](adr/0006-user-provided-api-providers.md)). Its key is set in **Settings › AI providers**. Main encrypts it with Electron `safeStorage` (the OS keychain) and reports whether a key is saved. Saving is disabled when secure storage is unavailable. Main reads the key before each request, and every paid run needs the operator's confirmation in a native dialog. The confirmation is given once per run and states the maximum number of requests: a Strategy run can make several, log troubleshooting makes one. Strategy and log troubleshooting share this gate ([provider-runs.ts](../apps/desktop/src/main/provider-runs.ts)). There is never an automatic switch between Codex and OpenRouter.
 
 ## Desktop AI agents (Settings)
 
 The **AI providers** category of **Settings** ([YIN-70](https://linear.app/yintong/issue/YIN-70/organize-desktop-settings-and-move-ai-agent-setup)) manages executables and sign-in for Codex and Claude Code, plus OpenRouter. Codex turns run through [createAgentSessions](../apps/desktop/src/main/agents/sessions.ts) and [agent-ipc.ts](../apps/desktop/src/main/agent-ipc.ts).
 
-**Not mounted, pending a work section (decided 2026-12-21):** the free-form Codex conversation ([codex-conversation.tsx](../apps/desktop/src/renderer/src/features/agent/codex-conversation.tsx)) and the Claude Code terminal ([claude-terminal.tsx](../apps/desktop/src/renderer/src/features/agent/claude-terminal.tsx)) moved out of Settings. Main still serves their IPC. Research, Strategy and Content Studio keep using Codex through their own panels. The bullets below on turns, tools and memory describe the conversation component.
+**Not mounted, pending a work section (decided 2026-12-21):** the free-form Codex conversation ([codex-conversation.tsx](../apps/desktop/src/renderer/src/features/agent/codex-conversation.tsx)) and the Claude Code terminal ([claude-terminal.tsx](../apps/desktop/src/renderer/src/features/agent/claude-terminal.tsx)) moved out of Settings. Main still serves their IPC. Research, Strategy, Content Studio and Logs keep using Codex through their own panels. The bullets below on turns, tools and memory describe the conversation component.
 
 - **Executable.** While no path is saved, main looks for the native executable ([discoverExecutable](../apps/desktop/src/main/agents/discover.ts)) and the page shows it, or a not-found state. Main saves it in `agent-settings.json` in the app data folder only when the operator clicks **Use detected path**; **Choose executable** opens a native file dialog that overrides it. The renderer never sends a path.
 - **Discovery.** System PATH first, then installer folders: on Windows `%USERPROFILE%\.local\bin` and `%LOCALAPPDATA%\Programs\OpenAI\Codex\bin`; on macOS and Linux `~/.local/bin`, `/opt/homebrew/bin` and `/usr/local/bin`. Empty and relative PATH entries are skipped. Windows accepts only `.exe` files, because the adapters spawn without a shell and cannot run npm `.cmd` shims; macOS and Linux require an executable file. Discovery itself never runs the executable; only the account block below runs its status command.
@@ -79,7 +90,7 @@ The **AI providers** category of **Settings** ([YIN-70](https://linear.app/yinto
 - **Tools.** The operator selects MCP tools for each message. When the list is not empty, main asks for native confirmation before the turn and declines when the operator cancels.
 - **Memory.** Each message is a new ephemeral thread, so Codex does not see earlier messages. The conversation lives only in the page's memory and is never stored.
 - **Claude Code** setup (executable, sign-in, check) is the same as Codex in every build. Only starting a terminal session stays gated in packaged builds (ADR 0005). Claude Code can always connect as an external client through **MCP access** on the same page ([MCP_SPEC](MCP_SPEC.md#3-connect-a-client)).
-- **No conversation here.** The section runs only discovery, `login status` / `auth status`, the official login command and, when the operator loads the [default models](#default-models), `model/list`. No control in it starts a model turn or a terminal session.
+- **No conversation here.** The section runs only discovery, `login status` / `auth status`, the official login command and, when the operator loads the [default models](#default-models), `model/list`. No control in the **AI providers** category starts a model turn or a terminal session.
 
 Verified on Windows on 2026-12-20 with Codex CLI 0.179.0 and a signed-in dedicated profile. A turn granted `get_workspace` and `create_draft` streamed its reply and created a draft that appeared in Content Studio. The audit trail recorded the grant and both calls under one agent client ID. Cancelling mid-stream stopped the text and ended the App Server process. Quitting the app mid-turn left no App Server process either.
 

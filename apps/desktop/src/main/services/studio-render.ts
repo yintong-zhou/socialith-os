@@ -6,6 +6,7 @@ import { BackgroundImageError, type BackgroundImage } from '../rendering/backgro
 import { BrowserUnavailableError, renderLocalMedia, TemplateLayoutError } from '../rendering/local-pilot'
 import { getAsset, importAssets } from '../storage/assets'
 import type { Store } from '../storage/store'
+import { errorDetails, logEvent } from './app-log'
 import { getWorkspace } from './drafts'
 import { studioAsset } from './studio'
 import { inspectMedia, readVerifiedStudioMedia, StudioFailure } from './studio-media'
@@ -51,15 +52,17 @@ export function createStudioRenderer(store: Store, ffmpegPath: string | undefine
         })))
         return generated.map(studioAsset)
       } finally {
-        await rm(directory, { recursive: true, force: true }).catch(() => {
+        await rm(directory, { recursive: true, force: true }).catch((error: unknown) => {
           console.warn('Could not clean up temporary render files')
+          logEvent({ level: 'warning', source: 'rendering', event: 'render_cleanup_failed', ...errorDetails(error) })
         })
       }
     } catch (error) {
       if (error instanceof StudioFailure) throw error
       if (error instanceof BackgroundImageError) throw new StudioFailure(error.code)
-      if (error instanceof BrowserUnavailableError) throw new StudioFailure('renderBrowserUnavailable')
       if (error instanceof TemplateLayoutError) throw new StudioFailure('renderTextOverflow')
+      logEvent({ level: 'error', source: 'rendering', event: 'render_failed', ...errorDetails(error) })
+      if (error instanceof BrowserUnavailableError) throw new StudioFailure('renderBrowserUnavailable')
       throw new StudioFailure('renderFailed')
     } finally {
       busy = false

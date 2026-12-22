@@ -5,6 +5,7 @@ import {
 } from '../../shared/content-fields'
 import { MAX_PROMPT_LENGTH } from '../agents/codex'
 import type { createAgentSessions } from '../agents/sessions'
+import { logProviderOutcome } from './app-log'
 
 type Sessions = Pick<ReturnType<typeof createAgentSessions>, 'start'>
 type Locale = 'en' | 'it'
@@ -14,7 +15,9 @@ export async function listGenerationModels(sessions: Sessions, turnId: string, w
   let models: CodexModel[] | undefined
   const status = await sessions.start(turnId, { workspaceId, tools: [], locale }, () => {}, { onModels: (list) => { models = list } })
   if (status !== 'ready') return { status }
-  return models ? { status, models } : { status: 'protocol_error' }
+  if (models) return { status, models }
+  logProviderOutcome('codex', 'protocol_error', 'provider_models_failed')
+  return { status: 'protocol_error' }
 }
 
 /** What Codex must return: only the requested fields. */
@@ -87,5 +90,7 @@ export async function generateContentFields(
   })
   if (status !== 'completed') return { status }
   const fields = readFields(answer, request.fields)
-  return fields ? { status, fields } : { status: 'invalid_result' }
+  if (fields) return { status, fields }
+  logProviderOutcome('codex', 'invalid_result')
+  return { status: 'invalid_result' }
 }

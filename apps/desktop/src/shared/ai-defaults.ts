@@ -10,7 +10,8 @@ import { modelId } from './niche'
 export const SECTION_PROVIDERS = {
   research: ['codex'],
   contentStudio: ['codex'],
-  strategy: ['codex', 'openrouter']
+  strategy: ['codex', 'openrouter'],
+  troubleshooting: ['codex', 'openrouter']
 } as const satisfies Record<string, readonly [ProviderId, ...ProviderId[]]>
 export type AiSection = keyof typeof SECTION_PROVIDERS
 export const AI_SECTIONS = Object.keys(SECTION_PROVIDERS) as AiSection[]

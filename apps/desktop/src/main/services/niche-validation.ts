@@ -13,6 +13,7 @@ import type { createAgentSessions } from '../agents/sessions'
 import type { StructuredRunner } from '../agents/structured-runner'
 import { competitorComparisons as comparisons, nicheBriefs as briefs } from '../storage/schema'
 import type { Database } from '../storage/store'
+import { logProviderOutcome } from './app-log'
 import { requireWorkspace, ServiceError } from './drafts'
 
 type Locale = 'en' | 'it'
@@ -223,6 +224,7 @@ export async function suggestNicheBrief({ store, workspaceId, request: input, lo
   const authors = await Promise.all(request.authors.map(async (choice): Promise<NicheAuthorResult> => {
     const { status, answer, costUsd } = await runners(choice)(prompt, authorSchema)
     const read = status === 'completed' ? readAuthorAnswer(answer, request.niche, competitors) : null
+    if (status === 'completed' && !read) logProviderOutcome(choice.provider, 'invalid_result')
     if (!read) return { choice, status: status === 'completed' ? 'invalid_result' : status, costUsd }
     return { choice, status, costUsd, brief: read.brief, assessment: { ...read.assessment, provenance: provenance(choice, 'author', costUsd) } }
   }))
@@ -232,6 +234,7 @@ export async function suggestNicheBrief({ store, workspaceId, request: input, lo
     if (!author.brief) continue
     const { status, answer, costUsd } = await runners(critic)(criticPrompt(author.brief, competitors, locale), assessmentSchema)
     const assessment = status === 'completed' ? readAssessment(answer, competitors) : null
+    if (status === 'completed' && !assessment) logProviderOutcome(critic.provider, 'invalid_result')
     author.critique = { status: status === 'completed' && !assessment ? 'invalid_result' : status, costUsd }
     if (assessment) author.assessment = { ...assessment, provenance: provenance(critic, 'critic', costUsd) }
     if (status === 'cancelled') break
