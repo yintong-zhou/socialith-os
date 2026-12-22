@@ -86,7 +86,7 @@ export type LogDetails = z.infer<typeof logDetails>
 /** What a caller records. The store adds the id and the time. */
 export type LogInput = Omit<LogEntry, 'id' | 'time'>
 
-/** Newest first. `unreadable` means a log file exists but could not be read, so an empty list is not an empty log. */
+/** Newest first. `unreadable` means a log file exists but could not be read, is far too large or has no valid entry, so an empty list is not an empty log. */
 export type LogReadResult = { entries: LogEntry[]; unreadable: boolean }
 
 export const MAX_SELECTED_LOGS = 50

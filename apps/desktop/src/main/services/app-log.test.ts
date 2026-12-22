@@ -2,7 +2,7 @@ import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFi
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { formatLogEntries, type LogInput } from '../../shared/logs'
 import { McpStartupError } from '../mcp/http'
 import { createAppLog, errorDetails, MAX_LOG_ENTRIES } from './app-log'
@@ -81,6 +81,65 @@ describe('app log', () => {
     mkdirSync(fileIn(dir), { recursive: true })
     expect(log.read()).toEqual({ entries: [], unreadable: true })
     expect(log.find(['x'])).toEqual({ entries: [], unreadable: true })
+  })
+
+  it('reports a file with no valid entry as unreadable, but not an empty one', () => {
+    const dir = dataDir()
+    const log = createAppLog(dir)
+    log.record(started)
+    writeFileSync(fileIn(dir), '\n')
+    expect(log.read()).toEqual({ entries: [], unreadable: false })
+    writeFileSync(fileIn(dir), '\0'.repeat(500))
+    expect(log.read()).toEqual({ entries: [], unreadable: true })
+    expect(log.find(['x'])).toEqual({ entries: [], unreadable: true })
+    // Valid entries that were not asked for do not make the file unreadable.
+    log.record(started)
+    expect(log.find(['x'])).toEqual({ entries: [], unreadable: false })
+  })
+
+  it('never loads a file far above the cap, not even after rotation', () => {
+    const dir = dataDir()
+    const log = createAppLog(dir, { maxFileBytes: 1_000 })
+    log.record(exited(1))
+    appendFileSync(fileIn(dir), readFileSync(fileIn(dir), 'utf8').repeat(20))
+    expect(log.read()).toEqual({ entries: [], unreadable: true })
+    log.record(exited(2))
+    expect(statSync(join(dir, 'logs', 'app.1.jsonl')).size).toBeGreaterThan(2_000)
+    expect(log.read()).toEqual({ entries: [expect.objectContaining({ exitCode: 2 })], unreadable: true })
+  })
+
+  it('finds each id once, so a copied line does not hide a missing entry', () => {
+    const dir = dataDir()
+    const log = createAppLog(dir)
+    log.record(exited(1))
+    log.record(exited(2))
+    const [second, first] = log.read().entries
+    appendFileSync(fileIn(dir), ('\n' + JSON.stringify(second)).repeat(3))
+    expect(log.find([first!.id, second!.id]).entries).toEqual([second, first])
+    expect(log.find([second!.id, crypto.randomUUID()]).entries).toEqual([second])
+  })
+
+  describe('flood', () => {
+    afterEach(() => vi.useRealTimers())
+
+    it('keeps earlier entries and crash events, and records again in the next window', () => {
+      vi.useFakeTimers({ toFake: ['performance'] })
+      const log = createAppLog(dataDir())
+      const refused: LogInput = { level: 'warning', source: 'ipc', event: 'ipc_invalid_request' }
+      const count = (event: LogInput['event']) => log.read().entries.filter((entry) => entry.event === event).length
+      log.record(started)
+      for (let call = 0; call < 7_000; call++) log.record(refused)
+      log.record({ level: 'error', source: 'app', event: 'unhandled_rejection' })
+      log.record({ level: 'error', source: 'app', event: 'uncaught_exception' })
+      log.record(exited(1))
+      expect(log.read().entries.at(-1)).toMatchObject(started)
+      expect(count('ipc_invalid_request')).toBe(59)
+      expect([count('uncaught_exception'), count('renderer_gone'), count('unhandled_rejection')]).toEqual([1, 1, 0])
+
+      vi.advanceTimersByTime(60_000)
+      log.record(refused)
+      expect(count('ipc_invalid_request')).toBe(60)
+    })
   })
 
   it('swallows write failures', () => {

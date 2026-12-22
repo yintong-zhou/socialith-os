@@ -6,6 +6,14 @@ import { logDetails, logEntry, type LogDetails, type LogEntry, type LogInput, ty
 /** Per file. With one rotated file the log uses at most twice this. */
 const MAX_FILE_BYTES = 512 * 1024
 export const MAX_LOG_ENTRIES = 500
+/** A flood of failures must not rotate the history away or keep main busy, so entries over this are dropped. */
+const MAX_ENTRIES_PER_WINDOW = 60
+const WINDOW_MS = 60_000
+/**
+ * Never dropped: each one costs a process or a blocking dialog, so they cannot flood. An unhandled rejection is not here:
+ * the app goes on after it, and asynchronous work started by an IPC or MCP request could repeat it.
+ */
+const CRASH_EVENTS: ReadonlySet<string> = new Set<LogInput['event']>(['uncaught_exception', 'renderer_gone', 'child_process_gone'])
 /** Enough for a wrapped error, and a bound for circular causes. */
 const MAX_CAUSES = 5
 
@@ -58,23 +66,46 @@ export function createAppLog(dataDir: string, { maxFileBytes = MAX_FILE_BYTES } 
   const current = join(directory, 'app.jsonl')
   const rotated = join(directory, 'app.1.jsonl')
 
+  let windowStart = -Infinity
+  let written = 0
+
+  /** One fixed window. Monotonic time, so a clock change cannot silence the log. */
+  function overLimit(event: string): boolean {
+    if (CRASH_EVENTS.has(event)) return false
+    const now = performance.now()
+    if (now - windowStart >= WINDOW_MS) {
+      windowStart = now
+      written = 0
+    }
+    return ++written > MAX_ENTRIES_PER_WINDOW
+  }
+
   function scan(limit: number, wanted: (entry: LogEntry) => boolean): LogReadResult {
     const entries: LogEntry[] = []
     let unreadable = false
     for (const file of [current, rotated]) {
       let text: string
       try {
+        // The app never writes a file this large, so another program did: loading it could block or exhaust main.
+        if (statSync(file).size > 2 * maxFileBytes) {
+          unreadable = true
+          continue
+        }
         text = readFileSync(file, 'utf8')
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code !== 'ENOENT') unreadable = true
         continue
       }
+      let valid = false
       // File order, not time order: the system clock can move backwards.
       for (const line of text.split('\n').reverse()) {
         if (entries.length >= limit) return { entries, unreadable }
         const entry = parseLine(line)
-        if (entry && wanted(entry)) entries.push(entry)
+        if (!entry) continue
+        valid = true
+        if (wanted(entry)) entries.push(entry)
       }
+      if (!valid && text.trim()) unreadable = true
     }
     return { entries, unreadable }
   }
@@ -84,6 +115,7 @@ export function createAppLog(dataDir: string, { maxFileBytes = MAX_FILE_BYTES } 
     record(input: LogInput): void {
       try {
         const { level, source, event } = input
+        if (overLimit(event)) return
         const entry = logEntry.parse({ id: randomUUID(), time: Date.now(), level, source, event, ...validDetails(input) })
         // The newline comes first, so a line cut short by a crash cannot swallow the next entry.
         const line = '\n' + JSON.stringify(entry)
@@ -102,7 +134,8 @@ export function createAppLog(dataDir: string, { maxFileBytes = MAX_FILE_BYTES } 
     /** Entries that were rotated away are missing from the result. */
     find(ids: readonly string[]): LogReadResult {
       const wanted = new Set(ids)
-      return scan(Math.min(wanted.size, MAX_LOG_ENTRIES), ({ id }) => wanted.has(id))
+      // `delete` matches each id once: a line copied inside the file must not hide a missing entry.
+      return scan(Math.min(wanted.size, MAX_LOG_ENTRIES), ({ id }) => wanted.delete(id))
     }
   }
 }
