@@ -5,7 +5,7 @@
 - **Inputs:** [PRD](PRD.md) (sections 7 to 9), [ARCHITECTURE](ARCHITECTURE.md) (section 3), [INSTAGRAM_API](INSTAGRAM_API.md) (section 2.7), [DATABASE](DATABASE.md), `AGENTS.md`.
 - **Unblocks:** YIN-39 (run the pilot and write an evidence-backed go/no-go report).
 
-This is the manual for one person running the pilot on two Instagram accounts, called **A** and **B** here. The app does not store publications, metrics or experiments yet, so everything below is recorded by hand.
+This is the manual for one person running the pilot on two Instagram accounts, called **A** and **B** here. SocialithOS does not store publications, metrics or experiments yet, so everything below is recorded by hand.
 
 Items marked **[Proposed]** are working defaults chosen in this document, not requirements. The owner can change them before the baseline starts. After that, a change starts a new series and is noted in the weekly report.
 
@@ -21,48 +21,36 @@ Items marked **[Proposed]** are working defaults chosen in this document, not re
 
 **Post** means one image, carousel or Reel whose publication was confirmed from outside the app. Stories are logged separately and never count as posts. **[Proposed]** Boosted posts are also logged but left out of every rate and comparison.
 
-"API" names are Meta's metric names. "Quality" is the quality of a value that is present; an absent value is always `missing` ([section 2](#2-data-rules)).
+### 1.1 The metrics
 
-### 1.1 Production metrics
+"App" is the Instagram app: the insights of the post, or of the account. "API" is Meta's metric name, for when the API is connected. "Quality" applies to a value that is present; an absent value is always `missing` ([section 2](#2-data-rules)). "Snapshots" are 24 h, 72 h and 7 days after publication.
 
-| Metric | Definition | Unit | Read from | Read when | Quality |
+| Metric | Definition | Unit | Where it is read | When | Quality |
 | --- | --- | --- | --- | --- | --- |
-| **Time per post** | Active minutes on research, draft, media, review and publishing for one post. Excludes waiting (renders, AI answers you do not sit through) and time spent collecting metrics. | Whole minutes | Your stopwatch | At the end of each work session | `actual` if timed, `estimated` if remembered or split across a batch |
-| **Cost per post** | Sum of the costs that providers reported for that post: metered AI requests, paid assets. Subscriptions and shared bills are not split across posts (rules in [section 2.3](#23-money)). | Integer minor units plus currency | The cost shown by the app or the provider's bill | When the cost is incurred; closed at 7 days | `actual` |
-| **Approval rate** | Pieces whose **first** decision was "approved" ÷ pieces that got a first decision in the period. | % with both counts | **Review history** in the app's review dialog | Weekly | `actual` |
-| **Publishing reliability** | Due posts confirmed within 24 h of their planned time ÷ posts due in the period. "Due" means approved, with a planned time in the period that was not cancelled beforehand. The 24 h limit is **[Proposed]**. | % with both counts, separately for `manual` and `api` publishing | Planned time: the app's calendar. Confirmation: for manual publishing, open the permalink while logged out | At publication; weekly total | `actual` |
+| **Time per post** | Active minutes on research, draft, media, review and publishing for one post. Excludes waiting (renders, AI answers you do not sit through) and time spent collecting metrics. | Whole minutes | Your stopwatch | End of each work session | `actual` if timed, `estimated` if remembered or split across a batch |
+| **Cost per post** | Sum of the costs that providers reported for that post: metered AI requests, paid assets. Subscriptions and shared bills are not split across posts ([section 2.3](#23-money)). | Integer minor units plus currency | The cost shown by SocialithOS, or the provider's bill | When incurred; closed at 7 days | `actual` |
+| **Approval rate** | Pieces whose **first** decision was "approved" ÷ pieces that got a first decision in the period × 100. | %, with both counts | **Review history** in the SocialithOS review dialog | Weekly | `actual` |
+| **Publishing reliability** | Due posts confirmed within 24 h of their planned time ÷ posts due in the period × 100. "Due" means approved, with a planned time in the period that was not cancelled beforehand. The 24 h limit is **[Proposed]**. | %, with both counts, separately for manual and API publishing | Planned time: the SocialithOS calendar. Confirmation: for manual publishing, open the permalink while logged out | At publication; total weekly | `actual` |
+| **Reach** | Unique accounts that saw the post at least once. | Accounts | App, post insights. API: `reach` [M] | Snapshots | `estimated`: Meta labels it as estimated [M] |
+| **Likes** | Likes on the post. | Count | App, post insights. API: `likes` [M] | Snapshots | `actual` |
+| **Comments** | Comments on the post, as counted by Instagram. | Count | App, post insights. API: `comments` [M] | Snapshots | `actual` |
+| **Saves** | Times the post was saved. | Count | App, post insights. API: `saved` on a post [M], `saves` on the account [U] | Snapshots | `actual` |
+| **Shares** | Times the post was shared. | Count | App, post insights. API: `shares` [M] | Snapshots | `actual` |
+| **Engagement** | Likes + comments + saves + shares. If one part is missing, engagement is missing. | Count | Calculated | Snapshots | `actual` |
+| **Engagement, save and share rates** | Engagement, saves or shares ÷ reach of the same post at the same snapshot × 100. | %, one decimal | Calculated | Snapshots | `estimated`, because reach is |
+| **Follower conversion, per week** (main) | (Followers at the end − followers at the start) ÷ account reach in the week × 100. **Net** of unfollows, so it can be negative. | %, two decimals | Calculated from the next two rows | Weekly | `estimated` |
+| **Followers** | Total followers of the account now. | Accounts | App, profile. API: `followers_count`, a [profile field](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-instagram-login/get-started) | Weekly, same weekday and time | `actual` |
+| **Account reach** | Unique accounts that saw any content in the last 7 days, including stories and ads. | Accounts | App, account insights. API: `reach` with `period=day` and a one-week range [U] | Weekly, same weekday and time | `estimated` [U] |
+| **Follower conversion, per post** (extra) | Follows credited to the post ÷ reach of the post × 100. | %, two decimals | App, post insights, if shown. API: `follows`, listed for feed posts and stories, **not for Reels** [M] | Snapshots | `estimated` |
 
-- **First decision only:** changing just the planned time creates a new review, so counting every review would distort the rate. Report undecided pieces as a separate count.
-- **Abandoned pieces:** keep their minutes and costs, and report them on their own line. They are real work, but they do not belong to a published post.
+### 1.2 Notes
 
-### 1.2 Post results
+- **Approval rate uses the first decision only.** Changing just the planned time creates a new review, so counting every review would distort the rate. Report undecided pieces as a separate count.
+- **Abandoned pieces** keep their minutes and costs, on their own line in the report. They are real work, but they do not belong to a published post.
+- **Do not replace engagement with `total_interactions`.** Meta marks that metric "in development" [M].
+- **Follower conversion per week is the main figure** because it also works for Reels. The per-post figure is an extra for images and carousels.
 
-These are cumulative totals since publication, read at each snapshot.
-
-| Metric | Definition | Unit | API name (media level) | Quality |
-| --- | --- | --- | --- | --- |
-| **Reach** | Unique accounts that saw the post at least once. | Accounts | `reach` | `estimated`: Meta labels this metric as estimated [M] |
-| **Likes** | Likes on the post. | Count | `likes` (posts and Reels) [M] | `actual` |
-| **Comments** | Comments on the post, including your own replies if Instagram counts them. | Count | `comments` (posts and Reels) [M] | `actual` |
-| **Saves** | Times the post was saved. | Count | `saved` (posts and Reels) [M]. At account level the name is `saves` [U] | `actual` |
-| **Shares** | Times the post was shared. | Count | `shares` [M] | `actual` |
-| **Engagement** | Likes + comments + saves + shares. If one part is missing, engagement is missing. | Count | Calculated. Do not swap in `total_interactions`: Meta marks it "in development" [M] | `actual` |
-| **Engagement, save and share rates** | Engagement, saves or shares ÷ reach of the same post at the same snapshot × 100. | %, one decimal | Calculated | `estimated`, because reach is |
-| **Follower conversion, per post** | Follows credited to the post ÷ reach of the post × 100. | %, two decimals | `follows`, listed for feed posts and stories, **not for Reels** [M] | `estimated` |
-
-### 1.3 Account results
-
-Read once a week, on the same weekday and at about the same time.
-
-| Metric | Definition | Unit | API name (account level) | Quality |
-| --- | --- | --- | --- | --- |
-| **Followers** | Total followers now. | Accounts | `followers_count`, a [profile field](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-instagram-login/get-started), not an insight | `actual` |
-| **Account reach** | Unique accounts that saw any content in the week. Includes ads and stories. | Accounts | `reach` with `period=day` and a one-week range [U] | `estimated` |
-| **Follower conversion, per week** | (Followers at the end − followers at the start) ÷ account reach in the week × 100. It is **net** of unfollows and can be negative. | %, two decimals | Calculated | `estimated` |
-
-The weekly figure is the main follower conversion metric, because it also works when Reels are in the mix. The per-post figure is an extra for images and carousels.
-
-### 1.4 Sources and what is not verified
+### 1.3 Sources and what is not verified
 
 - **[M]** [Instagram Media Insights](https://developers.facebook.com/documentation/instagram-platform/reference/instagram-media/insights) and **[U]** [Instagram Account Insights](https://developers.facebook.com/documentation/instagram-platform/api-reference/instagram-user/insights), both read on 2026-12-22.
 - `viewers` and `active_follower_count` look like better choices, but Meta states that they are not available through Instagram Login, the path proposed in [INSTAGRAM_API](INSTAGRAM_API.md#1-proposed-path). `follower_count` counts new followers per day, not the total.
@@ -70,8 +58,8 @@ The weekly figure is the main follower conversion metric, because it also works 
 **Not verified:**
 
 - No metric has been read from a real account through the API (see the [runbook](INSTAGRAM_API.md#5-test-account-runbook)).
-- The labels in the Instagram app. They can differ from the API names and may change: for example, the app may show "Viewers" instead of "Accounts reached". Before the baseline, write down the exact label you read for each metric and keep using that one.
-- Whether the app shows follows for a single Reel. If it does, record them as `manual`.
+- The labels in the Instagram app. They can differ from the API names and may change: for example, it may show "Viewers" instead of "Accounts reached". Before the baseline, write down the exact label you read for each metric and keep using that one.
+- Whether the Instagram app shows follows for a single Reel. If it does, record them as `manual`.
 - What `follows` measures per post. Meta's description talks about accounts following the profile and does not say how follows are credited to a post.
 - Whether account `reach` over a one-week range removes duplicates across days. Until checked, read the seven-day figure in the Instagram app and never add up daily values.
 
@@ -91,7 +79,7 @@ The weekly figure is the main follower conversion metric, because it also works 
 | `estimated` | Approximated, by you or by the platform. Say by whom if it is not the default in section 1. |
 | `missing` | Not available. The cell stays **empty** and a reason is written down. Never `0`, never a guess. |
 
-In the sheets below one source applies to the whole row, and the quality is the default from section 1 unless you note otherwise. An empty cell means `missing` and needs a reason. Useful reasons: `below 100 followers`, `not offered for Reels`, `snapshot missed`, `not shown yet`, `cost not reported`, `plan quota`, `reach is 0` (a rate cannot be calculated).
+In the sheets below, minutes and costs are always `manual`. Elsewhere one source applies to the whole row, and the quality is the default from section 1 unless you note otherwise. An empty cell means `missing` and needs a reason. Useful reasons: `below 100 followers`, `not offered for Reels`, `snapshot missed`, `not shown yet`, `cost not reported`, `plan quota`, `reach is 0` (a rate cannot be calculated).
 
 - A zero is valid only when the source shows zero. The API returns an empty set, not `0`, when data does not exist [M].
 - **Exception, stories:** for stories created in Europe, Meta returns `0` for `replies` [M]. For an account run from Europe, record story replies as `missing`.
@@ -116,7 +104,7 @@ In the sheets below one source applies to the whole row, and the quality is the 
 
 - Below 100 followers, the API does not return follower and demographic insights. The follower total on the profile is still visible, so note it by hand.
 - Data can lag by up to 48 h.
-- Story metrics exist for only 24 h, and stories with fewer than 5 viewers return an error. Read stories once, at 20 to 23 h **[Proposed]**. They have no 72 h or 7-day snapshot.
+- Story metrics exist for only 24 h, and stories with fewer than 5 viewers return an error. Read stories once, at 20 to 23 h **[Proposed]**. They have no 72 h or 7-day snapshot. Log them in the story table of the weekly report.
 - With small numbers, one person changes a rate a lot. Always write the counts next to the percentage.
 
 ### 2.3 Money
@@ -243,12 +231,12 @@ These comparisons are **non-randomized**. Instagram decides who sees each post, 
 
 1. **Write the hypothesis first.** "On account A, carousels that open with a question will have a higher save rate than carousels that open with a statement."
 2. **Change one variable.** Keep everything else as similar as you can, including media type, topic area and posting hours. If something else changed, write it down.
-3. **Choose the comparison set.** Use posts from the same account, publishing the two variants alternately in the same weeks (A, B, B, A). Comparing with older baseline posts is a weaker fallback; say so if you use it. Never compare account A with account B as if they were two variants.
+3. **Choose the comparison set.** Use posts from the same account, publishing the two variants alternately in the same weeks (control, variant, variant, control). Comparing with older baseline posts is a weaker fallback; say so if you use it. Never compare account A with account B as if they were two variants.
 4. **Choose one primary metric before the first post.** All other metrics are secondary and can only suggest new hypotheses. Two limits apply:
    - per-post follower conversion cannot be primary if Reels are involved;
    - `time per post` and `cost per post` are valid primary metrics for a change in how you work.
 5. **Set the smallest difference that matters** before the first post, using the spread seen in the baseline.
-6. **Minimum number of posts [Proposed]:** 4 per variant, 8 in total, each with a 7-day value for the primary metric. This is what the pilot can afford, not a number that gives statistical confidence.
+6. **Minimum number of posts [Proposed]:** 4 per variant, 8 in total, each with a 7-day value for the primary metric. If the primary metric is time or cost, use the final value of the post instead. This is what the pilot can afford, not a number that gives statistical confidence.
 7. **One experiment at a time per account**, and each post belongs to only one experiment. The next one can start while the last posts of the previous one reach 7 days.
 
 ### 4.2 Stop rule
@@ -263,11 +251,11 @@ Do not stop early because one variant looks better, and do not add posts because
 
 ### 4.3 Outcome wording
 
-Compare the medians of the primary metric at 7 days.
+Compare the medians of the primary metric at 7 days (or the final values, for time and cost).
 
 | Outcome | When | Wording to use |
 | --- | --- | --- |
-| `supported` | The difference is in the expected direction and at least as large as the one set in advance | "In this non-randomized comparison, [variant] had a higher median [metric] than [control]: [x] against [y], n = [n] and [n]." |
+| `supported` | The difference is in the expected direction and at least as large as the one set in advance | "In this non-randomized comparison, [variant] had a [higher/lower] median [metric] than [control]: [x] against [y], n = [n] and [n]." |
 | `not supported` | Enough posts, but the difference is smaller or goes the other way | "In this non-randomized comparison, we did not see the expected difference: [x] against [y], n = [n] and [n]." |
 | `inconclusive` | Too few posts or too many missing values | "Not enough data to compare: [reason]." |
 | `stopped` | Stopped for safety or validity | "Stopped on [date] because [reason]. No conclusion." |
@@ -328,7 +316,9 @@ The [PRD targets](PRD.md#7-success-criteria) are **aspirational**: 180 to 360 or
 
 - 180 posts in 90 days is 1 post per day on each account; 360 is 2 per day.
 - 20 experiments × 8 posts = 160 posts, so the lower target leaves 20 posts for everything else.
-- A baseline at 1 post per day uses 28 posts (14 per account). If it counts inside the 90 days, 152 posts remain at the lower target, enough for 19 experiments, not 20.
+- **The calendar is tighter than the post count.** Each experiment stays within one account, and a post needs 7 more days before it counts, so the last useful publishing day is about day 83. At 1 post per day on each account:
+  - if the baseline is **outside** the 90 days, about 83 posts per account are usable: 10 experiments each, 20 in total, with almost no slack;
+  - if the baseline is **inside** the 90 days, experiments start around day 21 and about 62 posts per account are usable: 7 experiments each, **about 14 in total**. Reaching 20 then needs more than 1 post per day.
 - 10 formats does not mean 10 more experiments. An experiment can use the format as its one variable.
 
 If the numbers do not fit, run fewer experiments. Do not lower the minimum number of posts, mix several variables or publish weaker content to reach a count. Report the count you reached.
@@ -341,6 +331,7 @@ In the combined column:
 
 - add up posts, minutes, and costs in the same currency;
 - for approval rate and reliability, add the counts and divide again. Do not average the two percentages;
+- recalculate medians from all the posts of both accounts. Do not average the two medians;
 - leave reach and reach-based rates per account.
 
 ```markdown
@@ -371,9 +362,15 @@ Report written on:
 | Followers at start / end | | |
 | Account reach, 7 days | | |
 | Follower conversion, net % | | |
+| Source; reasons for empty cells | | |
 
 ## Published this week (early readings, no conclusions)
 | Post | Published | Reach 24 h | Engagement 24 h | Reach 72 h | Engagement 72 h | Source |
+| --- | --- | --- | --- | --- | --- | --- |
+| | | | | | | |
+
+## Stories (read once, before 24 h)
+| Account | Published | Read at | Reach | Shares | Source | Reason if empty |
 | --- | --- | --- | --- | --- | --- | --- |
 | | | | | | | |
 
@@ -423,7 +420,7 @@ The weekly reports, both baseline summaries and every experiment sheet are the e
 **Never in this repository**, including branches, issues, pull requests and test fixtures. The repository is public. This document contains only empty templates and examples marked synthetic.
 
 - Copy the templates into a private folder of your own, outside any Git checkout. One subfolder per account keeps the two workspaces apart.
-- Do not use the app's own data folder. The app manages it, and restoring a backup replaces its contents ([DATABASE section 6](DATABASE.md#6-backup-and-restore)). Its backup also would not include your files.
+- Do not use SocialithOS's own data folder. SocialithOS manages it, and restoring a backup replaces its contents ([DATABASE section 6](DATABASE.md#6-backup-and-restore)). Its backup also would not include your files.
 - Back the folder up. Missed or lost snapshots cannot be read again.
 - Never write tokens, passwords or API keys in it. Do not record follower names, comments or messages; counts are enough.
 - Do not upload the data to an AI service or share it without the owner's permission. A published case study uses figures the owner has reviewed and approved.
@@ -436,7 +433,7 @@ Nothing here has been filled in or guessed.
 
 1. **Do the two accounts share a niche?** (PRD section 9, question 1.) In different niches, results can only be read side by side. Even in the same niche, the accounts are not a control group for each other.
 2. **Do the 90 days include the baseline?** It takes about three weeks and changes the arithmetic in [section 4.6](#46-fit-with-the-90-day-targets).
-3. **What counts as a "format"?** The app has three media types (image, carousel, Reel), so the PRD target of 10 must mean content formats, such as a checklist or a tutorial. The list needs to be agreed before counting.
+3. **What counts as a "format"?** SocialithOS has three media types (image, carousel, Reel), so the PRD target of 10 must mean content formats, such as a checklist or a tutorial. The list needs to be agreed before counting.
 4. **Accept or change the [Proposed] defaults:** baseline length and minimum posts, snapshot windows, the 24 h reliability limit, 4 posts per variant, the 28-day limit, excluding boosted posts, and when a lesson stops being tentative.
 5. **Where is the private data folder, and how is it backed up?**
 
