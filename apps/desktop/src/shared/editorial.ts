@@ -14,7 +14,7 @@ export type EditorialReviewRef = z.infer<typeof editorialReviewRef>
 export type EditorialPlan = z.infer<typeof editorialPlan>
 export type EditorialDecision = z.infer<typeof editorialDecision>
 export type PlannedTime = { at: number; timeZone: string }
-export type EditorialStatus = 'draft' | 'inReview' | 'approved'
+export type EditorialStatus = 'draft' | 'inReview' | 'approved' | 'published'
 export type EditorialReview = {
   id: string
   versionId: string

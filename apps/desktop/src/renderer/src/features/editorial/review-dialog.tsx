@@ -156,7 +156,7 @@ export function EditorialReviewDialog({ workspace, draftId, onClose }: {
               <Button variant="secondary" disabled={busy} onClick={() => decide('changesRequested')}>{editorial.requestChanges}</Button>
             </div>
           )}
-          {!stale && (
+          {!stale && detail.entry.status !== 'published' && (
             <details key={review?.id ?? detail.version.id} open={detail.entry.status === 'draft'} className="rounded-input border p-3">
               <summary className="cursor-pointer [details[open]>&]:mb-3 text-label">{detail.entry.status === 'draft' ? editorial.plannedTime : editorial.changePlan}</summary>
               <ReviewPlanForm detail={detail} disabled={busy} submit={(plan) => void run(() =>

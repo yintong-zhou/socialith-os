@@ -5,7 +5,7 @@ import type {
   EditorialPlan, EditorialReview, EditorialReviewRef, PlannedTime
 } from '../../shared/editorial'
 import type { StudioDraft } from '../../shared/studio'
-import { assets, contentVersions, editorialReviews } from '../storage/schema'
+import { assets, contentVersions, editorialReviews, publications } from '../storage/schema'
 import type { Database, Store } from '../storage/store'
 import { getWorkspace, listDrafts, readDraft, ServiceError } from './drafts'
 import { resolvePlannedTime } from './editorial-time'
@@ -32,10 +32,20 @@ function reviewDto(review: ReviewRow, revision: number): EditorialReview {
   return { id, versionId, revision, decision, decidedAt, submittedAt, planned: reviewTime(review) }
 }
 
-function editorialEntry(draft: StudioDraft, last?: EditorialReview): EditorialEntry {
+/**
+ * Versions that are already live, so the calendar does not offer the same post for publishing again. By version, not by
+ * review: a new planned time adds a review of the same version.
+ */
+function publishedVersions(db: Reader, workspaceId: string): Set<string> {
+  return new Set(db.select({ id: editorialReviews.versionId }).from(publications)
+    .innerJoin(editorialReviews, and(eq(editorialReviews.id, publications.reviewId), eq(editorialReviews.workspaceId, publications.workspaceId)))
+    .where(eq(publications.workspaceId, workspaceId)).all().map(({ id }) => id))
+}
+
+function editorialEntry(draft: StudioDraft, published: Set<string>, last?: EditorialReview): EditorialEntry {
   const { id: versionId, number: revision, caption } = draft.version
   const review = last?.versionId === versionId ? last : null
-  const status = review?.decision === 'approved' ? 'approved' : review?.decision === null ? 'inReview' : 'draft'
+  const status = published.has(versionId) ? 'published' : review?.decision === 'approved' ? 'approved' : review?.decision === null ? 'inReview' : 'draft'
   return { draftId: draft.id, versionId, revision, caption, status, review }
 }
 
@@ -45,7 +55,8 @@ export function listEditorialCalendar(store: Store, workspaceId: string): Editor
   for (const { review, revision } of scopedReviews(store.db, workspaceId).all()) {
     if (!latest.has(review.contentId)) latest.set(review.contentId, reviewDto(review, revision))
   }
-  return listDrafts(store, workspaceId).map((draft) => editorialEntry(draft, latest.get(draft.id)))
+  const published = publishedVersions(store.db, workspaceId)
+  return listDrafts(store, workspaceId).map((draft) => editorialEntry(draft, published, latest.get(draft.id)))
 }
 
 function draftAssets(db: Reader, draft: StudioDraft) {
@@ -70,7 +81,7 @@ export function readEditorialDetail(store: Store, workspaceId: string, draftId: 
   return store.db.transaction((tx) => {
     const draft = activeDraft(tx, workspaceId, draftId)
     const history = scopedReviews(tx, workspaceId, draftId).all().map(({ review, revision }) => reviewDto(review, revision))
-    return { entry: editorialEntry(draft, history[0]), version: draft.version, assets: draftAssets(tx, draft).map(studioAsset), history }
+    return { entry: editorialEntry(draft, publishedVersions(tx, workspaceId), history[0]), version: draft.version, assets: draftAssets(tx, draft).map(studioAsset), history }
   })
 }
 

@@ -119,7 +119,7 @@ erDiagram
 
 ### 3.3 Lifecycle of a publication
 
-This is a proposal for the state names. YIN-31, YIN-33 and YIN-34 own the final state machine.
+This is a proposal for the state names. YIN-31, YIN-33 and YIN-34 own the final state machine. A post published by hand (YIN-49) skips it: its row is created once the post is live, with the permalink as confirmation. There is no Account table yet, so a publication belongs to its workspace, under the assumption of one account per workspace.
 
 ```mermaid
 stateDiagram-v2

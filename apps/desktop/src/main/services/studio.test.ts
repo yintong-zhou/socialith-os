@@ -148,7 +148,8 @@ it.each(['research', 'editorial'])('adds the linked draft migration to a standal
   for (const migration of readdirSync(migrations)) {
     if (migration.endsWith('_draft_research_link')) continue
     const research = migration.endsWith('_research_ideas')
-    const editorial = migration.endsWith('_content_studio') || migration.endsWith('_editorial_reviews')
+    // Publications reference editorial reviews, so a database without the reviews cannot have them yet.
+    const editorial = ['_content_studio', '_editorial_reviews', '_publications'].some((name) => migration.endsWith(name))
     if ((branch === 'research' && editorial) || (branch === 'editorial' && research)) continue
     cpSync(join(migrations, migration), join(oldMigrations, migration), { recursive: true })
   }
