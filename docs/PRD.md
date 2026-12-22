@@ -86,7 +86,7 @@ Never, at any stage:
 
 ### Tracked metrics
 
-Time per post, cost per post, approval rate, publishing reliability, reach, shares, saves and follower conversion.
+Time per post, cost per post, approval rate, publishing reliability, reach, shares, saves and follower conversion. Definitions, the baseline sheet and the weekly report are in [EXPERIMENTS.md](EXPERIMENTS.md).
 
 **[TBD]** The thresholds for these metrics (for example an acceptable approval rate or publishing reliability) are not defined yet. They are set from the baseline recorded in YIN-38, not guessed here.
 

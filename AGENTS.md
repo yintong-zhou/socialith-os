@@ -64,7 +64,7 @@ Paths without a link are planned documents that do not exist yet.
 | Skills                 | [docs/SKILL_SPEC.md](docs/SKILL_SPEC.md)                                               |
 | UI and UX              | `docs/DESIGN_SYSTEM.md`; for now [docs/design/brand-guidelines.md](docs/design/brand-guidelines.md) |
 | Security               | [docs/SECURITY.md](docs/SECURITY.md)                                                   |
-| Analytics and learning | `docs/EXPERIMENTS.md`                                                                  |
+| Analytics and learning | [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md)                                             |
 | Commercial strategy    | `docs/BUSINESS_MODEL.md`                                                               |
 | Licensing and dependencies | [docs/LICENSING.md](docs/LICENSING.md)                                                 |
 | Name and trademark     | [docs/legal/TRADEMARK.md](docs/legal/TRADEMARK.md)                                             |
