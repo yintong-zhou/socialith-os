@@ -5,16 +5,14 @@ import { Topbar } from '@/components/layout/topbar'
 import { EmptyState } from '@/components/patterns/empty-state'
 import { Button } from '@/components/ui/button'
 import { NativeSelect } from '@/components/ui/native-select'
-import { AgentPage } from '@/features/agent/agent-page'
 import { ContentStudio, WorkspaceForm, type StudioNavigation } from '@/features/content-studio/content-studio'
 import { EditorialCalendar } from '@/features/editorial/editorial-calendar'
 import { EditorialReviewDialog } from '@/features/editorial/review-dialog'
 import { OverviewPage } from '@/features/overview/overview-page'
 import { ResearchPage } from '@/features/research/research-page'
-import { ProfileSection } from '@/features/profile/profile-section'
 import { ProfileSetup } from '@/features/profile/profile-setup'
 import { UnlockScreen } from '@/features/profile/unlock-screen'
-import { McpSettingsPage } from '@/features/settings/mcp-settings'
+import { SettingsPage, type SettingsSectionId } from '@/features/settings/settings-page'
 import { StrategyPage } from '@/features/strategy/strategy-page'
 import { useTheme, type Theme } from '@/hooks/use-theme'
 import { useI18n } from '@/i18n'
@@ -76,6 +74,7 @@ function AppShell({ profile, onProfileChange, theme, onToggleTheme }: AppShellPr
   const { m } = useI18n()
   // ponytail: useState instead of a router; add one when screens need deep links or history.
   const [active, setActive] = useState<ModuleId>('overview')
+  const [settingsSection, setSettingsSection] = useState<SettingsSectionId>('profile')
   const [workspaces, setWorkspaces] = useState<StudioWorkspace[] | null>(null)
   const [workspaceError, setWorkspaceError] = useState(false)
   const [attempt, setAttempt] = useState(0)
@@ -97,9 +96,10 @@ function AppShell({ profile, onProfileChange, theme, onToggleTheme }: AppShellPr
     return () => { active = false }
   }, [attempt])
 
-  function navigate(module: ModuleId): void {
-    if (module === active) return
+  function navigate(module: ModuleId, section?: SettingsSectionId): void {
+    if (module === active) { if (section) setSettingsSection(section); return }
     const changeModule = () => {
+      if (section) setSettingsSection(section)
       setIdeaDraft(undefined)
       setAddingResearchWorkspace(false)
       setActive(module)
@@ -142,7 +142,7 @@ function AppShell({ profile, onProfileChange, theme, onToggleTheme }: AppShellPr
         workspaceId={workspaceId} onWorkspaceChange={switchWorkspace} />
       <div className="flex min-h-0 flex-col">
         <Topbar workspaceName={workspace?.name ?? ''} pageTitle={m.nav[active]} theme={theme} onToggleTheme={onToggleTheme}
-          profileName={profile.displayName} onOpenProfile={() => navigate('settings')} />
+          profileName={profile.displayName} onOpenProfile={() => navigate('settings', 'profile')} />
         {Boolean(workspaces?.length) && (
           <div className="border-b px-4 py-2 xl:hidden">
             <NativeSelect className="max-w-full" aria-label={m.studio.workspace} value={workspaceId}
@@ -157,16 +157,14 @@ function AppShell({ profile, onProfileChange, theme, onToggleTheme }: AppShellPr
               {active === 'overview' ? (
                 <OverviewPage onNavigate={navigate} />
               ) : active === 'settings' ? (
-                <div className="mx-auto grid max-w-3xl gap-5">
-                  <ProfileSection profile={profile} onChange={onProfileChange} />
-                  <McpSettingsPage onWorkspacesChange={setWorkspaces} />
-                </div>
+                <SettingsPage section={settingsSection} onSectionChange={setSettingsSection}
+                  profile={profile} onProfileChange={onProfileChange} onWorkspacesChange={setWorkspaces} />
               ) : active === 'contentStudio' ? (
                 workspaces ? <ContentStudio key={workspaceId} ref={studio} workspaceId={workspaceId} workspaceName={workspace?.name ?? ''} onCreate={createWorkspace}
                   onReview={setReviewDraftId} initialIdea={ideaDraft?.workspaceId === workspaceId ? ideaDraft.idea : undefined} /> : workspaceLoading
               ) : active === 'research' ? (
                 workspace ? <ResearchPage key={workspaceId} workspaceId={workspaceId} onAddWorkspace={() => setAddingResearchWorkspace(true)}
-                  onOpenAgent={() => navigate('agent')}
+                  onOpenAgent={() => navigate('settings', 'ai')}
                   workspaceForm={addingResearchWorkspace && <WorkspaceForm onCreate={createWorkspace} onCancel={() => setAddingResearchWorkspace(false)} />}
                   onCreateDraft={(idea) => { setIdeaDraft({ workspaceId, idea }); setActive('contentStudio') }} /> :
                   <section className="space-y-4">
@@ -175,13 +173,11 @@ function AppShell({ profile, onProfileChange, theme, onToggleTheme }: AppShellPr
                   </section>
               ) : active === 'strategy' ? (
                 workspace ? <StrategyPage key={workspaceId} workspaceId={workspaceId} workspaces={workspaces ?? []}
-                  onOpenAgent={() => navigate('agent')} /> :
+                  onOpenSettings={(section) => navigate('settings', section)} /> :
                   <section className="space-y-4">
                     <h1 className="text-page-title">{m.nav.strategy}</h1>
                     {workspaces ? <WorkspaceForm onCreate={createWorkspace} /> : workspaceLoading}
                   </section>
-              ) : active === 'agent' ? (
-                workspaces ? <AgentPage key={workspaceId} workspace={workspace} onOpenMcp={() => navigate('settings')} /> : workspaceLoading
               ) : active === 'publishing' ? (
                 <EditorialCalendar key={workspaceId} workspace={workspace} refresh={calendarRefresh} onReview={setReviewDraftId} />
               ) : (

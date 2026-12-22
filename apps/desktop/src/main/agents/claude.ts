@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process'
 import { z } from 'zod'
-import type { ClaudeSessionRequest, ClaudeStartStatus } from '../../shared/agent'
+import type { AgentAccount, ClaudeSessionRequest, ClaudeStartStatus } from '../../shared/agent'
 import type { McpTool } from '../../shared/mcp'
 import { platformEnv } from './codex'
 import { MCP_TOKEN_VARIABLE } from './codex-protocol'
@@ -48,30 +48,39 @@ export function claudeEnv(configDir: string, token?: string): NodeJS.ProcessEnv 
   return { ...platformEnv(), CLAUDE_CONFIG_DIR: configDir, ...(token ? { [MCP_TOKEN_VARIABLE]: token } : {}) }
 }
 
-const authStatus = z.object({ loggedIn: z.boolean(), authMethod: z.string(), apiProvider: z.string() })
+const authStatus = z.object({ loggedIn: z.boolean(), authMethod: z.string(), apiProvider: z.string(), subscriptionType: z.unknown().optional() })
+/** Only a short tier name such as `pro` or `team` leaves this module. Email and organization fields never do. */
+const plan = z.string().regex(/^[a-z_]{1,20}$/)
 
 /** Reads `claude auth status --json`. Only a first-party Claude subscription login counts as ready. */
-export function parseClaudeAuth(stdout: string): ClaudeAuth {
+export function parseClaudeAccount(stdout: string): AgentAccount {
   let value: unknown
   try {
     value = JSON.parse(stdout)
   } catch {
-    return 'unavailable'
+    return { status: 'unavailable', plan: null }
   }
   const status = authStatus.safeParse(value)
-  if (!status.success) return 'unavailable'
-  const { loggedIn, authMethod, apiProvider } = status.data
-  return loggedIn && authMethod === 'claude.ai' && apiProvider === 'firstParty' ? 'ready' : 'authentication_required'
+  if (!status.success) return { status: 'unavailable', plan: null }
+  const { loggedIn, authMethod, apiProvider, subscriptionType } = status.data
+  return loggedIn && authMethod === 'claude.ai' && apiProvider === 'firstParty'
+    ? { status: 'ready', plan: plan.safeParse(subscriptionType).data ?? null }
+    : { status: 'authentication_required', plan: null }
 }
 
-/** Runs the status check with the session's environment. It exits 1 when signed out, with JSON on stdout. */
-export function readClaudeAuth(executable: string, env: NodeJS.ProcessEnv): Promise<ClaudeAuth> {
+export const parseClaudeAuth = (stdout: string): ClaudeAuth => parseClaudeAccount(stdout).status
+
+/** Runs the status check with the given environment. It exits 1 when signed out, with JSON on stdout. */
+export function readClaudeAccount(executable: string, env: NodeJS.ProcessEnv): Promise<AgentAccount> {
   return new Promise((resolve) => {
     execFile(executable, ['auth', 'status', '--json'],
       { cwd: env['CLAUDE_CONFIG_DIR'], env, shell: false, timeout: 15_000, maxBuffer: 64 * 1024, windowsHide: true },
-      (_error, stdout) => resolve(parseClaudeAuth(String(stdout ?? ''))))
+      (_error, stdout) => resolve(parseClaudeAccount(String(stdout ?? ''))))
   })
 }
+
+export const readClaudeAuth = async (executable: string, env: NodeJS.ProcessEnv): Promise<ClaudeAuth> =>
+  (await readClaudeAccount(executable, env)).status
 
 interface Dependencies {
   /** The operator's Claude executable and the app's dedicated profile, or null before setup. */

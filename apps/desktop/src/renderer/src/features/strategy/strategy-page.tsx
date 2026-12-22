@@ -6,6 +6,7 @@ import { Input, controlClass } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
 import { intlLocale, useI18n } from '@/i18n'
 import { cn } from '@/lib/utils'
+import type { SettingsSectionId } from '@/features/settings/settings-page'
 import type { Comparison } from '../../../../shared/competitors'
 import { NICHE_LIMITS, type NicheAssessment, type NicheBrief, type NicheFormat } from '../../../../shared/niche'
 import type { StudioWorkspace } from '../../../../shared/studio'
@@ -39,8 +40,8 @@ function ClaudeCard({ onOpenAgent }: { onOpenAgent: () => void }) {
 }
 
 /** Strategy page (YIN-51): the workspace's niche brief, AI suggestions, the pilot comparison and the Claude Code path. */
-export function StrategyPage({ workspaceId, workspaces, onOpenAgent }: {
-  workspaceId: string; workspaces: StudioWorkspace[]; onOpenAgent: () => void
+export function StrategyPage({ workspaceId, workspaces, onOpenSettings }: {
+  workspaceId: string; workspaces: StudioWorkspace[]; onOpenSettings: (section: SettingsSectionId) => void
 }) {
   const { locale, m } = useI18n()
   const t = m.strategy
@@ -207,12 +208,12 @@ export function StrategyPage({ workspaceId, workspaces, onOpenAgent }: {
           </div>
         </form>
       </Card>
-      <AiPanel workspaceId={workspaceId} draft={draft} onOpenAgent={onOpenAgent}
+      <AiPanel workspaceId={workspaceId} draft={draft} onOpenAgent={() => onOpenSettings('ai')}
         onApply={(fields) => { update(fields); setMessage('applied') }}
         onUseAssessment={(assessment) => { setPending(assessment); setMessage('applied') }} />
       <CompareNiches workspaces={workspaces} workspaceId={workspaceId} refresh={refresh}
         onDecided={(id, saved) => { if (id === workspaceId) setBrief(saved) }} />
-      <ClaudeCard onOpenAgent={onOpenAgent} />
+      <ClaudeCard onOpenAgent={() => onOpenSettings('mcp')} />
     </section>
   )
 }

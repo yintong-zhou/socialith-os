@@ -5,7 +5,6 @@ import {
   Search,
   Send,
   Settings2,
-  SquareTerminal,
   Target,
   Users,
   Workflow,
@@ -22,7 +21,6 @@ export const modules = [
   { id: 'analytics', icon: ChartLine },
   { id: 'community', icon: Users },
   { id: 'automation', icon: Workflow },
-  { id: 'agent', icon: SquareTerminal },
   { id: 'settings', icon: Settings2 }
 ] as const satisfies readonly { id: string; icon: LucideIcon }[]
 

@@ -200,8 +200,10 @@ All pairs meet AA. Re-test any new pair, in both themes and in every state, befo
 | Analytics | `chart-line` |
 | Community | `users` |
 | Automation | `workflow` |
-| Agent | `square-terminal` |
 | Settings | `settings-2` |
+| Settings › Profile | `user-round` |
+| Settings › AI providers | `bot` |
+| Settings › MCP access | `plug` |
 | AI suggestions | `sparkles` |
 
 - Use authorized platform logos; do not redraw social network trademarks as generic icons. Where no logo asset is available, use the platform name as text.

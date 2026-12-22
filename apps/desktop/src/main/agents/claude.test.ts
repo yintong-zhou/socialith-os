@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ClaudeSessionRequest } from '../../shared/agent'
-import { claudeArgs, claudeEnv, createClaudeTerminal, parseClaudeAuth, readClaudeAuth, type ClaudeAuth, type Pty } from './claude'
+import { claudeArgs, claudeEnv, createClaudeTerminal, parseClaudeAccount, parseClaudeAuth, readClaudeAuth, type ClaudeAuth, type Pty } from './claude'
 import { MCP_TOKEN_VARIABLE } from './codex-protocol'
 
 describe('claudeArgs', () => {
@@ -69,6 +69,29 @@ describe('parseClaudeAuth', () => {
 
   it.each(['', 'not json', '{"loggedIn":"yes"}'])('reports %j as unavailable', (stdout) => {
     expect(parseClaudeAuth(stdout)).toBe('unavailable')
+  })
+})
+
+describe('parseClaudeAccount', () => {
+  const status = {
+    loggedIn: true, authMethod: 'claude.ai', apiProvider: 'firstParty', subscriptionType: 'team',
+    email: 'someone@example.test', orgId: 'org-1', orgName: 'Example Org'
+  }
+
+  it('returns the plan tier and nothing that identifies the person', () => {
+    const account = parseClaudeAccount(JSON.stringify(status))
+    expect(account).toEqual({ status: 'ready', plan: 'team' })
+    expect(JSON.stringify(account)).not.toMatch(/example|org-1/i)
+  })
+
+  it('drops a missing or unexpected plan value', () => {
+    expect(parseClaudeAccount(JSON.stringify({ ...status, subscriptionType: undefined })).plan).toBeNull()
+    expect(parseClaudeAccount(JSON.stringify({ ...status, subscriptionType: 'Team <b>' })).plan).toBeNull()
+  })
+
+  it('reports no plan when signed out or on an API key', () => {
+    expect(parseClaudeAccount(JSON.stringify({ ...status, loggedIn: false }))).toEqual({ status: 'authentication_required', plan: null })
+    expect(parseClaudeAccount(JSON.stringify({ ...status, authMethod: 'api_key' }))).toEqual({ status: 'authentication_required', plan: null })
   })
 })
 

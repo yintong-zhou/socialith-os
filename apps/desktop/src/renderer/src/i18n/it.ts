@@ -12,8 +12,13 @@ export const it: Messages = {
     analytics: 'Analytics',
     community: 'Community',
     automation: 'Automazioni',
-    agent: 'Agente',
     settings: 'Impostazioni'
+  },
+  settings: {
+    label: 'Categorie delle impostazioni',
+    profile: 'Profilo',
+    ai: 'Provider AI',
+    mcp: 'Accesso MCP'
   },
   shell: {
     workspace: 'Workspace',
@@ -83,7 +88,7 @@ export const it: Messages = {
   competitors: {
     heading: 'Ricerca competitor con AI', niche: 'Nicchia da esplorare', search: 'Trova competitor', searching: 'Ricerca in corso…',
     hint: 'Codex cerca nel suo indice web usando la nicchia che inserisci. I confronti vengono salvati in questo workspace.',
-    setup: 'Configura Codex in Agente', history: 'Confronto salvato', competitor: 'Competitor', audience: 'Pubblico',
+    setup: 'Configura Codex in Impostazioni', history: 'Confronto salvato', competitor: 'Competitor', audience: 'Pubblico',
     offer: 'Offerta o formato', evidence: 'Evidenza e fonte', direct: 'Diretto', adjacent: 'Affine',
     tracedSource: 'URL presente nella traccia di ricerca', suggestedSource: 'URL suggerito da Codex',
     candidates: (count: number): string => `Candidati proposti dall’AI da verificare (${count})`,
@@ -225,22 +230,39 @@ export const it: Messages = {
     }
   },
   agent: {
-    intro: 'Usa Codex e Claude Code sul workspace selezionato.',
-    noWorkspace: 'Crea prima un workspace.',
+    title: 'Agenti AI',
+    intro: 'Configura Codex e Claude Code con i tuoi abbonamenti.',
+    account: {
+      usual: (agent: string): string => `Il tuo profilo ${agent} abituale`,
+      app: 'Profilo SocialithOS',
+      statuses: { ready: 'Accesso effettuato', authentication_required: 'Accesso non effettuato', unavailable: 'Verifica non riuscita' },
+      plans: { chatgpt: 'ChatGPT', free: 'Free', pro: 'Pro', max: 'Max', team: 'Team', enterprise: 'Enterprise' } as Record<string, string>,
+      usualHint: 'Il profilo abituale è mostrato solo come informazione. SocialithOS usa un profilo proprio, quindi accedi ancora una volta qui.',
+      signIn: 'Accedi',
+      opened: 'Si è aperta una finestra PowerShell. Completa l’accesso lì, poi verifica l’accesso.',
+      notOpened: 'Non è stato possibile aprire la finestra di accesso. Esegui il comando qui sopra in PowerShell.',
+      checking: 'Verifica in corso…',
+      ready: 'Pronto',
+      incomplete: 'Da configurare',
+      done: 'completato',
+      steps: { executable: 'Eseguibile', signIn: 'Accedi con il tuo abbonamento', check: 'Verifica accesso' },
+      broken: 'Questo eseguibile non ha risposto. Sceglilo di nuovo.',
+      chooseFirst: 'Prima scegli l’eseguibile.',
+      signInHint: (agent: string): string => `Fai clic su Accedi per aprire il login ufficiale in PowerShell, oppure esegui tu questo comando. SocialithOS usa un proprio profilo ${agent}, separato da quello abituale.`,
+      signedIn: 'Questo profilo ha già effettuato l’accesso. Accedi di nuovo solo per cambiare account.',
+      notChecked: 'Non verificato'
+    },
     codex: 'Codex',
-    executable: 'Eseguibile di Codex',
     notChosen: 'Non scelto',
     choose: 'Scegli eseguibile',
     detected: 'Rilevato:',
     useDetected: 'Usa percorso rilevato',
     notFound: 'Nessun eseguibile nativo trovato. Le installazioni npm non vengono rilevate. Scegli l’eseguibile manualmente.',
     check: 'Verifica accesso',
-    signIn: 'Per accedere, esegui questo comando in PowerShell. SocialithOS usa un proprio profilo Codex, separato da quello abituale.',
     conversation: 'Conversazione',
     fresh: (workspace: string): string => `Ogni messaggio apre una nuova sessione Codex in ${workspace}. Codex non vede i messaggi precedenti e qui non viene salvato nulla.`,
     empty: 'Ancora nessun messaggio.',
     you: 'Tu',
-    checkEntry: 'Verifica accesso',
     prompt: 'Messaggio',
     tools: (count: number): string => count === 0 ? 'Strumenti: nessuno' : `Strumenti: ${count}`,
     toolsHint: 'Codex può usare solo gli strumenti che selezioni qui. Li confermi prima di ogni messaggio.',
@@ -263,11 +285,7 @@ export const it: Messages = {
       error: 'Non è stato possibile completare la richiesta.'
     },
     claude: 'Claude Code',
-    claudeBody: 'Claude Code gira nel tuo terminale e raggiunge questo workspace tramite l’accesso MCP. Avvia MCP, concedi gli strumenti necessari, poi aggiungi il server in Claude Code.',
-    openMcp: 'Apri accesso MCP',
     claudeIntro: 'Claude Code gira qui in un terminale con il tuo abbonamento Claude. Scrivi tu ogni messaggio: SocialithOS non invia prompt e non legge il tuo accesso.',
-    claudeExecutable: 'Eseguibile di Claude Code',
-    claudeSignIn: 'Per accedere con il tuo abbonamento Claude, esegui questo comando in PowerShell. SocialithOS usa un proprio profilo Claude, separato da quello abituale.',
     claudeToolsHint: 'Claude Code può usare solo gli strumenti che selezioni qui, per tutta la sessione e al massimo per un’ora. Li confermi all’avvio.',
     claudeStart: 'Avvia sessione',
     claudeResume: 'Riprendi l’ultima conversazione',
@@ -663,7 +681,7 @@ export const it: Messages = {
       loadCodex: 'Carica modelli Codex',
       loadingOpenRouter: 'Caricamento modelli OpenRouter…',
       loadOpenRouter: 'Carica modelli OpenRouter',
-      openRouterMissing: 'OpenRouter non è configurato. Aggiungi la tua API key in Agente per usarlo.',
+      openRouterMissing: 'OpenRouter non è configurato. Aggiungi la tua API key in Impostazioni per usarlo.',
       openRouterSetup: 'Configura OpenRouter',
       needsNiche: 'Prima inserisci la nicchia nel brief.',
       run: 'Genera',
@@ -685,12 +703,12 @@ export const it: Messages = {
         failed: 'Il modello non è riuscito a terminare.',
         cancelled: 'Annullato.',
         timed_out: 'Nessuna risposta entro 5 minuti.',
-        authentication_required: 'Accedi al profilo Codex di SocialithOS in Agente, poi riprova.',
+        authentication_required: 'Accedi al profilo Codex di SocialithOS in Impostazioni, poi riprova.',
         configuration_rejected: 'Il provider ha rifiutato queste impostazioni. Scegli un altro modello.',
-        unavailable: 'Codex non si è avviato. Controlla l’eseguibile in Agente.',
+        unavailable: 'Codex non si è avviato. Controlla l’eseguibile in Impostazioni.',
         protocol_error: 'Impossibile leggere la risposta. Riprova.',
         declined: 'Richiesta a pagamento non confermata. Non è stato inviato nulla.',
-        not_configured: 'Codex non è configurato. Scegli l’eseguibile in Agente.',
+        not_configured: 'Codex non è configurato. Scegli l’eseguibile in Impostazioni.',
         busy: 'Codex è occupato con un’altra attività. Riprova quando ha finito.',
         insufficient_credits: 'Il tuo account OpenRouter ha esaurito i crediti.',
         rate_limited: 'OpenRouter sta limitando le richieste. Attendi e riprova.',
@@ -698,8 +716,8 @@ export const it: Messages = {
         invalid_result: 'La risposta non rispetta il formato del brief. Riprova o scegli un altro modello.'
       },
       openRouterOutcomes: {
-        not_configured: 'Prima aggiungi la tua key OpenRouter in Agente.',
-        authentication_required: 'OpenRouter ha rifiutato la key. Sostituiscila in Agente.',
+        not_configured: 'Prima aggiungi la tua key OpenRouter in Impostazioni.',
+        authentication_required: 'OpenRouter ha rifiutato la key. Sostituiscila in Impostazioni.',
         configuration_rejected: 'Questo modello OpenRouter non è nell’elenco attuale, oppure l’elenco non è disponibile. Non è stato inviato nulla. Ricarica i modelli o scegline un altro.'
       } as Partial<Record<string, string>>
     },
@@ -737,13 +755,13 @@ export const it: Messages = {
     },
     claude: {
       heading: 'Lavoraci con Claude Code',
-      body: 'SocialithOS non invia mai prompt a Claude Code. Apri il terminale Claude Code in Agente, o il tuo client MCP, concedi get_niche_brief e update_niche_brief, poi incolla il prompt qui sotto. Claude Code può modificare solo il contenuto del brief, mai la decisione.',
+      body: 'SocialithOS non invia mai prompt a Claude Code. Collega Claude Code o un altro client MCP tramite l’accesso MCP in Impostazioni, concedi get_niche_brief e update_niche_brief, poi incolla il prompt qui sotto. Claude Code può modificare solo il contenuto del brief, mai la decisione.',
       prompt: 'Prompt suggerito',
       promptText: 'Usa gli strumenti MCP di SocialithOS per questo workspace. Leggi il brief di nicchia con get_niche_brief. Migliora pubblico, posizionamento, tono di voce, i 3-6 pilastri dei contenuti e i 3-5 format ricorrenti (nome, descrizione, frequenza). Basa le modifiche sulla ricerca competitor collegata e mantieni ciò che già funziona. Non inventare metriche, numeri di follower o promesse di crescita. Mostrami il brief proposto e aspetta il mio OK prima di salvarlo con update_niche_brief. Non provare a impostare la decisione go/no-go: spetta solo a me.',
       copy: 'Copia prompt',
       copied: 'Prompt copiato.',
       copyFailed: 'Copia non riuscita. Seleziona il testo e copialo a mano.',
-      openAgent: 'Apri Agente'
+      openAgent: 'Apri Impostazioni'
     }
   },
   openRouter: {

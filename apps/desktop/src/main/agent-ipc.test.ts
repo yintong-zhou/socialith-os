@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('electron', () => ({ dialog: {} }))
-const { claudeInputArgs, claudeResizeArgs, claudeSignInCommand, claudeStartArgs, onPageLost, signInCommand, turnArgs } = await import('./agent-ipc')
+const { claudeInputArgs, claudeResizeArgs, claudeSignInCommand, claudeStartArgs, onPageLost, signInArgs, signInCommand, turnArgs } = await import('./agent-ipc')
 const { EventEmitter } = await import('node:events')
 
 describe('onPageLost', () => {
@@ -31,6 +31,15 @@ describe('onPageLost', () => {
     sender.emit('destroyed')
     expect(lost).not.toHaveBeenCalled()
     expect(sender.eventNames()).toEqual([])
+  })
+})
+
+describe('signInArgs', () => {
+  it('accepts only a known agent, never a path or a command', () => {
+    expect(signInArgs.safeParse(['codex']).success).toBe(true)
+    expect(signInArgs.safeParse(['claude']).success).toBe(true)
+    expect(signInArgs.safeParse(['C:\\evil.exe']).success).toBe(false)
+    expect(signInArgs.safeParse(['claude', 'auth login --console']).success).toBe(false)
   })
 })
 

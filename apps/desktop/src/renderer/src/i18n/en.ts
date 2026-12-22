@@ -10,8 +10,13 @@ export const en = {
     analytics: 'Analytics',
     community: 'Community',
     automation: 'Automation',
-    agent: 'Agent',
     settings: 'Settings'
+  },
+  settings: {
+    label: 'Settings categories',
+    profile: 'Profile',
+    ai: 'AI providers',
+    mcp: 'MCP access'
   },
   shell: {
     workspace: 'Workspace',
@@ -81,7 +86,7 @@ export const en = {
   competitors: {
     heading: 'AI competitor research', niche: 'Niche to explore', search: 'Find competitors', searching: 'Searching…',
     hint: 'Codex searches its web index using the niche you enter. Comparisons are saved in this workspace.',
-    setup: 'Set up Codex in Agent', history: 'Saved comparison', competitor: 'Competitor', audience: 'Audience',
+    setup: 'Set up Codex in Settings', history: 'Saved comparison', competitor: 'Competitor', audience: 'Audience',
     offer: 'Offer or format', evidence: 'Evidence and source', direct: 'Direct', adjacent: 'Adjacent',
     tracedSource: 'URL recorded in search activity', suggestedSource: 'URL suggested by Codex',
     candidates: (count: number): string => `AI candidates to verify (${count})`,
@@ -223,22 +228,39 @@ export const en = {
     }
   },
   agent: {
-    intro: 'Run Codex and Claude Code on the selected workspace.',
-    noWorkspace: 'Create a workspace first.',
+    title: 'AI agents',
+    intro: 'Set up Codex and Claude Code with your own subscriptions.',
+    account: {
+      usual: (agent: string): string => `Your usual ${agent} profile`,
+      app: 'SocialithOS profile',
+      statuses: { ready: 'Signed in', authentication_required: 'Not signed in', unavailable: 'Could not check' },
+      plans: { chatgpt: 'ChatGPT', free: 'Free', pro: 'Pro', max: 'Max', team: 'Team', enterprise: 'Enterprise' } as Record<string, string>,
+      usualHint: 'Your usual profile is shown for information. SocialithOS keeps its own profile, so sign in once more here.',
+      signIn: 'Sign in',
+      opened: 'A PowerShell window opened. Finish signing in there, then check sign-in.',
+      notOpened: 'The sign-in window could not open. Run the command above in PowerShell.',
+      checking: 'Checking…',
+      ready: 'Ready',
+      incomplete: 'Setup needed',
+      done: 'done',
+      steps: { executable: 'Executable', signIn: 'Sign in with your subscription', check: 'Check sign-in' },
+      broken: 'This executable did not respond. Choose it again.',
+      chooseFirst: 'Choose the executable first.',
+      signInHint: (agent: string): string => `Click Sign in to open the official login in PowerShell, or run this command yourself. SocialithOS uses its own ${agent} profile, separate from your usual one.`,
+      signedIn: 'This profile is signed in. Sign in again only to switch account.',
+      notChecked: 'Not checked'
+    },
     codex: 'Codex',
-    executable: 'Codex executable',
     notChosen: 'Not chosen',
     choose: 'Choose executable',
     detected: 'Detected:',
     useDetected: 'Use detected path',
     notFound: 'No native executable found. npm installs are not detected. Choose the executable manually.',
     check: 'Check sign-in',
-    signIn: 'To sign in, run this in PowerShell. SocialithOS uses its own Codex profile, separate from your usual one.',
     conversation: 'Conversation',
     fresh: (workspace: string): string => `Each message starts a new Codex session in ${workspace}. Codex does not see earlier messages, and nothing here is saved.`,
     empty: 'No messages yet.',
     you: 'You',
-    checkEntry: 'Sign-in check',
     prompt: 'Message',
     tools: (count: number): string => count === 0 ? 'Tools: none' : `Tools: ${count}`,
     toolsHint: 'Codex can use only the tools you select here. You confirm them before each message.',
@@ -261,11 +283,7 @@ export const en = {
       error: 'The request could not be completed.'
     },
     claude: 'Claude Code',
-    claudeBody: 'Claude Code runs in your own terminal and reaches this workspace through MCP access. Start MCP, grant the tools it needs, then add the server in Claude Code.',
-    openMcp: 'Open MCP access',
     claudeIntro: 'Claude Code runs here in a terminal on your own Claude subscription. You type every message. SocialithOS never sends prompts or reads your sign-in.',
-    claudeExecutable: 'Claude Code executable',
-    claudeSignIn: 'To sign in with your Claude subscription, run this in PowerShell. SocialithOS uses its own Claude profile, separate from your usual one.',
     claudeToolsHint: 'Claude Code can use only the tools you select here, for the whole session and for at most one hour. You confirm them when the session starts.',
     claudeStart: 'Start session',
     claudeResume: 'Continue last conversation',
@@ -661,7 +679,7 @@ export const en = {
       loadCodex: 'Load Codex models',
       loadingOpenRouter: 'Loading OpenRouter models…',
       loadOpenRouter: 'Load OpenRouter models',
-      openRouterMissing: 'OpenRouter is not set up. Add your API key in Agent to use it.',
+      openRouterMissing: 'OpenRouter is not set up. Add your API key in Settings to use it.',
       openRouterSetup: 'Set up OpenRouter',
       needsNiche: 'Enter the niche in the brief first.',
       run: 'Generate',
@@ -683,12 +701,12 @@ export const en = {
         failed: 'The model could not finish.',
         cancelled: 'Cancelled.',
         timed_out: 'No answer within 5 minutes.',
-        authentication_required: 'Sign in to the SocialithOS Codex profile in Agent, then try again.',
+        authentication_required: 'Sign in to the SocialithOS Codex profile in Settings, then try again.',
         configuration_rejected: 'The provider rejected these settings. Choose another model.',
-        unavailable: 'Codex could not start. Check the executable in Agent.',
+        unavailable: 'Codex could not start. Check the executable in Settings.',
         protocol_error: 'The answer could not be read. Try again.',
         declined: 'Paid request not confirmed. Nothing was sent.',
-        not_configured: 'Codex is not set up. Choose the executable in Agent.',
+        not_configured: 'Codex is not set up. Choose the executable in Settings.',
         busy: 'Codex is busy with another task. Try again when it finishes.',
         insufficient_credits: 'Your OpenRouter account has no credits left.',
         rate_limited: 'OpenRouter is limiting requests. Wait, then try again.',
@@ -696,8 +714,8 @@ export const en = {
         invalid_result: 'The answer did not match the brief format. Try again or choose another model.'
       },
       openRouterOutcomes: {
-        not_configured: 'Add your OpenRouter key in Agent first.',
-        authentication_required: 'OpenRouter rejected the key. Replace it in Agent.',
+        not_configured: 'Add your OpenRouter key in Settings first.',
+        authentication_required: 'OpenRouter rejected the key. Replace it in Settings.',
         configuration_rejected: 'This OpenRouter model is not in the current model list, or the list is unavailable. Nothing was sent. Reload the models or choose another one.'
       } as Partial<Record<string, string>>
     },
@@ -735,13 +753,13 @@ export const en = {
     },
     claude: {
       heading: 'Work on it with Claude Code',
-      body: 'SocialithOS never sends prompts to Claude Code. Open the Claude Code terminal in Agent, or your own MCP client, grant get_niche_brief and update_niche_brief, then paste the prompt below. Claude Code can edit the brief’s content only, never the decision.',
+      body: 'SocialithOS never sends prompts to Claude Code. Connect Claude Code or another MCP client through MCP access in Settings, grant get_niche_brief and update_niche_brief, then paste the prompt below. Claude Code can edit the brief’s content only, never the decision.',
       prompt: 'Suggested prompt',
       promptText: 'Use the SocialithOS MCP tools for this workspace. Read the niche brief with get_niche_brief. Improve the audience, positioning, voice, the 3 to 6 content pillars and the 3 to 5 recurring formats (name, description, cadence). Ground your changes in the linked competitor research and keep what already works. Do not invent metrics, follower counts or growth promises. Show me the proposed brief and wait for my OK before saving it with update_niche_brief. Do not try to set the go/no-go decision: only I can.',
       copy: 'Copy prompt',
       copied: 'Prompt copied.',
       copyFailed: 'Copy failed. Select the text and copy it manually.',
-      openAgent: 'Open Agent'
+      openAgent: 'Open Settings'
     }
   },
   openRouter: {
