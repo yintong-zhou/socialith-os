@@ -1,12 +1,12 @@
 import { Sparkles } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { useCliModels } from '@/features/agent/use-cli-models'
 import { ProviderPicker } from '@/features/strategy/ai-panel'
 import { toChoice, type Pick, type Sources } from '@/features/strategy/pick'
 import { useI18n } from '@/i18n'
-import { sectionChoice, type AiDefaults } from '../../../../shared/ai-defaults'
-import type { OpenRouterModel, ProviderChoice, ProviderId } from '../../../../shared/ai-provider'
-import type { CodexModel } from '../../../../shared/content-fields'
+import { sectionChoice, SECTION_PROVIDERS, type AiDefaults } from '../../../../shared/ai-defaults'
+import { CLI_PROVIDERS, type OpenRouterModel, type ProviderChoice, type ProviderId } from '../../../../shared/ai-provider'
 import type { LogAdvice, LogAdvicePreview, LogAdviceResult } from '../../../../shared/log-advice'
 
 type Status = LogAdviceResult['status'] | 'error'
@@ -20,7 +20,8 @@ function useStatusText(): (status: Status, provider: ProviderId) => string {
   const { m } = useI18n()
   const own: Partial<Record<Status, string>> = m.logs.advice.statuses
   const shared: Partial<Record<Status, string>> = m.strategy.ai.outcomes
-  return (status, provider) => own[status] ?? (provider === 'openrouter' ? m.strategy.ai.openRouterOutcomes[status] : undefined) ??
+  const byProvider: Partial<Record<ProviderId, Partial<Record<string, string>>>> = { claude: m.agent.claudeTurnStatuses, openrouter: m.strategy.ai.openRouterOutcomes }
+  return (status, provider) => own[status] ?? byProvider[provider]?.[status] ??
     shared[status] ?? m.logs.advice.statuses.error
 }
 
@@ -51,7 +52,7 @@ function AdviceText({ advice }: { advice: LogAdvice }) {
  */
 export function LogAdvicePanel({ ids, workspaceId, onOpenAi }: {
   ids: string[]
-  /** Empty before the first workspace exists. Only Codex needs one. */
+  /** Empty before the first workspace exists. Only the CLIs need one. */
   workspaceId: string
   onOpenAi: () => void
 }) {
@@ -60,9 +61,7 @@ export function LogAdvicePanel({ ids, workspaceId, onOpenAi }: {
   const ai = m.strategy.ai
   const statusText = useStatusText()
   const [defaults, setDefaults] = useState<AiDefaults>()
-  const [codexModels, setCodexModels] = useState<CodexModel[]>()
-  const [codexStatus, setCodexStatus] = useState<Status>()
-  const [loadingCodex, setLoadingCodex] = useState(false)
+  const clis = { codex: useCliModels('codex', workspaceId), claude: useCliModels('claude', workspaceId) }
   const [openRouterModels, setOpenRouterModels] = useState<OpenRouterModel[]>()
   const [openRouterStatus, setOpenRouterStatus] = useState<Status>()
   const [loadingOpenRouter, setLoadingOpenRouter] = useState(false)
@@ -77,34 +76,16 @@ export function LogAdvicePanel({ ids, workspaceId, onOpenAi }: {
   const [outcome, setOutcome] = useState<Outcome>()
   const opened = useRef(false)
   const mounted = useRef(false)
-  const modelTurn = useRef<string | undefined>(undefined)
   const request = useRef<string | undefined>(undefined)
 
   useEffect(() => {
     mounted.current = true
     return () => {
       mounted.current = false
-      if (modelTurn.current) void window.socialith.cancelAgentTurn(modelTurn.current).catch(() => {})
       if (request.current) void window.socialith.cancelLogAdvice(request.current).catch(() => {})
-      modelTurn.current = undefined
       request.current = undefined
     }
   }, [])
-
-  async function loadCodex() {
-    if (modelTurn.current || request.current || !workspaceId) return
-    const id = crypto.randomUUID()
-    modelTurn.current = id
-    setLoadingCodex(true)
-    setCodexStatus(undefined)
-    try {
-      const listed = await window.socialith.listGenerationModels(id, workspaceId, locale)
-      if (modelTurn.current !== id) return
-      if (listed.status === 'ready') setCodexModels(listed.models)
-      else setCodexStatus(listed.status)
-    } catch { if (modelTurn.current === id) setCodexStatus('error') }
-    finally { if (modelTurn.current === id) { modelTurn.current = undefined; setLoadingCodex(false) } }
-  }
 
   async function loadOpenRouter() {
     setLoadingOpenRouter(true)
@@ -128,11 +109,14 @@ export function LogAdvicePanel({ ids, workspaceId, onOpenAi }: {
     try { setDefaults(await window.socialith.readAiDefaults()) } catch { setDefaultsFailed(true); opened.current = false; return }
     // Nothing would cancel a list started after the page is gone.
     if (!mounted.current) return
-    void loadCodex()
+    for (const provider of CLI_PROVIDERS) void clis[provider].load()
     void loadOpenRouter()
   }
 
-  const sources: Sources = { codexModels, openRouterModels, saved: (provider) => defaults ? sectionChoice(defaults, 'troubleshooting', provider) : null }
+  const sources: Sources = {
+    codexModels: clis.codex.models, claudeModels: clis.claude.models, openRouterModels,
+    saved: (provider) => defaults ? sectionChoice(defaults, 'troubleshooting', provider) : null
+  }
   const pick = picked ?? { provider: (defaults && sectionChoice(defaults, 'troubleshooting')?.provider) ?? 'codex', model: '', effort: '' }
   const choice = toChoice(pick, sources)
   // Any change to what would be sent, or to whom, hides the preview.
@@ -140,8 +124,8 @@ export function LogAdvicePanel({ ids, workspaceId, onOpenAi }: {
   const shown = preview?.key === key ? preview.value : undefined
   const noticeStatus = notice?.key === key ? notice.status : undefined
   const fail = (status: Status) => setNotice({ key, status })
-  const providerStatus = pick.provider === 'codex' ? codexStatus : openRouterStatus
-  const needsWorkspace = pick.provider === 'codex' && !workspaceId
+  const listStatus = (provider: ProviderId): Status | undefined => provider === 'openrouter' ? openRouterStatus : clis[provider].status
+  const needsWorkspace = pick.provider !== 'openrouter' && !workspaceId
 
   async function build() {
     if (!choice || ids.length === 0) return
@@ -180,23 +164,23 @@ export function LogAdvicePanel({ ids, workspaceId, onOpenAi }: {
         <p className="text-sm text-text-secondary">{t.hint}</p>
         <p className="text-sm text-text-secondary">{ai.billing}</p>
         <div aria-live="polite" className="grid gap-2 empty:hidden">
-          {loadingCodex && <p className="text-caption">{ai.loadingCodex}</p>}
+          {CLI_PROVIDERS.map((provider) => clis[provider].loading && <p key={provider} className="text-caption">{ai.loadingCli[provider]}</p>)}
           {loadingOpenRouter && <p className="text-caption">{ai.loadingOpenRouter}</p>}
         </div>
         {defaults && <ProviderPicker label={t.provider} value={pick} onChange={setPicked} sources={sources} disabled={running} />}
         {needsWorkspace && <p className="text-sm text-warning">{t.statuses.workspace_missing}</p>}
-        {(['codex', 'openrouter'] as const).map((provider) => {
-          const status = provider === 'codex' ? codexStatus : openRouterStatus
+        {SECTION_PROVIDERS.troubleshooting.map((provider) => {
+          const status = listStatus(provider)
           return status && <p key={provider} className={provider === pick.provider ? 'text-sm text-danger' : 'text-sm text-text-secondary'}>
             {ai.providers[provider]}: {status === 'timed_out' ? ai.listTimedOut : statusText(status, provider)}
           </p>
         })}
         <div className="flex flex-wrap gap-2 empty:hidden">
-          {defaults && workspaceId && !codexModels && !loadingCodex &&
-            <Button variant="secondary" disabled={running} onClick={() => void loadCodex()}>{ai.loadCodex}</Button>}
+          {defaults && workspaceId && CLI_PROVIDERS.map((provider) => !clis[provider].models && !clis[provider].loading &&
+            <Button key={provider} variant="secondary" disabled={running} onClick={() => void clis[provider].load()}>{ai.loadCli[provider]}</Button>)}
           {defaults && !openRouterModels && !loadingOpenRouter &&
             <Button variant="secondary" disabled={running} onClick={() => void loadOpenRouter()}>{ai.loadOpenRouter}</Button>}
-          {providerStatus && <Button variant="secondary" onClick={onOpenAi}>{t.setup}</Button>}
+          {listStatus(pick.provider) && <Button variant="secondary" onClick={onOpenAi}>{t.setup}</Button>}
         </div>
         {ids.length === 0 && <p className="text-sm text-text-secondary">{t.needsSelection}</p>}
         <div className="flex flex-wrap gap-2">
@@ -220,7 +204,7 @@ export function LogAdvicePanel({ ids, workspaceId, onOpenAi }: {
           <pre tabIndex={0} role="region" aria-label={t.previewText}
             className="max-h-80 overflow-auto rounded-input border bg-surface-raised p-3 font-mono text-caption break-words whitespace-pre-wrap">{shown.text}</pre>
           <p className="text-caption text-text-secondary">{t.alsoSent}</p>
-          {choice.provider === 'codex' && <p className="text-caption text-text-secondary">{t.codexAdds}</p>}
+          {choice.provider !== 'openrouter' && <p className="text-caption text-text-secondary">{t.cliAdds[choice.provider]}</p>}
           <Button className="justify-self-start" disabled={running} loading={running} onClick={() => void send()}>
             {t.send(ai.providers[choice.provider])}
           </Button>
@@ -239,7 +223,7 @@ function AdviceResult({ outcome: { choice, result } }: { outcome: Outcome }) {
   const ai = m.strategy.ai
   const statusText = useStatusText()
   const costUsd = 'costUsd' in result ? result.costUsd : null
-  const cost = choice.provider === 'codex' ? ai.planQuota : costUsd ? ai.cost(costUsd) : ai.costUnavailable
+  const cost = choice.provider !== 'openrouter' ? ai.planQuota[choice.provider] : costUsd ? ai.cost(costUsd) : ai.costUnavailable
   return (
     <article data-advice className="grid min-w-0 gap-3 rounded-input border p-4">
       <header className="grid gap-1">

@@ -6,8 +6,8 @@ import { createAgentSessions, type CodexSettings } from './sessions'
 const codex: CodexSettings = { executable: 'C:\\codex.exe', codexHome: 'C:\\data\\codex-home' }
 const request: AgentTurnRequest = { workspaceId: crypto.randomUUID(), prompt: 'Draft a caption', tools: [], locale: 'en' }
 
-function setup(overrides: Partial<Parameters<typeof createAgentSessions>[0]> = {}) {
-  const runTurn = vi.fn<Parameters<typeof createAgentSessions>[0]['runTurn']>(async (_settings, _input, { onText }) => {
+function setup(overrides: Partial<Parameters<typeof createAgentSessions<CodexSettings>>[0]> = {}) {
+  const runTurn = vi.fn<Parameters<typeof createAgentSessions<CodexSettings>>[0]['runTurn']>(async (_settings, _input, { onText }) => {
     onText('Hello')
     onText(' there')
     return 'completed'

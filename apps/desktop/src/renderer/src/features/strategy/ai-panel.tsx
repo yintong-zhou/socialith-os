@@ -3,11 +3,11 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { NativeSelect } from '@/components/ui/native-select'
 import { ChoiceProblem, EffortSelect, ModelOptions, problemProps } from '@/features/agent/model-select'
+import { useCliModels } from '@/features/agent/use-cli-models'
 import { useI18n } from '@/i18n'
 import { cn } from '@/lib/utils'
-import { choiceProblem, sectionChoice, type AiDefaults, type ModelLists } from '../../../../shared/ai-defaults'
-import type { OpenRouterModel, OpenRouterStatus, ProviderChoice, ProviderId } from '../../../../shared/ai-provider'
-import type { CodexModel } from '../../../../shared/content-fields'
+import { choiceProblem, cliModels, sectionChoice, SECTION_PROVIDERS, type AiDefaults, type ModelLists } from '../../../../shared/ai-defaults'
+import { CLI_PROVIDERS, type OpenRouterModel, type OpenRouterStatus, type ProviderChoice, type ProviderId } from '../../../../shared/ai-provider'
 import type {
   NicheAssessment, NicheAuthorResult, NicheBriefFields, NicheRunStatus, NicheSuggestionRequest
 } from '../../../../shared/niche'
@@ -22,41 +22,42 @@ function useOutcome() {
   const { m } = useI18n()
   const t = m.strategy.ai
   const outcomes: Record<NicheRunStatus, string> = t.outcomes
+  const own: Partial<Record<ProviderId, Partial<Record<string, string>>>> = { claude: m.agent.claudeTurnStatuses, openrouter: t.openRouterOutcomes }
   return (status: Status, provider?: ProviderId): string =>
-    status === 'error' ? m.agent.statuses.error : (provider === 'openrouter' && t.openRouterOutcomes[status]) || outcomes[status]
+    status === 'error' ? m.agent.statuses.error : (provider && own[provider]?.[status]) || outcomes[status]
 }
 
-export function ProviderPicker({ label, value: pick, onChange, fixed, sources, disabled }: {
-  label: string; value: Pick; onChange: (pick: Pick) => void; fixed?: boolean; sources: Sources; disabled: boolean
+export function ProviderPicker({ label, value: pick, onChange, fixed, providers = SECTION_PROVIDERS.strategy, sources, disabled }: {
+  label: string; value: Pick; onChange: (pick: Pick) => void; fixed?: boolean; providers?: readonly ProviderId[]; sources: Sources; disabled: boolean
 }) {
   const { m } = useI18n()
   const t = m.strategy.ai
-  const { codexModels, openRouterModels } = sources
   const problemId = useId()
   const value = resolvePick(pick, sources)
   const problem = value.model ? choiceProblem(value, sources) : null
-  const codex = value.provider === 'codex' ? codexModels?.find(({ id }) => id === value.model) : undefined
+  const models = value.provider === 'openrouter' ? undefined : cliModels(sources, value.provider)
+  const cliModel = models?.find(({ id }) => id === value.model)
+  const available = (provider: ProviderId) => Boolean((provider === 'openrouter' ? sources.openRouterModels : cliModels(sources, provider))?.length)
   return (
-    <fieldset className="grid gap-3 sm:grid-cols-3" disabled={disabled}>
+    <fieldset className="grid gap-3 sm:grid-cols-[repeat(auto-fit,minmax(14rem,1fr))]" disabled={disabled}>
       <legend className="mb-1 text-label text-text-secondary">{label}</legend>
       {!fixed && (
         <label className="grid gap-1 text-label">{t.provider}
           <NativeSelect value={value.provider}
-            onChange={(event) => onChange({ provider: event.target.value === 'openrouter' ? 'openrouter' : 'codex', model: '', effort: '' })}>
-            <option value="codex" disabled={!codexModels?.length}>{t.providers.codex}</option>
-            <option value="openrouter" disabled={!openRouterModels?.length}>{t.providers.openrouter}</option>
+            onChange={(event) => onChange({ provider: providers.find((name) => name === event.target.value) ?? value.provider, model: '', effort: '' })}>
+            {providers.map((name) => <option key={name} value={name} disabled={!available(name)}>{t.providers[name]}</option>)}
           </NativeSelect>
         </label>
       )}
       <label className={cn('grid min-w-0 gap-1 text-label', fixed && 'sm:col-span-2')}>{fixed ? `${t.providers[value.provider]} · ${t.model}` : t.model}
         <NativeSelect className="w-full" value={value.model} {...problemProps(problem === 'model', problemId)}
           onChange={(event) => onChange({ ...value, model: event.target.value, effort: '' })}>
-          {value.provider === 'codex'
-            ? <ModelOptions selected={value.model} codex={codexModels} />
-            : <ModelOptions selected={value.model} openRouter={openRouterModels} />}
+          {value.provider === 'openrouter'
+            ? <ModelOptions selected={value.model} openRouter={sources.openRouterModels} />
+            : <ModelOptions selected={value.model} codex={models} />}
         </NativeSelect>
       </label>
-      {codex && <EffortSelect model={codex} value={value.effort} problemId={problemId} onChange={(effort) => onChange({ ...value, effort })} />}
+      {cliModel && <EffortSelect model={cliModel} value={value.effort} problemId={problemId} onChange={(effort) => onChange({ ...value, effort })} />}
       <ChoiceProblem id={problemId} problem={problem} />
     </fieldset>
   )
@@ -74,8 +75,8 @@ function ResultCard({ author, critic, onApply, onUseAssessment }: {
   const labels = m.strategy.editor
   const outcome = useOutcome()
   const { choice, brief, assessment, critique } = author
-  const cost = (provider: ProviderId, usd: string | null) => provider === 'codex' ? t.planQuota : usd ? t.cost(usd) : t.costUnavailable
-  const effort = choice.provider === 'codex' && choice.effort ? ` · ${m.studio.ai.efforts[choice.effort] ?? choice.effort}` : ''
+  const cost = (provider: ProviderId, usd: string | null) => provider !== 'openrouter' ? t.planQuota[provider] : usd ? t.cost(usd) : t.costUnavailable
+  const effort = choice.provider !== 'openrouter' && choice.effort ? ` · ${m.studio.ai.efforts[choice.effort] ?? choice.effort}` : ''
   return (
     <article className="grid min-w-0 gap-4 rounded-card border border-border p-4">
       <header className="grid gap-1">
@@ -134,11 +135,9 @@ export function AiPanel({ workspaceId, draft, onApply, onUseAssessment, onOpenAg
   const { locale, m } = useI18n()
   const t = m.strategy.ai
   const outcome = useOutcome()
+  const clis = { codex: useCliModels('codex', workspaceId), claude: useCliModels('claude', workspaceId) }
   // A list has its own, shorter limit than a run.
   const listOutcome = (status: Status, provider: ProviderId) => status === 'timed_out' ? t.listTimedOut : outcome(status, provider)
-  const [codexModels, setCodexModels] = useState<CodexModel[]>()
-  const [codexStatus, setCodexStatus] = useState<Status>()
-  const [loadingCodex, setLoadingCodex] = useState(false)
   const [openRouter, setOpenRouter] = useState<OpenRouterStatus>()
   const [openRouterModels, setOpenRouterModels] = useState<OpenRouterModel[]>()
   const [openRouterStatus, setOpenRouterStatus] = useState<Status>()
@@ -155,30 +154,21 @@ export function AiPanel({ workspaceId, draft, onApply, onUseAssessment, onOpenAg
   const [result, setResult] = useState<Run>()
   const [error, setError] = useState(false)
   const opened = useRef(false)
-  const modelTurn = useRef<string | undefined>(undefined)
   const request = useRef<string | undefined>(undefined)
 
   useEffect(() => () => {
-    if (modelTurn.current) void window.socialith.cancelAgentTurn(modelTurn.current).catch(() => {})
     if (request.current) void window.socialith.cancelNicheSuggestion(request.current).catch(() => {})
-    modelTurn.current = undefined
     request.current = undefined
   }, [])
 
-  async function loadCodex() {
-    if (modelTurn.current || request.current) return
-    const id = crypto.randomUUID()
-    modelTurn.current = id
-    setLoadingCodex(true)
-    setCodexStatus(undefined)
-    try {
-      const [listed, saved] = await Promise.all([window.socialith.listGenerationModels(id, workspaceId, locale), window.socialith.readAiDefaults()])
-      if (modelTurn.current !== id) return
-      setDefaults(saved)
-      if (listed.status === 'ready') setCodexModels(listed.models)
-      else setCodexStatus(listed.status)
-    } catch { if (modelTurn.current === id) setCodexStatus('error') }
-    finally { if (modelTurn.current === id) { modelTurn.current = undefined; setLoadingCodex(false) } }
+  async function open() {
+    if (opened.current) return
+    opened.current = true
+    setError(false)
+    // The saved choice comes first: a list must not appear with another provider or model selected.
+    try { setDefaults(await window.socialith.readAiDefaults()) } catch { setError(true); opened.current = false; return }
+    for (const provider of CLI_PROVIDERS) void clis[provider].load()
+    void loadOpenRouter()
   }
 
   async function loadOpenRouter() {
@@ -189,24 +179,24 @@ export function AiPanel({ workspaceId, draft, onApply, onUseAssessment, onOpenAg
       setOpenRouter(status)
       // The model list is a network call in main: only fetch it when a key can be used.
       if (!status.configured) return
-      const [listed, saved] = await Promise.all([window.socialith.listOpenRouterModels(), window.socialith.readAiDefaults()])
-      setDefaults(saved)
+      const listed = await window.socialith.listOpenRouterModels()
       if (listed.status === 'completed') setOpenRouterModels([...listed.models].sort((a, b) => a.name.localeCompare(b.name)))
       else setOpenRouterStatus(listed.status)
     } catch { setOpenRouterStatus('error') }
     finally { setLoadingOpenRouter(false) }
   }
 
-  const codexReady = Boolean(codexModels?.length)
+  const codexReady = Boolean(clis.codex.models?.length)
   const openRouterReady = Boolean(openRouter?.configured && openRouterModels?.length)
-  const lists: ModelLists = { codexModels, openRouterModels: openRouterReady ? openRouterModels : undefined }
+  const lists: ModelLists = { codexModels: clis.codex.models, claudeModels: clis.claude.models, openRouterModels: openRouterReady ? openRouterModels : undefined }
   const forAuthors = authorSources(lists, defaults)
   const forCritic = criticSources(lists, defaults)
   const single = singlePick ?? { provider: (defaults && sectionChoice(defaults, 'strategy')?.provider) ?? 'codex', model: '', effort: '' }
   const authors = (mode === 'single' ? [single] : [panelCodex, panelOpenRouter]).map((pick) => toChoice(pick, forAuthors))
   const criticChoice = criticOn ? toChoice(critic, forCritic) : null
   const niche = draft.niche.trim()
-  const canRun = !running && !loadingCodex && Boolean(niche) && authors.every(Boolean) && (!criticOn || Boolean(criticChoice)) &&
+  const loadingCli = CLI_PROVIDERS.some((provider) => clis[provider].loading)
+  const canRun = !running && !loadingCli && Boolean(niche) && authors.every(Boolean) && (!criticOn || Boolean(criticChoice)) &&
     (mode === 'single' || (codexReady && openRouterReady))
 
   async function run() {
@@ -231,23 +221,25 @@ export function AiPanel({ workspaceId, draft, onApply, onUseAssessment, onOpenAg
   return (
     <details className="group rounded-card border bg-surface p-5"
       onToggle={(event) => {
-        if (!event.currentTarget.open || opened.current) return
-        opened.current = true
-        void loadCodex()
-        void loadOpenRouter()
+        if (event.currentTarget.open) void open()
       }}>
       <summary className="flex cursor-pointer items-center gap-2 text-section-title"><Sparkles aria-hidden className="size-5" />{t.heading}</summary>
       <div className="mt-4 grid gap-4">
         <p className="text-sm text-text-secondary">{t.hint}</p>
         <p className="text-sm text-text-secondary">{t.billing}</p>
         <div className="grid gap-2" aria-live="polite">
-          {loadingCodex && <p role="status" className="text-caption">{t.loadingCodex}</p>}
-          {codexStatus && <p className="text-sm text-danger">{listOutcome(codexStatus, 'codex')}</p>}
+          {CLI_PROVIDERS.map((provider) => {
+            const { loading, status } = clis[provider]
+            if (loading) return <p key={provider} role="status" className="text-caption">{t.loadingCli[provider]}</p>
+            return status && <p key={provider} className="text-sm text-danger">{t.providers[provider]}: {listOutcome(status, provider)}</p>
+          })}
           {loadingOpenRouter && <p role="status" className="text-caption">{t.loadingOpenRouter}</p>}
           {openRouterStatus && <p className="text-sm text-danger">{listOutcome(openRouterStatus, 'openrouter')}</p>}
         </div>
         <div className="flex flex-wrap gap-2 empty:hidden">
-          {!codexModels && !loadingCodex && <Button variant="secondary" onClick={() => void loadCodex()}>{t.loadCodex}</Button>}
+          {defaults && CLI_PROVIDERS.map((provider) => !clis[provider].models && !clis[provider].loading &&
+            <Button key={provider} variant="secondary" disabled={running} onClick={() => void clis[provider].load()}>{t.loadCli[provider]}</Button>)}
+          {!defaults && error && <Button variant="secondary" onClick={() => void open()}>{m.strategy.retry}</Button>}
           {openRouter?.configured && !openRouterModels && !loadingOpenRouter &&
             <Button variant="secondary" onClick={() => void loadOpenRouter()}>{t.loadOpenRouter}</Button>}
         </div>

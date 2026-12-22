@@ -1,28 +1,35 @@
 import type { AgentTurnRequest, AgentTurnStatus, CodexTurnStatus } from '../../shared/agent'
 import type { McpTool } from '../../shared/mcp'
+import type { CliProvider } from '../../shared/ai-provider'
 import type { CodexModel } from '../../shared/content-fields'
 import { logProviderOutcome } from '../services/app-log'
 import type { StructuredTurn } from './codex-protocol'
 
 export type CodexSettings = { executable: string; codexHome: string }
-type TurnInput = { workspaceId: string; prompt?: string; mcpTools: McpTool[]; model?: string; effort?: string; timeoutMs?: number }
-type Observer = { onText: (delta: string) => void; signal: AbortSignal; structured?: StructuredTurn; onModels?: (models: CodexModel[]) => void }
+export type TurnInput = { workspaceId: string; prompt?: string; mcpTools: McpTool[]; model?: string; effort?: string; timeoutMs?: number }
+export type TurnObserver = { onText: (delta: string) => void; signal: AbortSignal; structured?: StructuredTurn; onModels?: (models: CodexModel[]) => void }
 /** Options for main-process features that run their own turns. The renderer's chat never sets them. */
-export type TurnOptions = { structured?: StructuredTurn; model?: string; effort?: string; onModels?: (models: CodexModel[]) => void }
+export type TurnOptions = {
+  /** Omitted means Codex. Features pass the provider of the operator's choice. */
+  provider?: CliProvider
+  structured?: StructuredTurn; model?: string; effort?: string; onModels?: (models: CodexModel[]) => void
+}
 
-interface Dependencies {
-  /** The operator's Codex executable and the app's dedicated Codex home, or null before setup. */
-  settings: () => Promise<CodexSettings | null>
+interface Dependencies<Settings> {
+  /** The CLI this slot runs. Failures are logged under its name. */
+  provider?: CliProvider
+  /** The operator's executable and the app's dedicated profile, or null before setup. */
+  settings: () => Promise<Settings | null>
   /** Native confirmation in main. The renderer's tool selection alone never grants access. */
   confirmTools: (request: AgentTurnRequest) => Promise<boolean>
-  runTurn: (settings: CodexSettings, input: TurnInput, observer: Observer) => Promise<CodexTurnStatus>
+  runTurn: (settings: Settings, input: TurnInput, observer: TurnObserver) => Promise<CodexTurnStatus>
 }
 
 /**
- * Desktop entry point for Codex turns (YIN-46, ADR 0003). One turn at a time; the renderer names it so it can
+ * Desktop entry point for the turns of one CLI (YIN-46, ADR 0003, ADR 0007). One turn at a time; the renderer names it so it can
  * match streamed text and cancel it. Transcripts stay in the renderer's memory and are never stored.
  */
-export function createAgentSessions({ settings, confirmTools, runTurn }: Dependencies) {
+export function createAgentSessions<Settings = CodexSettings>({ provider = 'codex', settings, confirmTools, runTurn }: Dependencies<Settings>) {
   let active: { id: string; controller: AbortController } | undefined
 
   async function run(
@@ -32,12 +39,12 @@ export function createAgentSessions({ settings, confirmTools, runTurn }: Depende
     const controller = new AbortController()
     active = { id: turnId, controller }
     try {
-      const codex = await settings()
-      if (!codex) return 'not_configured'
+      const saved = await settings()
+      if (!saved) return 'not_configured'
       const tools = request.prompt === undefined ? [] : request.tools
       if (tools.length > 0 && !(await confirmTools({ ...request, tools }))) return 'declined'
       if (controller.signal.aborted) return 'cancelled'
-      const result = await runTurn(codex, {
+      const result = await runTurn(saved, {
         workspaceId: request.workspaceId, prompt: request.prompt, mcpTools: tools,
         ...(model && { model }), ...(effort && { effort }), ...(structured && { timeoutMs: 300_000 })
       }, { onText, signal: controller.signal, structured, onModels })
@@ -50,7 +57,7 @@ export function createAgentSessions({ settings, confirmTools, runTurn }: Depende
   return {
     async start(turnId: string, request: AgentTurnRequest, onText: (delta: string) => void, options: TurnOptions = {}): Promise<AgentTurnStatus> {
       const status = await run(turnId, request, onText, options)
-      logProviderOutcome('codex', status, options.onModels ? 'provider_models_failed' : 'provider_run_failed')
+      logProviderOutcome(provider, status, options.onModels ? 'provider_models_failed' : 'provider_run_failed')
       return status
     },
     cancel(turnId: string): void {

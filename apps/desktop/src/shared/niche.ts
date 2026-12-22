@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { ProviderChoice, ProviderRunStatus } from './ai-provider'
+import { CLI_PROVIDERS, type ProviderChoice, type ProviderRunStatus } from './ai-provider'
 import { competitorNiche, MAX_COMPETITORS } from './competitors'
 
 /**
@@ -41,7 +41,7 @@ export type NicheBriefFields = z.infer<typeof nicheBriefFields>
 
 export const modelId = z.string().regex(/^[\w.:/~-]{1,200}$/)
 export const providerChoice = z.discriminatedUnion('provider', [
-  z.strictObject({ provider: z.literal('codex'), model: modelId, effort: z.string().regex(/^[a-z_]{1,20}$/).optional() }),
+  z.strictObject({ provider: z.enum(CLI_PROVIDERS), model: modelId, effort: z.string().regex(/^[a-z_]{1,20}$/).optional() }),
   z.strictObject({ provider: z.literal('openrouter'), model: modelId })
 ])
 
@@ -53,8 +53,8 @@ export const nicheAssessmentFields = z.strictObject({
   citedCompetitors: z.array(z.string().trim().min(1).max(160)).max(MAX_COMPETITORS)
 })
 export const nicheProvenance = z.strictObject({
-  provider: z.enum(['codex', 'openrouter']), model: modelId, role: z.enum(['author', 'critic']),
-  /** Decimal USD the provider reported, or null when it reported none (Codex runs on plan quota). */
+  provider: z.enum([...CLI_PROVIDERS, 'openrouter']), model: modelId, role: z.enum(['author', 'critic']),
+  /** Decimal USD the provider reported, or null when it reported none (Codex and Claude Code run on plan quota). */
   costUsd: z.string().regex(/^\d+(\.\d+)?([eE][+-]?\d+)?$/).nullable(),
   createdAt: z.int().positive()
 })
@@ -82,7 +82,7 @@ export type NicheBrief = NicheBriefFields & {
 /** One side of the pilot comparison. competitorCount is null when no comparison is linked. */
 export type NicheSide = { workspaceId: string; workspaceName: string; brief: NicheBrief | null; competitorCount: number | null }
 
-/** Panel mode runs two authors in parallel, so they must use different providers: Codex has one session slot. */
+/** Panel mode runs two authors in parallel, so they must use different providers: each CLI has one session slot. */
 export const nicheSuggestionRequest = z.strictObject({
   comparisonId: z.uuid().nullable(),
   niche: nicheName,

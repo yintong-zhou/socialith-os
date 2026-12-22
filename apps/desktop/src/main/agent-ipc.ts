@@ -6,13 +6,15 @@ import { z } from 'zod'
 import type { AgentSettings, AgentText, AgentTurnRequest, ClaudeEvent, ClaudeSettings } from '../shared/agent'
 import { IPC } from '../shared/ipc'
 import { competitorNiche } from '../shared/competitors'
+import { CLI_PROVIDERS } from '../shared/ai-provider'
 import { aiDefaultsPatch, providerDefault, sectionChoice } from '../shared/ai-defaults'
-import { codexTurnOptions, createAiDefaults } from './services/ai-defaults'
+import { cliTurnOptions, createAiDefaults } from './services/ai-defaults'
 import { researchCompetitors } from './services/competitor-research'
 import { generateFieldsRequest } from '../shared/content-fields'
 import { generateContentFields, listGenerationModels } from './services/content-fields'
 import { MCP_TOOLS, type McpTool } from '../shared/mcp'
 import { claudeEnv, createClaudeTerminal, readClaudeAccount, readClaudeAuth } from './agents/claude'
+import { runClaudeTurn } from './agents/claude-turn'
 import { platformEnv, readCodexLogin, runWorkspaceCodexTurn } from './agents/codex'
 import { discoverExecutable } from './agents/discover'
 import { createAgentSessions } from './agents/sessions'
@@ -105,15 +107,16 @@ export function onPageLost(sender: PageEvents, lost: () => void): () => void {
 
 export function registerAgent(
   ipc: IpcHandlers, origins: readonly string[], store: Store, window: () => BrowserWindow | null, dataDir: string
-): ReturnType<typeof createAgentSessions> {
+): Pick<ReturnType<typeof createAgentSessions>, 'start' | 'cancel'> {
   const file = join(dataDir, 'agent-settings.json')
   const codexHome = join(dataDir, 'codex-home')
   const claudeFile = join(dataDir, 'claude-settings.json')
   const claudeHome = join(dataDir, 'claude-home')
   const claudeSessions = join(dataDir, 'claude-sessions')
+  const claudeTurnsDir = join(dataDir, 'claude-turns')
   const defaults = createAiDefaults(join(dataDir, 'ai-defaults.json'))
-  // ADR 0005: a personal pilot. Packaged builds refuse terminal sessions unless the owner opts in. Setup and sign-in
-  // checks stay available: they run only the official status and login commands, never a session.
+  // ADR 0005 and 0007: a personal pilot. Packaged builds refuse terminal sessions and Claude models unless the owner opts
+  // in. Setup and sign-in checks stay available: they run only the official status and login commands.
   const claudeAvailable = !app.isPackaged || process.env['SOCIALITH_CLAUDE_TERMINAL'] === '1'
 
   async function savedExecutable(path: string): Promise<string | null> {
@@ -209,7 +212,7 @@ export function registerAgent(
     return result.response === 1
   }
 
-  const sessions = createAgentSessions({
+  const codexSessions = createAgentSessions({
     settings: async () => {
       const path = await savedExecutable(file)
       return path ? { executable: path, codexHome } : null
@@ -218,13 +221,39 @@ export function registerAgent(
     runTurn: (settings, input, observer) => runWorkspaceCodexTurn(store, settings, input, observer)
   })
 
-  const claude = createClaudeTerminal({
+  async function claudeSettings() {
+    const path = await savedExecutable(claudeFile)
+    if (!path) return null
+    await mkdir(claudeHome, { recursive: true })
+    return { executable: path, configDir: claudeHome }
+  }
+
+  // Its own slot, so Codex and Claude Code can run at the same time.
+  const claudeTurns = createAgentSessions({
+    provider: 'claude',
     settings: async () => {
-      const path = await savedExecutable(claudeFile)
-      if (!path) return null
-      await mkdir(claudeHome, { recursive: true })
-      return { executable: path, configDir: claudeHome }
+      const settings = await claudeSettings()
+      if (!settings) return null
+      await mkdir(claudeTurnsDir, { recursive: true })
+      return { ...settings, cwd: claudeTurnsDir }
     },
+    // Runs never carry MCP tools (ADR 0007).
+    confirmTools: async () => false,
+    runTurn: async (settings, input, observer) => claudeAvailable ? runClaudeTurn(settings, input, observer) : 'unavailable'
+  })
+
+  /** Every feature with a provider choice goes through here. A turn id is unique, so a cancel reaches only its own turn. */
+  const sessions: ReturnType<typeof registerAgent> = {
+    start: (turnId, request, onText, options = {}) =>
+      (options.provider === 'claude' ? claudeTurns : codexSessions).start(turnId, request, onText, options),
+    cancel: (turnId) => {
+      codexSessions.cancel(turnId)
+      claudeTurns.cancel(turnId)
+    }
+  }
+
+  const claude = createClaudeTerminal({
+    settings: claudeSettings,
     authenticate: readClaudeAuth,
     confirmTools: (request) => confirmTools('Claude Code', 'session', request),
     prepareWorkspace: async (workspaceId) => {
@@ -277,21 +306,21 @@ export function registerAgent(
   ipc.handle(IPC.startAgentTurn, (event, ...input) => createHandler(origins, turnArgs, (turnId, request) =>
     whileOpen(event.sender, turnId, () => sessions.start(turnId, request, (delta) => {
       if (!event.sender.isDestroyed()) event.sender.send(IPC.agentText, { turnId, delta } satisfies AgentText)
-    }, request.prompt === undefined ? {} : codexTurnOptions(providerDefault(defaults.read(), 'codex')))))(event, ...input))
+    }, request.prompt === undefined ? {} : cliTurnOptions(providerDefault(defaults.read(), 'codex')))))(event, ...input))
 
   const researchArgs = z.tuple([z.uuid(), z.uuid(), competitorNiche, z.enum(['en', 'it'])])
   ipc.handle(IPC.researchCompetitors, (event, ...input) => createHandler(origins, researchArgs, (turnId, workspaceId, niche, locale) =>
     whileOpen(event.sender, turnId, () =>
       researchCompetitors(store, sessions, turnId, workspaceId, niche, locale,
-        codexTurnOptions(sectionChoice(defaults.read(), 'research')))))(event, ...input))
+        cliTurnOptions(sectionChoice(defaults.read(), 'research')))))(event, ...input))
 
   ipc.handle(IPC.readAiDefaults, createHandler(origins, z.tuple([]), () => defaults.read()))
   ipc.handle(IPC.saveAiDefaults, createHandler(origins, z.tuple([aiDefaultsPatch]), (patch) => defaults.save(patch)))
 
   const locale = z.enum(['en', 'it'])
-  ipc.handle(IPC.listGenerationModels, (event, ...input) => createHandler(origins, z.tuple([z.uuid(), z.uuid(), locale]),
-    (turnId, workspaceId, language) => whileOpen(event.sender, turnId, () =>
-      listGenerationModels(sessions, turnId, getWorkspace(store, workspaceId).id, language)))(event, ...input))
+  ipc.handle(IPC.listGenerationModels, (event, ...input) => createHandler(origins, z.tuple([z.uuid(), z.uuid(), z.enum(CLI_PROVIDERS), locale]),
+    (turnId, workspaceId, provider, language) => whileOpen(event.sender, turnId, () =>
+      listGenerationModels(sessions, turnId, getWorkspace(store, workspaceId).id, provider, language)))(event, ...input))
   ipc.handle(IPC.generateContentFields, (event, ...input) => createHandler(origins, z.tuple([z.uuid(), z.uuid(), generateFieldsRequest, locale]),
     (turnId, workspaceId, request, language) => whileOpen(event.sender, turnId, () =>
       generateContentFields(sessions, turnId, getWorkspace(store, workspaceId).id, request, language)))(event, ...input))
@@ -333,6 +362,6 @@ export function registerAgent(
   ipc.handle(IPC.writeClaudeSession, createHandler(origins, claudeInputArgs, (sessionId, data) => claude.write(sessionId, data)))
   ipc.handle(IPC.resizeClaudeSession, createHandler(origins, claudeResizeArgs, (sessionId, c, r) => claude.resize(sessionId, c, r)))
   ipc.handle(IPC.endClaudeSession, createHandler(origins, z.tuple([z.uuid()]), (sessionId) => claude.end(sessionId)))
-  // The Strategy page shares the single Codex session slot.
+  // Strategy and Logs share these session slots.
   return sessions
 }

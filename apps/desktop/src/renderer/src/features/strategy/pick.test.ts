@@ -6,10 +6,11 @@ import { authorSources, criticSources, resolvePick, toChoice } from './pick'
 const codexModel = (id: string, isDefault = false) => ({ id, name: id, isDefault, efforts: ['low', 'high'], defaultEffort: 'low' })
 const openRouterModel = (id: string) => ({ id, name: id, promptPrice: '0.000001', completionPrice: '0.000002', contextLength: 1000 })
 const lists: ModelLists = {
-  codexModels: [codexModel('gpt-first'), codexModel('gpt-main', true)], openRouterModels: [openRouterModel('vendor/first'), openRouterModel('vendor/section')]
+  codexModels: [codexModel('gpt-first'), codexModel('gpt-main', true)],
+  claudeModels: [codexModel('claude-first'), codexModel('claude-main', true)], openRouterModels: [openRouterModel('vendor/first'), openRouterModel('vendor/section')]
 }
 const defaults: AiDefaults = {
-  codex: { model: 'gpt-first', effort: 'high' }, openRouter: { model: 'vendor/first' },
+  codex: { model: 'gpt-first', effort: 'high' }, claude: { model: 'claude-main', effort: 'low' }, openRouter: { model: 'vendor/first' },
   sections: { research: null, contentStudio: null, strategy: { provider: 'openrouter', model: 'vendor/section' }, troubleshooting: null }
 }
 const withCodex = (model: string, effort: string | null): AiDefaults => ({ ...defaults, codex: { model, effort } })
@@ -19,6 +20,8 @@ describe('a pick the operator has not changed', () => {
   it('starts from the saved choice, else from the provider default', () => {
     expect(toChoice(unset('codex'), authorSources(lists, defaults))).toEqual({ provider: 'codex', model: 'gpt-first', effort: 'high' })
     expect(toChoice(unset('codex'), authorSources(lists))).toEqual({ provider: 'codex', model: 'gpt-main' })
+    expect(toChoice(unset('claude'), authorSources(lists, defaults))).toEqual({ provider: 'claude', model: 'claude-main', effort: 'low' })
+    expect(toChoice(unset('claude'), authorSources(lists))).toEqual({ provider: 'claude', model: 'claude-main' })
     expect(toChoice(unset('openrouter'), authorSources(lists))).toEqual({ provider: 'openrouter', model: 'vendor/first' })
   })
 
@@ -43,6 +46,7 @@ it.each([
 
 it.each([
   ['codex', { openRouterModels: lists.openRouterModels }, 'gpt-first'],
+  ['claude', { codexModels: lists.codexModels }, 'claude-main'],
   ['openrouter', { codexModels: lists.codexModels }, 'vendor/section']
 ] as const)('shows the saved %s model while its list is not loaded, but never sends it', (provider, loaded, model) => {
   const sources = authorSources(loaded, defaults)

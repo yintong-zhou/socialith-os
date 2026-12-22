@@ -46,7 +46,7 @@ OpenRouter documentation read on 2026-12-21:
 ### Provider choice
 
 - The operator picks Codex or OpenRouter for each run. There is never an automatic switch between them, in either direction.
-- Claude Code is never driven by the app (ADR 0005). It participates only through MCP tools.
+- Claude Code is never driven by the app (ADR 0005). It participates only through MCP tools. *Superseded by [ADR 0007](0007-app-driven-claude-code-runs.md).*
 
 ## Alternatives considered
 

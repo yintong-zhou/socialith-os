@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
-import { useChoiceLabel } from '@/features/agent/model-select'
+import { useChoiceLabel, useCliStatus } from '@/features/agent/model-select'
 import { useI18n } from '@/i18n'
 import { sectionChoice, type AiDefaults } from '../../../../shared/ai-defaults'
 import type { Comparison, ComparisonResult } from '../../../../shared/competitors'
@@ -36,6 +36,7 @@ export function CompetitorPanel({ workspaceId, onOpenAgent }: { workspaceId: str
   const { locale, m } = useI18n()
   const labels = m.competitors
   const describe = useChoiceLabel()
+  const cliStatus = useCliStatus()
   const [history, setHistory] = useState<Comparison[]>()
   const [defaults, setDefaults] = useState<AiDefaults>()
   const [attempt, setAttempt] = useState(0)
@@ -75,7 +76,9 @@ export function CompetitorPanel({ workspaceId, onOpenAgent }: { workspaceId: str
   }
 
   const selected = history?.find((item) => item.id === selectedId)
-  const messages = { ...m.agent.statuses, ...labels.outcomes }
+  const outcomes: Partial<Record<string, string>> = labels.outcomes
+  // The panel has no picker of its own: a run always uses the choice read with the page.
+  const provider = defaults && sectionChoice(defaults, 'research')?.provider === 'claude' ? 'claude' : 'codex'
   return <Card className="grid min-w-0 gap-4">
     <div><h2 className="text-section-title">{labels.heading}</h2><p className="text-sm text-text-secondary">{labels.hint}</p></div>
     <form className="flex flex-wrap items-end gap-2" onSubmit={(event) => void search(event)}>
@@ -95,7 +98,7 @@ export function CompetitorPanel({ workspaceId, onOpenAgent }: { workspaceId: str
       </p>
       <Button variant="ghost" disabled={running} onClick={onOpenAgent}>{labels.changeModel}</Button>
     </div>}
-    {status && <p role="status" className="text-sm">{messages[status]}</p>}
+    {status && <p role="status" className="text-sm">{status === 'no_results' || status === 'invalid_result' ? outcomes[status] : outcomes[status] ?? cliStatus(status, provider)}</p>}
     {(status === 'not_configured' || status === 'authentication_required' || status === 'unavailable') &&
       <Button variant="secondary" className="justify-self-start" onClick={onOpenAgent}>{labels.setup}</Button>}
     {!history && status === 'error' &&
