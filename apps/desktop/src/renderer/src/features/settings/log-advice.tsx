@@ -208,6 +208,7 @@ export function LogAdvicePanel({ ids, workspaceId, onOpenAi }: {
           <pre tabIndex={0} role="region" aria-label={t.previewText}
             className="max-h-80 overflow-auto rounded-input border bg-surface-raised p-3 font-mono text-caption break-words whitespace-pre-wrap">{shown.text}</pre>
           <p className="text-caption text-text-secondary">{t.alsoSent}</p>
+          {choice.provider === 'codex' && <p className="text-caption text-text-secondary">{t.codexAdds}</p>}
           <Button className="justify-self-start" disabled={running} loading={running} onClick={() => void send()}>
             {t.send(ai.providers[choice.provider])}
           </Button>
