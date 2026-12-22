@@ -69,7 +69,7 @@ export function registerStrategy(
    */
   async function confirmPaid(
     workspaceId: string, request: { authors: ProviderChoice[]; critic: ProviderChoice | null }, language: Locale
-  ): Promise<'allowed' | 'declined' | 'configuration_rejected' | 'not_configured'> {
+  ): Promise<'allowed' | 'declined' | 'configuration_rejected' | 'model_unavailable' | 'not_configured'> {
     const calls = paidCalls(request)
     if (calls === 0) return 'allowed'
     // No consent for a charge that cannot happen.
@@ -87,7 +87,7 @@ export function registerStrategy(
       const row = known.get(model)
       const input = perMillion(row?.promptPrice ?? null)
       const output = perMillion(row?.completionPrice ?? null)
-      if (!input || !output) return 'configuration_rejected'
+      if (!input || !output) return 'model_unavailable'
       lines.push(`${model}: ${labels.price(input, output)}`)
     }
     const result = await dialog.showMessageBox(owner, {

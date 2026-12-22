@@ -158,7 +158,7 @@ function AppShell({ profile, onProfileChange, theme, onToggleTheme }: AppShellPr
                 <OverviewPage onNavigate={navigate} />
               ) : active === 'settings' ? (
                 <SettingsPage section={settingsSection} onSectionChange={setSettingsSection}
-                  profile={profile} onProfileChange={onProfileChange} onWorkspacesChange={setWorkspaces} />
+                  profile={profile} onProfileChange={onProfileChange} onWorkspacesChange={setWorkspaces} workspaceId={workspaceId} />
               ) : active === 'contentStudio' ? (
                 workspaces ? <ContentStudio key={workspaceId} ref={studio} workspaceId={workspaceId} workspaceName={workspace?.name ?? ''} onCreate={createWorkspace}
                   onReview={setReviewDraftId} initialIdea={ideaDraft?.workspaceId === workspaceId ? ideaDraft.idea : undefined} /> : workspaceLoading

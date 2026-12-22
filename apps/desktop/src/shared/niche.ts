@@ -38,7 +38,7 @@ export const nicheBriefFields = z.strictObject({
 export type NicheFormat = z.infer<typeof nicheFormat>
 export type NicheBriefFields = z.infer<typeof nicheBriefFields>
 
-const modelId = z.string().regex(/^[\w.:/~-]{1,200}$/)
+export const modelId = z.string().regex(/^[\w.:/~-]{1,200}$/)
 export const providerChoice = z.discriminatedUnion('provider', [
   z.strictObject({ provider: z.literal('codex'), model: modelId, effort: z.string().regex(/^[a-z_]{1,20}$/).optional() }),
   z.strictObject({ provider: z.literal('openrouter'), model: modelId })

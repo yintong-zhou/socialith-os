@@ -6,6 +6,8 @@ import { z } from 'zod'
 import type { AgentSettings, AgentText, AgentTurnRequest, ClaudeEvent, ClaudeSettings } from '../shared/agent'
 import { IPC } from '../shared/ipc'
 import { competitorNiche } from '../shared/competitors'
+import { aiDefaultsPatch, providerDefault, sectionChoice } from '../shared/ai-defaults'
+import { codexTurnOptions, createAiDefaults } from './services/ai-defaults'
 import { researchCompetitors } from './services/competitor-research'
 import { generateFieldsRequest } from '../shared/content-fields'
 import { generateContentFields, listGenerationModels } from './services/content-fields'
@@ -109,6 +111,7 @@ export function registerAgent(
   const claudeFile = join(dataDir, 'claude-settings.json')
   const claudeHome = join(dataDir, 'claude-home')
   const claudeSessions = join(dataDir, 'claude-sessions')
+  const defaults = createAiDefaults(join(dataDir, 'ai-defaults.json'))
   // ADR 0005: a personal pilot. Packaged builds refuse terminal sessions unless the owner opts in. Setup and sign-in
   // checks stay available: they run only the official status and login commands, never a session.
   const claudeAvailable = !app.isPackaged || process.env['SOCIALITH_CLAUDE_TERMINAL'] === '1'
@@ -274,11 +277,16 @@ export function registerAgent(
   ipc.handle(IPC.startAgentTurn, (event, ...input) => createHandler(origins, turnArgs, (turnId, request) =>
     whileOpen(event.sender, turnId, () => sessions.start(turnId, request, (delta) => {
       if (!event.sender.isDestroyed()) event.sender.send(IPC.agentText, { turnId, delta } satisfies AgentText)
-    })))(event, ...input))
+    }, request.prompt === undefined ? {} : codexTurnOptions(providerDefault(defaults.read(), 'codex')))))(event, ...input))
 
   const researchArgs = z.tuple([z.uuid(), z.uuid(), competitorNiche, z.enum(['en', 'it'])])
   ipc.handle(IPC.researchCompetitors, (event, ...input) => createHandler(origins, researchArgs, (turnId, workspaceId, niche, locale) =>
-    whileOpen(event.sender, turnId, () => researchCompetitors(store, sessions, turnId, workspaceId, niche, locale)))(event, ...input))
+    whileOpen(event.sender, turnId, () =>
+      researchCompetitors(store, sessions, turnId, workspaceId, niche, locale,
+        codexTurnOptions(sectionChoice(defaults.read(), 'research')))))(event, ...input))
+
+  ipc.handle(IPC.readAiDefaults, createHandler(origins, z.tuple([]), () => defaults.read()))
+  ipc.handle(IPC.saveAiDefaults, createHandler(origins, z.tuple([aiDefaultsPatch]), (patch) => defaults.save(patch)))
 
   const locale = z.enum(['en', 'it'])
   ipc.handle(IPC.listGenerationModels, (event, ...input) => createHandler(origins, z.tuple([z.uuid(), z.uuid(), locale]),

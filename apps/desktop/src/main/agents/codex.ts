@@ -7,7 +7,7 @@ import { startMcpServer } from '../mcp/http'
 import { getWorkspace } from '../services/drafts'
 import type { Store } from '../storage/store'
 import { DISABLED_FEATURES, MCP_TOKEN_VARIABLE, runCodexProtocol, type CodexTurnStatus, type StructuredTurn } from './codex-protocol'
-import type { CodexModel } from '../../shared/content-fields'
+import { codexEffort, codexModelId, type CodexModel } from '../../shared/content-fields'
 import type { AgentAccount } from '../../shared/agent'
 
 const PLATFORM_ENV = new Set([
@@ -28,9 +28,9 @@ const inputSchema = z.object({
   prompt: z.string().trim().min(1).max(MAX_PROMPT_LENGTH).optional(),
   /** Operator-approved MCP tools for this turn. Empty means no MCP listener. */
   mcpTools: z.array(mcpTool).default([]),
-  /** Codex model ID and reasoning effort as listed by model/list. Codex rejects values it does not offer. */
-  model: z.string().regex(/^[\w.:-]{1,100}$/).optional(),
-  effort: z.string().regex(/^[a-z_]{1,20}$/).optional(),
+  /** Checked against model/list before a thread starts. */
+  model: codexModelId.optional(),
+  effort: codexEffort.optional(),
   timeoutMs: z.number().int().min(1).max(600_000).default(120_000)
 })
 type TurnInput = z.input<typeof inputSchema>

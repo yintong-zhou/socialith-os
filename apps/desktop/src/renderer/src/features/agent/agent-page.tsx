@@ -6,6 +6,7 @@ import { Card } from '@/components/ui/card'
 import { useI18n } from '@/i18n'
 import { cn } from '@/lib/utils'
 import type { AgentAccount, AgentSettings, ClaudeSettings } from '../../../../shared/agent'
+import { DefaultModels } from './default-models'
 import { OpenRouterSettings } from './openrouter-settings'
 
 type Agent = 'codex' | 'claude'
@@ -25,7 +26,7 @@ const calls: Record<Agent, { inspect: () => Promise<Settings>; choose: () => Pro
 }
 
 /** Settings → AI agents: setup only. No control here starts a conversation or a terminal session. */
-export function AgentPage() {
+export function AgentPage({ workspaceId }: { workspaceId: string }) {
   const { m } = useI18n()
   return (
     <div className="mx-auto grid max-w-3xl gap-5">
@@ -36,6 +37,7 @@ export function AgentPage() {
       <AgentSetup agent="codex" />
       <AgentSetup agent="claude" />
       <OpenRouterSettings />
+      <DefaultModels workspaceId={workspaceId} />
     </div>
   )
 }

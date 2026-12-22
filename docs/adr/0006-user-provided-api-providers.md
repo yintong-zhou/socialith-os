@@ -37,7 +37,7 @@ OpenRouter documentation read on 2026-12-21:
 ### Cost and approval
 
 - Before every paid run, main shows a native confirmation dialog with the model and its prices per million input and output tokens. The IPC layer builds it; the renderer cannot skip it.
-- **The dialog fails closed.** Main fetches the model list again and refuses the run without a dialog (`configuration_rejected`) when a requested model is not in that priced list or when the list cannot be fetched. A compromised renderer cannot pick an unlisted or variable-price router.
+- **The dialog fails closed.** Main fetches the model list again and refuses the run without a dialog when a requested model is not in that priced list (`model_unavailable`) or when the list cannot be fetched (`configuration_rejected`). A compromised renderer cannot pick an unlisted or variable-price router.
 - **Each request caps output at 8,192 tokens** (`max_tokens`, reasoning included). The dialog states this cap, so one runaway or injected answer has a bounded cost. Requests use `redirect: 'error'`, so the bearer never follows a redirect.
 - **The dialog counts the maximum number of requests:** one for each OpenRouter author, plus one critic run for each author brief when the critic is on OpenRouter.
 - **Cancelling stops every remaining call.** The run is cancelled when the operator cancels, the page reloads or navigates, or the renderer crashes. A non-streaming request already sent may still be billed. Its cost is then reported as unavailable, never as zero.

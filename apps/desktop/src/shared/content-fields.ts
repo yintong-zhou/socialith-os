@@ -17,6 +17,9 @@ export const MAX_HASHTAGS = CAPTION_HASHTAG_LIMIT
 /** The characters caption-lint counts as a hashtag. */
 export const HASHTAG = /^#[A-Za-z0-9_]{1,50}$/
 
+/** Model ID and reasoning effort as Codex lists them. */
+export const codexModelId = z.string().regex(/^[\w.:-]{1,100}$/)
+export const codexEffort = z.string().regex(/^[a-z_]{1,20}$/)
 export type CodexModel = { id: string; name: string; isDefault: boolean; efforts: string[]; defaultEffort: string }
 export type ModelListResult = { status: 'ready'; models: CodexModel[] } | { status: Exclude<AgentTurnStatus, 'ready'> }
 
@@ -24,8 +27,8 @@ export const generateFieldsRequest = z.strictObject({
   platform: z.enum(PLATFORMS),
   format: z.enum(CONTENT_FORMATS).nullable(),
   tone: z.enum(TONES),
-  model: z.string().regex(/^[\w.:-]{1,100}$/),
-  effort: z.string().regex(/^[a-z_]{1,20}$/).nullable(),
+  model: codexModelId,
+  effort: codexEffort.nullable(),
   fields: z.array(z.enum(CONTENT_FIELDS)).min(1).refine((fields) => new Set(fields).size === fields.length),
   /** The draft's caption and script. */
   brief: z.string().trim().min(1).max(MAX_CAPTION_LENGTH + MAX_SCRIPT_LENGTH + 2),

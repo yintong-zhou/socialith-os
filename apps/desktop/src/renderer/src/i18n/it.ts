@@ -88,7 +88,7 @@ export const it: Messages = {
   competitors: {
     heading: 'Ricerca competitor con AI', niche: 'Nicchia da esplorare', search: 'Trova competitor', searching: 'Ricerca in corso…',
     hint: 'Codex cerca nel suo indice web usando la nicchia che inserisci. I confronti vengono salvati in questo workspace.',
-    setup: 'Configura Codex in Impostazioni', history: 'Confronto salvato', competitor: 'Competitor', audience: 'Pubblico',
+    setup: 'Configura Codex in Impostazioni', changeModel: 'Cambia modello in Impostazioni', history: 'Confronto salvato', competitor: 'Competitor', audience: 'Pubblico',
     offer: 'Offerta o formato', evidence: 'Evidenza e fonte', direct: 'Diretto', adjacent: 'Affine',
     tracedSource: 'URL presente nella traccia di ricerca', suggestedSource: 'URL suggerito da Codex',
     candidates: (count: number): string => `Candidati proposti dall’AI da verificare (${count})`,
@@ -277,6 +277,7 @@ export const it: Messages = {
       timed_out: 'Codex non ha finito entro 2 minuti.',
       authentication_required: 'Accedi al profilo Codex di SocialithOS, poi riprova.',
       configuration_rejected: 'Codex ha impostazioni che SocialithOS non consente. Controlla il profilo Codex.',
+      model_unavailable: 'Codex non offre il modello o il livello di ragionamento selezionato. Non è stato inviato nulla. Scegline un altro o cambia il modello salvato in Impostazioni › Provider AI.',
       unavailable: 'Codex non si è avviato. Scegli di nuovo l’eseguibile nativo di Codex.',
       protocol_error: 'Codex ha inviato una risposta che SocialithOS non riesce a leggere. Aggiorna Codex e riprova.',
       declined: 'Accesso agli strumenti non consentito. Non è stato inviato nulla.',
@@ -681,6 +682,7 @@ export const it: Messages = {
       loadCodex: 'Carica modelli Codex',
       loadingOpenRouter: 'Caricamento modelli OpenRouter…',
       loadOpenRouter: 'Carica modelli OpenRouter',
+      listTimedOut: 'L’elenco dei modelli non è arrivato in tempo. Riprova.',
       openRouterMissing: 'OpenRouter non è configurato. Aggiungi la tua API key in Impostazioni per usarlo.',
       openRouterSetup: 'Configura OpenRouter',
       needsNiche: 'Prima inserisci la nicchia nel brief.',
@@ -705,6 +707,7 @@ export const it: Messages = {
         timed_out: 'Nessuna risposta entro 5 minuti.',
         authentication_required: 'Accedi al profilo Codex di SocialithOS in Impostazioni, poi riprova.',
         configuration_rejected: 'Il provider ha rifiutato queste impostazioni. Scegli un altro modello.',
+        model_unavailable: 'Un modello o un livello di ragionamento selezionato non è disponibile. Scegline un altro o cambia il modello salvato in Impostazioni › Provider AI.',
         unavailable: 'Codex non si è avviato. Controlla l’eseguibile in Impostazioni.',
         protocol_error: 'Impossibile leggere la risposta. Riprova.',
         declined: 'Richiesta a pagamento non confermata. Non è stato inviato nulla.',
@@ -718,7 +721,8 @@ export const it: Messages = {
       openRouterOutcomes: {
         not_configured: 'Prima aggiungi la tua key OpenRouter in Impostazioni.',
         authentication_required: 'OpenRouter ha rifiutato la key. Sostituiscila in Impostazioni.',
-        configuration_rejected: 'Questo modello OpenRouter non è nell’elenco attuale, oppure l’elenco non è disponibile. Non è stato inviato nulla. Ricarica i modelli o scegline un altro.'
+        configuration_rejected: 'L’elenco dei modelli OpenRouter non è disponibile, quindi non è stato possibile verificare i prezzi. Non è stato inviato nulla. Riprova più tardi.',
+        model_unavailable: 'Un modello OpenRouter selezionato non è nell’elenco attuale. Non è stato inviato nulla. Scegline un altro o cambia il modello salvato in Impostazioni › Provider AI.'
       } as Partial<Record<string, string>>
     },
     assessment: {
@@ -763,6 +767,28 @@ export const it: Messages = {
       copyFailed: 'Copia non riuscita. Seleziona il testo e copialo a mano.',
       openAgent: 'Apri Impostazioni'
     }
+  },
+  aiDefaults: {
+    heading: 'Modelli predefiniti',
+    intro: 'Ogni sezione usa questi predefiniti, a meno che tu non scelga un modello specifico qui sotto. SocialithOS non cambia mai provider da solo e chiede sempre conferma prima di ogni esecuzione OpenRouter a pagamento.',
+    current: 'In uso',
+    codexDefault: (model?: string): string => model ? `Predefinito di Codex (${model})` : 'Predefinito di Codex',
+    openRouterDefault: 'Nessuno (primo modello dell’elenco)',
+    resetCodex: 'Usa il predefinito di Codex',
+    resetOpenRouter: 'Rimuovi predefinito',
+    needsWorkspace: 'Crea prima un workspace per caricare i modelli Codex.',
+    sectionsHeading: 'Modelli per sezione',
+    sectionsHint: 'In Content Studio e Strategia puoi comunque scegliere un altro modello per una singola esecuzione.',
+    sectionsLoad: 'Carica i modelli qui sopra per sceglierne uno per una sezione.',
+    useDefault: (choice: string): string => `Usa predefinito: ${choice}`,
+    strategyHint: 'imposta l’autore; il revisore usa i predefiniti dei provider',
+    unavailable: (name: string): string => `${name} (non disponibile)`,
+    problems: {
+      model: 'Il modello selezionato non è nell’elenco attuale. Scegli un altro modello.',
+      effort: 'Questo modello non supporta il livello di ragionamento selezionato. Scegline un altro.'
+    },
+    saved: 'Salvato.',
+    error: 'Non è stato possibile completare la richiesta.'
   },
   openRouter: {
     heading: 'OpenRouter',

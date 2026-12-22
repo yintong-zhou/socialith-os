@@ -1,5 +1,6 @@
 import type { AppLockStatus, RemovePasswordResult, SetPasswordResult, SignOutResult, UnlockResult } from './app-lock'
 import type { AgentSettings, AgentText, AgentTurnRequest, AgentTurnStatus, ClaudeEvent, ClaudeSessionRequest, ClaudeSettings, ClaudeStartStatus } from './agent'
+import type { AiDefaults, AiDefaultsPatch } from './ai-defaults'
 import type { OpenRouterModelsResult, OpenRouterStatus, SecretSaveResult } from './ai-provider'
 import type { Comparison, ComparisonResult } from './competitors'
 import type { NicheBrief, NicheBriefInput, NicheDecision, NicheSide, NicheSuggestionRequest, NicheSuggestionResult } from './niche'
@@ -61,6 +62,8 @@ export const IPC = {
   setOpenRouterKey: 'openrouter:set-key',
   clearOpenRouterKey: 'openrouter:clear-key',
   listOpenRouterModels: 'openrouter:list-models',
+  readAiDefaults: 'ai-defaults:read',
+  saveAiDefaults: 'ai-defaults:save',
   inspectAgent: 'agent:inspect',
   chooseCodexExecutable: 'agent:choose-codex-executable',
   saveDetectedCodexExecutable: 'agent:save-detected-codex-executable',
@@ -141,6 +144,9 @@ export type SocialithApi = {
   setOpenRouterKey: (key: string) => Promise<OpenRouterStatus & { saved: SecretSaveResult }>
   clearOpenRouterKey: () => Promise<OpenRouterStatus>
   listOpenRouterModels: () => Promise<OpenRouterModelsResult>
+  readAiDefaults: () => Promise<AiDefaults>
+  /** Changes only the providers and sections present and returns everything saved. Null resets one. Main refuses a provider the section does not support. */
+  saveAiDefaults: (patch: AiDefaultsPatch) => Promise<AiDefaults>
   inspectAgent: () => Promise<AgentSettings>
   /** Opens a native file dialog in main. The renderer never supplies the path. */
   chooseCodexExecutable: () => Promise<AgentSettings>

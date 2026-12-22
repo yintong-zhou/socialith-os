@@ -3,7 +3,9 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
+import { useChoiceLabel } from '@/features/agent/model-select'
 import { useI18n } from '@/i18n'
+import { sectionChoice, type AiDefaults } from '../../../../shared/ai-defaults'
 import type { Comparison, ComparisonResult } from '../../../../shared/competitors'
 
 function ComparisonTable({ comparison, onError }: { comparison: Comparison; onError: () => void }) {
@@ -33,7 +35,9 @@ function ComparisonTable({ comparison, onError }: { comparison: Comparison; onEr
 export function CompetitorPanel({ workspaceId, onOpenAgent }: { workspaceId: string; onOpenAgent: () => void }) {
   const { locale, m } = useI18n()
   const labels = m.competitors
+  const describe = useChoiceLabel()
   const [history, setHistory] = useState<Comparison[]>()
+  const [defaults, setDefaults] = useState<AiDefaults>()
   const [attempt, setAttempt] = useState(0)
   const [selectedId, setSelectedId] = useState('')
   const [niche, setNiche] = useState('')
@@ -42,8 +46,8 @@ export function CompetitorPanel({ workspaceId, onOpenAgent }: { workspaceId: str
   const turn = useRef<string | undefined>(undefined)
   useEffect(() => {
     let active = true
-    void window.socialith.listComparisons(workspaceId).then((items) => {
-      if (active) { setHistory(items); setSelectedId(items[0]?.id ?? ''); setStatus(undefined) }
+    void Promise.all([window.socialith.listComparisons(workspaceId), window.socialith.readAiDefaults()]).then(([items, saved]) => {
+      if (active) { setHistory(items); setDefaults(saved); setSelectedId(items[0]?.id ?? ''); setStatus(undefined) }
     }).catch(() => { if (active) setStatus('error') })
     return () => {
       active = false
@@ -85,6 +89,12 @@ export function CompetitorPanel({ workspaceId, onOpenAgent }: { workspaceId: str
         if (turn.current) void window.socialith.cancelAgentTurn(turn.current).catch(() => setStatus('error'))
       }}>{m.research.cancel}</Button>}
     </form>
+    {defaults && <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <p className="min-w-0 text-sm break-words text-text-secondary">
+        {m.strategy.ai.model}: <span className="text-text">{describe(sectionChoice(defaults, 'research'))}</span>
+      </p>
+      <Button variant="ghost" disabled={running} onClick={onOpenAgent}>{labels.changeModel}</Button>
+    </div>}
     {status && <p role="status" className="text-sm">{messages[status]}</p>}
     {(status === 'not_configured' || status === 'authentication_required' || status === 'unavailable') &&
       <Button variant="secondary" className="justify-self-start" onClick={onOpenAgent}>{labels.setup}</Button>}

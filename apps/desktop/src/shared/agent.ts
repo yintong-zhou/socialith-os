@@ -9,6 +9,7 @@ export type CodexTurnStatus =
   | 'timed_out'
   | 'authentication_required'
   | 'configuration_rejected'
+  | 'model_unavailable'
   | 'unavailable'
   | 'protocol_error'
 

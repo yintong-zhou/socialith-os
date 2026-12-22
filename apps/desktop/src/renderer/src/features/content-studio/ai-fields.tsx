@@ -1,10 +1,12 @@
 import { RefreshCw, Sparkles } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input, controlClass } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
+import { ChoiceProblem, EffortSelect, ModelOptions, problemProps } from '@/features/agent/model-select'
 import { useI18n } from '@/i18n'
 import { cn } from '@/lib/utils'
+import { codexProblem, sectionChoice } from '../../../../shared/ai-defaults'
 import {
   composeCaption, CONTENT_FIELDS, MAX_DESCRIPTION_LENGTH, MAX_TITLE_LENGTH, TONES,
   type CodexModel, type ContentField, type GenerateFieldsResult, type ModelListResult, type Tone
@@ -31,6 +33,7 @@ export function AiFields({ workspaceId, fields, disabled, onApply }: {
   const [running, setRunning] = useState<'models' | ContentField[]>()
   const [status, setStatus] = useState<Status>()
   const turn = useRef<string | undefined>(undefined)
+  const problemId = useId()
   useEffect(() => () => {
     if (turn.current) void window.socialith.cancelAgentTurn(turn.current).catch(() => {})
     turn.current = undefined
@@ -54,12 +57,18 @@ export function AiFields({ workspaceId, fields, disabled, onApply }: {
   }
 
   async function loadModels() {
-    const result = await run('models', (id) => window.socialith.listGenerationModels(id, workspaceId, locale))
-    if (!result) return
+    const loaded = await run('models', (id) => Promise.all([
+      window.socialith.listGenerationModels(id, workspaceId, locale), window.socialith.readAiDefaults()
+    ]))
+    if (!loaded) return
+    const [result, defaults] = loaded
     if (result.status !== 'ready') { setStatus(result.status); return }
     setModels(result.models)
-    setModelId((result.models.find(({ isDefault }) => isDefault) ?? result.models[0])?.id ?? '')
-    setEffort('')
+    const saved = sectionChoice(defaults, 'contentStudio')
+    const codex = saved?.provider === 'codex' ? saved : null
+    // A saved choice the list does not offer is still selected: the operator sees it and chooses another.
+    setModelId(codex?.model ?? (result.models.find(({ isDefault }) => isDefault) ?? result.models[0])?.id ?? '')
+    setEffort(codex?.effort ?? '')
   }
 
   const brief = [fields.caption, fields.script].map((text) => text.trim()).filter(Boolean).join('\n\n')
@@ -76,11 +85,11 @@ export function AiFields({ workspaceId, fields, disabled, onApply }: {
   }
 
   const model = models?.find(({ id }) => id === modelId)
-  const effortLabel = (value: string): string => t.efforts[value] ?? value
+  const problem = models && modelId ? codexProblem(models, modelId, effort) : null
   const caption = composeCaption(values)
   const fits = caption.length <= MAX_CAPTION_LENGTH
   const busy = running !== undefined
-  const canGenerate = !disabled && !busy && Boolean(model && brief)
+  const canGenerate = !disabled && !busy && Boolean(model && !problem && brief)
   const messages: Record<Status, string> = { ...m.agent.statuses, ...t.outcomes }
   const textareaClass = cn(controlClass, 'h-auto min-h-24 resize-y px-3 py-2')
 
@@ -95,24 +104,19 @@ export function AiFields({ workspaceId, fields, disabled, onApply }: {
         {models && (
           <div className="grid gap-4 sm:grid-cols-3">
             <label className="grid gap-1 text-label">{t.model}
-              <NativeSelect value={modelId} disabled={busy} onChange={(event) => { setModelId(event.target.value); setEffort('') }}>
-                <optgroup label={t.codex}>{models.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}</optgroup>
+              <NativeSelect value={modelId} disabled={busy} {...problemProps(problem === 'model', problemId)}
+                onChange={(event) => { setModelId(event.target.value); setEffort('') }}>
+                <optgroup label={t.codex}><ModelOptions selected={modelId} codex={models} /></optgroup>
                 <optgroup label={t.claude}><option value="claude" disabled>{t.claudeUnavailable}</option></optgroup>
               </NativeSelect>
             </label>
-            {model && model.efforts.length > 1 ? (
-              <label className="grid gap-1 text-label">{t.effort}
-                <NativeSelect value={effort} disabled={busy} onChange={(event) => setEffort(event.target.value)}>
-                  <option value="">{t.effortDefault(effortLabel(model.defaultEffort))}</option>
-                  {model.efforts.map((value) => <option key={value} value={value}>{effortLabel(value)}</option>)}
-                </NativeSelect>
-              </label>
-            ) : <p className="grid gap-1 text-label">{t.effort}<span className="text-caption text-text-muted">{t.effortUnavailable}</span></p>}
+            {model && <EffortSelect model={model} value={effort} problemId={problemId} onChange={setEffort} disabled={busy} />}
             <label className="grid gap-1 text-label">{t.tone}
               <NativeSelect value={tone} disabled={busy} onChange={(event) => setTone(TONES.find((value) => value === event.target.value) ?? tone)}>
                 {TONES.map((value) => <option key={value} value={value}>{t.tones[value]}</option>)}
               </NativeSelect>
             </label>
+            <ChoiceProblem id={problemId} problem={problem} />
             <p className="text-caption text-text-muted sm:col-span-3">{t.claudeHint}</p>
           </div>
         )}

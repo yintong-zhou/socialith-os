@@ -28,6 +28,7 @@ class FakeCodex extends EventEmitter {
   sandbox = 'readOnly'
   webSearch = 'disabled'
   models: unknown[] = []
+  onModelList: (message: Message) => void = (message) => this.reply(message, { data: this.models, nextCursor: null })
 
   constructor() {
     super()
@@ -75,7 +76,7 @@ class FakeCodex extends EventEmitter {
         this.onTurnStart(message)
         break
       case 'model/list':
-        this.reply(message, { data: this.models, nextCursor: null })
+        this.onModelList(message)
         break
       case 'turn/interrupt':
         if (this.replyToInterrupt) {
@@ -102,6 +103,11 @@ class FakeCodex extends EventEmitter {
     this.emitMessage({ method: 'turn/completed', params: { threadId, turn: { id: turnId, status } } })
   }
 }
+
+const listedModel = (id: string, hidden = false) => ({
+  id, model: id, displayName: id.toUpperCase(), description: '', hidden, isDefault: id === 'a',
+  defaultReasoningEffort: 'medium', supportedReasoningEfforts: [{ reasoningEffort: 'low', description: '' }, { reasoningEffort: 'medium', description: '' }]
+})
 
 const run = (
   fake: FakeCodex,
@@ -147,6 +153,7 @@ describe('Codex App Server protocol', () => {
 
   it('sends the schema, model and effort of a structured turn without web search', async () => {
     const fake = new FakeCodex()
+    fake.models = [listedModel('gpt-synthetic')]
     const onAnswer = vi.fn()
     fake.onTurnStart = (request) => {
       expect(request.params).toMatchObject({ outputSchema: { type: 'object' }, model: 'gpt-synthetic', effort: 'low' })
@@ -163,11 +170,7 @@ describe('Codex App Server protocol', () => {
 
   it('lists visible models on a check without a prompt', async () => {
     const fake = new FakeCodex()
-    const model = (id: string, hidden = false) => ({
-      id, model: id, displayName: id.toUpperCase(), description: '', hidden, isDefault: id === 'a',
-      defaultReasoningEffort: 'medium', supportedReasoningEfforts: [{ reasoningEffort: 'low', description: '' }, { reasoningEffort: 'medium', description: '' }]
-    })
-    fake.models = [model('a'), model('b', true)]
+    fake.models = [listedModel('a'), listedModel('b', true)]
     const onModels = vi.fn()
     expect(await run(fake, { prompt: undefined, onModels })).toBe('ready')
     expect(onModels).toHaveBeenCalledWith([{ id: 'a', name: 'A', isDefault: true, efforts: ['low', 'medium'], defaultEffort: 'medium' }])
@@ -177,6 +180,53 @@ describe('Codex App Server protocol', () => {
     broken.models = [{ id: 'x' }]
     expect(await run(broken, { prompt: undefined, onModels: vi.fn() })).toBe('protocol_error')
   })
+
+  it.each([
+    ['a missing model', { model: 'gone' }],
+    ['a hidden model', { model: 'b' }],
+    ['an unsupported effort', { model: 'a', effort: 'high' }]
+  ])('refuses %s before starting a thread', async (_name, choice) => {
+    const fake = new FakeCodex()
+    fake.models = [listedModel('a'), listedModel('b', true)]
+    expect(await run(fake, choice)).toBe('model_unavailable')
+    expect(fake.requests.some(({ method }) => method === 'thread/start' || method === 'turn/start')).toBe(false)
+  })
+
+  it('checks a listed model on the same process, and asks for no list without an explicit model', async () => {
+    const methods = async (choice: { model?: string }) => {
+      const fake = new FakeCodex()
+      fake.models = [listedModel('a')]
+      fake.onTurnStart = () => fake.complete()
+      expect(await run(fake, choice)).toBe('completed')
+      return fake.requests.map(({ method }) => method).slice(-3)
+    }
+    expect(await methods({ model: 'a' })).toEqual(['model/list', 'thread/start', 'turn/start'])
+    expect(await methods({})).toEqual(['account/read', 'thread/start', 'turn/start'])
+  })
+
+  it.each(['cancelled', 'timed_out'] as const)('starts no thread when the model list arrives after the turn is %s', async (status) => {
+    vi.useFakeTimers()
+    const fake = new FakeCodex()
+    const abort = new AbortController()
+    let pending: Message | undefined
+    fake.closeOnEnd = false
+    fake.onModelList = (message) => { pending = message }
+    const result = run(fake, { model: 'a', signal: abort.signal, timeoutMs: 100 })
+    await vi.advanceTimersByTimeAsync(50)
+    if (!pending) throw new Error('model/list was not requested')
+    if (status === 'cancelled') abort.abort()
+    else await vi.advanceTimersByTimeAsync(100)
+
+    // Input is closed by now, so a late request would show up only as a write.
+    const write = vi.spyOn(fake.stdin, 'write')
+    fake.reply(pending, { data: [listedModel('a')], nextCursor: null })
+    await vi.advanceTimersByTimeAsync(10)
+    fake.emit('close', 0)
+    expect(await result).toBe(status)
+    expect(write).not.toHaveBeenCalled()
+    expect(fake.requests.some(({ method }) => method === 'thread/start')).toBe(false)
+  })
+
   it('streams UTF-8 fragments before the start response and forwards only assistant text', async () => {
     const fake = new FakeCodex()
     const onText = vi.fn()
