@@ -51,7 +51,7 @@ function Caption({ handle, caption, className }: { handle: string; caption: stri
   return (
     <div className={cn('text-caption', className)}>
       <p className={cn('whitespace-pre-wrap break-words', foldable && !open && 'line-clamp-2',
-        open && 'pointer-events-auto max-h-40 overflow-y-auto')}>
+        open && 'pointer-events-auto max-h-40 overflow-y-auto overscroll-contain')}>
         <span className="font-medium">{handle}</span> {text}
       </p>
       {foldable && (

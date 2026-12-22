@@ -3,9 +3,8 @@
 import { readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
 
-const html = readFileSync(new URL('./index.html', import.meta.url), 'utf8')
-
-it('keeps the production CSP free of inline styles and scripts', () => {
+it.each(['./index.html', './confirm.html'])('keeps the production CSP of %s free of inline styles and scripts', (page) => {
+  const html = readFileSync(new URL(page, import.meta.url), 'utf8')
   expect(html).toContain("style-src 'self';")
   expect(html).toContain("script-src 'self';")
   expect(html).not.toContain('unsafe-inline')

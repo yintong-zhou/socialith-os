@@ -55,7 +55,7 @@ export function MonthGrid({ items, month, timeZone, label, onOpen, onEditSlot }:
           <tr>
             {weeks[0]!.map(({ key, at }) => (
               <th key={key} scope="col" className="pb-2 text-left text-caption font-normal text-text-muted">
-                <abbr title={long.format(at)} className="no-underline">{short.format(at)}</abbr>
+                <abbr aria-label={long.format(at)} data-tooltip={long.format(at)} className="no-underline">{short.format(at)}</abbr>
               </th>
             ))}
           </tr>

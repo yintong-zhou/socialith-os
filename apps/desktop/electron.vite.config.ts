@@ -6,8 +6,27 @@ import { defineConfig } from 'electron-vite'
 export default defineConfig({
   main: {},
   // A sandboxed preload must be CommonJS (out/preload/index.cjs).
-  preload: { build: { rolldownOptions: { output: { format: 'cjs' } } } },
+  preload: {
+    build: {
+      rolldownOptions: {
+        // The app page and the confirmation window (ADR 0008) each have their own preload.
+        input: {
+          index: resolve(import.meta.dirname, 'src/preload/index.ts'),
+          confirm: resolve(import.meta.dirname, 'src/preload/confirm.ts')
+        },
+        output: { format: 'cjs' }
+      }
+    }
+  },
   renderer: {
+    build: {
+      rolldownOptions: {
+        input: {
+          index: resolve(import.meta.dirname, 'src/renderer/index.html'),
+          confirm: resolve(import.meta.dirname, 'src/renderer/confirm.html')
+        }
+      }
+    },
     resolve: {
       alias: { '@': resolve(import.meta.dirname, 'src/renderer/src') }
     },

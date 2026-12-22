@@ -70,7 +70,7 @@ export function AssetPanel({ workspaceId, assets, assetIds, onChange, onImport, 
                 <li key={id} className="flex flex-wrap items-center gap-x-1 rounded-input border pl-2">
                   <span className="min-w-5 text-caption text-text-muted tabular-nums">{index + 1}</span>
                   <button type="button" className="min-w-0 flex-1 truncate py-2 text-left text-label hover:text-primary"
-                    onClick={() => setPreviewId(id)} title={name} aria-pressed={selected?.id === id}>{name}</button>
+                    onClick={() => setPreviewId(id)} data-tooltip={name} aria-pressed={selected?.id === id}>{name}</button>
                   {!readOnly && (
                     <div className="flex">
                       <Button variant="icon" disabled={disabled || index === 0} title={studio.up(name)}
@@ -96,7 +96,7 @@ export function AssetPanel({ workspaceId, assets, assetIds, onChange, onImport, 
             </Button>
           </div>
           {assets.length === 0 ? <p className="text-text-secondary">{studio.noAssets}</p> : (
-            <ul className="max-h-64 divide-y overflow-y-auto">
+            <ul className="max-h-64 divide-y overflow-y-auto overscroll-contain">
               {assets.map((asset) => {
                 const name = nameOf(asset)
                 const Icon = asset.mime.startsWith('video/') ? Film : Image
@@ -107,7 +107,7 @@ export function AssetPanel({ workspaceId, assets, assetIds, onChange, onImport, 
                         selected?.id === asset.id && 'bg-primary-soft')} onClick={() => setPreviewId(asset.id)}>
                       <Icon aria-hidden className="size-4 shrink-0 text-text-muted" />
                       <span className="min-w-0">
-                        <span className="block truncate text-label" title={name}>{name}</span>
+                        <span className="block truncate text-label" data-tooltip={name}>{name}</span>
                         <span className="block text-caption text-text-muted">
                           {asset.mime} · {studio.assetSize(numbers.format(asset.size / 1_000_000))} · {studio.assetOrigins[asset.origin]}
                         </span>

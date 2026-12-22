@@ -25,7 +25,7 @@ export function paidCalls(request: { authors: ProviderChoice[]; critic: Provider
 
 /**
  * Strategy page (YIN-51) and OpenRouter (YIN-60, ADR 0006). The key crosses IPC once, renderer to main, and is never
- * returned. Every suggestion that would call OpenRouter is confirmed in a native dialog in main first.
+ * returned. Every suggestion that would call OpenRouter is confirmed in a window owned by main first.
  */
 export function registerStrategy(
   ipc: IpcHandlers, origins: readonly string[], store: Store, window: () => BrowserWindow | null, sessions: Sessions, secrets: SecretStore

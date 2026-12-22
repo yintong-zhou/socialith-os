@@ -202,7 +202,7 @@ export function LogAdvicePanel({ ids, workspaceId, onOpenAi }: {
           <p role="status" className="text-sm break-words">{t.recipient(ai.providers[choice.provider], choice.model)}</p>
           {shown.missing > 0 && <p className="text-sm text-warning">{t.missingEntries(shown.missing)}</p>}
           <pre tabIndex={0} role="region" aria-label={t.previewText}
-            className="max-h-80 overflow-auto rounded-input border bg-surface-raised p-3 font-mono text-caption break-words whitespace-pre-wrap">{shown.text}</pre>
+            className="max-h-80 overflow-auto overscroll-contain rounded-input border bg-surface-raised p-3 font-mono text-caption break-words whitespace-pre-wrap">{shown.text}</pre>
           <p className="text-caption text-text-secondary">{t.alsoSent}</p>
           {choice.provider !== 'openrouter' && <p className="text-caption text-text-secondary">{t.cliAdds[choice.provider]}</p>}
           <Button className="justify-self-start" disabled={running} loading={running} onClick={() => void send()}>

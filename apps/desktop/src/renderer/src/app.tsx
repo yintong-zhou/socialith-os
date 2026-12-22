@@ -74,6 +74,7 @@ function AppShell({ profile, onProfileChange, theme, onToggleTheme }: AppShellPr
   const { m } = useI18n()
   // ponytail: useState instead of a router; add one when screens need deep links or history.
   const [active, setActive] = useState<ModuleId>('overview')
+  const main = useRef<HTMLElement>(null)
   const [settingsSection, setSettingsSection] = useState<SettingsSectionId>('profile')
   const [workspaces, setWorkspaces] = useState<StudioWorkspace[] | null>(null)
   const [workspaceError, setWorkspaceError] = useState(false)
@@ -163,8 +164,9 @@ function AppShell({ profile, onProfileChange, theme, onToggleTheme }: AppShellPr
             </NativeSelect>
           </div>
         )}
-        <main className="min-h-0 flex-1 overflow-y-auto px-4 py-8 md:px-8">
-          <AnimatePresence mode="wait" initial={false}>
+        <main ref={main} className="relative min-h-0 flex-1 overflow-y-auto px-4 py-8 md:px-8">
+          {/* A new module starts at the top, once the old one has faded out. */}
+          <AnimatePresence mode="wait" initial={false} onExitComplete={() => main.current?.scrollTo(0, 0)}>
             <motion.div key={active} {...fade}>
               {active === 'overview' ? (
                 <OverviewPage workspaceId={workspaceId} workspacesLoading={!workspaces && workspaceLoading} refresh={calendarRefresh}

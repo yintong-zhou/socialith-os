@@ -1,6 +1,7 @@
 import { desc, eq } from 'drizzle-orm'
-import { clipboard, dialog, type BrowserWindow } from 'electron'
+import { clipboard, type BrowserWindow } from 'electron'
 import { z } from 'zod'
+import { confirmInApp } from '../confirm'
 import { IPC } from '../../shared/ipc'
 import type { McpAuditEvent, McpSettings, McpTool } from '../../shared/mcp'
 import { createHandler, failedAs, type IpcHandlers } from '../ipc'
@@ -112,17 +113,15 @@ export function createMcpSettings(store: Store) {
     const listener = listenerFor(workspaceId)
     const workspace = getWorkspace(store, workspaceId)
     const labels = confirmation[locale]
-    const result = await dialog.showMessageBox(window, {
-      type: 'question',
+    const allowed = await confirmInApp(window, {
       title: labels.title,
       message: labels.message(workspace.name),
       detail: tools.join('\n'),
-      buttons: [labels.cancel, labels.grant],
-      defaultId: 0,
-      cancelId: 0,
-      noLink: true
+      cancel: labels.cancel,
+      confirm: labels.grant,
+      locale
     })
-    if (result.response !== 1 || listener !== listenerFor(workspaceId)) return false
+    if (!allowed || listener !== listenerFor(workspaceId)) return false
     const access = listener.server.grant(tools)
     try {
       // Electron's clipboard API is asynchronous: await it, so a failed copy revokes the grant.

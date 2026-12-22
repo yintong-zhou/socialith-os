@@ -1,5 +1,6 @@
-import { app, dialog, type BrowserWindow } from 'electron'
+import { app, type BrowserWindow } from 'electron'
 import { z } from 'zod'
+import { confirmInApp } from './confirm'
 import { editorialDecision, editorialDraftRef, editorialPlan, editorialReviewRef, type PlannedTime } from '../shared/editorial'
 import { IPC } from '../shared/ipc'
 import { planSlotInput } from '../shared/plan'
@@ -32,12 +33,11 @@ async function confirmEditorialApproval(
   const time = planned ? new Intl.DateTimeFormat(locale, {
     timeZone: planned.timeZone, dateStyle: 'medium', timeStyle: 'short'
   }).format(planned.at) + ` (${planned.timeZone})` : labels.unscheduled
-  const result = await dialog.showMessageBox(owner, {
-    type: 'question', title: labels.title, message: labels.message(workspaceName, version.number),
+  return confirmInApp(owner, {
+    title: labels.title, message: labels.message(workspaceName, version.number),
     detail: `${time}\n\n${version.caption.slice(0, 240)}`,
-    buttons: [labels.cancel, labels.approve], defaultId: 0, cancelId: 0, noLink: true
+    cancel: labels.cancel, confirm: labels.approve, locale
   })
-  return result.response === 1 && !owner.isDestroyed()
 }
 
 export function registerEditorial(

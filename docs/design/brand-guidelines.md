@@ -226,6 +226,12 @@ All pairs meet AA. Re-test any new pair, in both themes and in every state, befo
 | Badge            | Subtle semantic background, 14px icon, explicit status label, 6px radius   |
 | KPI card         | Label (13/20, secondary), value (KPI style, tabular), delta chip + comparison caption |
 | Chart            | Subtle grid, labeled axes and units, markers, tooltip, accessible table alternative |
+| Scrollbar        | 12px lane, rounded 6px thumb in `--border-control` (`--text-muted` on hover), transparent track, no arrows (select lists: thin system bar in the same colors, with small arrows) |
+| Checkbox         | 16px, 4px radius, functional border; checked: `--primary` fill, `--on-primary` mark |
+| Date and time    | Native typing; app calendar popover (`DateTimeInput`), never the system picker |
+| Tooltip          | `data-tooltip` (or `title` on `Button`), never a native `title`; 400ms on hover, immediate on keyboard focus |
+| Validation       | App bubble under the first failing field: `--danger` border and icon, message in the app language |
+| Confirmation     | Modal window owned by main (ADR 0008): icon, title, question, full detail, Cancel focused first; danger button only for destructive actions |
 | Dialog / drawer  | Title, context, confirm/cancel, focus management, 16px radius, overlay shadow |
 | Toast            | `--surface-raised`, overlay shadow, icon + what happened, when, where + Undo |
 

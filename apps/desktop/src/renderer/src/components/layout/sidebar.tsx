@@ -29,7 +29,7 @@ export function Sidebar({ active, onNavigate, workspaceId, workspaces, onWorkspa
       <li key={id}>
         <button
           type="button"
-          title={label}
+          data-tooltip={label}
           aria-current={isActive ? 'page' : undefined}
           onClick={() => onNavigate(id)}
           className={cn(

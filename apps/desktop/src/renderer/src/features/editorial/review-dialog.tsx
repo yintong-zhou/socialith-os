@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { StatusBadge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import { DateTimeInput } from '@/components/ui/date-time-input'
 import { AssetPanel } from '@/features/content-studio/asset-panel'
 import { RenderProvenance } from '@/features/content-studio/render-provenance'
 import { intlLocale, useI18n } from '@/i18n'
@@ -13,6 +13,7 @@ function ReviewPlanForm({ detail, disabled, submit }: {
   detail: EditorialDetail; disabled: boolean; submit: (plan: EditorialPlan) => void
 }) {
   const { m: { editorial, plan } } = useI18n()
+  const timeId = useId()
   // A slot follows the last time sent to review, so its own time is the most recent choice.
   const previous = detail.slotTime ?? detail.history[0]?.planned
   const [zone, setZone] = useState(previous?.timeZone ?? deviceTimeZone)
@@ -22,10 +23,10 @@ function ReviewPlanForm({ detail, disabled, submit }: {
       event.preventDefault()
       submit(time ? { local: time, timeZone: zone } : null)
     }}>
-      <label className="grid min-w-0 gap-1 text-label">
-        {editorial.plannedTime}
-        <Input type="datetime-local" value={time} onChange={(event) => setTime(event.target.value)} disabled={disabled} />
-      </label>
+      <div className="grid min-w-0 gap-1 text-label">
+        <label htmlFor={timeId}>{editorial.plannedTime}</label>
+        <DateTimeInput id={timeId} value={time} onValueChange={setTime} disabled={disabled} />
+      </div>
       <TimeZoneSelect value={zone} onChange={setZone} disabled={disabled} />
       <Button type="submit" disabled={disabled} loading={disabled}>
         {detail.entry.status === 'draft' ? editorial.submit : editorial.resubmit}

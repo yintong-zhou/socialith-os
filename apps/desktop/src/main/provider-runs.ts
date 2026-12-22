@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
-import { dialog, type BrowserWindow, type WebContents } from 'electron'
+import { type BrowserWindow, type WebContents } from 'electron'
+import { confirmInApp } from './confirm'
 import { perMillion, type OpenRouterModel, type ProviderChoice } from '../shared/ai-provider'
 import { onPageLost } from './agent-ipc'
 import { listOpenRouterModels, MAX_OUTPUT_TOKENS, openRouterRunner } from './agents/openrouter'
@@ -79,11 +80,11 @@ export function createProviderRuns({ window, sessions, secrets }: {
       if (!input || !output) return 'model_unavailable'
       lines.push(`${model}: ${labels.price(input, output)}`)
     }
-    const result = await dialog.showMessageBox(owner, {
-      type: 'question', title: labels.title, message: labels.message(subject(), paidCalls),
-      detail: [...lines, labels.cap(MAX_OUTPUT_TOKENS)].join('\n'), buttons: [labels.cancel, labels.allow], defaultId: 0, cancelId: 0, noLink: true
+    const allowed = await confirmInApp(owner, {
+      title: labels.title, message: labels.message(subject(), paidCalls),
+      detail: [...lines, labels.cap(MAX_OUTPUT_TOKENS)].join('\n'), cancel: labels.cancel, confirm: labels.allow, locale
     })
-    return result.response === 1 ? 'allowed' : 'declined'
+    return allowed ? 'allowed' : 'declined'
   }
 
   function abort(run: Run): void {

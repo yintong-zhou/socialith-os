@@ -108,7 +108,7 @@ export function LogsPage({ workspaceId, onOpenAi }: { workspaceId: string; onOpe
             <p className="text-sm text-text-secondary">{t.noMatch}</p>
             <Button variant="secondary" onClick={() => setFilter(noFilter)}>{t.clearFilters}</Button>
           </div>
-          : <div className="max-h-[30rem] overflow-auto rounded-input border">
+          : <div className="max-h-[30rem] overflow-auto overscroll-contain rounded-input border">
             <table className="w-full min-w-[34rem] text-left text-sm">
               <caption className="sr-only">{t.table}</caption>
               <thead className="sticky top-0 bg-surface-raised">

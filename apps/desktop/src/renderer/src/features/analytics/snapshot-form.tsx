@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { DateTimeInput } from '@/components/ui/date-time-input'
 import { controlClass, Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
 import { intlLocale, useI18n } from '@/i18n'
@@ -69,10 +70,10 @@ export function SnapshotForm({ publication, window, now, busy, onSubmit, onCance
         </label>
       )}
       {missed ? <p className="text-text-secondary">{t.missedHint}</p> : <>
-        <label className="grid max-w-64 gap-1 text-label">
-          {t.readAt}
-          <Input type="datetime-local" required value={readAt} disabled={busy} onChange={(event) => setReadAt(event.target.value)} />
-        </label>
+        <div className="grid max-w-64 gap-1 text-label">
+          <label htmlFor={`${publication.id}-read-at`}>{t.readAt}</label>
+          <DateTimeInput id={`${publication.id}-read-at`} required value={readAt} disabled={busy} onValueChange={setReadAt} />
+        </div>
         <fieldset className="grid gap-2">
           <legend className="mb-2 text-caption text-text-secondary">{t.valuesHint}</legend>
           {METRICS.map((metric) => {
