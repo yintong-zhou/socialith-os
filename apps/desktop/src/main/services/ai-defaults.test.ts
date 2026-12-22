@@ -38,6 +38,16 @@ describe('saved defaults', () => {
     expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({ codex, openRouter: null })
   })
 
+  it.each([
+    [{ codex: { model: 'a b', effort: null }, openRouter }, { codex: null, openRouter }],
+    [{ codex, openRouter: 'vendor/model' }, { codex, openRouter: null }]
+  ])('keep one provider when the other is invalid, also after a save', (content, expected) => {
+    writeFileSync(file, JSON.stringify(content))
+    expect(createAiDefaults(file).read()).toEqual(expected)
+    createAiDefaults(file).save({})
+    expect(createAiDefaults(file).read()).toEqual(expected)
+  })
+
   it('tolerate missing and unknown keys in the file', () => {
     writeFileSync(file, JSON.stringify({ codex, later: {} }))
     expect(createAiDefaults(file).read()).toEqual({ codex, openRouter: null })

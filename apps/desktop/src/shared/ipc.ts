@@ -1,7 +1,7 @@
 import type { AppLockStatus, RemovePasswordResult, SetPasswordResult, SignOutResult, UnlockResult } from './app-lock'
 import type { AgentSettings, AgentText, AgentTurnRequest, AgentTurnStatus, ClaudeEvent, ClaudeSessionRequest, ClaudeSettings, ClaudeStartStatus } from './agent'
 import type { AiDefaults, AiDefaultsPatch } from './ai-defaults'
-import type { OpenRouterModelsResult,OpenRouterStatus, SecretSaveResult } from './ai-provider'
+import type { OpenRouterModelsResult, OpenRouterStatus, SecretSaveResult } from './ai-provider'
 import type { Comparison, ComparisonResult } from './competitors'
 import type { NicheBrief, NicheBriefInput, NicheDecision, NicheSide, NicheSuggestionRequest, NicheSuggestionResult } from './niche'
 import type { GenerateFieldsRequest, GenerateFieldsResult, ModelListResult } from './content-fields'

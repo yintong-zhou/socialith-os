@@ -6,8 +6,8 @@ import { modelId } from './niche'
 const codex = z.strictObject({ model: codexModelId, effort: codexEffort.nullable() }).nullable()
 const openRouter = z.strictObject({ model: modelId }).nullable()
 
-/** `ai-defaults.json` (YIN-67). Unknown and missing keys are tolerated, so later additions stay compatible. */
-export const aiDefaults = z.object({ codex: codex.default(null), openRouter: openRouter.default(null) })
+/** `ai-defaults.json` (YIN-67). Each missing or invalid key falls back on its own, so it never discards the others. */
+export const aiDefaults = z.object({ codex: codex.catch(null), openRouter: openRouter.catch(null) })
 /** Only the providers present change. */
 export const aiDefaultsPatch = z.strictObject({ codex, openRouter }).partial()
 
