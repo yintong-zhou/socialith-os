@@ -60,9 +60,9 @@ export function DefaultModels({ workspaceId }: { workspaceId: string }) {
   const openRouterProblem = openRouter && choiceProblem({ provider: 'openrouter', ...openRouter }, lists)
 
   return (
-    <Card className="grid gap-5">
+    <Card className="grid grid-cols-1 gap-5">
       <div className="grid gap-1">
-        <h2 className="text-base font-semibold">{t.heading}</h2>
+        <h2 className="text-card-title">{t.heading}</h2>
         <p className="text-sm text-text-secondary">{t.intro}</p>
       </div>
       {CLI_PROVIDERS.map((provider) => {
@@ -113,7 +113,7 @@ export function DefaultModels({ workspaceId }: { workspaceId: string }) {
         </>}
       </ProviderDefault>
       {defaults && <SectionModels defaults={defaults} lists={lists} onSave={(patch) => void save(patch)} />}
-      <div aria-live="polite">
+      <div aria-live="polite" className="empty:absolute">
         {message && <p role={message === 'saved' ? 'status' : 'alert'}
           className={cn('text-sm', message === 'saved' ? 'text-success' : 'text-danger')}>{t[message]}</p>}
       </div>
@@ -126,10 +126,10 @@ function ProviderDefault({ name, saved, error, hint, load, reset, children }: {
 }) {
   const { m } = useI18n()
   return (
-    <div role="group" aria-label={name} className="grid min-w-0 gap-3 border-t pt-4">
+    <div role="group" aria-label={name} className="grid min-w-0 grid-cols-1 gap-3 border-t pt-4">
       <h3 className="text-sm font-semibold">{name}</h3>
       {saved && <p className="text-sm break-words text-text-secondary">{m.aiDefaults.current}: <span className="text-text">{saved}</span></p>}
-      <div className="grid gap-3 empty:hidden sm:grid-cols-2">{children}</div>
+      <div className="grid grid-cols-1 gap-3 empty:hidden sm:grid-cols-2">{children}</div>
       <div className="flex flex-wrap gap-2">{load}{reset}</div>
       {hint && <p className="text-caption text-text-secondary">{hint}</p>}
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}

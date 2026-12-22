@@ -116,11 +116,14 @@ export function AiFields({ workspaceId, fields, disabled, onApply }: {
         {loaded && (
           <div className="grid gap-4">
             <ProviderPicker label={t.model} value={pick} onChange={setPicked} providers={SECTION_PROVIDERS.contentStudio} sources={sources} disabled={busy} />
-            <label className="grid gap-1 text-label sm:max-w-xs">{t.tone}
-              <NativeSelect value={tone} disabled={busy} onChange={(event) => setTone(TONES.find((value) => value === event.target.value) ?? tone)}>
-                {TONES.map((value) => <option key={value} value={value}>{t.tones[value]}</option>)}
-              </NativeSelect>
-            </label>
+            {/* Same columns as the picker above, so the fields line up. */}
+            <div className="grid gap-3 sm:grid-cols-[repeat(auto-fill,minmax(14rem,1fr))]">
+              <label className="grid min-w-0 gap-1 text-label">{t.tone}
+                <NativeSelect value={tone} disabled={busy} onChange={(event) => setTone(TONES.find((value) => value === event.target.value) ?? tone)}>
+                  {TONES.map((value) => <option key={value} value={value}>{t.tones[value]}</option>)}
+                </NativeSelect>
+              </label>
+            </div>
           </div>
         )}
         {loaded && !brief && <p className="text-caption text-warning">{t.needsBrief}</p>}
@@ -145,16 +148,16 @@ export function AiFields({ workspaceId, fields, disabled, onApply }: {
           }
           return (
             <div key={field} className="grid gap-1">
-              <div className="flex items-center justify-between gap-2">
-                <label htmlFor={`ai-${field}`} className="text-label">{label}</label>
+              <label htmlFor={`ai-${field}`} className="text-label">{label}</label>
+              <div className="flex items-start gap-1">
+                {field === 'description'
+                  ? <textarea id={`ai-${field}`} className={textareaClass} maxLength={MAX_DESCRIPTION_LENGTH} {...props} />
+                  : <Input id={`ai-${field}`} maxLength={field === 'title' ? MAX_TITLE_LENGTH : 400} {...props} />}
                 <Button variant="icon" disabled={!canGenerate} aria-label={t.regenerate(label)} title={t.regenerate(label)}
                   loading={regenerating} onClick={() => void generate([field])}>
                   {!regenerating && <RefreshCw aria-hidden />}
                 </Button>
               </div>
-              {field === 'description'
-                ? <textarea id={`ai-${field}`} className={textareaClass} maxLength={MAX_DESCRIPTION_LENGTH} {...props} />
-                : <Input id={`ai-${field}`} maxLength={field === 'title' ? MAX_TITLE_LENGTH : 400} {...props} />}
             </div>
           )
         })}

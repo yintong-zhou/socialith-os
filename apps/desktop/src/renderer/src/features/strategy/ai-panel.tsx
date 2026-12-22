@@ -40,7 +40,8 @@ export function ProviderPicker({ label, value: pick, onChange, fixed, providers 
   const available = (provider: ProviderId) => Boolean((provider === 'openrouter' ? sources.openRouterModels : cliModels(sources, provider))?.length)
   return (
     <fieldset className="grid gap-3 sm:grid-cols-[repeat(auto-fit,minmax(14rem,1fr))]" disabled={disabled}>
-      <legend className="mb-1 text-label text-text-secondary">{label}</legend>
+      {/* A legend that only repeats the field label below it stays for screen readers. */}
+      <legend className={cn('mb-2 text-label text-text-secondary', label === t.model && 'sr-only')}>{label}</legend>
       {!fixed && (
         <label className="grid gap-1 text-label">{t.provider}
           <NativeSelect value={value.provider}
@@ -113,7 +114,7 @@ function ResultCard({ author, critic, onApply, onUseAssessment }: {
       </>}
       {assessment && <div className="grid gap-2">
         <AssessmentView assessment={assessment} />
-        <Button variant="ghost" className="justify-self-start" onClick={() => onUseAssessment(assessment)}>{t.useAssessment}</Button>
+        <Button variant="ghost" className="-ml-2 justify-self-start px-2" onClick={() => onUseAssessment(assessment)}>{t.useAssessment}</Button>
       </div>}
       {critique && critic && (
         <p className="text-caption text-text-secondary">
@@ -227,7 +228,7 @@ export function AiPanel({ workspaceId, draft, onApply, onUseAssessment, onOpenAg
       <div className="mt-4 grid gap-4">
         <p className="text-sm text-text-secondary">{t.hint}</p>
         <p className="text-sm text-text-secondary">{t.billing}</p>
-        <div className="grid gap-2" aria-live="polite">
+        <div className="grid gap-2 empty:absolute" aria-live="polite">
           {CLI_PROVIDERS.map((provider) => {
             const { loading, status } = clis[provider]
             if (loading) return <p key={provider} role="status" className="text-caption">{t.loadingCli[provider]}</p>
@@ -245,7 +246,7 @@ export function AiPanel({ workspaceId, draft, onApply, onUseAssessment, onOpenAg
         </div>
         {openRouter && !openRouter.configured && (
           <div className="flex flex-wrap items-center gap-3 rounded-input border border-border p-3">
-            <p className="min-w-0 flex-1 text-sm text-text-secondary">{t.openRouterMissing}</p>
+            <p className="min-w-0 flex-1 basis-56 text-sm text-text-secondary">{t.openRouterMissing}</p>
             <Button variant="secondary" onClick={onOpenAgent}>{t.openRouterSetup}</Button>
           </div>
         )}
@@ -263,7 +264,7 @@ export function AiPanel({ workspaceId, draft, onApply, onUseAssessment, onOpenAg
           </>}
         <div className="grid gap-3">
           <label className="flex items-center gap-2 text-label">
-            <input type="checkbox" className="accent-primary" checked={criticOn} disabled={running} onChange={(event) => setCriticOn(event.target.checked)} />
+            <input type="checkbox" className="size-4 shrink-0 accent-primary" checked={criticOn} disabled={running} onChange={(event) => setCriticOn(event.target.checked)} />
             {t.critic}
           </label>
           <p className="text-caption text-text-secondary">{t.criticHint}</p>
@@ -276,7 +277,7 @@ export function AiPanel({ workspaceId, draft, onApply, onUseAssessment, onOpenAg
             if (request.current) void window.socialith.cancelNicheSuggestion(request.current).catch(() => setError(true))
           }}>{t.cancel}</Button>}
         </div>
-        <div aria-live="polite" className="grid gap-3">
+        <div aria-live="polite" className="grid gap-3 empty:absolute">
           {running && <p role="status" className="sr-only">{t.running}</p>}
           {error && <p role="alert" className="text-sm text-danger">{m.agent.statuses.error}</p>}
           {result && <>

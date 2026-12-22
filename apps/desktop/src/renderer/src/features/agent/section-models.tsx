@@ -29,7 +29,7 @@ export function SectionModels({ defaults, lists, onSave }: {
   const id = useId()
   const names = { ...m.nav, troubleshooting: t.troubleshooting }
   return (
-    <div className="grid gap-4 border-t pt-4">
+    <div className="grid grid-cols-1 gap-4 border-t pt-4">
       <div className="grid gap-1">
         <h3 className="text-sm font-semibold">{t.sectionsHeading}</h3>
         <p className="text-sm text-text-secondary">{t.sectionsHint}</p>
@@ -43,7 +43,7 @@ export function SectionModels({ defaults, lists, onSave }: {
         const problemId = `${id}-${section}`
         const save = (choice: SavedChoice | null) => onSave({ sections: { [section]: choice } })
         return (
-          <div key={section} role="group" aria-label={names[section]} className="grid gap-3 sm:grid-cols-2">
+          <div key={section} role="group" aria-label={names[section]} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <label className="grid min-w-0 content-start gap-1 text-label">{names[section]}
               <NativeSelect className="w-full" value={saved ? `${saved.provider}:${saved.model}` : ''} {...problemProps(problem === 'model', problemId)}
                 onChange={(event) => save(parseValue(event.target.value))}>

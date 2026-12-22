@@ -19,10 +19,10 @@ export function HookChecks({ script }: { script: string }) {
 
   return (
     <section aria-label={t.title} className="grid gap-2 rounded-input border border-border p-3">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-label">{t.title}</span>
         <span className="flex items-center gap-2">
-          <span className="text-caption tabular-nums">{t.score(format(result.score))}</span>
+          <span className="text-caption whitespace-nowrap tabular-nums">{t.score(format(result.score))}</span>
           <StatusBadge status={verdictStatus[result.verdict]} label={t.verdicts[result.verdict]} />
         </span>
       </div>

@@ -80,9 +80,9 @@ export function CompetitorPanel({ workspaceId, onOpenAgent }: { workspaceId: str
   // The panel has no picker of its own: a run always uses the choice read with the page.
   const provider = defaults && sectionChoice(defaults, 'research')?.provider === 'claude' ? 'claude' : 'codex'
   return <Card className="grid min-w-0 gap-4">
-    <div><h2 className="text-section-title">{labels.heading}</h2><p className="text-sm text-text-secondary">{labels.hint}</p></div>
+    <div className="grid gap-1"><h2 className="text-section-title">{labels.heading}</h2><p className="text-sm text-text-secondary">{labels.hint}</p></div>
     <form className="flex flex-wrap items-end gap-2" onSubmit={(event) => void search(event)}>
-      <label className="grid min-w-0 flex-1 gap-1 text-label">{labels.niche}
+      <label className="grid min-w-0 flex-1 basis-44 gap-1 text-label">{labels.niche}
         <Input required maxLength={200} value={niche} disabled={running} onChange={(event) => setNiche(event.target.value)} />
       </label>
       <Button type="submit" disabled={!history || running || !niche.trim()} loading={running}>
@@ -96,7 +96,7 @@ export function CompetitorPanel({ workspaceId, onOpenAgent }: { workspaceId: str
       <p className="min-w-0 text-sm break-words text-text-secondary">
         {m.strategy.ai.model}: <span className="text-text">{describe(sectionChoice(defaults, 'research'))}</span>
       </p>
-      <Button variant="ghost" disabled={running} onClick={onOpenAgent}>{labels.changeModel}</Button>
+      <Button variant="ghost" className="h-8 px-2" disabled={running} onClick={onOpenAgent}>{labels.changeModel}</Button>
     </div>}
     {status && <p role="status" className="text-sm">{status === 'no_results' || status === 'invalid_result' ? outcomes[status] : outcomes[status] ?? cliStatus(status, provider)}</p>}
     {(status === 'not_configured' || status === 'authentication_required' || status === 'unavailable') &&

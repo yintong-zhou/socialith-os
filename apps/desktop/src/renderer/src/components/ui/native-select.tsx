@@ -15,7 +15,7 @@ export function NativeSelect({
   ...props
 }: ComponentProps<'select'> & { icon?: ReactNode }) {
   return (
-    <div className={cn('relative inline-flex items-center', className)}>
+    <div className={cn('relative inline-flex min-w-0 max-w-full items-center', className)}>
       {icon && (
         <span aria-hidden className="pointer-events-none absolute left-3 text-text-secondary [&_svg]:size-4">
           {icon}
@@ -24,7 +24,7 @@ export function NativeSelect({
       <select
         className={cn(
           controlClass,
-          'select-brand cursor-pointer items-center pr-9 text-label hover:bg-surface-raised',
+          'select-brand cursor-pointer items-center pr-9 hover:bg-surface-raised',
           icon ? 'pl-10' : 'pl-3'
         )}
         {...props}

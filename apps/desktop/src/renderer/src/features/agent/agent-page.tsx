@@ -29,9 +29,9 @@ const calls: Record<Agent, { inspect: () => Promise<Settings>; choose: () => Pro
 export function AgentPage({ workspaceId }: { workspaceId: string }) {
   const { m } = useI18n()
   return (
-    <div className="mx-auto grid max-w-3xl gap-5">
+    <div className="grid grid-cols-1 gap-5">
       <header className="grid gap-1">
-        <h1 className="text-xl font-semibold">{m.agent.title}</h1>
+        <h1 className="text-section-title">{m.agent.title}</h1>
         <p className="text-text-secondary">{m.agent.intro}</p>
       </header>
       <AgentSetup agent="codex" />
@@ -49,8 +49,8 @@ function Step({ n, title, done, doneLabel, children }: { n: number; title: strin
         done ? 'border-success/30 bg-success/12 text-success' : 'text-text-secondary')}>
         {done ? <Check className="size-3.5" /> : n}
       </span>
-      <div className="grid gap-2">
-        <h3 className="text-sm font-semibold">{title}{done && <span className="sr-only"> ({doneLabel})</span>}</h3>
+      <div className="grid grid-cols-1 gap-2">
+        <h3 className="text-sm leading-6 font-semibold">{title}{done && <span className="sr-only"> ({doneLabel})</span>}</h3>
         {children}
       </div>
     </li>
@@ -107,7 +107,7 @@ function AgentSetup({ agent }: { agent: Agent }) {
   return (
     <Card className="grid gap-5">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-base font-semibold">{name}</h2>
+        <h2 className="text-card-title">{name}</h2>
         {settings && <StatusBadge status={signedIn ? 'approved' : 'inReview'} label={signedIn ? t.ready : t.incomplete} />}
       </div>
       {failed && <p role="alert" className="text-sm text-danger">{labels.statuses.error}</p>}
