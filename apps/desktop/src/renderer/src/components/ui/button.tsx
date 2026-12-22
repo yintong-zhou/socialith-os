@@ -29,9 +29,13 @@ type ButtonProps = ComponentProps<'button'> &
     loading?: boolean
   }
 
-export function Button({ className, variant, loading = false, children, type = 'button', ...props }: ButtonProps) {
+/** `title` becomes the app's tooltip (overlays.tsx), so the operating system never draws one. */
+export function Button({ className, variant, loading = false, children, type = 'button', title, ...props }: ButtonProps) {
   return (
     <button
+      data-tooltip={title}
+      // A tooltip that says more than the name is also the description.
+      aria-description={title !== props['aria-label'] ? title : undefined}
       type={type}
       aria-busy={loading || undefined}
       className={cn(buttonVariants({ variant }), className)}

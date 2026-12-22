@@ -1,6 +1,25 @@
 import type { Messages } from './en'
 
 export const it: Messages = {
+  controls: {
+    openCalendar: 'Apri il calendario',
+    previousMonth: 'Mese precedente',
+    nextMonth: 'Mese successivo',
+    hour: 'Ora',
+    minute: 'Minuti',
+    validation: {
+      required: 'Compila questo campo.',
+      select: 'Scegli un’opzione.',
+      url: 'Inserisci un indirizzo completo, che inizi con https://.',
+      number: 'Inserisci un numero.',
+      dateTime: 'Inserisci data e ora complete.',
+      wholeNumber: 'Inserisci un numero intero.',
+      min: (min: string) => `Inserisci un valore di almeno ${min}.`,
+      max: (max: string) => `Inserisci un valore di al massimo ${max}.`,
+      tooShort: (length: number) => `Inserisci almeno ${length} caratteri.`,
+      invalid: 'Controlla il valore di questo campo.'
+    }
+  },
   nav: {
     label: 'Navigazione principale',
     modules: 'Moduli',
@@ -974,6 +993,7 @@ export const it: Messages = {
       uncaught_exception: 'Errore imprevisto nell’app',
       unhandled_rejection: 'Errore imprevisto in un’attività in background',
       renderer_gone: 'La finestra ha smesso di funzionare',
+      confirmation_failed: 'Una finestra di conferma non si è aperta, quindi nulla è stato approvato',
       child_process_gone: 'Un processo dell’app ha smesso di funzionare',
       ipc_refused: 'Rifiutata una richiesta da una pagina non attendibile',
       ipc_invalid_request: 'Rifiutata una richiesta non valida',

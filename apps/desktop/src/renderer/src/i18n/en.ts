@@ -1,4 +1,23 @@
 export const en = {
+  controls: {
+    openCalendar: 'Open calendar',
+    previousMonth: 'Previous month',
+    nextMonth: 'Next month',
+    hour: 'Hour',
+    minute: 'Minute',
+    validation: {
+      required: 'Fill in this field.',
+      select: 'Choose an option.',
+      url: 'Enter a full address, starting with https://.',
+      number: 'Enter a number.',
+      dateTime: 'Enter a complete date and time.',
+      wholeNumber: 'Enter a whole number.',
+      min: (min: string) => `Enter a value of at least ${min}.`,
+      max: (max: string) => `Enter a value of at most ${max}.`,
+      tooShort: (length: number) => `Enter at least ${length} characters.`,
+      invalid: 'Check the value of this field.'
+    }
+  },
   nav: {
     label: 'Main navigation',
     modules: 'Modules',
@@ -972,6 +991,7 @@ export const en = {
       uncaught_exception: 'Unexpected error in the app',
       unhandled_rejection: 'Unexpected error in a background task',
       renderer_gone: 'The window stopped working',
+      confirmation_failed: 'A confirmation window did not open, so nothing was approved',
       child_process_gone: 'An app process stopped working',
       ipc_refused: 'A request from an untrusted page was refused',
       ipc_invalid_request: 'An invalid request was refused',

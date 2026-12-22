@@ -8,10 +8,11 @@ import type { ProviderChoice } from '../shared/ai-provider'
 import { IPC } from '../shared/ipc'
 import type { LogAdvicePreview, LogAdvicePreviewResult } from '../shared/log-advice'
 
-const showMessageBox = vi.fn()
+const confirmInApp = vi.fn()
 const listOpenRouterModels = vi.fn()
 const openRouterRunner = vi.fn()
-vi.mock('electron', () => ({ dialog: { showMessageBox: (...args: unknown[]) => showMessageBox(...args) } }))
+vi.mock('electron', () => ({ dialog: {} }))
+vi.mock('./confirm', () => ({ confirmInApp: (...args: unknown[]) => confirmInApp(...args) }))
 vi.mock('./agents/openrouter', () => ({
   MAX_OUTPUT_TOKENS: 8192,
   listOpenRouterModels: () => listOpenRouterModels(),
@@ -60,7 +61,7 @@ beforeEach(() => {
   configured = true
   sent = []
   answer = JSON.stringify(advice)
-  showMessageBox.mockResolvedValue({ response: 1 })
+  confirmInApp.mockResolvedValue(true)
   listOpenRouterModels.mockResolvedValue({
     status: 'completed', models: [{ id: 'vendor/model', name: 'Model', promptPrice: '0.000001', completionPrice: '0.000002', contextLength: 1000 }]
   })
@@ -111,7 +112,7 @@ describe('AI advice', () => {
     await request(choice, (await preview(choice)).token)
     expect(start).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ workspaceId, tools: [] }), expect.any(Function),
       expect.objectContaining({ provider: choice.provider, model: choice.model, effort: 'high', structured: expect.objectContaining({ webSearch: false }) }))
-    expect(showMessageBox).not.toHaveBeenCalled()
+    expect(confirmInApp).not.toHaveBeenCalled()
     expect(openRouterRunner).not.toHaveBeenCalled()
   })
 
@@ -135,7 +136,7 @@ describe('AI advice', () => {
     const result = await request(choice, before.token, { selected: partial })
     expect(result).toEqual({ status: 'preview_changed', preview: { text: expect.stringContaining('ipc_refused'), token: expect.any(String), missing: 1 } })
     expect(sent).toEqual([])
-    expect(showMessageBox).not.toHaveBeenCalled()
+    expect(confirmInApp).not.toHaveBeenCalled()
     // The new preview is a valid one.
     expect(await request(choice, (result as { preview: LogAdvicePreview }).preview.token, { selected: partial })).toMatchObject({ status: 'completed' })
   })
@@ -155,7 +156,7 @@ describe('AI advice', () => {
   it('sends the approved text even if the log rotates while the paid dialog is open', async () => {
     const { text, token } = await preview(router)
     const selected = ids()
-    showMessageBox.mockImplementation(async () => { rotateAway(); return { response: 1 } })
+    confirmInApp.mockImplementation(async () => { rotateAway(); return true })
     expect(await request(router, token, { selected })).toMatchObject({ status: 'completed' })
     expect(sent).toEqual([text])
   })
@@ -170,7 +171,7 @@ describe('AI advice', () => {
   })
 
   it.each<[string, string, () => void]>([
-    ['the operator declines', 'declined', () => { showMessageBox.mockResolvedValue({ response: 0 }) }],
+    ['the operator declines', 'declined', () => { confirmInApp.mockResolvedValue(false) }],
     ['the model has no price', 'model_unavailable', () => {
       listOpenRouterModels.mockResolvedValue({ status: 'completed', models: [{ id: 'vendor/model', name: 'M', promptPrice: null, completionPrice: '1', contextLength: 1 }] })
     }],
@@ -184,13 +185,13 @@ describe('AI advice', () => {
     expect(sent).toEqual([])
     expect(start).not.toHaveBeenCalled()
     expect(readKey).not.toHaveBeenCalled()
-    if (status !== 'declined') expect(showMessageBox).not.toHaveBeenCalled()
+    if (status !== 'declined') expect(confirmInApp).not.toHaveBeenCalled()
   })
 
   it('names the model, its price and the output cap in the paid dialog, and reads the key only afterwards', async () => {
-    showMessageBox.mockImplementation(async () => { expect(readKey).not.toHaveBeenCalled(); return { response: 1 } })
+    confirmInApp.mockImplementation(async () => { expect(readKey).not.toHaveBeenCalled(); return true })
     await request(router, (await preview(router)).token)
-    const { message, detail } = showMessageBox.mock.calls[0]?.[1] as { message: string; detail: string }
+    const { message, detail } = confirmInApp.mock.calls[0]?.[1] as { message: string; detail: string }
     expect(message).toBe('Send up to 1 request to OpenRouter for log troubleshooting? Your OpenRouter account is charged.')
     expect(detail).toContain('vendor/model: input 1, output 2 USD per 1M tokens')
     expect(detail).toContain('8,192')
@@ -205,7 +206,7 @@ describe('AI advice', () => {
     const selected = ids()
     setAppLog(log)
     const id = crypto.randomUUID()
-    showMessageBox.mockImplementation(async () => { await stop(id); return { response: 1 } })
+    confirmInApp.mockImplementation(async () => { await stop(id); return true })
     expect(await request(router, token, { selected, id })).toEqual({ status: 'cancelled', costUsd: null })
     expect(sent).toEqual([])
     expect(ids()).toEqual(selected)

@@ -140,7 +140,7 @@ Preview · slide 1 of 3             Caption and ordered assets
 - A newer revision sends the piece back to Draft and invalidates the approval. If the review screen becomes stale, explain that a revision is available and open it for review. Keep the previous version and decision in history.
 - Main-process application services enforce the workspace and human approval bound to the exact version hash, including target and schedule. Changing the target or planned time covered by the approval requires a new review. MCP draft edits follow the same invalidation rule. MCP and agents have no approval action.
 
-In the current desktop flow, the destination is manual Instagram publishing for the selected local workspace. The operator confirms approval in a native dialog. A change to the planned time creates a new review. The date picker uses wall time in the selected IANA zone. Times skipped or repeated during a clock change must be changed to a time that occurs once.
+In the current desktop flow, the destination is manual Instagram publishing for the selected local workspace. The operator confirms approval in a confirmation window owned by the main process. A change to the planned time creates a new review. The date picker uses wall time in the selected IANA zone. Times skipped or repeated during a clock change must be changed to a time that occurs once.
 
 ## Publishing and results
 

@@ -40,7 +40,7 @@ export function PlainWriting({ label, text, max, onApply }: PlainWritingProps) {
       {changed && (
         <div className="grid gap-2">
           <span className="text-caption text-text-muted">{t.suggestion}</span>
-          <p className="max-h-48 overflow-y-auto whitespace-pre-wrap rounded-input border border-border p-2 text-caption">{result.text}</p>
+          <p className="max-h-48 overflow-y-auto overscroll-contain whitespace-pre-wrap rounded-input border border-border p-2 text-caption">{result.text}</p>
           {onApply && (
             <div className="flex flex-wrap items-center gap-2">
               <Button variant="secondary" disabled={!fits} onClick={() => onApply(result.text)}>{t.apply}</Button>

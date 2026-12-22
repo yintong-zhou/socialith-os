@@ -90,7 +90,7 @@ Other entities in ARCHITECTURE §3 get their tables in the issues that build the
 
 ### Deleting a workspace
 
-`deleteWorkspace` (`src/main/services/workspaces.ts`) runs after a native confirmation in main, which also stops the MCP listener bound to that workspace. In one transaction it deletes the `workspaces` row, which cascades to every table above, and moves `workspaces/<id>/` and `claude-sessions/<id>/` into `tmp/`. If Windows reports a folder in use, the folders move back and nothing is deleted. After the commit the moved files are removed; whatever is left in `tmp/` goes at the next start.
+`deleteWorkspace` (`src/main/services/workspaces.ts`) runs after a confirmation in a window owned by main, which also stops the MCP listener bound to that workspace. In one transaction it deletes the `workspaces` row, which cascades to every table above, and moves `workspaces/<id>/` and `claude-sessions/<id>/` into `tmp/`. If Windows reports a folder in use, the folders move back and nothing is deleted. After the commit the moved files are removed; whatever is left in `tmp/` goes at the next start.
 
 These stay: the audit events below, backups and pre-migration snapshots that contain the workspace, and Claude Code's own transcripts in `claude-home` ([ADR 0005](adr/0005-embedded-claude-code-terminal.md)).
 

@@ -4,8 +4,9 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { IPC } from '../shared/ipc'
 
-const showMessageBox = vi.fn()
-vi.mock('electron', () => ({ app: {}, clipboard: {}, dialog: { showMessageBox: (...args: unknown[]) => showMessageBox(...args) } }))
+const confirmInApp = vi.fn()
+vi.mock('electron', () => ({ app: {}, clipboard: {}, dialog: {} }))
+vi.mock('./confirm', () => ({ confirmInApp: (...args: unknown[]) => confirmInApp(...args) }))
 const { createMcpSettings } = await import('./mcp/settings')
 const { ensureWorkspace } = await import('./services/drafts')
 const { openStore } = await import('./storage/store')
@@ -43,10 +44,10 @@ it('deletes a workspace only after the operator confirms, and stops the MCP list
   await listen(doomed)
 
   // Declined, or no window to ask in.
-  showMessageBox.mockResolvedValue({ response: 0 })
+  confirmInApp.mockResolvedValue(false)
   expect(await call(IPC.deleteWorkspace, doomed, 'it')).toEqual({ ok: true, value: null })
-  expect(showMessageBox).toHaveBeenCalledWith(focused, expect.objectContaining({ message: 'Eliminare il workspace Doomed?', defaultId: 0, cancelId: 0 }))
-  showMessageBox.mockResolvedValue({ response: 1 })
+  expect(confirmInApp).toHaveBeenCalledWith(focused, expect.objectContaining({ message: 'Eliminare il workspace Doomed?', danger: true }))
+  confirmInApp.mockResolvedValue(true)
   focused = null
   expect(await call(IPC.deleteWorkspace, doomed, 'en')).toEqual({ ok: true, value: null })
   expect(mcp.inspect()).toMatchObject({ workspaces: [{ id: doomed }, { id: kept }], listener: { workspaceId: doomed } })

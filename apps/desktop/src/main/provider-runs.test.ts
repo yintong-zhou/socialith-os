@@ -5,7 +5,8 @@ import type { ProviderChoice } from '../shared/ai-provider'
 import type { StructuredRunner } from './agents/structured-runner'
 
 const run = vi.fn(async () => ({ status: 'completed', answer: '{}', costUsd: '0.001' }))
-vi.mock('electron', () => ({ dialog: { showMessageBox: async () => ({ response: 1 }) } }))
+vi.mock('electron', () => ({ dialog: {} }))
+vi.mock('./confirm', () => ({ confirmInApp: async () => true }))
 vi.mock('./agents/openrouter', () => ({
   MAX_OUTPUT_TOKENS: 8192,
   listOpenRouterModels: async () => ({
