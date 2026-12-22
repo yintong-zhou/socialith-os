@@ -1,6 +1,6 @@
 import { and, eq } from 'drizzle-orm'
 import { z } from 'zod'
-import type { ProviderChoice } from '../../shared/ai-provider'
+import type { CliProvider, ProviderChoice } from '../../shared/ai-provider'
 import type { Competitor } from '../../shared/competitors'
 import {
   NICHE_DECISIONS, NICHE_LIMITS, NICHE_RATINGS, nicheAssessmentFields, nicheBriefFields, nicheBriefInput, nicheDecisionInput, nicheProvenance,
@@ -212,7 +212,7 @@ const provenance = (choice: ProviderChoice, role: 'author' | 'critic', costUsd: 
 
 /**
  * Runs the authors (in parallel in panel mode), then the critic on each completed brief, one at a time.
- * `runners` is called once per run, so the caller can give each Codex run its own turn ID. Nothing is saved.
+ * `runners` is called once per run, so the caller can give each CLI run its own turn ID. Nothing is saved.
  */
 export async function suggestNicheBrief({ store, workspaceId, request: input, locale, runners }: {
   store: { db: Reader }; workspaceId: string; request: z.input<typeof nicheSuggestionRequest>; locale: Locale; runners: (choice: ProviderChoice) => StructuredRunner
@@ -242,14 +242,15 @@ export async function suggestNicheBrief({ store, workspaceId, request: input, lo
   return { authors }
 }
 
-/** A Codex structured run on the plan quota: no tools, no web search, no metered cost. */
-export function codexRunner(
-  sessions: Sessions, turnId: string, workspaceId: string, locale: Locale, choice: Extract<ProviderChoice, { provider: 'codex' }>
+/** A structured Codex or Claude Code run on the plan quota: no tools, no web search, no metered cost. */
+export function cliRunner(
+  sessions: Sessions, turnId: string, workspaceId: string, locale: Locale, choice: Extract<ProviderChoice, { provider: CliProvider }>
 ): StructuredRunner {
   return async (prompt, outputSchema) => {
     let answer = ''
     const status = await sessions.start(turnId, { workspaceId, prompt, tools: [], locale }, () => {}, {
       structured: { outputSchema, webSearch: false, onAnswer: (text) => { answer = text } },
+      provider: choice.provider,
       model: choice.model,
       ...(choice.effort && { effort: choice.effort })
     })

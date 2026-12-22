@@ -1,4 +1,5 @@
 import { readFileSync, renameSync, writeFileSync } from 'node:fs'
+import type { CliProvider } from '../../shared/ai-provider'
 import { aiDefaults, type AiDefaults, type AiDefaultsPatch, type SavedChoice } from '../../shared/ai-defaults'
 
 /** Values left undefined keep the saved ones. */
@@ -35,7 +36,12 @@ export function createAiDefaults(file: string) {
   }
 }
 
-/** Turn options for Codex features without their own model picker. */
-export function codexTurnOptions(choice: SavedChoice | null): { model?: string; effort?: string } {
-  return choice?.provider === 'codex' ? { model: choice.model, ...(choice.effort && { effort: choice.effort }) } : {}
+/**
+ * Turn options for features without their own model picker. No choice means the Codex default. The provider always travels
+ * with its model, so a Claude choice cannot run on Codex.
+ */
+export function cliTurnOptions(choice: SavedChoice | null): { provider?: CliProvider; model?: string; effort?: string } {
+  if (!choice) return {}
+  if (choice.provider === 'openrouter') throw new Error('Not a CLI provider')
+  return { provider: choice.provider, model: choice.model, ...(choice.effort && { effort: choice.effort }) }
 }

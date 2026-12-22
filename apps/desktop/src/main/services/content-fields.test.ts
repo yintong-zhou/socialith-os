@@ -6,7 +6,7 @@ import { generateContentFields, listGenerationModels, promptFor, readFields } fr
 
 const workspaceId = crypto.randomUUID()
 const request: GenerateFieldsRequest = {
-  platform: 'instagram', format: 'reel', tone: 'friendly', model: 'gpt-synthetic', effort: 'low',
+  platform: 'instagram', format: 'reel', tone: 'friendly', provider: 'codex', model: 'gpt-synthetic', effort: 'low',
   fields: ['title', 'description', 'hashtags'], brief: 'Three ways to plan a field shift.',
   current: { title: '', description: '', hashtags: '' }
 }
@@ -82,16 +82,17 @@ it('cuts the end of a long brief so the prompt fits the turn limit', () => {
   expect(prompt).toContain('Current fields: ')
 })
 
-it('lists models through a check turn without a prompt', async () => {
+it.each(['codex', 'claude'] as const)('lists %s models through a check turn without a prompt', async (provider) => {
   const model = { id: 'a', name: 'A', isDefault: true, efforts: ['low'], defaultEffort: 'low' }
   const start = vi.fn<Parameters<typeof listGenerationModels>[0]['start']>(async (_id, turn, _text, options) => {
     expect(turn.prompt).toBeUndefined()
+    expect(options?.provider).toBe(provider)
     options?.onModels?.([model])
     return 'ready'
   })
-  expect(await listGenerationModels({ start }, 'turn-1', workspaceId, 'en')).toEqual({ status: 'ready', models: [model] })
-  expect(await listGenerationModels({ start: async () => 'ready' }, 'turn-1', workspaceId, 'en')).toEqual({ status: 'protocol_error' })
-  expect(await listGenerationModels({ start: async () => 'not_configured' }, 'turn-1', workspaceId, 'en')).toEqual({ status: 'not_configured' })
+  expect(await listGenerationModels({ start }, 'turn-1', workspaceId, provider, 'en')).toEqual({ status: 'ready', models: [model] })
+  expect(await listGenerationModels({ start: async () => 'ready' }, 'turn-1', workspaceId, provider, 'en')).toEqual({ status: 'protocol_error' })
+  expect(await listGenerationModels({ start: async () => 'not_configured' }, 'turn-1', workspaceId, provider, 'en')).toEqual({ status: 'not_configured' })
 })
 
 it('composes the caption with hashtags last', () => {

@@ -16,7 +16,7 @@ import { isDirty, toDraft, toInput, type Draft } from './draft'
 import { AssessmentView, DecisionBadge } from './niche-ui'
 
 const MAX_NICHE = 200
-const textareaClass = cn(controlClass, 'h-auto min-h-20 resize-y px-3 py-2 text-sm')
+const textareaClass = cn(controlClass, 'h-auto min-h-20 resize-y px-3 py-2')
 
 function ClaudeCard({ onOpenAgent }: { onOpenAgent: () => void }) {
   const { m } = useI18n()
@@ -157,7 +157,7 @@ export function StrategyPage({ workspaceId, workspaces, onOpenSettings }: {
                 </div>
               ))}
             </div>
-            {draft.pillars.length < 6 && <Button variant="ghost" className="justify-self-start"
+            {draft.pillars.length < 6 && <Button variant="ghost" className="-ml-2 justify-self-start px-2"
               onClick={() => update({ pillars: [...draft.pillars, ''] })}><Plus aria-hidden />{labels.addPillar}</Button>}
           </fieldset>
           <fieldset className="grid gap-2">
@@ -180,7 +180,7 @@ export function StrategyPage({ workspaceId, workspaces, onOpenSettings }: {
                 </li>
               ))}
             </ol>
-            {draft.formats.length < 5 && <Button variant="ghost" className="justify-self-start"
+            {draft.formats.length < 5 && <Button variant="ghost" className="-ml-2 justify-self-start px-2"
               onClick={() => update({ formats: [...draft.formats, { name: '', description: '', cadence: '' }] })}><Plus aria-hidden />{labels.addFormat}</Button>}
           </fieldset>
           {brief?.assessment && !pending && (

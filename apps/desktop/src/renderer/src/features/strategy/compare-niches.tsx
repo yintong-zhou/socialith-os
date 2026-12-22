@@ -43,7 +43,7 @@ function Side({ side, busy, onDecide }: { side: NicheSide; busy: boolean; onDeci
       </>}
       <div className="grid gap-2 border-t pt-3">
         <label htmlFor={noteId} className="text-label">{t.note}</label>
-        <textarea id={noteId} className={cn(controlClass, 'h-auto min-h-20 resize-y px-3 py-2 text-sm')} maxLength={NICHE_LIMITS.decisionNote}
+        <textarea id={noteId} className={cn(controlClass, 'h-auto min-h-20 resize-y px-3 py-2')} maxLength={NICHE_LIMITS.decisionNote}
           value={note} disabled={!brief || busy} onChange={(event) => setNote(event.target.value)} />
         <div className="flex flex-wrap gap-2">
           <Button variant="secondary" disabled={!brief || busy} onClick={() => onDecide('go', note)}>{t.go}</Button>
@@ -99,14 +99,14 @@ export function CompareNiches({ workspaces, workspaceId, refresh, onDecided }: {
   )
   return (
     <Card className="grid min-w-0 gap-4">
-      <div><h2 className="text-section-title">{t.heading}</h2><p className="text-sm text-text-secondary">{t.hint}</p></div>
+      <div className="grid gap-1"><h2 className="text-section-title">{t.heading}</h2><p className="text-sm text-text-secondary">{t.hint}</p></div>
       {workspaces.length < 2 ? <p className="text-sm text-text-secondary">{t.needsTwo}</p> : <>
         <div className="grid gap-3 sm:grid-cols-2">
           {select(t.first, first, setFirst)}
           {select(t.second, second, setSecond)}
         </div>
         {!ready && <p className="text-sm text-warning">{t.same}</p>}
-        <div aria-live="polite">
+        <div aria-live="polite" className="empty:absolute">
           {message && <p role={message === 'decisionSaved' ? 'status' : 'alert'}
             className={cn('text-sm', message === 'decisionSaved' ? 'text-success' : 'text-danger')}>{t[message]}</p>}
         </div>

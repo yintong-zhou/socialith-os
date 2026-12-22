@@ -27,7 +27,7 @@ function IdeaCard({ idea, focused, onStatus, onSource, onCreateDraft, disabled }
           <h2 ref={heading} tabIndex={-1} className="break-words text-section-title">{idea.title}</h2>
           <p className="break-words text-label text-text-secondary">{idea.niche}</p>
         </div>
-        <NativeSelect aria-label={`${research.status} · ${idea.title}`} value={idea.status} disabled={disabled}
+        <NativeSelect className="min-w-36" aria-label={`${research.status} · ${idea.title}`} value={idea.status} disabled={disabled}
           onChange={(event) => onStatus(ideaStatus.parse(event.target.value))}>
           {IDEA_STATUSES.map((status) => <option key={status} value={status}>{research.statuses[status]}</option>)}
         </NativeSelect>

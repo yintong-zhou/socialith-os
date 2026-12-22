@@ -88,15 +88,15 @@ export const it: Messages = {
   },
   competitors: {
     heading: 'Ricerca competitor con AI', niche: 'Nicchia da esplorare', search: 'Trova competitor', searching: 'Ricerca in corso…',
-    hint: 'Codex cerca nel suo indice web usando la nicchia che inserisci. I confronti vengono salvati in questo workspace.',
-    setup: 'Configura Codex in Impostazioni', changeModel: 'Cambia modello in Impostazioni', history: 'Confronto salvato', competitor: 'Competitor', audience: 'Pubblico',
+    hint: 'Codex cerca nel suo indice web, Claude Code sul web in tempo reale, usando la nicchia che inserisci. I confronti vengono salvati in questo workspace.',
+    setup: 'Apri Provider AI in Impostazioni', changeModel: 'Cambia modello in Impostazioni', history: 'Confronto salvato', competitor: 'Competitor', audience: 'Pubblico',
     offer: 'Offerta o formato', evidence: 'Evidenza e fonte', direct: 'Diretto', adjacent: 'Affine',
-    tracedSource: 'URL presente nella traccia di ricerca', suggestedSource: 'URL suggerito da Codex',
+    tracedSource: 'URL presente nella traccia di ricerca', suggestedSource: 'URL suggerito dall’AI',
     candidates: (count: number): string => `Candidati proposti dall’AI da verificare (${count})`,
     outcomes: {
       timed_out: 'La ricerca ha superato i cinque minuti. Prova con una nicchia più specifica.',
       no_results: 'Nessun candidato con una fonte. Prova con una nicchia più ampia.',
-      invalid_result: 'Codex non ha restituito un confronto utilizzabile dalla ricerca web. Riprova.'
+      invalid_result: 'Il modello non ha restituito un confronto utilizzabile dalla ricerca web. Riprova.'
     }
   },
   research: {
@@ -281,13 +281,27 @@ export const it: Messages = {
       model_unavailable: 'Codex non offre il modello o il livello di ragionamento selezionato. Non è stato inviato nulla. Scegline un altro o cambia il modello salvato in Impostazioni › Provider AI.',
       unavailable: 'Codex non si è avviato. Scegli di nuovo l’eseguibile nativo di Codex.',
       protocol_error: 'Codex ha inviato una risposta che SocialithOS non riesce a leggere. Aggiorna Codex e riprova.',
+      rate_limited: 'Hai raggiunto il limite di utilizzo del tuo piano. Riprova più tardi o scegli un altro modello.',
       declined: 'Accesso agli strumenti non consentito. Non è stato inviato nulla.',
       not_configured: 'Scegli prima l’eseguibile di Codex.',
       busy: 'Un altro messaggio è ancora in esecuzione.',
       error: 'Non è stato possibile completare la richiesta.'
     },
+    claudeTurnStatuses: {
+      ready: 'Claude Code è pronto.',
+      failed: 'Claude Code non è riuscito a terminare.',
+      timed_out: 'Claude Code non ha risposto in tempo.',
+      authentication_required: 'Accedi al profilo Claude di SocialithOS con il tuo abbonamento Claude in Impostazioni, poi riprova. Le API key non sono accettate.',
+      configuration_rejected: 'Claude Code si è avviato con impostazioni che SocialithOS non consente, quindi l’esecuzione è stata interrotta.',
+      model_unavailable: 'Claude Code non offre il modello o il livello di ragionamento selezionato con il tuo piano. Non è stato inviato nulla. Scegline un altro o cambia il modello salvato in Impostazioni › Provider AI.',
+      unavailable: 'Claude Code non si è avviato. Aggiornalo o scegli di nuovo l’eseguibile nativo in Impostazioni. Nelle versioni installate i modelli Claude sono disattivati per impostazione predefinita.',
+      protocol_error: 'Claude Code ha inviato una risposta che SocialithOS non riesce a leggere. Aggiorna Claude Code e riprova.',
+      not_configured: 'Claude Code non è configurato. Scegli l’eseguibile in Impostazioni.',
+      busy: 'Claude Code è occupato con un’altra attività. Riprova quando ha finito.',
+      rate_limited: 'Hai raggiunto il limite di utilizzo del tuo piano Claude. Riprova più tardi o scegli un altro provider.'
+    } as Partial<Record<string, string>>,
     claude: 'Claude Code',
-    claudeIntro: 'Claude Code gira qui in un terminale con il tuo abbonamento Claude. Scrivi tu ogni messaggio: SocialithOS non invia prompt e non legge il tuo accesso.',
+    claudeIntro: 'Claude Code gira qui in un terminale con il tuo abbonamento Claude. Qui scrivi tu ogni messaggio: SocialithOS non scrive in questo terminale e non legge il tuo accesso.',
     claudeToolsHint: 'Claude Code può usare solo gli strumenti che selezioni qui, per tutta la sessione e al massimo per un’ora. Li confermi all’avvio.',
     claudeStart: 'Avvia sessione',
     claudeResume: 'Riprendi l’ultima conversazione',
@@ -326,16 +340,11 @@ export const it: Messages = {
     platforms: { instagram: 'Instagram' },
     ai: {
       heading: 'Genera con l’AI',
-      hint: 'Codex scrive titolo, descrizione e hashtag a partire da didascalia e script di questa bozza, usando il tuo piano ChatGPT. I suggerimenti non vengono salvati, approvati o pubblicati finché non li applichi e salvi la bozza. Non garantiscono copertura.',
+      hint: 'Codex o Claude Code scrive titolo, descrizione e hashtag a partire da didascalia e script di questa bozza, usando il tuo piano. I suggerimenti non vengono salvati, approvati o pubblicati finché non li applichi e salvi la bozza. Non garantiscono copertura.',
       model: 'Modello',
-      loadingModels: 'Caricamento dei modelli Codex…',
       reloadModels: 'Carica modelli',
-      codex: 'Codex',
-      claude: 'Claude Code',
-      claudeUnavailable: 'Usalo dal suo terminale tramite MCP',
-      claudeHint: 'Per usare Claude Code, avvialo tu con l’accesso MCP di SocialithOS e concedi get_draft e update_draft (Impostazioni → Accesso MCP). Salva prima questa bozza, poi chiedi a Claude Code di scrivere titolo, descrizione e hashtag nella didascalia: update_draft aggiunge una nuova versione. I termini di Anthropic non permettono a SocialithOS di inviare richieste sul tuo piano Claude, quindi lo guidi tu.',
       effort: 'Livello di ragionamento',
-      effortDefault: (effort: string): string => `Predefinito (${effort})`,
+      effortDefault: (effort?: string): string => effort ? `Predefinito (${effort})` : 'Predefinito del modello',
       effortUnavailable: 'Questo modello non permette di scegliere il livello di ragionamento.',
       efforts: { none: 'Nessuno', minimal: 'Minimo', low: 'Basso', medium: 'Medio', high: 'Alto', xhigh: 'Molto alto', max: 'Massimo', ultra: 'Ultra', persistent: 'Persistente' } as Record<string, string>,
       tone: 'Tono di voce',
@@ -345,12 +354,12 @@ export const it: Messages = {
       generating: 'Generazione…',
       regenerate: (field: string): string => `Rigenera ${field.toLowerCase()}`,
       cancel: 'Annulla',
-      needsBrief: 'Scrivi prima una didascalia o uno script. Codex li usa come brief.',
+      needsBrief: 'Scrivi prima una didascalia o uno script. L’AI li usa come brief.',
       apply: 'Applica alla didascalia',
       applyHint: 'Sostituisce la didascalia con titolo, descrizione e hashtag. Salva la bozza per conservarla.',
       tooLong: (max: number): string => `La didascalia combinata supera ${max} caratteri.`,
       outcomes: {
-        invalid_result: 'Codex non ha restituito campi utilizzabili. Riprova.'
+        invalid_result: 'Il modello non ha restituito campi utilizzabili. Riprova.'
       }
     },
     format: 'Formato',
@@ -665,22 +674,22 @@ export const it: Messages = {
     ai: {
       heading: 'Genera con l’AI',
       hint: 'L’AI propone un brief e valuta la nicchia usando solo la ricerca competitor collegata. Nulla viene salvato finché non applichi una proposta e salvi il brief.',
-      billing: 'Codex usa la quota del tuo piano ChatGPT. OpenRouter è a pagamento sul tuo account OpenRouter: prima di ogni esecuzione SocialithOS ti chiede di confermare modelli e prezzi.',
+      billing: 'Codex usa la quota del tuo piano ChatGPT e Claude Code quella del tuo piano Claude. OpenRouter è a pagamento sul tuo account OpenRouter: prima di ogni esecuzione SocialithOS ti chiede di confermare modelli e prezzi.',
       mode: 'Modalità',
       modes: { single: 'Un solo autore', panel: 'Panel: Codex e OpenRouter' },
       author: 'Autore',
       codexAuthor: 'Autore Codex',
       openRouterAuthor: 'Autore OpenRouter',
       provider: 'Provider',
-      providers: { codex: 'Codex (piano ChatGPT)', openrouter: 'OpenRouter (a pagamento)' },
+      providers: { codex: 'Codex (piano ChatGPT)', claude: 'Claude Code (piano Claude)', openrouter: 'OpenRouter (a pagamento)' },
       model: 'Modello',
       critic: 'Aggiungi un revisore',
       criticHint: 'Un secondo modello rivede ogni proposta. Una revisione valida sostituisce la valutazione della proposta.',
       criticLabel: 'Revisore',
       price: (name: string, input: string, output: string): string => `${name} · $${input} input, $${output} output per 1M token`,
       priceUnknown: (name: string): string => `${name} · prezzo non disponibile`,
-      loadingCodex: 'Caricamento modelli Codex…',
-      loadCodex: 'Carica modelli Codex',
+      loadingCli: { codex: 'Caricamento modelli Codex…', claude: 'Caricamento modelli Claude…' },
+      loadCli: { codex: 'Carica modelli Codex', claude: 'Carica modelli Claude' },
       loadingOpenRouter: 'Caricamento modelli OpenRouter…',
       loadOpenRouter: 'Carica modelli OpenRouter',
       listTimedOut: 'L’elenco dei modelli non è arrivato in tempo. Riprova.',
@@ -697,7 +706,7 @@ export const it: Messages = {
       applied: 'Applicato al brief. Salva il brief per mantenerlo.',
       cost: (usd: string): string => `Costo riportato: USD ${usd}`,
       costUnavailable: 'Costo non disponibile',
-      planQuota: 'Quota del piano ChatGPT',
+      planQuota: { codex: 'Quota del piano ChatGPT', claude: 'Quota del piano Claude' },
       critique: 'Revisione',
       critiqueCost: (cost: string): string => `Revisore: ${cost}`,
       outcomes: {
@@ -715,7 +724,7 @@ export const it: Messages = {
         not_configured: 'Codex non è configurato. Scegli l’eseguibile in Impostazioni.',
         busy: 'Codex è occupato con un’altra attività. Riprova quando ha finito.',
         insufficient_credits: 'Il tuo account OpenRouter ha esaurito i crediti.',
-        rate_limited: 'OpenRouter sta limitando le richieste. Attendi e riprova.',
+        rate_limited: 'Il provider sta limitando le richieste. Attendi e riprova.',
         provider_error: 'Il provider del modello ha restituito un errore. Riprova o scegli un altro modello.',
         invalid_result: 'La risposta non rispetta il formato del brief. Riprova o scegli un altro modello.'
       },
@@ -760,7 +769,7 @@ export const it: Messages = {
     },
     claude: {
       heading: 'Lavoraci con Claude Code',
-      body: 'SocialithOS non invia mai prompt a Claude Code. Collega Claude Code o un altro client MCP tramite l’accesso MCP in Impostazioni, concedi get_niche_brief e update_niche_brief, poi incolla il prompt qui sotto. Claude Code può modificare solo il contenuto del brief, mai la decisione.',
+      body: 'Oltre a generare qui, puoi lavorare sul brief dal tuo terminale Claude Code. Collega Claude Code o un altro client MCP tramite l’accesso MCP in Impostazioni, concedi get_niche_brief e update_niche_brief, poi incolla il prompt qui sotto. Claude Code può modificare solo il contenuto del brief, mai la decisione.',
       prompt: 'Prompt suggerito',
       promptText: 'Usa gli strumenti MCP di SocialithOS per questo workspace. Leggi il brief di nicchia con get_niche_brief. Migliora pubblico, posizionamento, tono di voce, i 3-6 pilastri dei contenuti e i 3-5 format ricorrenti (nome, descrizione, frequenza). Basa le modifiche sulla ricerca competitor collegata e mantieni ciò che già funziona. Non inventare metriche, numeri di follower o promesse di crescita. Mostrami il brief proposto e aspetta il mio OK prima di salvarlo con update_niche_brief. Non provare a impostare la decisione go/no-go: spetta solo a me.',
       copy: 'Copia prompt',
@@ -773,11 +782,14 @@ export const it: Messages = {
     heading: 'Modelli predefiniti',
     intro: 'Ogni sezione usa questi predefiniti, a meno che tu non scelga un modello specifico qui sotto. SocialithOS non cambia mai provider da solo e chiede sempre conferma prima di ogni esecuzione OpenRouter a pagamento.',
     current: 'In uso',
-    codexDefault: (model?: string): string => model ? `Predefinito di Codex (${model})` : 'Predefinito di Codex',
+    cliDefault: {
+      codex: (model?: string): string => model ? `Predefinito di Codex (${model})` : 'Predefinito di Codex',
+      claude: (model?: string): string => model ? `Predefinito di Claude Code (${model})` : 'Predefinito di Claude Code'
+    },
     openRouterDefault: 'Nessuno (primo modello dell’elenco)',
-    resetCodex: 'Usa il predefinito di Codex',
+    resetCli: { codex: 'Usa il predefinito di Codex', claude: 'Usa il predefinito di Claude Code' },
     resetOpenRouter: 'Rimuovi predefinito',
-    needsWorkspace: 'Crea prima un workspace per caricare i modelli Codex.',
+    needsWorkspace: 'Crea prima un workspace per caricare i modelli.',
     sectionsHeading: 'Modelli per sezione',
     troubleshooting: 'Diagnosi dei log',
     sectionsHint: 'In Content Studio, Strategia e Log puoi comunque scegliere un altro modello per una singola esecuzione.',
@@ -871,7 +883,10 @@ export const it: Messages = {
       recipient: (provider: string, model: string): string => `Questo testo va a ${provider}, modello ${model}, solo quando premi Invia.`,
       missingEntries: (count: number): string => `Voci selezionate non più presenti nel log: ${count}. Non sono in questo testo.`,
       alsoSent: 'Questo è l’intero prompt: istruzioni fisse, poi le tue voci tra <log> e </log>. La richiesta contiene anche le impostazioni del modello e il formato richiesto per la risposta. Non ci sono dati dei workspace. Gli orari sono in UTC.',
-      codexAdds: 'L’app Codex aggiunge anche istruzioni e dettagli di sessione propri, che SocialithOS non può mostrare qui. Possono includere il percorso della sua cartella temporanea, che può contenere il tuo nome utente Windows.',
+      cliAdds: {
+        codex: 'L’app Codex aggiunge anche istruzioni e dettagli di sessione propri, che SocialithOS non può mostrare qui. Possono includere il percorso della sua cartella temporanea, che può contenere il tuo nome utente Windows.',
+        claude: 'Anche Claude Code aggiunge istruzioni e dettagli di sessione propri, che SocialithOS non può mostrare qui. Possono includere l’email del tuo account e il percorso della sua cartella di lavoro, che può contenere il tuo nome utente Windows.'
+      },
       send: (provider: string): string => `Invia a ${provider}`,
       running: 'In attesa della risposta…',
       resultHeading: 'Consiglio dell’AI',
@@ -883,7 +898,7 @@ export const it: Messages = {
       statuses: {
         logs_unavailable: 'Le voci selezionate non sono più nel log. Non è stato inviato nulla. Aggiorna e seleziona altre voci.',
         logs_unreadable: 'Impossibile leggere il log. Non è stato inviato nulla. Aggiorna e riprova.',
-        workspace_missing: 'Codex ha bisogno di un workspace per funzionare. Creane uno o scegli OpenRouter. Nessun dato del workspace viene inviato.',
+        workspace_missing: 'Codex e Claude Code hanno bisogno di un workspace per funzionare. Creane uno o scegli OpenRouter. Nessun dato del workspace viene inviato.',
         preview_changed: 'Il log è cambiato da quando hai visto il testo, quindi non è stato inviato nulla. Controlla il nuovo testo qui sotto, poi invia di nuovo.',
         invalid_result: 'La risposta non ha il formato previsto, quindi non viene mostrata. Riprova o scegli un altro modello.',
         error: 'Non è stato possibile completare la richiesta.'

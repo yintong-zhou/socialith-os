@@ -34,14 +34,14 @@ export function Topbar({ workspaceName, pageTitle, theme, onToggleTheme, profile
             <li className="truncate text-text-secondary max-md:hidden">{workspaceName}</li>
             <li aria-hidden className="text-text-muted max-md:hidden">/</li>
           </>}
-          <li aria-current="page" className="truncate font-medium text-text">
+          <li aria-current="page" className="truncate font-medium text-text md:shrink-0">
             {pageTitle}
           </li>
         </ol>
       </nav>
 
       {/* ponytail: search is visual only until there is something to search (no command palette yet). */}
-      <label className="relative ml-auto hidden w-full max-w-96 items-center md:flex">
+      <label className="relative ml-auto hidden w-full max-w-96 min-w-48 shrink-[999] items-center md:flex">
         <Search aria-hidden className="pointer-events-none absolute left-3 size-4 text-text-muted" />
         <Input type="search" placeholder={m.shell.search} aria-label={m.shell.search} className="pr-16 pl-10" />
         <kbd

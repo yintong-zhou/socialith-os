@@ -1,6 +1,6 @@
 import type { McpTool } from './mcp'
 
-/** Outcome of one Codex App Server call (ADR 0003). `ready` answers a check without a prompt. */
+/** Outcome of one Codex App Server (ADR 0003) or Claude Code (ADR 0007) call. `ready` answers a check without a prompt. */
 export type CodexTurnStatus =
   | 'completed'
   | 'ready'
@@ -10,6 +10,8 @@ export type CodexTurnStatus =
   | 'authentication_required'
   | 'configuration_rejected'
   | 'model_unavailable'
+  /** The plan's usage limit is reached. Only Claude Code reports it as such. */
+  | 'rate_limited'
   | 'unavailable'
   | 'protocol_error'
 

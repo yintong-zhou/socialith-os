@@ -1,6 +1,6 @@
 # ADR 0005: Embedded Claude Code terminal
 
-- **Status:** Accepted by the project owner on 2026-12-20, with the dependencies below
+- **Status:** Accepted by the project owner on 2026-12-20, with the dependencies below. [ADR 0007](0007-app-driven-claude-code-runs.md) allows app-driven `claude -p` runs outside the terminal, for the personal pilot.
 - **Date:** 2026-12-20
 - **Linear:** [YIN-56](https://linear.app/yintong/issue/YIN-56/embedded-agent-terminal-and-persistent-sessions)
 - **Supersedes:** in [ADR 0003](0003-local-agent-integration.md), the "Claude Code fallback" decision and the "Terminal hosting, as in Orca" alternative. The Codex decisions in ADR 0003 are unchanged.

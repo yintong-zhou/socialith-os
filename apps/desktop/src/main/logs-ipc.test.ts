@@ -25,6 +25,7 @@ const origin = 'app://renderer'
 const handlers = new Map<string, (event: unknown, ...args: unknown[]) => Promise<unknown>>()
 const workspaceId = crypto.randomUUID()
 const codex: ProviderChoice = { provider: 'codex', model: 'gpt-synthetic', effort: 'high' }
+const claude: ProviderChoice = { provider: 'claude', model: 'claude-synthetic', effort: 'high' }
 const router: ProviderChoice = { provider: 'openrouter', model: 'vendor/model' }
 const advice = { summary: 'The port is taken.', causes: [{ cause: 'Another app uses it.', confidence: 'high' }], steps: ['Close the other app.'], missing: [] }
 
@@ -97,7 +98,7 @@ describe('AI advice', () => {
     log.record({ level: 'info', source: 'app', event: 'app_started' })
   })
 
-  it.each([['Codex', codex, null], ['OpenRouter', router, '0.0012']] as const)('sends %s exactly the text that was shown', async (_name, choice, costUsd) => {
+  it.each([['Codex', codex, null], ['Claude Code', claude, null], ['OpenRouter', router, '0.0012']] as const)('sends %s exactly the text that was shown', async (_name, choice, costUsd) => {
     const { text, token, missing } = await preview(choice)
     expect(missing).toBe(0)
     expect(text).toContain('error mcp mcp_start_failed errorName=McpStartupError errorCode=EADDRINUSE')
@@ -106,16 +107,18 @@ describe('AI advice', () => {
     expect(sent).toEqual([text])
   })
 
-  it('gives Codex no tools and no web search, and asks for no paid confirmation', async () => {
-    await request(codex, (await preview(codex)).token)
+  it.each([codex, claude])('gives $provider no tools and no web search, and asks for no paid confirmation', async (choice) => {
+    await request(choice, (await preview(choice)).token)
     expect(start).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ workspaceId, tools: [] }), expect.any(Function),
-      expect.objectContaining({ model: 'gpt-synthetic', effort: 'high', structured: expect.objectContaining({ webSearch: false }) }))
+      expect.objectContaining({ provider: choice.provider, model: choice.model, effort: 'high', structured: expect.objectContaining({ webSearch: false }) }))
     expect(showMessageBox).not.toHaveBeenCalled()
     expect(openRouterRunner).not.toHaveBeenCalled()
   })
 
-  it('sends nothing to Codex without a workspace, while OpenRouter needs none', async () => {
-    expect(await request(codex, (await preview(codex)).token, { workspace: null })).toEqual({ status: 'workspace_missing' })
+  it('sends nothing to a CLI without a workspace, while OpenRouter needs none', async () => {
+    for (const choice of [codex, claude]) {
+      expect(await request(choice, (await preview(choice)).token, { workspace: null })).toEqual({ status: 'workspace_missing' })
+    }
     expect(sent).toEqual([])
     expect(await request(router, (await preview(router)).token, { workspace: null })).toMatchObject({ status: 'completed' })
     expect(sent).toHaveLength(1)
@@ -141,7 +144,8 @@ describe('AI advice', () => {
     const { token } = await preview(codex)
     for (const [choice, other] of [
       [router, token], [{ ...codex, model: 'gpt-other' }, token], [{ provider: 'codex', model: 'gpt-synthetic' }, token],
-      [codex, (await preview(codex, ids(), 'it')).token], [codex, '']
+      [codex, (await preview(codex, ids(), 'it')).token], [codex, ''],
+      [{ ...claude, effort: 'low' }, (await preview(claude)).token], [{ ...claude, provider: 'codex' }, (await preview(claude)).token]
     ] as [ProviderChoice, string][]) {
       expect(await request(choice, other)).toMatchObject({ status: 'preview_changed' })
     }
@@ -258,7 +262,7 @@ describe('AI advice', () => {
     const id = crypto.randomUUID()
     for (const bad of [
       { ids: [], choice: codex }, { ids: ['free text'], choice: codex }, { ids: [id, id], choice: codex }, { ids: [id], choice: codex, text: 'x' },
-      { ids: Array.from({ length: 51 }, () => crypto.randomUUID()), choice: codex }, { ids: [id], choice: { provider: 'claude', model: 'x' } }
+      { ids: Array.from({ length: 51 }, () => crypto.randomUUID()), choice: codex }, { ids: [id], choice: { provider: 'unknown', model: 'x' } }
     ]) await expect(call(IPC.previewLogAdvice, bad, 'en')).rejects.toThrow('Invalid request')
   })
 })

@@ -128,7 +128,7 @@ function KpiRow() {
           <p className="mt-2 text-kpi tabular-nums">
             <CountUp value={card.value} format={card.format} />
           </p>
-          <p className="mt-3 flex flex-wrap items-center gap-2 text-caption text-text-muted">
+          <p className="mt-3 flex flex-col items-start gap-2 text-caption text-text-muted">
             <span
               className={cn(
                 'inline-flex items-center gap-1 rounded-input px-1.5 py-0.5 font-medium tabular-nums',
