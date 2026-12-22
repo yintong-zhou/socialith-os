@@ -14,6 +14,7 @@ import { McpStartupError } from './mcp/http'
 import { createMcpSettings, registerMcpSettings } from './mcp/settings'
 import { registerAppLock } from './app-lock-ipc'
 import { registerProfile } from './profile-ipc'
+import { registerPublications } from './publications-ipc'
 import { RENDERER_INDEX_URL, RENDERER_ORIGIN, RENDERER_SCHEME, resolveRendererFile } from './renderer-file'
 import { createAppLock } from './services/app-lock'
 import { createAppLog, errorDetails, logEvent, setAppLog } from './services/app-log'
@@ -139,6 +140,7 @@ app.whenReady().then(() => {
   registerProfile(ipc, trustedOrigins, store)
   registerStudio(ipc, trustedOrigins, store, () => BrowserWindow.getFocusedWindow())
   registerEditorial(ipc, trustedOrigins, store, () => BrowserWindow.getFocusedWindow())
+  registerPublications(ipc, trustedOrigins, store)
   registerResearch(ipc, trustedOrigins, store)
   const sessions = registerAgent(ipc, trustedOrigins, store, () => BrowserWindow.getFocusedWindow(), app.getPath('userData'))
   // After whenReady: on Windows safeStorage reports no encryption before then (ADR 0006).

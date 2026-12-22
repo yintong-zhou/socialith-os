@@ -20,9 +20,9 @@ function shiftMonth(at: number, months: number): number {
   return date.getTime()
 }
 
-function Agenda({ entries, title, empty, timeZone, busy, onOpen, onExport }: {
+function Agenda({ entries, title, empty, timeZone, busy, onOpen, onExport, onRecord }: {
   entries: EditorialEntry[]; title: string; empty: string; timeZone: string; busy: boolean
-  onOpen: (id: string) => void; onExport: (entry: EditorialEntry) => void
+  onOpen: (id: string) => void; onExport: (entry: EditorialEntry) => void; onRecord: (reviewId: string) => void
 }) {
   const { locale, m } = useI18n()
   const date = new Intl.DateTimeFormat(intlLocale[locale], { timeZone, month: 'short', day: 'numeric', weekday: 'short' })
@@ -52,11 +52,12 @@ function Agenda({ entries, title, empty, timeZone, busy, onOpen, onExport }: {
                   <div className="flex flex-wrap items-center gap-2">
                     <StatusBadge status={entry.status} label={m.status[entry.status]} />
                     <Button variant="secondary" disabled={busy} onClick={() => onOpen(entry.draftId)}>{m.editorial.openReview}</Button>
-                    {entry.status === 'approved' && (
+                    {entry.status === 'approved' && entry.review && <>
+                      <Button variant="secondary" disabled={busy} onClick={() => onRecord(entry.review!.id)}>{m.editorial.recordPublished}</Button>
                       <Button disabled={busy} onClick={() => onExport(entry)} className="h-auto min-h-10 whitespace-normal py-2">
                         <Download aria-hidden />{m.editorial.preparePost}
                       </Button>
-                    )}
+                    </>}
                   </div>
                 </div>
               </li>
@@ -68,8 +69,8 @@ function Agenda({ entries, title, empty, timeZone, busy, onOpen, onExport }: {
   )
 }
 
-export function EditorialCalendar({ workspace, refresh, onReview }: {
-  workspace: StudioWorkspace | undefined; refresh: number; onReview: (id: string) => void
+export function EditorialCalendar({ workspace, refresh, onReview, onRecord }: {
+  workspace: StudioWorkspace | undefined; refresh: number; onReview: (id: string) => void; onRecord: (reviewId: string) => void
 }) {
   const { locale, m } = useI18n()
   const { editorial, studio } = m
@@ -162,9 +163,9 @@ export function EditorialCalendar({ workspace, refresh, onReview }: {
         {view === 'month'
           ? <MonthGrid entries={scheduled} month={month} timeZone={timeZone} label={`${editorial.planned}, ${monthLabel}`} onOpen={onReview} />
           : <Agenda entries={planned} title={editorial.planned} empty={editorial.noPlanned}
-            timeZone={timeZone} busy={exporting} onOpen={onReview} onExport={(entry) => void exportPost(entry)} />}
+            timeZone={timeZone} busy={exporting} onOpen={onReview} onRecord={onRecord} onExport={(entry) => void exportPost(entry)} />}
         <Agenda entries={unplanned} title={editorial.unscheduled} empty={editorial.noUnscheduled}
-          timeZone={timeZone} busy={exporting} onOpen={onReview} onExport={(entry) => void exportPost(entry)} />
+          timeZone={timeZone} busy={exporting} onOpen={onReview} onRecord={onRecord} onExport={(entry) => void exportPost(entry)} />
       </> : !error && <p role="status">{studio.loading}</p>}
     </div>
   )

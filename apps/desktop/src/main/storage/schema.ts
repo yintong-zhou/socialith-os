@@ -3,6 +3,7 @@ import { sql } from 'drizzle-orm'
 import { check, foreignKey, index, integer, primaryKey, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
 import { IDEA_STATUSES } from '../../shared/research'
 import type { Competitor } from '../../shared/competitors'
+import { METRIC_QUALITIES, METRIC_SOURCES, METRICS, MISSING_REASONS, SNAPSHOT_WINDOWS } from '../../shared/publications'
 import { NICHE_DECISIONS, type NicheAssessment, type NicheFormat } from '../../shared/niche'
 import { CONTENT_FORMATS, PLATFORMS } from '../../shared/studio'
 import type { BackgroundProvenance } from '../../shared/studio-render'
@@ -193,12 +194,70 @@ export const editorialReviews = sqliteTable(
     foreignKey({ columns: [table.versionId, table.workspaceId], foreignColumns: [contentVersions.id, contentVersions.workspaceId] })
       .onDelete('cascade'),
     uniqueIndex('editorial_reviews_content_attempt').on(table.contentId, table.attempt),
+    // Target of the composite foreign key in publications.
+    uniqueIndex('editorial_reviews_id_workspace').on(table.id, table.workspaceId),
     index('editorial_reviews_workspace').on(table.workspaceId),
     check('editorial_reviews_planned', sql`(${table.plannedAt} is null) = (${table.timeZone} is null)`),
     check('editorial_reviews_decision', sql`(${table.decision} is null and ${table.decidedAt} is null) or
       (${table.decision} is not null and ${table.decision} in ('approved', 'changesRequested') and ${table.decidedAt} is not null)`)
   ]
 )
+
+/** A post that is live. A manual row exists only with the permalink the operator entered, which is its confirmation (YIN-49). */
+export const publications = sqliteTable('publications', {
+  id: text('id').primaryKey().$defaultFn(() => uuidv7()),
+  workspaceId: text('workspace_id').notNull(),
+  // The approved review names the version and the draft.
+  reviewId: text('review_id').notNull(),
+  mode: text('mode', { enum: ['manual', 'api'] }).notNull(),
+  shortcode: text('shortcode').notNull(),
+  permalink: text('permalink').notNull(),
+  publishedAt: integer('published_at').notNull(),
+  timeZone: text('time_zone').notNull(),
+  boosted: integer('boosted', { mode: 'boolean' }).notNull(),
+  createdAt: createdAt()
+}, (table) => [
+  foreignKey({ columns: [table.reviewId, table.workspaceId], foreignColumns: [editorialReviews.id, editorialReviews.workspaceId] }).onDelete('cascade'),
+  uniqueIndex('publications_workspace_shortcode').on(table.workspaceId, table.shortcode),
+  uniqueIndex('publications_id_workspace').on(table.id, table.workspaceId),
+  check('publications_mode', sql`${table.mode} in ('manual', 'api')`)
+])
+
+/** Append-only: a correction adds the next `revision` and the highest one counts. */
+export const metricSnapshots = sqliteTable('metric_snapshots', {
+  id: text('id').primaryKey().$defaultFn(() => uuidv7()),
+  workspaceId: text('workspace_id').notNull(),
+  publicationId: text('publication_id').notNull(),
+  window: text('window', { enum: SNAPSHOT_WINDOWS }).notNull(),
+  revision: integer('revision').notNull(),
+  readAt: integer('read_at'),
+  source: text('source', { enum: METRIC_SOURCES }).notNull(),
+  note: text('note').notNull(),
+  createdAt: createdAt()
+}, (table) => [
+  foreignKey({ columns: [table.publicationId, table.workspaceId], foreignColumns: [publications.id, publications.workspaceId] }).onDelete('cascade'),
+  uniqueIndex('metric_snapshots_revision').on(table.publicationId, table.window, table.revision),
+  uniqueIndex('metric_snapshots_id_workspace').on(table.id, table.workspaceId),
+  check('metric_snapshots_window', sql`${table.window} in ('h24', 'h72', 'd7')`),
+  check('metric_snapshots_source', sql`${table.source} in ('manual', 'api', 'synthetic')`)
+])
+
+/** One row per metric. The database itself refuses a missing value stored as a number, and a number without a quality. */
+export const metricValues = sqliteTable('metric_values', {
+  snapshotId: text('snapshot_id').notNull(),
+  workspaceId: text('workspace_id').notNull(),
+  metric: text('metric', { enum: METRICS }).notNull(),
+  value: integer('value'),
+  quality: text('quality', { enum: METRIC_QUALITIES }).notNull(),
+  reason: text('reason', { enum: MISSING_REASONS })
+}, (table) => [
+  primaryKey({ columns: [table.snapshotId, table.metric] }),
+  foreignKey({ columns: [table.snapshotId, table.workspaceId], foreignColumns: [metricSnapshots.id, metricSnapshots.workspaceId] }).onDelete('cascade'),
+  check('metric_values_metric', sql`${table.metric} in ('reach', 'likes', 'comments', 'saves', 'shares', 'follows')`),
+  check('metric_values_missing', sql`(${table.quality} in ('actual', 'estimated') and ${table.value} is not null and ${table.value} >= 0 and ${table.reason} is null) or
+    (${table.quality} = 'missing' and ${table.value} is null and ${table.reason} is not null and
+     ${table.reason} in ('belowMinimum', 'notOffered', 'notShownYet', 'snapshotMissed', 'other'))`)
+])
 
 export const agentAuditEvents = sqliteTable(
   'agent_audit_events',

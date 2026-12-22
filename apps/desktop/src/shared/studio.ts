@@ -65,5 +65,7 @@ export type StudioError =
   | 'renderBusy' | 'renderBrowserUnavailable' | 'renderEncoderUnavailable' | 'renderTextOverflow' | 'renderFailed'
   | 'renderBackgroundInvalid' | 'renderBackgroundTooLarge'
   | 'operationFailed' | 'invalidPlannedTime' | 'reviewChanged' | 'approvalRequired' | 'ideaMissing'
+  | 'publicationMissing' | 'publicationHasMetrics' | 'permalinkInvalid' | 'permalinkTaken' | 'publishedTimeInvalid'
+  | 'snapshotOutsideWindow' | 'snapshotStillOpen'
 export type StudioResult<T> = { ok: true; value: T } | { ok: false; error: StudioError }
 export type MediaPreview = { mime: string; bytes: Uint8Array<ArrayBuffer> }

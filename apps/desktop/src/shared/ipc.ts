@@ -9,6 +9,7 @@ import type { LogAdvicePreviewResult, LogAdviceRequest, LogAdviceResult } from '
 import type { LogReadResult } from './logs'
 import type { McpAuditEvent, McpSettings, McpTool } from './mcp'
 import type { EditorialDecision, EditorialDetail, EditorialDraftRef, EditorialEntry, EditorialPlan, EditorialReviewRef } from './editorial'
+import type { PublicationInput, PublicationLibrary, SnapshotInput } from './publications'
 import type { LocalProfile } from './profile'
 import type { AddIdeaResult, IdeaInput, IdeaStatus, ResearchIdea } from './research'
 import type { DraftFields, MediaPreview, StudioAsset, StudioDraft, StudioLibrary, StudioResult, StudioTemplate, StudioVersion, StudioWorkspace, TemplateInput } from './studio'
@@ -49,6 +50,11 @@ export const IPC = {
   submitEditorialReview: 'editorial:submit-review',
   decideEditorialReview: 'editorial:decide-review',
   exportApprovedPackage: 'editorial:export-approved-package',
+  listPublications: 'publications:list',
+  recordPublication: 'publications:record',
+  removePublication: 'publications:remove',
+  setPublicationBoosted: 'publications:set-boosted',
+  saveMetricSnapshot: 'publications:save-snapshot',
   listResearchIdeas: 'research:list-ideas',
   listComparisons: 'research:list-comparisons',
   researchCompetitors: 'research:find-competitors',
@@ -131,6 +137,14 @@ export type SocialithApi = {
     workspaceId: string, ref: EditorialReviewRef, decision: EditorialDecision, locale: 'en' | 'it'
   ) => Promise<StudioResult<EditorialDetail | null>>
   exportApprovedPackage: (workspaceId: string, ref: EditorialReviewRef) => Promise<StudioResult<{ folder: string } | null>>
+  listPublications: (workspaceId: string) => Promise<StudioResult<PublicationLibrary>>
+  /** Records a post the operator already published by hand. Publishes nothing and never fetches the permalink. */
+  recordPublication: (workspaceId: string, input: PublicationInput) => Promise<StudioResult<PublicationLibrary>>
+  /** Only while the post has no metrics: for a record entered by mistake. */
+  removePublication: (workspaceId: string, publicationId: string) => Promise<StudioResult<PublicationLibrary>>
+  setPublicationBoosted: (workspaceId: string, publicationId: string, boosted: boolean) => Promise<StudioResult<PublicationLibrary>>
+  /** Saving the same window again is a correction: the earlier values are kept. */
+  saveMetricSnapshot: (workspaceId: string, input: SnapshotInput) => Promise<StudioResult<PublicationLibrary>>
   listResearchIdeas: (workspaceId: string) => Promise<ResearchIdea[]>
   listComparisons: (workspaceId: string) => Promise<Comparison[]>
   researchCompetitors: (turnId: string, workspaceId: string, niche: string, locale: 'en' | 'it') => Promise<ComparisonResult>

@@ -5,6 +5,7 @@ import { Topbar } from '@/components/layout/topbar'
 import { EmptyState } from '@/components/patterns/empty-state'
 import { Button } from '@/components/ui/button'
 import { NativeSelect } from '@/components/ui/native-select'
+import { AnalyticsPage } from '@/features/analytics/analytics-page'
 import { ContentStudio, WorkspaceForm, type StudioNavigation } from '@/features/content-studio/content-studio'
 import { EditorialCalendar } from '@/features/editorial/editorial-calendar'
 import { EditorialReviewDialog } from '@/features/editorial/review-dialog'
@@ -79,6 +80,7 @@ function AppShell({ profile, onProfileChange, theme, onToggleTheme }: AppShellPr
   const [workspaceError, setWorkspaceError] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const [reviewDraftId, setReviewDraftId] = useState<string>()
+  const [recordReviewId, setRecordReviewId] = useState<string>()
   const [ideaDraft, setIdeaDraft] = useState<{ workspaceId: string; idea: ResearchReference }>()
   const [addingResearchWorkspace, setAddingResearchWorkspace] = useState(false)
   const [calendarRefresh, setCalendarRefresh] = useState(0)
@@ -101,6 +103,7 @@ function AppShell({ profile, onProfileChange, theme, onToggleTheme }: AppShellPr
     const changeModule = () => {
       if (section) setSettingsSection(section)
       setIdeaDraft(undefined)
+      setRecordReviewId(undefined)
       setAddingResearchWorkspace(false)
       setActive(module)
     }
@@ -112,6 +115,7 @@ function AppShell({ profile, onProfileChange, theme, onToggleTheme }: AppShellPr
     localStorage.setItem(activeWorkspaceKey, id)
     setSelectedId(id)
     setIdeaDraft(undefined)
+    setRecordReviewId(undefined)
     setAddingResearchWorkspace(false)
   }
 
@@ -179,7 +183,15 @@ function AppShell({ profile, onProfileChange, theme, onToggleTheme }: AppShellPr
                     {workspaces ? <WorkspaceForm onCreate={createWorkspace} /> : workspaceLoading}
                   </section>
               ) : active === 'publishing' ? (
-                <EditorialCalendar key={workspaceId} workspace={workspace} refresh={calendarRefresh} onReview={setReviewDraftId} />
+                <EditorialCalendar key={workspaceId} workspace={workspace} refresh={calendarRefresh} onReview={setReviewDraftId}
+                  onRecord={(reviewId) => { setRecordReviewId(reviewId); setActive('analytics') }} />
+              ) : active === 'analytics' ? (
+                workspace ? <AnalyticsPage key={workspaceId} workspaceId={workspaceId} initialReviewId={recordReviewId}
+                  onOpenPublishing={() => navigate('publishing')} /> :
+                  <section className="space-y-4">
+                    <h1 className="text-page-title">{m.nav.analytics}</h1>
+                    {workspaces ? <WorkspaceForm onCreate={createWorkspace} /> : workspaceLoading}
+                  </section>
               ) : (
                 <EmptyState
                   icon={activeModule.icon}

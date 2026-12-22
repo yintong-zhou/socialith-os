@@ -5,7 +5,9 @@
 - **Inputs:** [PRD](PRD.md) (sections 7 to 9), [ARCHITECTURE](ARCHITECTURE.md) (section 3), [INSTAGRAM_API](INSTAGRAM_API.md) (section 2.7), [DATABASE](DATABASE.md), `AGENTS.md`.
 - **Unblocks:** YIN-39 (run the pilot and write an evidence-backed go/no-go report).
 
-This is the manual for one person running the pilot on two Instagram accounts, called **A** and **B** here. SocialithOS does not store publications, metrics or experiments yet, so everything below is recorded by hand.
+This is the manual for one person running the pilot on two Instagram accounts, called **A** and **B** here. SocialithOS stores posts published by hand and their 24 h, 72 h and 7-day metrics in **Analytics** (YIN-49). It does not store experiments, time, costs, stories or weekly account figures yet, so those are recorded in the sheets below. Keep the post sheets too: the app has no backup in its interface yet, and a missed snapshot cannot be read again.
+
+On 2026-12-22 the owner accepted these defaults for YIN-49: the snapshot windows, 4 posts per variant, the 28-day limit, leaving boosted posts out of comparisons, and tentative lessons. The other items marked **[Proposed]** are still open.
 
 Items marked **[Proposed]** are working defaults chosen in this document, not requirements. The owner can change them before the baseline starts. After that, a change starts a new series and is noted in the weekly report.
 
