@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
 import { intlLocale, useI18n } from '@/i18n'
 import { logCode, LOG_LEVELS, LOG_SOURCES, MAX_SELECTED_LOGS, type LogLevel, type LogReadResult, type LogSource } from '../../../../shared/logs'
+import { LogAdvicePanel } from './log-advice'
 import { filterLogs, type LogFilter, type LogRow } from './log-filter'
 
 const levels = {
@@ -15,7 +16,7 @@ const levels = {
 const noFilter: LogFilter = { level: '', source: '', query: '' }
 
 /** Local application log (YIN-66). Main sends event codes only; the wording comes from the catalogs. */
-export function LogsPage() {
+export function LogsPage({ workspaceId, onOpenAi }: { workspaceId: string; onOpenAi: () => void }) {
   const { locale, m } = useI18n()
   const t = m.logs
   const [log, setLog] = useState<LogReadResult>()
@@ -62,7 +63,7 @@ export function LogsPage() {
     })
   }
 
-  return (
+  return <div className="grid min-w-0 gap-4">
     <Card className="grid min-w-0 gap-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="grid min-w-0 flex-1 gap-1">
@@ -135,5 +136,6 @@ export function LogsPage() {
           </div>}
       </>}
     </Card>
-  )
+    {rows.length > 0 && <LogAdvicePanel ids={[...selected]} workspaceId={workspaceId} onOpenAi={onOpenAi} />}
+  </div>
 }

@@ -779,7 +779,8 @@ export const it: Messages = {
     resetOpenRouter: 'Rimuovi predefinito',
     needsWorkspace: 'Crea prima un workspace per caricare i modelli Codex.',
     sectionsHeading: 'Modelli per sezione',
-    sectionsHint: 'In Content Studio e Strategia puoi comunque scegliere un altro modello per una singola esecuzione.',
+    troubleshooting: 'Diagnosi dei log',
+    sectionsHint: 'In Content Studio, Strategia e Log puoi comunque scegliere un altro modello per una singola esecuzione.',
     sectionsLoad: 'Carica i modelli qui sopra per sceglierne uno per una sezione.',
     useDefault: (choice: string): string => `Usa predefinito: ${choice}`,
     strategyHint: 'imposta l’autore; il revisore usa i predefiniti dei provider',
@@ -793,7 +794,7 @@ export const it: Messages = {
   },
   openRouter: {
     heading: 'OpenRouter',
-    intro: 'Provider opzionale a pagamento per la validazione della nicchia. Le richieste sono addebitate sul tuo account OpenRouter.',
+    intro: 'Provider opzionale a pagamento per la validazione della nicchia e la diagnosi dei log. Le richieste sono addebitate sul tuo account OpenRouter.',
     configured: 'Key salvata',
     notConfigured: 'Nessuna key salvata',
     encryptionUnavailable: 'L’archiviazione sicura non è disponibile su questo sistema, quindi non è possibile salvare una key.',
@@ -857,6 +858,35 @@ export const it: Messages = {
       mcp_clipboard_clear_failed: 'Impossibile rimuovere il token MCP dagli appunti',
       render_failed: 'Rendering dei media non riuscito',
       render_cleanup_failed: 'Impossibile rimuovere i file temporanei del rendering'
+    },
+    advice: {
+      heading: 'Chiedi consiglio all’AI',
+      hint: 'Seleziona le voci qui sopra e scegli chi le riceve. Vedi il testo esatto prima di ogni invio. La risposta non viene salvata e SocialithOS non esegue nulla da solo.',
+      provider: 'Chi riceve le voci',
+      setup: 'Apri Provider AI',
+      needsSelection: 'Seleziona almeno una voce del log.',
+      preview: (count: number): string => `Mostra il testo da inviare (${count})`,
+      previewHeading: 'Testo da inviare',
+      previewText: 'Testo esatto della richiesta',
+      recipient: (provider: string, model: string): string => `Questo testo va a ${provider}, modello ${model}. Non è ancora stato inviato nulla.`,
+      missingEntries: (count: number): string => `Voci selezionate non più presenti nel log: ${count}. Non sono in questo testo.`,
+      alsoSent: 'Questo è l’intero prompt: istruzioni fisse, poi le tue voci tra <log> e </log>. La richiesta contiene anche le impostazioni del modello e il formato richiesto per la risposta. SocialithOS non aggiunge altri dati dei tuoi workspace o del computer. Gli orari sono in UTC.',
+      send: (provider: string): string => `Invia a ${provider}`,
+      running: 'In attesa della risposta…',
+      resultHeading: 'Consiglio dell’AI',
+      disclaimer: 'Scritto da un’AI in base alle voci inviate. Può essere sbagliato: verifica ogni passaggio prima di seguirlo.',
+      causes: 'Cause probabili',
+      steps: 'Passaggi suggeriti',
+      missing: 'Cosa aiuterebbe a essere più sicuri',
+      confidence: { low: 'affidabilità bassa', medium: 'affidabilità media', high: 'affidabilità alta' },
+      statuses: {
+        logs_unavailable: 'Le voci selezionate non sono più nel log. Non è stato inviato nulla. Aggiorna e seleziona altre voci.',
+        logs_unreadable: 'Impossibile leggere il log. Non è stato inviato nulla. Aggiorna e riprova.',
+        workspace_missing: 'Codex ha bisogno di un workspace per funzionare. Creane uno o scegli OpenRouter. Nessun dato del workspace viene inviato.',
+        preview_changed: 'Il log è cambiato da quando hai visto il testo, quindi non è stato inviato nulla. Controlla il nuovo testo qui sotto, poi invia di nuovo.',
+        invalid_result: 'La risposta non ha il formato previsto, quindi non viene mostrata. Riprova o scegli un altro modello.',
+        error: 'Non è stato possibile completare la richiesta.'
+      }
     }
   }
 }

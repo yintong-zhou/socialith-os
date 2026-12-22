@@ -26,7 +26,7 @@ function useOutcome() {
     status === 'error' ? m.agent.statuses.error : (provider === 'openrouter' && t.openRouterOutcomes[status]) || outcomes[status]
 }
 
-function ProviderPicker({ label, value: pick, onChange, fixed, sources, disabled }: {
+export function ProviderPicker({ label, value: pick, onChange, fixed, sources, disabled }: {
   label: string; value: Pick; onChange: (pick: Pick) => void; fixed?: boolean; sources: Sources; disabled: boolean
 }) {
   const { m } = useI18n()

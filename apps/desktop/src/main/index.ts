@@ -136,7 +136,6 @@ app.whenReady().then(() => {
     createHandler(trustedOrigins, z.tuple([externalUrl]), (url) => shell.openExternal(url))
   )
   registerMcpSettings(ipc, trustedOrigins, mcp, () => BrowserWindow.getFocusedWindow())
-  registerLogs(ipc, trustedOrigins, appLog)
   registerProfile(ipc, trustedOrigins, store)
   registerStudio(ipc, trustedOrigins, store, () => BrowserWindow.getFocusedWindow())
   registerEditorial(ipc, trustedOrigins, store, () => BrowserWindow.getFocusedWindow())
@@ -145,6 +144,7 @@ app.whenReady().then(() => {
   // After whenReady: on Windows safeStorage reports no encryption before then (ADR 0006).
   const secrets = createSecretStore({ safeStorage, file: join(app.getPath('userData'), 'openrouter-key.bin') })
   registerStrategy(ipc, trustedOrigins, store, () => BrowserWindow.getFocusedWindow(), sessions, secrets)
+  registerLogs(ipc, trustedOrigins, appLog, () => BrowserWindow.getFocusedWindow(), sessions, secrets)
 
   createWindow()
   app.on('activate', () => {

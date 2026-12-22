@@ -777,7 +777,8 @@ export const en = {
     resetOpenRouter: 'Clear default',
     needsWorkspace: 'Create a workspace first to load the Codex models.',
     sectionsHeading: 'Models by section',
-    sectionsHint: 'In Content Studio and Strategy you can still choose another model for a single run.',
+    troubleshooting: 'Log troubleshooting',
+    sectionsHint: 'In Content Studio, Strategy and Logs you can still choose another model for a single run.',
     sectionsLoad: 'Load the models above to choose one for a section.',
     useDefault: (choice: string): string => `Use default: ${choice}`,
     strategyHint: 'sets the author; the critic uses the provider defaults',
@@ -791,7 +792,7 @@ export const en = {
   },
   openRouter: {
     heading: 'OpenRouter',
-    intro: 'Optional paid provider for niche validation. Requests are charged to your own OpenRouter account.',
+    intro: 'Optional paid provider for niche validation and log troubleshooting. Requests are charged to your own OpenRouter account.',
     configured: 'Key saved',
     notConfigured: 'No key saved',
     encryptionUnavailable: 'Secure storage is not available on this system, so a key cannot be saved.',
@@ -855,6 +856,35 @@ export const en = {
       mcp_clipboard_clear_failed: 'The MCP token could not be cleared from the clipboard',
       render_failed: 'Media could not be rendered',
       render_cleanup_failed: 'Temporary render files could not be removed'
+    },
+    advice: {
+      heading: 'Ask AI for advice',
+      hint: 'Select entries above and choose who receives them. You see the exact text before anything is sent. The answer is not saved and SocialithOS does nothing on its own.',
+      provider: 'Who receives the entries',
+      setup: 'Open AI providers',
+      needsSelection: 'Select at least one entry in the log.',
+      preview: (count: number): string => `Show the text to send (${count})`,
+      previewHeading: 'Text to send',
+      previewText: 'Exact text of the request',
+      recipient: (provider: string, model: string): string => `This text goes to ${provider}, model ${model}. Nothing has been sent yet.`,
+      missingEntries: (count: number): string => `Selected entries no longer in the log: ${count}. They are not in this text.`,
+      alsoSent: 'This is the whole prompt: fixed instructions, then your entries between <log> and </log>. The request also carries the model settings and the required answer format. SocialithOS adds no other data from your workspaces or computer. Times are in UTC.',
+      send: (provider: string): string => `Send to ${provider}`,
+      running: 'Waiting for the answer…',
+      resultHeading: 'AI recommendation',
+      disclaimer: 'Written by an AI from the entries you sent. It may be wrong: check each step before you follow it.',
+      causes: 'Likely causes',
+      steps: 'Suggested steps',
+      missing: 'What would help to be more certain',
+      confidence: { low: 'low confidence', medium: 'medium confidence', high: 'high confidence' },
+      statuses: {
+        logs_unavailable: 'The selected entries are no longer in the log. Nothing was sent. Refresh and select other entries.',
+        logs_unreadable: 'The log could not be read. Nothing was sent. Refresh and try again.',
+        workspace_missing: 'Codex needs a workspace to run. Create one first, or choose OpenRouter. No workspace data is sent.',
+        preview_changed: 'The log changed since you saw the text, so nothing was sent. Check the new text below, then send again.',
+        invalid_result: 'The answer did not have the expected format, so it is not shown. Try again or choose another model.',
+        error: 'The request could not be completed.'
+      }
     }
   }
 }

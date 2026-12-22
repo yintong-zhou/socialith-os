@@ -10,7 +10,7 @@ const lists: ModelLists = {
 }
 const defaults: AiDefaults = {
   codex: { model: 'gpt-first', effort: 'high' }, openRouter: { model: 'vendor/first' },
-  sections: { research: null, contentStudio: null, strategy: { provider: 'openrouter', model: 'vendor/section' } }
+  sections: { research: null, contentStudio: null, strategy: { provider: 'openrouter', model: 'vendor/section' }, troubleshooting: null }
 }
 const withCodex = (model: string, effort: string | null): AiDefaults => ({ ...defaults, codex: { model, effort } })
 const unset = (provider: ProviderId) => ({ provider, model: '', effort: '' })

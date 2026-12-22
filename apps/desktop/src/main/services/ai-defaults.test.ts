@@ -11,7 +11,7 @@ const codex = { model: 'gpt-synthetic', effort: 'high' }
 const openRouter = { model: 'vendor/model:free' }
 const codexChoice: SavedChoice = { provider: 'codex', model: 'gpt-section', effort: null }
 const openRouterChoice: SavedChoice = { provider: 'openrouter', model: 'vendor/section' }
-const noSections = { research: null, contentStudio: null, strategy: null }
+const noSections = { research: null, contentStudio: null, strategy: null, troubleshooting: null }
 const state = ({ sections, ...providers }: { codex?: AiDefaults['codex']; openRouter?: AiDefaults['openRouter']; sections?: Partial<AiDefaults['sections']> } = {}): AiDefaults =>
   ({ codex: null, openRouter: null, ...providers, sections: { ...noSections, ...sections } })
 let folder: string

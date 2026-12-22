@@ -24,6 +24,7 @@ export function SectionModels({ defaults, lists, onSave }: {
   const describe = useChoiceLabel()
   const { codexModels, openRouterModels } = lists
   const id = useId()
+  const names = { ...m.nav, troubleshooting: t.troubleshooting }
   return (
     <div className="grid gap-4 border-t pt-4">
       <div className="grid gap-1">
@@ -39,8 +40,8 @@ export function SectionModels({ defaults, lists, onSave }: {
         const problemId = `${id}-${section}`
         const save = (choice: SavedChoice | null) => onSave({ sections: { [section]: choice } })
         return (
-          <div key={section} role="group" aria-label={m.nav[section]} className="grid gap-3 sm:grid-cols-2">
-            <label className="grid min-w-0 content-start gap-1 text-label">{m.nav[section]}
+          <div key={section} role="group" aria-label={names[section]} className="grid gap-3 sm:grid-cols-2">
+            <label className="grid min-w-0 content-start gap-1 text-label">{names[section]}
               <NativeSelect className="w-full" value={saved ? `${saved.provider}:${saved.model}` : ''} {...problemProps(problem === 'model', problemId)}
                 onChange={(event) => save(parseValue(event.target.value))}>
                 <option value="">{t.useDefault(describe(providerDefault(defaults, SECTION_PROVIDERS[section][0])))}</option>
