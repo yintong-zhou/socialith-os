@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { useI18n } from '@/i18n'
 import { cn } from '@/lib/utils'
-import type { ClaudeSettings, ClaudeStartStatus } from '../../../../shared/agent'
+import type { ClaudeStartStatus } from '../../../../shared/agent'
 import { MCP_TOOLS, type McpTool } from '../../../../shared/mcp'
 import type { StudioWorkspace } from '../../../../shared/studio'
 
@@ -52,11 +52,14 @@ function theme(): { background: string; foreground: string; cursor: string; sele
   }
 }
 
-/** The embedded Claude Code terminal (ADR 0005). The user types every message; nothing here is stored. */
-export function ClaudeTerminal({ workspace, onOpenMcp }: { workspace: StudioWorkspace; onOpenMcp: () => void }) {
+/**
+ * The embedded Claude Code terminal (ADR 0005). The user types every message; nothing here is stored.
+ * Not mounted: it moved out of Settings and waits for a work section. Setup lives in Settings → AI agents.
+ * Mount it with key={workspaceId}: the remount ends the session when the workspace changes (ADR 0005).
+ */
+export function ClaudeTerminal({ workspace }: { workspace: StudioWorkspace }) {
   const { locale, m } = useI18n()
   const labels = m.agent
-  const [settings, setSettings] = useState<ClaudeSettings | null>(null)
   const [tools, setTools] = useState<McpTool[]>([])
   const [status, setStatus] = useState<Status>()
   const [session, setSession] = useState<string>()
@@ -65,10 +68,6 @@ export function ClaudeTerminal({ workspace, onOpenMcp }: { workspace: StudioWork
   const sessionRef = useRef<string>(undefined)
 
   useEffect(() => {
-    let active = true
-    void window.socialith.inspectClaude().then((value) => {
-      if (active) setSettings(value)
-    }).catch(() => { if (active) setStatus('error') })
     const stop = window.socialith.onClaudeEvent((event) => {
       if (event.sessionId !== sessionRef.current) return
       if ('data' in event) terminal.current?.term.write(event.data)
@@ -79,21 +78,12 @@ export function ClaudeTerminal({ workspace, onOpenMcp }: { workspace: StudioWork
       }
     })
     return () => {
-      active = false
       stop()
       // Leaving the page or switching workspace ends the session.
       if (sessionRef.current) void window.socialith.endClaudeSession(sessionRef.current).catch(() => {})
       terminal.current?.dispose()
     }
   }, [])
-
-  async function choose(detected = false): Promise<void> {
-    try {
-      setSettings(await (detected ? window.socialith.saveDetectedClaudeExecutable() : window.socialith.chooseClaudeExecutable()))
-    } catch {
-      setStatus('error')
-    }
-  }
 
   function openTerminal(): Terminal {
     terminal.current?.dispose()
@@ -161,16 +151,6 @@ export function ClaudeTerminal({ workspace, onOpenMcp }: { workspace: StudioWork
     if (session) void window.socialith.endClaudeSession(session).catch(() => setStatus('error'))
   }
 
-  if (settings && !settings.available) {
-    return (
-      <Card className="grid gap-3">
-        <h2 className="text-base font-semibold">{labels.claude}</h2>
-        <p className="text-sm text-text-secondary">{labels.claudeBody}</p>
-        <Button variant="secondary" className="justify-self-start" onClick={onOpenMcp}>{labels.openMcp}</Button>
-      </Card>
-    )
-  }
-
   const busy = status === 'starting' || Boolean(session)
   return (
     <Card className="grid gap-4">
@@ -178,27 +158,6 @@ export function ClaudeTerminal({ workspace, onOpenMcp }: { workspace: StudioWork
         <h2 className="text-base font-semibold">{labels.claude}</h2>
         <p className="text-sm text-text-secondary">{labels.claudeIntro}</p>
       </div>
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="grid min-w-0 gap-1">
-          <span className="text-label">{labels.claudeExecutable}</span>
-          <code className="truncate text-sm text-text-secondary">{settings?.executable ?? labels.notChosen}</code>
-        </div>
-        <Button variant="secondary" disabled={busy} onClick={() => void choose()}>{labels.choose}</Button>
-      </div>
-      {settings && !settings.executable && (settings.detected ? (
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="min-w-0 text-sm text-text-secondary">
-            {labels.detected} <code className="break-all">{settings.detected}</code>
-          </p>
-          <Button variant="secondary" disabled={busy} onClick={() => void choose(true)}>{labels.useDetected}</Button>
-        </div>
-      ) : <p className="text-sm text-text-secondary">{labels.notFound}</p>)}
-      {settings?.signInCommand && (
-        <div className="grid gap-2">
-          <p className="text-sm text-text-secondary">{labels.claudeSignIn}</p>
-          <code className="block rounded-input bg-surface-raised p-3 text-caption break-all select-all">{settings.signInCommand}</code>
-        </div>
-      )}
       <details className="text-sm">
         <summary className="cursor-pointer text-label text-text-secondary">{labels.tools(tools.length)}</summary>
         <p className="mt-2 text-text-secondary">{labels.claudeToolsHint}</p>
@@ -215,10 +174,10 @@ export function ClaudeTerminal({ workspace, onOpenMcp }: { workspace: StudioWork
       </details>
       <div className="flex flex-wrap gap-2">
         {session ? <Button variant="secondary" onClick={end}>{labels.claudeEnd}</Button> : <>
-          <Button loading={status === 'starting'} disabled={busy || !settings?.executable} onClick={() => void start(false)}>
+          <Button loading={status === 'starting'} disabled={busy} onClick={() => void start(false)}>
             {labels.claudeStart}
           </Button>
-          <Button variant="secondary" disabled={busy || !settings?.executable} onClick={() => void start(true)}>
+          <Button variant="secondary" disabled={busy} onClick={() => void start(true)}>
             {labels.claudeResume}
           </Button>
         </>}

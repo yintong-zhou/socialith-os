@@ -1,3 +1,4 @@
+import { spawn } from 'node:child_process'
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises'
 import { isAbsolute, join } from 'node:path'
 import { app, dialog, type BrowserWindow, type IpcMain, type WebContents } from 'electron'
@@ -9,8 +10,8 @@ import { researchCompetitors } from './services/competitor-research'
 import { generateFieldsRequest } from '../shared/content-fields'
 import { generateContentFields, listGenerationModels } from './services/content-fields'
 import { MCP_TOOLS, type McpTool } from '../shared/mcp'
-import { createClaudeTerminal, readClaudeAuth } from './agents/claude'
-import { runWorkspaceCodexTurn } from './agents/codex'
+import { claudeEnv, createClaudeTerminal, readClaudeAccount, readClaudeAuth } from './agents/claude'
+import { platformEnv, readCodexLogin, runWorkspaceCodexTurn } from './agents/codex'
 import { discoverExecutable } from './agents/discover'
 import { createAgentSessions } from './agents/sessions'
 import { createHandler } from './ipc'
@@ -41,6 +42,8 @@ export const claudeStartArgs = z.tuple([
   z.uuid(),
   z.strictObject({ workspaceId: z.uuid(), tools: toolList, resume: z.boolean(), dark: z.boolean(), cols, rows, locale })
 ])
+/** Which agent's sign-in to open. The command is built in main from saved settings only. */
+export const signInArgs = z.tuple([z.enum(['codex', 'claude'])])
 /** Keystrokes or one paste. */
 export const claudeInputArgs = z.tuple([z.uuid(), z.string().min(1).max(65_536)])
 export const claudeResizeArgs = z.tuple([z.uuid(), cols, rows])
@@ -106,7 +109,8 @@ export function registerAgent(
   const claudeFile = join(dataDir, 'claude-settings.json')
   const claudeHome = join(dataDir, 'claude-home')
   const claudeSessions = join(dataDir, 'claude-sessions')
-  // ADR 0005: a personal pilot. Packaged builds hide the terminal unless the owner opts in.
+  // ADR 0005: a personal pilot. Packaged builds refuse terminal sessions unless the owner opts in. Setup and sign-in
+  // checks stay available: they run only the official status and login commands, never a session.
   const claudeAvailable = !app.isPackaged || process.env['SOCIALITH_CLAUDE_TERMINAL'] === '1'
 
   async function savedExecutable(path: string): Promise<string | null> {
@@ -138,20 +142,49 @@ export function registerAgent(
     if (found) await writeFile(path, JSON.stringify({ executable: found }), 'utf8')
   }
 
+  /**
+   * Both profiles are read with status commands only, never a model call. The usual profile is information, as in Orca:
+   * sessions always use the dedicated one (ADR 0005 isolation).
+   */
   async function inspect(): Promise<AgentSettings> {
     const path = await savedExecutable(file)
-    if (!path) return { executable: null, signInCommand: null, detected: await discoverExecutable('codex') }
+    const detected = path ? null : await discoverExecutable('codex')
+    const found = path ?? detected
+    const usual = found ? readCodexLogin(found, platformEnv(), false) : null
+    if (!path) return { executable: null, signInCommand: null, detected, account: null, usual: await usual }
     // Codex refuses a CODEX_HOME that does not exist, so the sign-in command needs it first.
     await mkdir(codexHome, { recursive: true })
-    return { executable: path, signInCommand: signInCommand(path, codexHome), detected: null }
+    const [account, usualAccount] = await Promise.all([readCodexLogin(path, { ...platformEnv(), CODEX_HOME: codexHome }, true), usual])
+    return { executable: path, signInCommand: signInCommand(path, codexHome), detected: null, account, usual: usualAccount }
   }
 
   async function inspectClaude(): Promise<ClaudeSettings> {
-    if (!claudeAvailable) return { available: false, executable: null, signInCommand: null, detected: null }
     const path = await savedExecutable(claudeFile)
-    if (!path) return { available: true, executable: null, signInCommand: null, detected: await discoverExecutable('claude') }
+    const detected = path ? null : await discoverExecutable('claude')
+    const found = path ?? detected
+    const usual = found ? readClaudeAccount(found, platformEnv()) : null
+    if (!path) return { executable: null, signInCommand: null, detected, account: null, usual: await usual }
     await mkdir(claudeHome, { recursive: true })
-    return { available: true, executable: path, signInCommand: claudeSignInCommand(path, claudeHome), detected: null }
+    const [account, usualAccount] = await Promise.all([readClaudeAccount(path, claudeEnv(claudeHome)), usual])
+    return { executable: path, signInCommand: claudeSignInCommand(path, claudeHome), detected: null, account, usual: usualAccount }
+  }
+
+  /**
+   * Opens the official sign-in in a separate PowerShell window, as if the user had pasted the command. The CLI's own
+   * browser flow runs there: the app never sees the code or the credentials (ADR 0005). Windows only, like the command.
+   */
+  async function openSignIn(agent: 'codex' | 'claude'): Promise<boolean> {
+    if (process.platform !== 'win32') return false
+    const path = await savedExecutable(agent === 'codex' ? file : claudeFile)
+    if (!path) return false
+    const home = agent === 'codex' ? codexHome : claudeHome
+    await mkdir(home, { recursive: true })
+    const command = agent === 'codex' ? signInCommand(path, home) : claudeSignInCommand(path, home)
+    const powershell = join(process.env['SystemRoot'] ?? 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')
+    // -EncodedCommand avoids a second layer of quoting. A detached console child gets its own window.
+    spawn(powershell, ['-NoExit', '-NoProfile', '-EncodedCommand', Buffer.from(command, 'utf16le').toString('base64')],
+      { env: platformEnv(), detached: true, stdio: 'ignore', shell: false }).unref()
+    return true
   }
 
   async function confirmTools(
@@ -258,14 +291,15 @@ export function registerAgent(
   ipc.handle(IPC.cancelAgentTurn, createHandler(origins, z.tuple([z.uuid()]), (turnId) => sessions.cancel(turnId)))
 
   ipc.handle(IPC.inspectClaude, createHandler(origins, z.tuple([]), inspectClaude))
+  ipc.handle(IPC.openAgentSignIn, createHandler(origins, signInArgs, openSignIn))
 
   ipc.handle(IPC.chooseClaudeExecutable, createHandler(origins, z.tuple([]), async () => {
-    if (claudeAvailable) await chooseExecutable(claudeFile, 'Claude Code')
+    await chooseExecutable(claudeFile, 'Claude Code')
     return inspectClaude()
   }))
 
   ipc.handle(IPC.saveDetectedClaudeExecutable, createHandler(origins, z.tuple([]), async () => {
-    if (claudeAvailable) await saveDetected(claudeFile, 'claude')
+    await saveDetected(claudeFile, 'claude')
     return inspectClaude()
   }))
 

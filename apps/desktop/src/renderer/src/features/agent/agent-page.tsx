@@ -1,185 +1,152 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
+import { Check } from 'lucide-react'
+import { StatusBadge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { controlClass } from '@/components/ui/input'
 import { useI18n } from '@/i18n'
 import { cn } from '@/lib/utils'
-import type { AgentSettings, AgentTurnStatus } from '../../../../shared/agent'
-import { MCP_TOOLS, type McpTool } from '../../../../shared/mcp'
-import type { StudioWorkspace } from '../../../../shared/studio'
-import { ClaudeTerminal } from './claude-terminal'
+import type { AgentAccount, AgentSettings, ClaudeSettings } from '../../../../shared/agent'
 import { OpenRouterSettings } from './openrouter-settings'
 
-type Outcome = AgentTurnStatus | 'error'
-/** One prompt and its streamed reply, kept in memory only (ADR 0003). An empty prompt is a sign-in check. */
-type Entry = { id: string; prompt: string; reply: string; outcome?: Outcome }
+type Agent = 'codex' | 'claude'
+type Settings = AgentSettings | ClaudeSettings
 
-const problems = new Set<Outcome>([
-  'failed', 'timed_out', 'authentication_required', 'configuration_rejected', 'unavailable', 'protocol_error',
-  'not_configured', 'busy', 'error'
-])
+const calls: Record<Agent, { inspect: () => Promise<Settings>; choose: () => Promise<Settings>; useDetected: () => Promise<Settings> }> = {
+  codex: {
+    inspect: () => window.socialith.inspectAgent(),
+    choose: () => window.socialith.chooseCodexExecutable(),
+    useDetected: () => window.socialith.saveDetectedCodexExecutable()
+  },
+  claude: {
+    inspect: () => window.socialith.inspectClaude(),
+    choose: () => window.socialith.chooseClaudeExecutable(),
+    useDetected: () => window.socialith.saveDetectedClaudeExecutable()
+  }
+}
 
-export function AgentPage({ workspace, onOpenMcp }: { workspace?: StudioWorkspace; onOpenMcp: () => void }) {
-  const { locale, m } = useI18n()
+/** Settings → AI agents: setup only. No control here starts a conversation or a terminal session. */
+export function AgentPage() {
+  const { m } = useI18n()
+  return (
+    <div className="mx-auto grid max-w-3xl gap-5">
+      <header className="grid gap-1">
+        <h1 className="text-xl font-semibold">{m.agent.title}</h1>
+        <p className="text-text-secondary">{m.agent.intro}</p>
+      </header>
+      <AgentSetup agent="codex" />
+      <AgentSetup agent="claude" />
+      <OpenRouterSettings />
+    </div>
+  )
+}
+
+function Step({ n, title, done, doneLabel, children }: { n: number; title: string; done: boolean; doneLabel: string; children: ReactNode }) {
+  return (
+    <li className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-2">
+      <span aria-hidden className={cn('flex size-6 items-center justify-center rounded-full border text-caption',
+        done ? 'border-success/30 bg-success/12 text-success' : 'text-text-secondary')}>
+        {done ? <Check className="size-3.5" /> : n}
+      </span>
+      <div className="grid gap-2">
+        <h3 className="text-sm font-semibold">{title}{done && <span className="sr-only"> ({doneLabel})</span>}</h3>
+        {children}
+      </div>
+    </li>
+  )
+}
+
+/**
+ * The same three steps for Codex and Claude Code, always in the same order: executable, sign-in, check.
+ * Every check runs a status command, never a model.
+ */
+function AgentSetup({ agent }: { agent: Agent }) {
+  const { m } = useI18n()
   const labels = m.agent
-  const [settings, setSettings] = useState<AgentSettings | null>(null)
-  const [entries, setEntries] = useState<Entry[]>([])
-  const [prompt, setPrompt] = useState('')
-  const [tools, setTools] = useState<McpTool[]>([])
-  const [running, setRunning] = useState<string>()
+  const t = labels.account
+  const [settings, setSettings] = useState<Settings | null>(null)
   const [failed, setFailed] = useState(false)
-  const runningRef = useRef<string>(undefined)
+  const [checking, setChecking] = useState(false)
+  const [opened, setOpened] = useState<boolean>()
+  const name = agent === 'codex' ? labels.codex : labels.claude
 
   useEffect(() => {
     let active = true
-    void window.socialith.inspectAgent().then((value) => {
-      if (active) setSettings(value)
-    }).catch(() => { if (active) setFailed(true) })
-    const stop = window.socialith.onAgentText(({ turnId, delta }) => {
-      setEntries((list) => list.map((entry) => entry.id === turnId ? { ...entry, reply: entry.reply + delta } : entry))
-    })
-    return () => {
-      active = false
-      stop()
-      // Leaving the page ends the turn: its text would have nowhere to go.
-      if (runningRef.current) void window.socialith.cancelAgentTurn(runningRef.current).catch(() => {})
-    }
-  }, [])
+    calls[agent].inspect().then((value) => { if (active) setSettings(value) }, () => { if (active) setFailed(true) })
+    return () => { active = false }
+  }, [agent])
 
-  async function choose(detected = false): Promise<void> {
+  async function load(call: () => Promise<Settings>): Promise<void> {
     setFailed(false)
     try {
-      setSettings(await (detected ? window.socialith.saveDetectedCodexExecutable() : window.socialith.chooseCodexExecutable()))
+      setSettings(await call())
     } catch {
       setFailed(true)
     }
   }
 
-  async function run(text?: string): Promise<void> {
-    if (!workspace) return
-    const id = crypto.randomUUID()
-    runningRef.current = id
-    setRunning(id)
-    setEntries((list) => [...list, { id, prompt: text ?? '', reply: '' }])
-    let outcome: Outcome
-    try {
-      outcome = await window.socialith.startAgentTurn(id, { workspaceId: workspace.id, prompt: text, tools: text ? tools : [], locale })
-    } catch {
-      outcome = 'error'
-    }
-    setEntries((list) => list.map((entry) => entry.id === id ? { ...entry, outcome } : entry))
-    runningRef.current = undefined
-    setRunning(undefined)
+  async function check(): Promise<void> {
+    setChecking(true)
+    await load(calls[agent].inspect)
+    setChecking(false)
   }
 
-  function submit(event: FormEvent): void {
-    event.preventDefault()
-    const text = prompt.trim()
-    if (!text) return
-    setPrompt('')
-    void run(text)
+  async function signIn(): Promise<void> {
+    setOpened(await window.socialith.openAgentSignIn(agent).catch(() => false))
   }
 
-  if (!workspace) return <p className="text-text-secondary">{labels.noWorkspace}</p>
+  const describe = (account: AgentAccount | null): string => account
+    ? t.statuses[account.status] + (account.plan ? ' · ' + (t.plans[account.plan] ?? account.plan) : '')
+    : t.notChecked
+  const executable = settings?.executable ?? null
+  const account = settings?.account ?? null
+  const pathWorks = Boolean(executable) && account?.status !== 'unavailable'
+  const signedIn = account?.status === 'ready'
 
   return (
-    <div className="mx-auto grid max-w-3xl gap-5">
-      <header className="grid gap-1">
-        <h1 className="text-page-title">{m.nav.agent}</h1>
-        <p className="text-text-secondary">{labels.intro}</p>
-      </header>
-
-      <Card className="grid gap-4">
-        <h2 className="text-base font-semibold">{labels.codex}</h2>
-        {failed && <p role="alert" className="text-sm text-danger">{labels.statuses.error}</p>}
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div className="grid min-w-0 gap-1">
-            <span className="text-label">{labels.executable}</span>
-            <code className="truncate text-sm text-text-secondary">{settings?.executable ?? labels.notChosen}</code>
-          </div>
-          <div className="flex gap-2">
-            <Button variant="secondary" disabled={Boolean(running)} onClick={() => void choose()}>{labels.choose}</Button>
-            <Button variant="secondary" disabled={Boolean(running) || !settings?.executable} onClick={() => void run()}>
-              {labels.check}
-            </Button>
-          </div>
-        </div>
-        {settings && !settings.executable && (settings.detected ? (
+    <Card className="grid gap-5">
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-base font-semibold">{name}</h2>
+        {settings && <StatusBadge status={signedIn ? 'approved' : 'inReview'} label={signedIn ? t.ready : t.incomplete} />}
+      </div>
+      {failed && <p role="alert" className="text-sm text-danger">{labels.statuses.error}</p>}
+      <ol className="grid gap-5">
+        <Step n={1} title={t.steps.executable} done={pathWorks} doneLabel={t.done}>
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="min-w-0 text-sm text-text-secondary">
-              {labels.detected} <code className="break-all">{settings.detected}</code>
-            </p>
-            <Button variant="secondary" disabled={Boolean(running)} onClick={() => void choose(true)}>{labels.useDetected}</Button>
+            <code className="min-w-0 truncate text-sm text-text-secondary">{executable ?? labels.notChosen}</code>
+            <Button variant="secondary" onClick={() => void load(calls[agent].choose)}>{labels.choose}</Button>
           </div>
-        ) : <p className="text-sm text-text-secondary">{labels.notFound}</p>)}
-        {settings?.signInCommand && (
-          <div className="grid gap-2">
-            <p className="text-sm text-text-secondary">{labels.signIn}</p>
+          {settings && !executable && (settings.detected ? (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="min-w-0 text-sm text-text-secondary">{labels.detected} <code className="break-all">{settings.detected}</code></p>
+              <Button variant="secondary" onClick={() => void load(calls[agent].useDetected)}>{labels.useDetected}</Button>
+            </div>
+          ) : <p className="text-sm text-text-secondary">{labels.notFound}</p>)}
+          {executable && !pathWorks && <p role="alert" className="text-sm text-danger">{t.broken}</p>}
+        </Step>
+
+        <Step n={2} title={t.steps.signIn} done={signedIn} doneLabel={t.done}>
+          {!settings?.signInCommand ? <p className="text-sm text-text-muted">{t.chooseFirst}</p> : <>
+            <p className="text-sm text-text-secondary">{signedIn ? t.signedIn : t.signInHint(name)}</p>
             <code className="block rounded-input bg-surface-raised p-3 text-caption break-all select-all">{settings.signInCommand}</code>
-          </div>
-        )}
-      </Card>
+            <Button variant={signedIn ? 'secondary' : 'primary'} className="justify-self-start" onClick={() => void signIn()}>{t.signIn}</Button>
+            {opened !== undefined && <p role="status" className="text-sm text-text-secondary">{opened ? t.opened : t.notOpened}</p>}
+          </>}
+        </Step>
 
-      <OpenRouterSettings />
-
-      <Card className="grid gap-4">
-        <div className="grid gap-1">
-          <h2 className="text-base font-semibold">{labels.conversation}</h2>
-          <p className="text-sm text-text-secondary">{labels.fresh(workspace.name)}</p>
-        </div>
-        {entries.length === 0 ? <p className="text-sm text-text-muted">{labels.empty}</p> : (
-          <ol className="grid gap-4" aria-live="polite">
-            {entries.map((entry) => (
-              <li key={entry.id} className="grid gap-2 border-t pt-4 first:border-t-0 first:pt-0">
-                <p className="text-sm">
-                  <span className="text-label text-text-secondary">{entry.prompt ? labels.you : labels.checkEntry}</span>
-                  {entry.prompt && <span className="mt-1 block whitespace-pre-wrap">{entry.prompt}</span>}
-                </p>
-                {entry.reply && <p className="text-body whitespace-pre-wrap">{entry.reply}</p>}
-                {entry.outcome && !(entry.outcome === 'completed' && entry.reply) && (
-                  <p role={problems.has(entry.outcome) ? 'alert' : 'status'}
-                    className={cn('text-sm', problems.has(entry.outcome) ? 'text-danger' : 'text-text-secondary')}>
-                    {labels.statuses[entry.outcome]}
-                  </p>
-                )}
-              </li>
-            ))}
-          </ol>
-        )}
-
-        <form className="grid gap-3" onSubmit={submit}>
-          <label className="grid gap-1 text-label">
-            {labels.prompt}
-            <textarea className={cn(controlClass, 'h-auto min-h-24 resize-y px-3 py-2 text-body')} value={prompt} maxLength={16_384}
-              onChange={(event) => setPrompt(event.target.value)} disabled={Boolean(running)}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) event.currentTarget.form?.requestSubmit()
-              }} />
-          </label>
-          <details className="text-sm">
-            <summary className="cursor-pointer text-label text-text-secondary">{labels.tools(tools.length)}</summary>
-            <p className="mt-2 text-text-secondary">{labels.toolsHint}</p>
-            <fieldset className="mt-2 grid gap-2 sm:grid-cols-2" disabled={Boolean(running)}>
-              <legend className="sr-only">{m.mcp.tools}</legend>
-              {MCP_TOOLS.map((tool) => (
-                <label className="flex items-center gap-2" key={tool}>
-                  <input type="checkbox" className="accent-primary" checked={tools.includes(tool)}
-                    onChange={(event) => setTools((list) => event.target.checked ? [...list, tool] : list.filter((item) => item !== tool))} />
-                  {m.mcp.actions[tool]}
-                </label>
-              ))}
-            </fieldset>
-          </details>
-          <div className="flex gap-2">
-            <Button type="submit" loading={Boolean(running)} disabled={Boolean(running) || !settings?.executable || !prompt.trim()}>
-              {running ? labels.sending : labels.send}
-            </Button>
-            {running && <Button variant="secondary" onClick={() => void window.socialith.cancelAgentTurn(running).catch(() => setFailed(true))}>{labels.cancel}</Button>}
-          </div>
-        </form>
-      </Card>
-
-      <ClaudeTerminal workspace={workspace} onOpenMcp={onOpenMcp} />
-    </div>
+        <Step n={3} title={t.steps.check} done={signedIn} doneLabel={t.done}>
+          <dl className="grid gap-2 text-sm sm:grid-cols-[auto_1fr] sm:gap-x-4">
+            <dt className="text-text-secondary">{t.app}</dt>
+            <dd role="status" className={cn(signedIn ? 'text-success' : account?.status === 'unavailable' && 'text-danger')}>{describe(account)}</dd>
+            <dt className="text-text-secondary">{t.usual(name)}</dt>
+            <dd>{describe(settings?.usual ?? null)}</dd>
+          </dl>
+          <p className="text-caption text-text-muted">{t.usualHint}</p>
+          <Button variant="secondary" className="justify-self-start" loading={checking} disabled={checking || !executable}
+            onClick={() => void check()}>
+            {checking ? t.checking : labels.check}
+          </Button>
+        </Step>
+      </ol>
+    </Card>
   )
 }

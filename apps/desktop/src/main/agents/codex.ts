@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process'
+import { execFile, spawn } from 'node:child_process'
 import { mkdir, mkdtemp, rmdir } from 'node:fs/promises'
 import { isAbsolute, join } from 'node:path'
 import { z } from 'zod'
@@ -8,6 +8,7 @@ import { getWorkspace } from '../services/drafts'
 import type { Store } from '../storage/store'
 import { DISABLED_FEATURES, MCP_TOKEN_VARIABLE, runCodexProtocol, type CodexTurnStatus, type StructuredTurn } from './codex-protocol'
 import type { CodexModel } from '../../shared/content-fields'
+import type { AgentAccount } from '../../shared/agent'
 
 const PLATFORM_ENV = new Set([
   'APPDATA', 'HOME', 'LANG', 'LC_ALL', 'LOCALAPPDATA', 'LOGNAME', 'PATH', 'SYSTEMROOT',
@@ -56,6 +57,25 @@ const serverArgs = [
 /** Only the platform entries a CLI needs. Provider keys such as ANTHROPIC_API_KEY or OPENAI_API_KEY never pass. */
 export function platformEnv(): NodeJS.ProcessEnv {
   return Object.fromEntries(Object.entries(process.env).filter(([key]) => PLATFORM_ENV.has(key.toUpperCase())))
+}
+
+/** Reads `codex login status`. Only a ChatGPT login counts, as the adapter forces `forced_login_method="chatgpt"`. */
+export function parseCodexLogin(output: string): AgentAccount {
+  if (/Logged in using ChatGPT/i.test(output)) return { status: 'ready', plan: 'chatgpt' }
+  if (/Not logged in|Logged in using an API key/i.test(output)) return { status: 'authentication_required', plan: null }
+  return { status: 'unavailable', plan: null }
+}
+
+/**
+ * Checks a profile without a model call. `keyring` matches the dedicated profile's storage; the usual profile keeps
+ * its own config. Codex prints the status on stderr.
+ */
+export function readCodexLogin(executable: string, env: NodeJS.ProcessEnv, keyring: boolean): Promise<AgentAccount> {
+  const args = [...(keyring ? ['-c', 'cli_auth_credentials_store="keyring"'] : []), 'login', 'status']
+  return new Promise((resolve) => {
+    execFile(executable, args, { env, shell: false, timeout: 15_000, maxBuffer: 64 * 1024, windowsHide: true },
+      (_error, stdout, stderr) => resolve(parseCodexLogin(String(stdout ?? '') + String(stderr ?? ''))))
+  })
 }
 
 /** Main-process entry point. The caller supplies the authorized workspace and requests each turn. */

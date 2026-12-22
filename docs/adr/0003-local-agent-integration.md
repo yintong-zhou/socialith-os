@@ -33,4 +33,4 @@ SocialithOS needs to stream responses from a locally installed agent, cancel a t
 
 ## Verification for YIN-27
 
-The [runtime guide](../AGENT_RUNTIME.md) describes the mock suite and its opt-in smoke test with the installed CLI. An additional smoke test with inference remains pending. Grants and audit are tracked in YIN-28. The desktop entry point is described in the runtime guide's [Desktop Agent area](../AGENT_RUNTIME.md#desktop-agent-area) (YIN-46).
+The [runtime guide](../AGENT_RUNTIME.md) describes the mock suite and its opt-in smoke test with the installed CLI. An additional smoke test with inference remains pending. Grants and audit are tracked in YIN-28. The desktop entry point is described in the runtime guide's [Desktop AI agents](../AGENT_RUNTIME.md#desktop-ai-agents-settings) (YIN-46).

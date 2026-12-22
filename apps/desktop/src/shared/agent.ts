@@ -27,7 +27,18 @@ export type AgentTurnRequest = {
 /** Streamed assistant text for the turn the renderer started. */
 export type AgentText = { turnId: string; delta: string }
 
-export type AgentSettings = {
+/** Sign-in state of a CLI profile, read without a model call. `plan` is the subscription tier, never an email or token. */
+export type AgentAccount = { status: 'ready' | 'authentication_required' | 'unavailable'; plan: string | null }
+
+/** What both agent cards show about sign-in. */
+export type AgentAccounts = {
+  /** The SocialithOS profile. Null before an executable is chosen. */
+  account: AgentAccount | null
+  /** The user's usual CLI profile, shown for information only. SocialithOS never runs sessions on it. */
+  usual: AgentAccount | null
+}
+
+export type AgentSettings = AgentAccounts & {
   /** Native Codex executable chosen by the operator, or null. */
   executable: string | null
   /** PowerShell command that signs in the dedicated Codex profile. */
@@ -36,9 +47,8 @@ export type AgentSettings = {
   detected: string | null
 }
 
-/** Embedded Claude Code terminal (ADR 0005). Off in packaged builds unless the owner enables it. */
-export type ClaudeSettings = {
-  available: boolean
+/** Claude Code setup. Terminal sessions (ADR 0005) stay off in packaged builds unless the owner enables them. */
+export type ClaudeSettings = AgentAccounts & {
   /** Native Claude Code executable chosen by the operator, or null. */
   executable: string | null
   /** PowerShell command that signs in the dedicated Claude profile with the user's subscription. */

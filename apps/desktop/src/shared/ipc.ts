@@ -69,6 +69,7 @@ export const IPC = {
   /** Main to renderer only: streamed text for a turn. */
   agentText: 'agent:text',
   inspectClaude: 'claude:inspect',
+  openAgentSignIn: 'agent:open-sign-in',
   chooseClaudeExecutable: 'claude:choose-executable',
   saveDetectedClaudeExecutable: 'claude:save-detected-executable',
   startClaudeSession: 'claude:start',
@@ -151,6 +152,8 @@ export type SocialithApi = {
   /** Returns the unsubscribe function. */
   onAgentText: (listener: (text: AgentText) => void) => () => void
   inspectClaude: () => Promise<ClaudeSettings>
+  /** Opens the official CLI sign-in in a PowerShell window. False when nothing could open (no executable, not Windows). */
+  openAgentSignIn: (agent: 'codex' | 'claude') => Promise<boolean>
   /** Opens a native file dialog in main. The renderer never supplies the path. */
   chooseClaudeExecutable: () => Promise<ClaudeSettings>
   /** Main runs discovery again and saves what it finds. The renderer never supplies the path. */

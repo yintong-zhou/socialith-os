@@ -66,6 +66,7 @@ const api: SocialithApi = {
     return () => { ipcRenderer.removeListener(IPC.agentText, forward) }
   },
   inspectClaude: () => ipcRenderer.invoke(IPC.inspectClaude),
+  openAgentSignIn: (agent) => ipcRenderer.invoke(IPC.openAgentSignIn, agent),
   chooseClaudeExecutable: () => ipcRenderer.invoke(IPC.chooseClaudeExecutable),
   saveDetectedClaudeExecutable: () => ipcRenderer.invoke(IPC.saveDetectedClaudeExecutable),
   startClaudeSession: (sessionId, request) => ipcRenderer.invoke(IPC.startClaudeSession, sessionId, request),

@@ -1,0 +1,54 @@
+import type { ReactNode } from 'react'
+import { Bot, Plug, UserRound, type LucideIcon } from 'lucide-react'
+import { AgentPage } from '@/features/agent/agent-page'
+import { ProfileSection } from '@/features/profile/profile-section'
+import { useI18n } from '@/i18n'
+import { cn } from '@/lib/utils'
+import type { LocalProfile } from '../../../../shared/profile'
+import type { StudioWorkspace } from '../../../../shared/studio'
+import { McpSettingsPage } from './mcp-settings'
+
+type SectionProps = {
+  profile: LocalProfile
+  onProfileChange: (profile: LocalProfile) => void
+  onWorkspacesChange: (items: StudioWorkspace[]) => void
+}
+
+/** Settings categories. The id doubles as the `settings` message key; add a category here only. */
+export const settingsSections = [
+  { id: 'profile', icon: UserRound, render: (p: SectionProps) => <ProfileSection profile={p.profile} onChange={p.onProfileChange} /> },
+  { id: 'ai', icon: Bot, render: () => <AgentPage /> },
+  { id: 'mcp', icon: Plug, render: (p: SectionProps) => <McpSettingsPage onWorkspacesChange={p.onWorkspacesChange} /> }
+] as const satisfies readonly { id: string; icon: LucideIcon; render: (props: SectionProps) => ReactNode }[]
+
+export type SettingsSectionId = (typeof settingsSections)[number]['id']
+
+export function SettingsPage({ section, onSectionChange, ...props }: SectionProps & {
+  section: SettingsSectionId
+  onSectionChange: (section: SettingsSectionId) => void
+}) {
+  const { m } = useI18n()
+  const current = settingsSections.find(({ id }) => id === section) ?? settingsSections[0]
+
+  return (
+    <div className="mx-auto grid max-w-5xl gap-6 lg:grid-cols-[13rem_minmax(0,1fr)]">
+      <nav aria-label={m.settings.label}>
+        <ul className="-m-1 flex gap-1 overflow-x-auto p-1 lg:flex-col">
+          {settingsSections.map(({ id, icon: Icon }) => (
+            <li key={id} className="shrink-0">
+              <button type="button" aria-current={id === current.id ? 'page' : undefined} onClick={() => onSectionChange(id)}
+                className={cn(
+                  'flex h-10 w-full items-center gap-3 rounded-button px-3 text-left text-text-secondary transition-colors duration-(--duration-fast) hover:bg-surface-raised hover:text-text',
+                  id === current.id && 'bg-primary-soft font-medium text-text hover:bg-primary-soft [&_svg]:text-primary'
+                )}>
+                <Icon aria-hidden className="size-5 shrink-0" />
+                <span className="whitespace-nowrap">{m.settings[id]}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </nav>
+      <div key={current.id} className="min-w-0">{current.render(props)}</div>
+    </div>
+  )
+}
