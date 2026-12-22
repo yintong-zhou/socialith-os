@@ -323,7 +323,7 @@ export function registerAgent(
       listGenerationModels(sessions, turnId, getWorkspace(store, workspaceId).id, provider, language)))(event, ...input))
   ipc.handle(IPC.generateContentFields, (event, ...input) => createHandler(origins, z.tuple([z.uuid(), z.uuid(), generateFieldsRequest, locale]),
     (turnId, workspaceId, request, language) => whileOpen(event.sender, turnId, () =>
-      generateContentFields(sessions, turnId, getWorkspace(store, workspaceId).id, request, language)))(event, ...input))
+      generateContentFields(store, sessions, turnId, getWorkspace(store, workspaceId).id, request, language)))(event, ...input))
 
   ipc.handle(IPC.cancelAgentTurn, createHandler(origins, z.tuple([z.uuid()]), (turnId) => sessions.cancel(turnId)))
 

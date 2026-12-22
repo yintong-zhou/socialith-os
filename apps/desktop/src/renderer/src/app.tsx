@@ -81,6 +81,7 @@ function AppShell({ profile, onProfileChange, theme, onToggleTheme }: AppShellPr
   const [attempt, setAttempt] = useState(0)
   const [reviewDraftId, setReviewDraftId] = useState<string>()
   const [recordReviewId, setRecordReviewId] = useState<string>()
+  const [calendarAt, setCalendarAt] = useState<number>()
   const [ideaDraft, setIdeaDraft] = useState<{ workspaceId: string; idea: ResearchReference }>()
   const [addingResearchWorkspace, setAddingResearchWorkspace] = useState(false)
   const [calendarRefresh, setCalendarRefresh] = useState(0)
@@ -104,6 +105,7 @@ function AppShell({ profile, onProfileChange, theme, onToggleTheme }: AppShellPr
       if (section) setSettingsSection(section)
       setIdeaDraft(undefined)
       setRecordReviewId(undefined)
+      setCalendarAt(undefined)
       setAddingResearchWorkspace(false)
       setActive(module)
     }
@@ -166,7 +168,8 @@ function AppShell({ profile, onProfileChange, theme, onToggleTheme }: AppShellPr
           <AnimatePresence mode="wait" initial={false}>
             <motion.div key={active} {...fade}>
               {active === 'overview' ? (
-                <OverviewPage onNavigate={navigate} />
+                <OverviewPage workspaceId={workspaceId} workspacesLoading={!workspaces && workspaceLoading} refresh={calendarRefresh}
+                  onNavigate={navigate} onReview={setReviewDraftId} onOpenCalendar={(at) => { setCalendarAt(at); setActive('publishing') }} />
               ) : active === 'settings' ? (
                 <SettingsPage section={settingsSection} onSectionChange={setSettingsSection}
                   profile={profile} onProfileChange={onProfileChange} workspaces={workspaces} workspacesLoading={workspaceLoading}
@@ -191,7 +194,7 @@ function AppShell({ profile, onProfileChange, theme, onToggleTheme }: AppShellPr
                     {workspaces ? <WorkspaceForm onCreate={createWorkspace} /> : workspaceLoading}
                   </section>
               ) : active === 'publishing' ? (
-                <EditorialCalendar key={workspaceId} workspace={workspace} refresh={calendarRefresh} onReview={setReviewDraftId}
+                <EditorialCalendar key={workspaceId} workspace={workspace} refresh={calendarRefresh} initialAt={calendarAt} onReview={setReviewDraftId}
                   onRecord={(reviewId) => { setRecordReviewId(reviewId); setActive('analytics') }} />
               ) : active === 'analytics' ? (
                 workspace ? <AnalyticsPage key={workspaceId} workspace={workspace} initialReviewId={recordReviewId}

@@ -4,7 +4,7 @@
 
 The operator selects an Instagram workspace, records an idea from an authorized source, creates and previews an original piece, and approves a specific version. After publication, the operator can use recorded results to inform the next draft. All account names and content in the wireframes are synthetic.
 
-The desktop has an Overview with sample data, a local workspace switcher, Content Studio, a review dialog, an editorial calendar and MCP settings. The editor supports workspace-scoped draft revisions and ordered assets. Research, automated publishing and results screens below are proposed. See [product requirements](../PRD.md), [brand guidelines](brand-guidelines.md), [architecture](../ARCHITECTURE.md#33-lifecycle-of-a-publication), [local storage](../DATABASE.md#4-schema) and [MCP tools](../MCP_SPEC.md#4-tools).
+The desktop has an Overview with real next actions and sample metrics, a local workspace switcher, Content Studio, a review dialog, an editorial calendar and MCP settings. The editor supports workspace-scoped draft revisions and ordered assets. Research, automated publishing and results screens below are proposed. See [product requirements](../PRD.md), [brand guidelines](brand-guidelines.md), [architecture](../ARCHITECTURE.md#33-lifecycle-of-a-publication), [local storage](../DATABASE.md#4-schema) and [MCP tools](../MCP_SPEC.md#4-tools).
 
 ## Flow
 
@@ -65,7 +65,7 @@ Trail checklist         Hiking     Saved       Open source
 
 Search matches all entered terms across the title, niche, evidence and source. An idea is a duplicate when the same workspace already contains its normalized title and source URL. Title matching folds case and whitespace. Source matching ignores URL fragments and UTM parameters. The original source link opens in the browser.
 
-**Create draft** starts a blank draft with the idea's title, niche, evidence and source link visible in Content Studio. The first save records the link. Later revisions retain the reference, which stays local to the editor.
+**Create draft** starts a blank draft with the idea's title, niche, evidence and source link visible in Content Studio. The first save records the link. Later revisions retain the reference. **Generate with AI** can start from it before the operator writes anything: the panel lists what it sends, which includes the idea's title and evidence but not its source link.
 
 ## Content Studio
 

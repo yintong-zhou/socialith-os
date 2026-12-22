@@ -9,8 +9,8 @@ import type { StudioError, StudioWorkspace } from '../../../../shared/studio'
 import { MonthGrid } from './month-grid'
 import { deviceTimeZone, TimeZoneSelect } from './time-zone-select'
 
-function currentMonth(timeZone: string): number {
-  const date = wallTime(wallTimeFormatter(timeZone), Date.now())
+function currentMonth(timeZone: string, at = Date.now()): number {
+  const date = wallTime(wallTimeFormatter(timeZone), at)
   return Date.parse(`${date.slice(0, 7)}-01T00:00:00Z`)
 }
 
@@ -69,14 +69,17 @@ function Agenda({ entries, title, empty, timeZone, busy, onOpen, onExport, onRec
   )
 }
 
-export function EditorialCalendar({ workspace, refresh, onReview, onRecord }: {
-  workspace: StudioWorkspace | undefined; refresh: number; onReview: (id: string) => void; onRecord: (reviewId: string) => void
+export function EditorialCalendar({ workspace, refresh, initialAt, onReview, onRecord }: {
+  workspace: StudioWorkspace | undefined; refresh: number
+  /** Opens the month of this moment instead of the current one. */
+  initialAt?: number
+  onReview: (id: string) => void; onRecord: (reviewId: string) => void
 }) {
   const { locale, m } = useI18n()
   const { editorial, studio } = m
   const workspaceId = workspace?.id
   const [timeZone, setTimeZone] = useState(deviceTimeZone)
-  const [month, setMonth] = useState(() => currentMonth(deviceTimeZone))
+  const [month, setMonth] = useState(() => currentMonth(deviceTimeZone, initialAt))
   const [view, setView] = useState<'month' | 'list'>('list')
   const [entries, setEntries] = useState<EditorialEntry[]>()
   const [attempt, setAttempt] = useState(0)

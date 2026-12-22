@@ -2,7 +2,7 @@ import { z } from 'zod'
 import type { AgentTurnStatus } from './agent'
 import { CLI_PROVIDERS } from './ai-provider'
 import { CAPTION_HASHTAG_LIMIT, CAPTION_VISIBLE_CHARACTERS } from './caption-lint'
-import { CONTENT_FORMATS, MAX_CAPTION_LENGTH, MAX_SCRIPT_LENGTH, PLATFORMS } from './studio'
+import { CONTENT_FORMATS, MAX_CAPTION_LENGTH, MAX_SCRIPT_LENGTH, PLATFORMS, studioId } from './studio'
 
 /** AI-generated title, description and hashtags for a draft (YIN-64). Generating never saves, approves or publishes. */
 export const TONES = ['professional', 'friendly', 'playful', 'inspirational', 'informative'] as const
@@ -34,12 +34,13 @@ export const generateFieldsRequest = z.strictObject({
   effort: codexEffort.nullable(),
   fields: z.array(z.enum(CONTENT_FIELDS)).min(1).refine((fields) => new Set(fields).size === fields.length),
   /** The draft's caption and script. */
-  brief: z.string().trim().min(1).max(MAX_CAPTION_LENGTH + MAX_SCRIPT_LENGTH + 2),
+  brief: z.string().trim().max(MAX_CAPTION_LENGTH + MAX_SCRIPT_LENGTH + 2),
+  ideaId: studioId.nullable(),
   /** Current field values, so a regenerated field stays consistent with the others. */
   current: z.strictObject({
     title: z.string().max(MAX_TITLE_LENGTH), description: z.string().max(MAX_DESCRIPTION_LENGTH), hashtags: z.string().max(400)
   })
-})
+}).refine(({ brief, ideaId }) => Boolean(brief || ideaId), { path: ['brief'], message: 'A draft or linked idea is required' })
 export type GenerateFieldsRequest = z.infer<typeof generateFieldsRequest>
 export type GeneratedFields = { title: string; description: string; hashtags: string[] }
 export type GenerateFieldsResult =

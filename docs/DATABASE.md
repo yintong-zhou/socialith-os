@@ -80,7 +80,7 @@ The asset key uses `NO ACTION`, not `RESTRICT`. SQLite checks it at the end of t
 
 Versions are immutable. Every revision inserts a new `content_versions` row with the next `number`. The latest version is the one with the highest `number`. Ids are not used for ordering, because UUIDv7 is not monotonic within one millisecond. Archiving a draft only sets `archived_at`. An editor save checks that the version being edited is still current inside the same transaction. An MCP edit copies the existing script, format and platform into its new version.
 
-Content Studio writes the optional research reference in the same transaction as the first version. Later revisions retain it at draft level. Several drafts can use the same idea. The reference stays in local storage and is available alongside the editor.
+Content Studio writes the optional research reference in the same transaction as the first version. Later revisions retain it at draft level. Several drafts can use the same idea. The reference is available alongside the editor. When the operator generates fields with AI, its title and evidence go to the chosen provider ([Content fields](AGENT_RUNTIME.md#content-fields)); the source URL does not.
 
 The editorial service assigns each submission a per-draft attempt number. It records the decision once and retains older attempts for inspection. The fingerprint covers the manual Instagram destination, workspace and revision IDs, caption, script, format, ordered asset IDs and hashes, and the optional planned time and zone.
 
