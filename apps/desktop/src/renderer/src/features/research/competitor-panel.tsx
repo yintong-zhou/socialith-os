@@ -86,7 +86,7 @@ export function CompetitorPanel({ workspaceId, onOpenAgent }: { workspaceId: str
       }}>{m.research.cancel}</Button>}
     </form>
     {status && <p role="status" className="text-sm">{messages[status]}</p>}
-    {(status === 'not_configured' || status === 'authentication_required' || status === 'unavailable') &&
+    {(status === 'not_configured' || status === 'authentication_required' || status === 'unavailable' || status === 'model_unavailable') &&
       <Button variant="secondary" className="justify-self-start" onClick={onOpenAgent}>{labels.setup}</Button>}
     {!history && status === 'error' &&
       <Button variant="secondary" onClick={() => setAttempt((value) => value + 1)}>{m.research.retry}</Button>}

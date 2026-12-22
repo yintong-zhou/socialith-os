@@ -53,7 +53,9 @@ function promptFor(niche: string, locale: 'en' | 'it') {
 }
 
 export async function researchCompetitors(
-  store: Store, sessions: Sessions, turnId: string, workspaceId: string, input: string, locale: 'en' | 'it'
+  store: Store, sessions: Sessions, turnId: string, workspaceId: string, input: string, locale: 'en' | 'it',
+  /** The operator's default model and effort. Empty means the Codex default. */
+  choice: { model?: string; effort?: string } = {}
 ): Promise<ComparisonResult> {
   const niche = competitorNiche.parse(input)
   getWorkspace(store, workspaceId)
@@ -69,7 +71,7 @@ export async function researchCompetitors(
   let answer = ''
   const searchPages = new Set<string>()
   const status = await sessions.start(turnId, { workspaceId, prompt: promptFor(niche, locale), tools: [], locale },
-    () => {}, { structured: {
+    () => {}, { ...choice, structured: {
       outputSchema: z.toJSONSchema(competitorOutput),
       webSearch: true,
       onSearch: (pageUrl) => {

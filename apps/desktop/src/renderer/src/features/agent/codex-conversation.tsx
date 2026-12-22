@@ -13,7 +13,7 @@ type Outcome = AgentTurnStatus | 'error'
 type Entry = { id: string; prompt: string; reply: string; outcome?: Outcome }
 
 const problems = new Set<Outcome>([
-  'failed', 'timed_out', 'authentication_required', 'configuration_rejected', 'unavailable', 'protocol_error',
+  'failed', 'timed_out', 'authentication_required', 'configuration_rejected', 'model_unavailable', 'unavailable', 'protocol_error',
   'not_configured', 'busy', 'error'
 ])
 

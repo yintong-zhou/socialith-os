@@ -12,12 +12,14 @@ type SectionProps = {
   profile: LocalProfile
   onProfileChange: (profile: LocalProfile) => void
   onWorkspacesChange: (items: StudioWorkspace[]) => void
+  /** Empty before the first workspace exists. */
+  workspaceId: string
 }
 
 /** Settings categories. The id doubles as the `settings` message key; add a category here only. */
 export const settingsSections = [
   { id: 'profile', icon: UserRound, render: (p: SectionProps) => <ProfileSection profile={p.profile} onChange={p.onProfileChange} /> },
-  { id: 'ai', icon: Bot, render: () => <AgentPage /> },
+  { id: 'ai', icon: Bot, render: (p: SectionProps) => <AgentPage workspaceId={p.workspaceId} /> },
   { id: 'mcp', icon: Plug, render: (p: SectionProps) => <McpSettingsPage onWorkspacesChange={p.onWorkspacesChange} /> }
 ] as const satisfies readonly { id: string; icon: LucideIcon; render: (props: SectionProps) => ReactNode }[]
 

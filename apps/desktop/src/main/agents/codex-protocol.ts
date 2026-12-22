@@ -1,6 +1,7 @@
 import type { ChildProcessWithoutNullStreams } from 'node:child_process'
 import { z } from 'zod'
 import type { CodexTurnStatus } from '../../shared/agent'
+import { codexProblem } from '../../shared/ai-defaults'
 import type { CodexModel } from '../../shared/content-fields'
 
 export type { CodexTurnStatus }
@@ -208,52 +209,61 @@ class CodexTurn {
         this.finish('authentication_required')
         return
       }
-      const { prompt } = this.options
+      const { prompt, model, effort, onModels } = this.options
       if (prompt === undefined) {
-        if (this.options.onModels) this.listModels(this.options.onModels)
+        if (onModels) this.listModels((models) => { onModels(models); this.finish('ready') })
         else this.finish('ready')
-        return
+      } else if (model) {
+        // An explicit choice is checked before any thread exists. There is no fallback to another model or effort.
+        this.listModels((models) => {
+          if (codexProblem(models, model, effort)) this.finish('model_unavailable')
+          else this.startThread(prompt)
+        })
+      } else {
+        this.startThread(prompt)
       }
-      this.request('thread/start', {
-        cwd: this.options.cwd,
-        ephemeral: true,
-        approvalPolicy: 'never',
-        approvalsReviewer: 'user',
-        sandbox: 'read-only'
-      }, (result) => {
-        const thread = threadSchema.safeParse(result)
-        if (!thread.success) {
-          this.finish('configuration_rejected')
-          return
-        }
-        this.threadId = thread.data.thread.id
-        this.turnRequested = true
-        this.request('turn/start', {
-          threadId: this.threadId,
-          input: [{ type: 'text', text: prompt }],
-          // Drop the `$schema` dialect key: structured output only needs the schema body.
-          ...(this.options.structured && { outputSchema: { ...this.options.structured.outputSchema, $schema: undefined } }),
-          ...(this.options.model && { model: this.options.model }),
-          ...(this.options.effort && { effort: this.options.effort })
-        }, (result) => this.acceptTurn(turnSchema.parse(result).turn.id))
-      })
     })
   }
 
-  // ponytail: first page only; add the cursor loop if a profile ever offers more than 100 models.
-  private listModels(onModels: (models: CodexModel[]) => void): void {
+  private startThread(prompt: string): void {
+    this.request('thread/start', {
+      cwd: this.options.cwd,
+      ephemeral: true,
+      approvalPolicy: 'never',
+      approvalsReviewer: 'user',
+      sandbox: 'read-only'
+    }, (result) => {
+      const thread = threadSchema.safeParse(result)
+      if (!thread.success) {
+        this.finish('configuration_rejected')
+        return
+      }
+      this.threadId = thread.data.thread.id
+      this.turnRequested = true
+      this.request('turn/start', {
+        threadId: this.threadId,
+        input: [{ type: 'text', text: prompt }],
+        // Drop the `$schema` dialect key: structured output only needs the schema body.
+        ...(this.options.structured && { outputSchema: { ...this.options.structured.outputSchema, $schema: undefined } }),
+        ...(this.options.model && { model: this.options.model }),
+        ...(this.options.effort && { effort: this.options.effort })
+      }, (result) => this.acceptTurn(turnSchema.parse(result).turn.id))
+    })
+  }
+
+  // ponytail: first page only; add the cursor loop if a profile ever offers more than 100 models, because a model past it is refused.
+  private listModels(receive: (models: CodexModel[]) => void): void {
     this.request('model/list', { includeHidden: false, limit: 100 }, (result) => {
       const parsed = modelListSchema.safeParse(result)
       if (!parsed.success) {
         this.finish('protocol_error')
         return
       }
-      onModels(parsed.data.data.filter((model) => !model.hidden).map((model) => ({
+      receive(parsed.data.data.filter((model) => !model.hidden).map((model) => ({
         id: model.id, name: model.displayName || model.id, isDefault: model.isDefault,
         efforts: model.supportedReasoningEfforts.map(({ reasoningEffort }) => reasoningEffort),
         defaultEffort: model.defaultReasoningEffort
       })))
-      this.finish('ready')
     })
   }
 

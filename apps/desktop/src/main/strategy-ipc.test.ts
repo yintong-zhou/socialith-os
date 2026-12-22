@@ -71,8 +71,12 @@ describe('suggestion consent in main', () => {
   afterEach(() => { store.close(); rmSync(folder, { recursive: true, force: true }) })
 
   it('refuses a model missing from the priced list without a dialog or a request', async () => {
-    expect(await suggest(crypto.randomUUID(), 'vendor/unlisted'))
-      .toEqual({ authors: [expect.objectContaining({ status: 'configuration_rejected' })] })
+    listOpenRouterModels.mockResolvedValue({
+      status: 'completed', models: [{ id: 'vendor/unpriced', name: 'Model', promptPrice: null, completionPrice: '0.000002', contextLength: 1000 }]
+    })
+    for (const model of ['vendor/unlisted', 'vendor/unpriced']) {
+      expect(await suggest(crypto.randomUUID(), model)).toEqual({ authors: [expect.objectContaining({ status: 'model_unavailable' })] })
+    }
     expect(showMessageBox).not.toHaveBeenCalled()
     expect(openRouterRunner).not.toHaveBeenCalled()
   })
@@ -82,6 +86,7 @@ describe('suggestion consent in main', () => {
     expect(await suggest(crypto.randomUUID(), 'vendor/model'))
       .toEqual({ authors: [expect.objectContaining({ status: 'configuration_rejected' })] })
     expect(showMessageBox).not.toHaveBeenCalled()
+    expect(openRouterRunner).not.toHaveBeenCalled()
   })
 
   it('asks for no consent when no key is saved', async () => {

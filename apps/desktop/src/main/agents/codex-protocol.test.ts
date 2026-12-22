@@ -103,6 +103,11 @@ class FakeCodex extends EventEmitter {
   }
 }
 
+const listedModel = (id: string, hidden = false) => ({
+  id, model: id, displayName: id.toUpperCase(), description: '', hidden, isDefault: id === 'a',
+  defaultReasoningEffort: 'medium', supportedReasoningEfforts: [{ reasoningEffort: 'low', description: '' }, { reasoningEffort: 'medium', description: '' }]
+})
+
 const run = (
   fake: FakeCodex,
   options: Partial<Parameters<typeof runCodexProtocol>[1]> = {}
@@ -147,6 +152,7 @@ describe('Codex App Server protocol', () => {
 
   it('sends the schema, model and effort of a structured turn without web search', async () => {
     const fake = new FakeCodex()
+    fake.models = [listedModel('gpt-synthetic')]
     const onAnswer = vi.fn()
     fake.onTurnStart = (request) => {
       expect(request.params).toMatchObject({ outputSchema: { type: 'object' }, model: 'gpt-synthetic', effort: 'low' })
@@ -163,11 +169,7 @@ describe('Codex App Server protocol', () => {
 
   it('lists visible models on a check without a prompt', async () => {
     const fake = new FakeCodex()
-    const model = (id: string, hidden = false) => ({
-      id, model: id, displayName: id.toUpperCase(), description: '', hidden, isDefault: id === 'a',
-      defaultReasoningEffort: 'medium', supportedReasoningEfforts: [{ reasoningEffort: 'low', description: '' }, { reasoningEffort: 'medium', description: '' }]
-    })
-    fake.models = [model('a'), model('b', true)]
+    fake.models = [listedModel('a'), listedModel('b', true)]
     const onModels = vi.fn()
     expect(await run(fake, { prompt: undefined, onModels })).toBe('ready')
     expect(onModels).toHaveBeenCalledWith([{ id: 'a', name: 'A', isDefault: true, efforts: ['low', 'medium'], defaultEffort: 'medium' }])
@@ -177,6 +179,30 @@ describe('Codex App Server protocol', () => {
     broken.models = [{ id: 'x' }]
     expect(await run(broken, { prompt: undefined, onModels: vi.fn() })).toBe('protocol_error')
   })
+
+  it.each([
+    ['a missing model', { model: 'gone' }],
+    ['a hidden model', { model: 'b' }],
+    ['an unsupported effort', { model: 'a', effort: 'high' }]
+  ])('refuses %s before starting a thread', async (_name, choice) => {
+    const fake = new FakeCodex()
+    fake.models = [listedModel('a'), listedModel('b', true)]
+    expect(await run(fake, choice)).toBe('model_unavailable')
+    expect(fake.requests.some(({ method }) => method === 'thread/start' || method === 'turn/start')).toBe(false)
+  })
+
+  it('checks a listed model on the same process, and asks for no list without an explicit model', async () => {
+    const methods = async (choice: { model?: string }) => {
+      const fake = new FakeCodex()
+      fake.models = [listedModel('a')]
+      fake.onTurnStart = () => fake.complete()
+      expect(await run(fake, choice)).toBe('completed')
+      return fake.requests.map(({ method }) => method).slice(-3)
+    }
+    expect(await methods({ model: 'a' })).toEqual(['model/list', 'thread/start', 'turn/start'])
+    expect(await methods({})).toEqual(['account/read', 'thread/start', 'turn/start'])
+  })
+
   it('streams UTF-8 fragments before the start response and forwards only assistant text', async () => {
     const fake = new FakeCodex()
     const onText = vi.fn()

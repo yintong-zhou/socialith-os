@@ -2,9 +2,11 @@ import { Sparkles } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { NativeSelect } from '@/components/ui/native-select'
+import { ChoiceProblem, EffortSelect, ModelOptions } from '@/features/agent/model-select'
 import { useI18n } from '@/i18n'
 import { cn } from '@/lib/utils'
-import { perMillion, type OpenRouterModel, type OpenRouterStatus, type ProviderChoice, type ProviderId } from '../../../../shared/ai-provider'
+import { codexProblem, type AiDefaults } from '../../../../shared/ai-defaults'
+import type { OpenRouterModel, OpenRouterStatus, ProviderChoice, ProviderId } from '../../../../shared/ai-provider'
 import type { CodexModel } from '../../../../shared/content-fields'
 import type {
   NicheAssessment, NicheAuthorResult, NicheBriefFields, NicheRunStatus, NicheSuggestionRequest
@@ -12,7 +14,7 @@ import type {
 import { currentFields, type Draft } from './draft'
 import { AssessmentView } from './niche-ui'
 
-/** Model '' means the provider's default; effort '' means the model's default. */
+/** Model '' means not picked yet (see resolvePick); effort '' means the model's default. */
 type Pick = { provider: ProviderId; model: string; effort: string }
 type Status = NicheRunStatus | 'error'
 type Run = { critic: ProviderChoice | null; authors: NicheAuthorResult[] }
@@ -25,16 +27,14 @@ function useOutcome() {
     status === 'error' ? m.agent.statuses.error : (provider === 'openrouter' && t.openRouterOutcomes[status]) || outcomes[status]
 }
 
-function ProviderPicker({ label, value, onChange, fixed, codexModels, openRouterModels, disabled }: {
-  label: string; value: Pick; onChange: (pick: Pick) => void; fixed?: boolean
-  codexModels?: CodexModel[]; openRouterModels?: OpenRouterModel[]; disabled: boolean
+function ProviderPicker({ label, value: pick, onChange, fixed, sources, disabled }: {
+  label: string; value: Pick; onChange: (pick: Pick) => void; fixed?: boolean; sources: Sources; disabled: boolean
 }) {
   const { m } = useI18n()
   const t = m.strategy.ai
-  const efforts = m.studio.ai
-  const effortLabel = (effort: string): string => efforts.efforts[effort] ?? effort
-  const model = resolveModel(value, codexModels, openRouterModels)
-  const codex = value.provider === 'codex' ? codexModels?.find(({ id }) => id === model) : undefined
+  const { codexModels, openRouterModels } = sources
+  const value = resolvePick(pick, sources)
+  const codex = value.provider === 'codex' ? codexModels?.find(({ id }) => id === value.model) : undefined
   return (
     <fieldset className="grid gap-3 sm:grid-cols-3" disabled={disabled}>
       <legend className="mb-1 text-label text-text-secondary">{label}</legend>
@@ -48,39 +48,45 @@ function ProviderPicker({ label, value, onChange, fixed, codexModels, openRouter
         </label>
       )}
       <label className={cn('grid min-w-0 gap-1 text-label', fixed && 'sm:col-span-2')}>{fixed ? `${t.providers[value.provider]} · ${t.model}` : t.model}
-        <NativeSelect className="w-full" value={model} onChange={(event) => onChange({ ...value, model: event.target.value, effort: '' })}>
+        <NativeSelect className="w-full" value={value.model} onChange={(event) => onChange({ ...value, model: event.target.value, effort: '' })}>
           {value.provider === 'codex'
-            ? codexModels?.map(({ id, name }) => <option key={id} value={id}>{name}</option>)
-            : openRouterModels?.map(({ id, name, promptPrice, completionPrice }) => {
-              const input = perMillion(promptPrice)
-              const output = perMillion(completionPrice)
-              return <option key={id} value={id}>{input && output ? t.price(name, input, output) : t.priceUnknown(name)}</option>
-            })}
+            ? <ModelOptions selected={value.model} codex={codexModels} />
+            : <ModelOptions selected={value.model} openRouter={openRouterModels} />}
         </NativeSelect>
       </label>
-      {codex && codex.efforts.length > 1 && (
-        <label className="grid gap-1 text-label">{efforts.effort}
-          <NativeSelect value={value.effort} onChange={(event) => onChange({ ...value, effort: event.target.value })}>
-            <option value="">{efforts.effortDefault(effortLabel(codex.defaultEffort))}</option>
-            {codex.efforts.map((effort) => <option key={effort} value={effort}>{effortLabel(effort)}</option>)}
-          </NativeSelect>
-        </label>
-      )}
+      {codex && <EffortSelect model={codex} value={value.effort} onChange={(effort) => onChange({ ...value, effort })} />}
+      <ChoiceProblem problem={pickProblem(value, sources)} />
     </fieldset>
   )
 }
 
-function resolveModel(pick: Pick, codexModels?: CodexModel[], openRouterModels?: OpenRouterModel[]): string {
-  if (pick.model) return pick.model
-  if (pick.provider === 'codex') return (codexModels?.find(({ isDefault }) => isDefault) ?? codexModels?.[0])?.id ?? ''
-  return openRouterModels?.[0]?.id ?? ''
+/** The loaded lists and the operator's saved defaults. */
+type Sources = { codexModels?: CodexModel[]; openRouterModels?: OpenRouterModel[]; defaults?: AiDefaults }
+
+/** Until the operator picks a model, a pick follows the saved default, then the provider's own. Empty while the list is not loaded. */
+function resolvePick(pick: Pick, { codexModels, openRouterModels, defaults }: Sources): Pick {
+  if (pick.model) return pick
+  if (pick.provider === 'codex') {
+    if (!codexModels) return pick
+    if (defaults?.codex) return { ...pick, model: defaults.codex.model, effort: defaults.codex.effort ?? '' }
+    return { ...pick, model: (codexModels.find(({ isDefault }) => isDefault) ?? codexModels[0])?.id ?? '' }
+  }
+  return openRouterModels ? { ...pick, model: defaults?.openRouter?.model ?? openRouterModels[0]?.id ?? '' } : pick
 }
 
-function toChoice(pick: Pick, codexModels?: CodexModel[], openRouterModels?: OpenRouterModel[]): ProviderChoice | null {
-  const model = resolveModel(pick, codexModels, openRouterModels)
+function pickProblem({ provider, model, effort }: Pick, { codexModels, openRouterModels }: Sources): 'model' | 'effort' | null {
   if (!model) return null
+  if (provider === 'codex') return codexModels ? codexProblem(codexModels, model, effort) : null
+  return openRouterModels && !openRouterModels.some(({ id }) => id === model) ? 'model' : null
+}
+
+/** Null when nothing usable is selected, so a run never starts with a model or effort the list does not offer. */
+function toChoice(pick: Pick, sources: Sources): ProviderChoice | null {
+  const value = resolvePick(pick, sources)
+  const { model, effort } = value
+  if (!model || pickProblem(value, sources)) return null
   // An OpenRouter choice must not carry an effort: the IPC schema is strict.
-  return pick.provider === 'codex' ? { provider: 'codex', model, ...(pick.effort && { effort: pick.effort }) } : { provider: 'openrouter', model }
+  return pick.provider === 'codex' ? { provider: 'codex', model, ...(effort && { effort }) } : { provider: 'openrouter', model }
 }
 
 type Field = keyof Omit<NicheBriefFields, 'niche'>
@@ -162,6 +168,7 @@ export function AiPanel({ workspaceId, draft, onApply, onUseAssessment, onOpenAg
   const [openRouterModels, setOpenRouterModels] = useState<OpenRouterModel[]>()
   const [openRouterStatus, setOpenRouterStatus] = useState<Status>()
   const [loadingOpenRouter, setLoadingOpenRouter] = useState(false)
+  const [defaults, setDefaults] = useState<AiDefaults>()
   const [mode, setMode] = useState<NicheSuggestionRequest['mode']>('single')
   const [single, setSingle] = useState<Pick>({ provider: 'codex', model: '', effort: '' })
   const [panelCodex, setPanelCodex] = useState<Pick>({ provider: 'codex', model: '', effort: '' })
@@ -189,8 +196,9 @@ export function AiPanel({ workspaceId, draft, onApply, onUseAssessment, onOpenAg
     setLoadingCodex(true)
     setCodexStatus(undefined)
     try {
-      const listed = await window.socialith.listGenerationModels(id, workspaceId, locale)
+      const [listed, saved] = await Promise.all([window.socialith.listGenerationModels(id, workspaceId, locale), window.socialith.readAiDefaults()])
       if (modelTurn.current !== id) return
+      setDefaults(saved)
       if (listed.status === 'ready') setCodexModels(listed.models)
       else setCodexStatus(listed.status)
     } catch { if (modelTurn.current === id) setCodexStatus('error') }
@@ -205,7 +213,8 @@ export function AiPanel({ workspaceId, draft, onApply, onUseAssessment, onOpenAg
       setOpenRouter(status)
       // The model list is a network call in main: only fetch it when a key can be used.
       if (!status.configured) return
-      const listed = await window.socialith.listOpenRouterModels()
+      const [listed, saved] = await Promise.all([window.socialith.listOpenRouterModels(), window.socialith.readAiDefaults()])
+      setDefaults(saved)
       if (listed.status === 'completed') setOpenRouterModels([...listed.models].sort((a, b) => a.name.localeCompare(b.name)))
       else setOpenRouterStatus(listed.status)
     } catch { setOpenRouterStatus('error') }
@@ -214,7 +223,8 @@ export function AiPanel({ workspaceId, draft, onApply, onUseAssessment, onOpenAg
 
   const codexReady = Boolean(codexModels?.length)
   const openRouterReady = Boolean(openRouter?.configured && openRouterModels?.length)
-  const choice = (pick: Pick) => toChoice(pick, codexModels, openRouterModels)
+  const sources: Sources = { codexModels, openRouterModels: openRouterReady ? openRouterModels : undefined, defaults }
+  const choice = (pick: Pick) => toChoice(pick, sources)
   const authors = mode === 'single' ? [choice(single)] : [choice(panelCodex), choice(panelOpenRouter)]
   const criticChoice = criticOn ? choice(critic) : null
   const niche = draft.niche.trim()
@@ -239,7 +249,7 @@ export function AiPanel({ workspaceId, draft, onApply, onUseAssessment, onOpenAg
     finally { if (request.current === id) { request.current = undefined; setRunning(false) } }
   }
 
-  const pickerProps = { codexModels, openRouterModels: openRouterReady ? openRouterModels : undefined, disabled: running }
+  const pickerProps = { sources, disabled: running }
   return (
     <details className="group rounded-card border bg-surface p-5"
       onToggle={(event) => {
