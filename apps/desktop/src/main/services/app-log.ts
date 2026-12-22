@@ -10,7 +10,7 @@ export const MAX_LOG_ENTRIES = 500
 const MAX_ENTRIES_PER_WINDOW = 60
 const WINDOW_MS = 60_000
 /**
- * Never dropped: each one costs a process or a blocking dialog, so they cannot flood. An unhandled rejection is not here:
+ * Never dropped: they say why the app or a window stopped, and no IPC or MCP request is known to repeat them. An unhandled rejection is not here:
  * the app goes on after it, and asynchronous work started by an IPC or MCP request could repeat it.
  */
 const CRASH_EVENTS: ReadonlySet<string> = new Set<LogInput['event']>(['uncaught_exception', 'renderer_gone', 'child_process_gone'])

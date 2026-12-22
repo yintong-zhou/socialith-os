@@ -19,7 +19,7 @@ export function registerLogs(
   const runs = createProviderRuns({ window, sessions, secrets })
   const preview = createAdvicePreviews(log)
 
-  /** Sends exactly the text the user was shown for this provider and model, or nothing. */
+  /** Sends only the text the token was issued for, to the same provider and model. With a stale token it sends nothing. */
   async function advise(
     sender: WebContents, requestId: string, workspaceId: string | null, request: LogAdviceRequest, token: string, locale: Locale
   ): Promise<LogAdviceResult> {
