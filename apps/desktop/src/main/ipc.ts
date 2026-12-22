@@ -34,14 +34,23 @@ export function setLockCheck(check: () => boolean): void {
 /** What the log records about a generic error or failed result. It never leaves main. */
 const failures = new WeakMap<object, LogInput>()
 
-function withFailure<T extends object>(outcome: T, input: Omit<LogInput, 'source'>): T {
-  failures.set(outcome, { source: 'ipc', ...input })
+function withFailure<T extends object>(outcome: T, input: Omit<LogInput, 'source'>, source: LogInput['source'] = 'ipc'): T {
+  failures.set(outcome, { source, ...input })
   return outcome
 }
 
+const failureOf = (outcome: unknown): LogInput | undefined =>
+  typeof outcome === 'object' && outcome !== null ? failures.get(outcome) : undefined
+
+/** For a handler that knows better than "an operation failed": throw the result, and the one entry has this source and event. */
+export const failedAs = (source: LogInput['source'], event: LogInput['event'], error: unknown): Error =>
+  withFailure(new Error('Request failed'), { level: 'error', event, ...errorDetails(error) }, source)
+
 /** Marks what a handler throws or returns after an unexpected error, so `logIpcFailures` can record it with its channel. */
-export const unexpectedFailure = <T extends object>(outcome: T, error: unknown): T =>
-  withFailure(outcome, { level: 'error', event: 'ipc_failed', ...errorDetails(error) })
+export function unexpectedFailure<T extends object>(outcome: T, error: unknown): T {
+  const { source, ...input } = failureOf(error) ?? { source: 'ipc', level: 'error', event: 'ipc_failed', ...errorDetails(error) }
+  return withFailure(outcome, input, source)
+}
 
 /** The part of `ipcMain` the register functions use. */
 export type IpcHandlers = Pick<IpcMain, 'handle'>
@@ -49,7 +58,7 @@ export type IpcHandlers = Pick<IpcMain, 'handle'>
 /** Records failed calls with their channel, which `createHandler` does not know. The renderer receives the same outcome. */
 export function logIpcFailures(ipc: IpcHandlers): IpcHandlers {
   function record(channel: string, outcome: unknown): void {
-    const failure = typeof outcome === 'object' && outcome !== null ? failures.get(outcome) : undefined
+    const failure = failureOf(outcome)
     // The log drops a channel that is not in the allowlist.
     if (failure) logEvent({ ...failure, channel: channel as LogInput['channel'] })
   }

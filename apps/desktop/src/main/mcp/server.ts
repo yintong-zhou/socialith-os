@@ -20,6 +20,7 @@ import { hookScoreInput, hookScoreOutput, scoreHooks } from '../../shared/hook-s
 import { humanize, humanizeInput, humanizeOutput } from '../../shared/humanize'
 import type { McpTool } from '../../shared/mcp'
 import { checkWriting, writingChecksInput, writingChecksOutput } from '../../shared/writing-checks'
+import { errorDetails, logEvent } from '../services/app-log'
 import {
   ServiceError,
   archiveDraft,
@@ -87,8 +88,17 @@ function canUse(principal: McpPrincipal, tool: McpTool): boolean {
     (principal.isActive?.() ?? true)
 }
 
+const REQUEST_FAILED = 'Request failed'
+
+function recordFailure(error: unknown): void {
+  logEvent({ level: 'error', source: 'mcp', event: 'mcp_request_failed', ...errorDetails(error) })
+}
+
+/** What the client may read. Anything but a ServiceError is unexpected: it is recorded here, because it becomes a normal answer. */
 function safeMessage(error: unknown): string {
-  return error instanceof ServiceError ? error.message : 'Request failed'
+  if (error instanceof ServiceError) return error.message
+  recordFailure(error)
+  return REQUEST_FAILED
 }
 
 function toolResult<Output extends Record<string, unknown>>(
@@ -334,11 +344,13 @@ function registerResources(server: McpServer, store: Store, workspaceId: string,
 }
 
 function installPermissions(server: McpServer, store: Store, workspaceId: string, principal: McpPrincipal): void {
-  function audit(operation: Parameters<typeof auditAgent>[3], outcome: Parameters<typeof auditAgent>[4]): boolean {
+  /** `recorded`: the log already has the failure behind this call, so a failing audit insert adds no second entry. */
+  function audit(operation: Parameters<typeof auditAgent>[3], outcome: Parameters<typeof auditAgent>[4], recorded = false): boolean {
     try {
       auditAgent(store.db, workspaceId, principal.id, operation, outcome)
       return true
-    } catch {
+    } catch (error) {
+      if (!recorded) recordFailure(error)
       return false
     }
   }
@@ -364,17 +376,22 @@ function installPermissions(server: McpServer, store: Store, workspaceId: string
     try {
       result = await next(request, ctx)
     } catch (error) {
-      audit(tool, 'failed')
-      if (error instanceof ProtocolError) throw error
-      return toolError('Request failed')
+      const unexpected = !(error instanceof ProtocolError)
+      if (unexpected) recordFailure(error)
+      audit(tool, 'failed', unexpected)
+      if (!unexpected) throw error
+      return toolError(REQUEST_FAILED)
     }
-    if (result['isError'] === true) return audit(tool, 'failed') ? result : toolError('Request failed')
+    if (result['isError'] === true) {
+      const unexpected = (result as ToolErrorResult).content.some((part) => part.type === 'text' && part.text === REQUEST_FAILED)
+      return audit(tool, 'failed', unexpected) ? result : toolError(REQUEST_FAILED)
+    }
     if (!writeTools.has(tool)) {
       if (!canUse(principal, tool)) {
         audit(tool, 'denied')
         return toolError('Action not permitted')
       }
-      if (!audit(tool, 'succeeded')) return toolError('Request failed')
+      if (!audit(tool, 'succeeded')) return toolError(REQUEST_FAILED)
     }
     return result
   })
@@ -397,15 +414,17 @@ function installPermissions(server: McpServer, store: Store, workspaceId: string
     try {
       result = await next(request, ctx)
     } catch (error) {
-      audit(tool, 'failed')
-      if (error instanceof ProtocolError) throw error
-      throw new ProtocolError(INTERNAL_ERROR, 'Request failed')
+      const unexpected = !(error instanceof ProtocolError)
+      if (unexpected) recordFailure(error)
+      audit(tool, 'failed', unexpected || error.code === INTERNAL_ERROR)
+      if (!unexpected) throw error
+      throw new ProtocolError(INTERNAL_ERROR, REQUEST_FAILED)
     }
     if (!canUse(principal, tool)) {
       audit(tool, 'denied')
       throw new ProtocolError(-32001, 'Action not permitted')
     }
-    if (!audit(tool, 'succeeded')) throw new ProtocolError(INTERNAL_ERROR, 'Request failed')
+    if (!audit(tool, 'succeeded')) throw new ProtocolError(INTERNAL_ERROR, REQUEST_FAILED)
     return result
   })
 }

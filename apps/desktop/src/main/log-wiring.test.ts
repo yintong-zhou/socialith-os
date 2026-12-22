@@ -3,10 +3,12 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { createServer, type AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
+import { afterEach, beforeEach, expect, it, vi, type TestContext } from 'vitest'
 import { z } from 'zod'
 import type { AgentTurnRequest, AgentTurnStatus, CodexTurnStatus } from '../shared/agent'
 import { IPC } from '../shared/ipc'
+import type { McpTool } from '../shared/mcp'
 import { createClaudeTerminal } from './agents/claude'
 import { listOpenRouterModels, openRouterRunner } from './agents/openrouter'
 import { createAgentSessions } from './agents/sessions'
@@ -18,6 +20,7 @@ import { openStore } from './storage/store'
 
 vi.mock('electron', () => ({ app: {}, dialog: {} }))
 const { studioResult } = await import('./studio-ipc')
+const { registerMcpSettings } = await import('./mcp/settings')
 
 const SECRET = 'C:\\Users\\someone sk-or-v1-synthetic someone@example.com'
 const origin = 'app://renderer'
@@ -125,10 +128,74 @@ it('keeps the raw Claude start error out of the console and the log', async () =
   expect(recorded()).toEqual([{ level: 'error', source: 'claude', event: 'claude_session_failed', errorName: 'Error', errorCode: 'EACCES' }])
 })
 
+const migrations = join(import.meta.dirname, '../../drizzle')
+const requestFailed = { isError: true, content: [{ type: 'text', text: 'Request failed' }] }
+
+/** The real listener and SDK client over HTTP. */
+async function mcpClient({ onTestFinished }: TestContext, tools: McpTool[]) {
+  // Its own folder: these hooks run after afterEach, in reverse order.
+  const data = mkdtempSync(join(tmpdir(), 'socialith-wiring-mcp-'))
+  onTestFinished(() => rmSync(data, { recursive: true, force: true }))
+  const store = openStore(data, migrations)
+  onTestFinished(() => store.close())
+  const token = 'synthetic-socialith-token-for-local-tests'
+  const listener = await startMcpServer({ store, workspaceId: ensureWorkspace(store, 'Synthetic workspace').id, token, tools, port: 0 })
+  onTestFinished(listener.close)
+  const client = new Client({ name: 'synthetic-client', version: '1.0.0' })
+  onTestFinished(() => client.close())
+  await client.connect(new StreamableHTTPClientTransport(new URL('http://127.0.0.1:' + listener.port + '/mcp'), {
+    requestInit: { headers: { authorization: 'Bearer ' + token } }
+  }))
+  return { client, breakTable: (name: string) => store.client.exec(`ALTER TABLE ${name} RENAME TO ${name}_gone`) }
+}
+
+it('records an unexpected MCP failure once, but not a denied or invalid call', async (context) => {
+  const { client, breakTable } = await mcpClient(context, ['list_drafts', 'get_draft', 'get_skill_instructions'])
+  const uri = 'socialith://drafts/' + crypto.randomUUID()
+  for (const [name, args] of [
+    ['archive_draft', { draftId: crypto.randomUUID() }], ['no_such_tool', {}], ['get_draft', { draftId: SECRET }],
+    ['get_draft', { draftId: crypto.randomUUID() }], ['get_skill_instructions', { sourceId: 'instagram-agent-skill', skillName: 'unknown' }]
+  ] as const) await expect(client.callTool({ name, arguments: args })).resolves.toMatchObject({ isError: true })
+  await expect(client.readResource({ uri: 'socialith://workspace' })).rejects.toThrow('Action not permitted')
+  await expect(client.readResource({ uri })).rejects.toThrow()
+  expect(recorded()).toEqual([])
+
+  breakTable('contents')
+  const failure = expect.objectContaining({ level: 'error', source: 'mcp', event: 'mcp_request_failed' })
+  await expect(client.callTool({ name: 'list_drafts' })).resolves.toMatchObject(requestFailed)
+  expect(recorded()).toEqual([failure])
+  await expect(client.readResource({ uri })).rejects.toThrow('Request failed')
+  expect(recorded()).toEqual([failure, failure])
+  // The audit insert now fails as well: still one entry per call.
+  breakTable('agent_audit_events')
+  await expect(client.callTool({ name: 'list_drafts' })).resolves.toMatchObject(requestFailed)
+  await expect(client.readResource({ uri })).rejects.toThrow('Request failed')
+  expect(recorded()).toHaveLength(4)
+})
+
+it('records a failing audit insert, which turns a good MCP answer into an error', async (context) => {
+  const { client, breakTable } = await mcpClient(context, ['list_drafts'])
+  breakTable('agent_audit_events')
+  await expect(client.callTool({ name: 'list_drafts' })).resolves.toMatchObject(requestFailed)
+  expect(recorded()).toEqual([expect.objectContaining({ source: 'mcp', event: 'mcp_request_failed' })])
+})
+
+it('records an MCP start failure from Settings once, as an MCP failure', async () => {
+  const handlers = new Map<string, (event: unknown, ...args: unknown[]) => Promise<unknown>>()
+  const changeListener = async () => { throw Object.assign(new Error(SECRET), { code: 'EADDRINUSE' }) }
+  registerMcpSettings(logIpcFailures({ handle: (channel: string, fn: never) => handlers.set(channel, fn) } as never), [origin],
+    { changeListener } as never, () => null)
+  const call = (workspaceId: string | null) => handlers.get(IPC.setMcpWorkspace)!(event, workspaceId)
+  await expect(call(crypto.randomUUID())).rejects.toThrow(/^Request failed$/)
+  await expect(call(null)).rejects.toThrow(/^Request failed$/)
+  const details = { level: 'error', channel: IPC.setMcpWorkspace, errorName: 'Error', errorCode: 'EADDRINUSE' }
+  expect(recorded()).toEqual([{ ...details, source: 'mcp', event: 'mcp_start_failed' }, { ...details, source: 'ipc', event: 'ipc_failed' }])
+})
+
 it('keeps the cause of an MCP port conflict', async () => {
   const taken = createServer()
   await new Promise<void>((resolve) => taken.listen(0, '127.0.0.1', resolve))
-  const store = openStore(folder, join(import.meta.dirname, '../../drizzle'))
+  const store = openStore(folder, migrations)
   try {
     const failure = await startMcpServer({
       store, workspaceId: ensureWorkspace(store, 'Synthetic workspace').id, port: (taken.address() as AddressInfo).port

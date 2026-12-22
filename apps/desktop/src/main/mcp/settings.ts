@@ -3,7 +3,7 @@ import { clipboard, dialog, type BrowserWindow } from 'electron'
 import { z } from 'zod'
 import { IPC } from '../../shared/ipc'
 import type { McpAuditEvent, McpSettings, McpTool } from '../../shared/mcp'
-import { createHandler, type IpcHandlers } from '../ipc'
+import { createHandler, failedAs, type IpcHandlers } from '../ipc'
 import { errorDetails, logEvent } from '../services/app-log'
 import { ensureWorkspace, getWorkspace, listWorkspaces } from '../services/drafts'
 import { agentAuditEvents } from '../storage/schema'
@@ -162,8 +162,13 @@ export function registerMcpSettings(
   const tools = z.array(mcpTool).min(1).max(mcpTool.options.length)
     .refine((selection) => new Set(selection).size === selection.length)
   ipc.handle(IPC.inspectMcp, createHandler(origins, z.tuple([]), settings.inspect))
-  ipc.handle(IPC.setMcpWorkspace, createHandler(origins, z.tuple([id.nullable()]), (workspaceId) =>
-    settings.changeListener(workspaceId)))
+  ipc.handle(IPC.setMcpWorkspace, createHandler(origins, z.tuple([id.nullable()]), async (workspaceId) => {
+    try {
+      return await settings.changeListener(workspaceId)
+    } catch (error) {
+      throw workspaceId === null ? error : failedAs('mcp', 'mcp_start_failed', error)
+    }
+  }))
   ipc.handle(IPC.grantMcpClient, createHandler(origins, z.tuple([id, tools, z.enum(['en', 'it'])]), (workspaceId, selection, locale) => {
     const window = focusedWindow()
     return window ? settings.grant(window, workspaceId, selection, locale) : false

@@ -31,10 +31,10 @@ setAppLog(appLog)
 // The monitor only observes: Electron still handles the exception as before.
 process.on('uncaughtExceptionMonitor', (error) =>
   logEvent({ level: 'error', source: 'app', event: 'uncaught_exception', ...errorDetails(error) }))
-// This listener replaces Electron's default warning, so it prints its own, without the raw error.
+// This listener replaces Electron's default warning, so it prints its own. The raw reason only in development, and never in the log.
 process.on('unhandledRejection', (reason) => {
   const details = errorDetails(reason)
-  console.error('Unhandled rejection:', details.errorName, details.errorCode ?? '')
+  console.error('Unhandled rejection:', ...(app.isPackaged ? [details.errorName, details.errorCode ?? ''] : [reason]))
   logEvent({ level: 'error', source: 'app', event: 'unhandled_rejection', ...details })
 })
 app.on('child-process-gone', (_event, { type, reason, exitCode }) => {
