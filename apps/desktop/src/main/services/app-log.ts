@@ -108,3 +108,22 @@ export function createAppLog(dataDir: string, { maxFileBytes = MAX_FILE_BYTES } 
 }
 
 export type AppLog = ReturnType<typeof createAppLog>
+
+let appLog: AppLog | undefined
+
+/** Main sets this once at startup. Before that, and in tests that do not set it, nothing is recorded. */
+export function setAppLog(log: AppLog | undefined): void {
+  appLog = log
+}
+
+export function logEvent(input: LogInput): void {
+  appLog?.record(input)
+}
+
+/** Records how a provider call ended, only if that is a failure: a finished run, a cancel and a declined confirmation are not. */
+export function logProviderOutcome(
+  source: 'codex' | 'openrouter', outcome: string, event: 'provider_run_failed' | 'provider_models_failed' = 'provider_run_failed'
+): void {
+  const status = logDetails.shape.status.safeParse(outcome).data
+  if (status) logEvent({ level: status === 'busy' || status === 'not_configured' ? 'warning' : 'error', source, event, status })
+}

@@ -3,7 +3,8 @@ import { clipboard, dialog, type BrowserWindow } from 'electron'
 import { z } from 'zod'
 import { IPC } from '../../shared/ipc'
 import type { McpAuditEvent, McpSettings, McpTool } from '../../shared/mcp'
-import { createHandler } from '../ipc'
+import { createHandler, type IpcHandlers } from '../ipc'
+import { errorDetails, logEvent } from '../services/app-log'
 import { ensureWorkspace, getWorkspace, listWorkspaces } from '../services/drafts'
 import { agentAuditEvents } from '../storage/schema'
 import type { Store } from '../storage/store'
@@ -44,7 +45,10 @@ export function clearClipboardLater(
   setTimeout(() => {
     void board.readText().then((text) => {
       if (text === secret) board.clear()
-    }).catch(() => console.warn('Could not clear the MCP token from the clipboard'))
+    }).catch((error: unknown) => {
+      console.warn('Could not clear the MCP token from the clipboard')
+      logEvent({ level: 'warning', source: 'mcp', event: 'mcp_clipboard_clear_failed', ...errorDetails(error) })
+    })
   }, delay)
 }
 
@@ -149,7 +153,7 @@ export function createMcpSettings(store: Store) {
 }
 
 export function registerMcpSettings(
-  ipc: Electron.IpcMain,
+  ipc: IpcHandlers,
   origins: readonly string[],
   settings: ReturnType<typeof createMcpSettings>,
   focusedWindow: () => BrowserWindow | null

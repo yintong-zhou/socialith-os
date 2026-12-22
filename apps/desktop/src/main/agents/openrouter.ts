@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import type { OpenRouterModel, OpenRouterModelsResult, ProviderRunStatus } from '../../shared/ai-provider'
+import { logProviderOutcome } from '../services/app-log'
 import type { StructuredRun, StructuredRunner } from './structured-runner'
 
 const API = 'https://openrouter.ai/api/v1'
@@ -72,7 +73,7 @@ const modelRow = z.object({
 export async function listOpenRouterModels({ fetch: fetchFn = fetch, signal, timeoutMs = 30_000 }: {
   fetch?: Fetch; signal?: AbortSignal; timeoutMs?: number
 } = {}): Promise<OpenRouterModelsResult> {
-  return call(fetchFn, API + '/models', { method: 'GET' }, signal, timeoutMs, async (response) => {
+  const result = await call(fetchFn, API + '/models', { method: 'GET' }, signal, timeoutMs, async (response): Promise<OpenRouterModelsResult> => {
     const body = z.object({ data: z.array(z.unknown()) }).safeParse(await response.json())
     if (!body.success) return { status: 'provider_error' }
     const models: OpenRouterModel[] = []
@@ -87,6 +88,8 @@ export async function listOpenRouterModels({ fetch: fetchFn = fetch, signal, tim
     models.sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id))
     return { status: 'completed', models: models.slice(0, MAX_MODELS) }
   })
+  logProviderOutcome('openrouter', result.status, 'provider_models_failed')
+  return result
 }
 
 const completion = z.object({
@@ -152,5 +155,9 @@ function fail(status: Failure['status']): StructuredRun {
 }
 
 export function openRouterRunner(options: Omit<OpenRouterRunOptions, 'prompt' | 'schema'>): StructuredRunner {
-  return (prompt, schema) => runOpenRouterStructured({ ...options, prompt, schema })
+  return async (prompt, schema) => {
+    const run = await runOpenRouterStructured({ ...options, prompt, schema })
+    logProviderOutcome('openrouter', run.status)
+    return run
+  }
 }

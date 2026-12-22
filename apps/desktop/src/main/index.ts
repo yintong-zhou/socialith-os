@@ -7,7 +7,7 @@ import { IPC } from '../shared/ipc'
 import { registerAgent } from './agent-ipc'
 import { createSecretStore } from './agents/secret-store'
 import { registerEditorial } from './editorial-ipc'
-import { createHandler, externalUrl, setLockCheck } from './ipc'
+import { createHandler, externalUrl, logIpcFailures, setLockCheck } from './ipc'
 import { registerResearch } from './research-ipc'
 import { McpStartupError } from './mcp/http'
 import { createMcpSettings, registerMcpSettings } from './mcp/settings'
@@ -15,6 +15,7 @@ import { registerAppLock } from './app-lock-ipc'
 import { registerProfile } from './profile-ipc'
 import { RENDERER_INDEX_URL, RENDERER_ORIGIN, RENDERER_SCHEME, resolveRendererFile } from './renderer-file'
 import { createAppLock } from './services/app-lock'
+import { createAppLog, errorDetails, logEvent, setAppLog } from './services/app-log'
 import { ServiceError } from './services/drafts'
 import { openStore, type Store } from './storage/store'
 import { registerStrategy } from './strategy-ipc'
@@ -22,6 +23,22 @@ import { registerStudio } from './studio-ipc'
 
 // Development gets its own data folder, so dev migrations never touch the installed app's data.
 if (!app.isPackaged) app.setPath('userData', `${app.getPath('userData')} Dev`)
+
+// Local log (SECURITY.md §6). After setPath, so development has its own.
+setAppLog(createAppLog(app.getPath('userData')))
+// The monitor only observes: Electron still handles the exception as before.
+process.on('uncaughtExceptionMonitor', (error) =>
+  logEvent({ level: 'error', source: 'app', event: 'uncaught_exception', ...errorDetails(error) }))
+// This listener replaces Electron's default warning, so it prints its own, without the raw error.
+process.on('unhandledRejection', (reason) => {
+  const details = errorDetails(reason)
+  console.error('Unhandled rejection:', details.errorName, details.errorCode ?? '')
+  logEvent({ level: 'error', source: 'app', event: 'unhandled_rejection', ...details })
+})
+app.on('child-process-gone', (_event, { type, reason, exitCode }) => {
+  if (reason === 'clean-exit') return
+  logEvent({ level: 'error', source: 'app', event: 'child_process_gone', processType: type, goneReason: reason, exitCode })
+})
 
 // The production renderer is served from app://renderer instead of file://, so it has a real origin.
 protocol.registerSchemesAsPrivileged([
@@ -39,6 +56,7 @@ let closingMcp = false
 function logMcpStartupError(error: unknown): void {
   const message = error instanceof McpStartupError || error instanceof ServiceError ? error.message : 'Startup failed'
   console.error('MCP unavailable:', message)
+  logEvent({ level: 'error', source: 'mcp', event: 'mcp_start_failed', ...errorDetails(error) })
 }
 
 function createWindow(): void {
@@ -69,6 +87,10 @@ function createWindow(): void {
     if (event.url !== window.webContents.getURL()) event.preventDefault()
   })
 
+  window.webContents.on('render-process-gone', (_event, { reason, exitCode }) => {
+    if (reason !== 'clean-exit') logEvent({ level: 'error', source: 'renderer', event: 'renderer_gone', goneReason: reason, exitCode })
+  })
+
   if (devServerUrl) {
     void window.loadURL(devServerUrl)
   } else {
@@ -77,10 +99,12 @@ function createWindow(): void {
 }
 
 app.whenReady().then(() => {
+  logEvent({ level: 'info', source: 'app', event: 'app_started' })
   // docs/DATABASE.md. Migrations ship inside app.asar, next to out/.
   try {
     store = openStore(app.getPath('userData'), join(import.meta.dirname, '../../drizzle'))
   } catch (error) {
+    logEvent({ level: 'error', source: 'app', event: 'data_open_failed', ...errorDetails(error) })
     // Without this the process would stay alive with no window.
     dialog.showErrorBox('SocialithOS could not open its data', String(error))
     app.exit(1)
@@ -101,22 +125,23 @@ app.whenReady().then(() => {
   })
 
   // SECURITY.md §6: one validated handler per channel in shared/ipc.ts. The lock is set before any handler can run.
+  const ipc = logIpcFailures(ipcMain)
   const lock = createAppLock(join(app.getPath('userData'), 'app-lock.json'))
   setLockCheck(lock.isLocked)
-  registerAppLock(ipcMain, trustedOrigins, lock)
-  ipcMain.handle(
+  registerAppLock(ipc, trustedOrigins, lock)
+  ipc.handle(
     IPC.openExternal,
     createHandler(trustedOrigins, z.tuple([externalUrl]), (url) => shell.openExternal(url))
   )
-  registerMcpSettings(ipcMain, trustedOrigins, mcp, () => BrowserWindow.getFocusedWindow())
-  registerProfile(ipcMain, trustedOrigins, store)
-  registerStudio(ipcMain, trustedOrigins, store, () => BrowserWindow.getFocusedWindow())
-  registerEditorial(ipcMain, trustedOrigins, store, () => BrowserWindow.getFocusedWindow())
-  registerResearch(ipcMain, trustedOrigins, store)
-  const sessions = registerAgent(ipcMain, trustedOrigins, store, () => BrowserWindow.getFocusedWindow(), app.getPath('userData'))
+  registerMcpSettings(ipc, trustedOrigins, mcp, () => BrowserWindow.getFocusedWindow())
+  registerProfile(ipc, trustedOrigins, store)
+  registerStudio(ipc, trustedOrigins, store, () => BrowserWindow.getFocusedWindow())
+  registerEditorial(ipc, trustedOrigins, store, () => BrowserWindow.getFocusedWindow())
+  registerResearch(ipc, trustedOrigins, store)
+  const sessions = registerAgent(ipc, trustedOrigins, store, () => BrowserWindow.getFocusedWindow(), app.getPath('userData'))
   // After whenReady: on Windows safeStorage reports no encryption before then (ADR 0006).
   const secrets = createSecretStore({ safeStorage, file: join(app.getPath('userData'), 'openrouter-key.bin') })
-  registerStrategy(ipcMain, trustedOrigins, store, () => BrowserWindow.getFocusedWindow(), sessions, secrets)
+  registerStrategy(ipc, trustedOrigins, store, () => BrowserWindow.getFocusedWindow(), sessions, secrets)
 
   createWindow()
   app.on('activate', () => {
@@ -133,7 +158,10 @@ app.on('will-quit', (event) => {
     event.preventDefault()
     if (closingMcp) return
     closingMcp = true
-    void mcp.shutdown().catch(() => console.error('Could not stop MCP')).finally(() => {
+    void mcp.shutdown().catch((error: unknown) => {
+      console.error('Could not stop MCP')
+      logEvent({ level: 'warning', source: 'mcp', event: 'mcp_close_failed', ...errorDetails(error) })
+    }).finally(() => {
       mcp = undefined
       // Retry after Electron has finished handling the cancelled will-quit event.
       setImmediate(() => app.quit())

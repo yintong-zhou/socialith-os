@@ -33,7 +33,7 @@ export const LOG_EVENTS = [
 
 /** Statuses worth logging. A finished run, a cancel and a declined confirmation are not problems, so they are not accepted. */
 const providerFailure = z.enum([
-  'failed', 'timed_out', 'authentication_required', 'configuration_rejected', 'unavailable', 'protocol_error',
+  'failed', 'timed_out', 'authentication_required', 'configuration_rejected', 'model_unavailable', 'unavailable', 'protocol_error',
   'not_configured', 'busy', 'insufficient_credits', 'rate_limited', 'provider_error', 'invalid_result'
 ] as const satisfies readonly (Exclude<ProviderRunStatus | ClaudeStartStatus, 'completed' | 'ready' | 'started' | 'cancelled' | 'declined'> | 'invalid_result')[])
 

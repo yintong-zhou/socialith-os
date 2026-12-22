@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process'
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises'
 import { isAbsolute, join } from 'node:path'
-import { app, dialog, type BrowserWindow, type IpcMain, type WebContents } from 'electron'
+import { app, dialog, type BrowserWindow, type WebContents } from 'electron'
 import { z } from 'zod'
 import type { AgentSettings, AgentText, AgentTurnRequest, ClaudeEvent, ClaudeSettings } from '../shared/agent'
 import { IPC } from '../shared/ipc'
@@ -16,7 +16,7 @@ import { claudeEnv, createClaudeTerminal, readClaudeAccount, readClaudeAuth } fr
 import { platformEnv, readCodexLogin, runWorkspaceCodexTurn } from './agents/codex'
 import { discoverExecutable } from './agents/discover'
 import { createAgentSessions } from './agents/sessions'
-import { createHandler } from './ipc'
+import { createHandler, type IpcHandlers } from './ipc'
 import { mcpTool } from './mcp/access'
 import { startMcpServer } from './mcp/http'
 import { getWorkspace } from './services/drafts'
@@ -104,7 +104,7 @@ export function onPageLost(sender: PageEvents, lost: () => void): () => void {
 }
 
 export function registerAgent(
-  ipc: IpcMain, origins: readonly string[], store: Store, window: () => BrowserWindow | null, dataDir: string
+  ipc: IpcHandlers, origins: readonly string[], store: Store, window: () => BrowserWindow | null, dataDir: string
 ): ReturnType<typeof createAgentSessions> {
   const file = join(dataDir, 'agent-settings.json')
   const codexHome = join(dataDir, 'codex-home')

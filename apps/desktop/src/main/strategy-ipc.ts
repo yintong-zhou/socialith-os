@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { dialog, type BrowserWindow, type IpcMain, type WebContents } from 'electron'
+import { dialog, type BrowserWindow, type WebContents } from 'electron'
 import { z } from 'zod'
 import { perMillion, type OpenRouterModel, type OpenRouterStatus, type ProviderChoice } from '../shared/ai-provider'
 import { IPC } from '../shared/ipc'
@@ -11,7 +11,7 @@ import type { SecretStore } from './agents/secret-store'
 import type { createAgentSessions } from './agents/sessions'
 import type { StructuredRunner } from './agents/structured-runner'
 import { onPageLost } from './agent-ipc'
-import { createHandler } from './ipc'
+import { createHandler, type IpcHandlers } from './ipc'
 import { getWorkspace } from './services/drafts'
 import { codexRunner, compareNiches, getNicheBrief, saveNicheBrief, setNicheDecision, suggestNicheBrief } from './services/niche-validation'
 import type { Store } from './storage/store'
@@ -53,7 +53,7 @@ export function paidCalls(request: { authors: ProviderChoice[]; critic: Provider
  * returned. Every suggestion that would call OpenRouter is confirmed in a native dialog in main first.
  */
 export function registerStrategy(
-  ipc: IpcMain, origins: readonly string[], store: Store, window: () => BrowserWindow | null, sessions: Sessions, secrets: SecretStore
+  ipc: IpcHandlers, origins: readonly string[], store: Store, window: () => BrowserWindow | null, sessions: Sessions, secrets: SecretStore
 ): void {
   const id = z.uuid()
   const locale = z.enum(['en', 'it'])

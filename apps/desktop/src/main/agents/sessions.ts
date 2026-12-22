@@ -1,6 +1,7 @@
 import type { AgentTurnRequest, AgentTurnStatus, CodexTurnStatus } from '../../shared/agent'
 import type { McpTool } from '../../shared/mcp'
 import type { CodexModel } from '../../shared/content-fields'
+import { logProviderOutcome } from '../services/app-log'
 import type { StructuredTurn } from './codex-protocol'
 
 export type CodexSettings = { executable: string; codexHome: string }
@@ -24,8 +25,8 @@ interface Dependencies {
 export function createAgentSessions({ settings, confirmTools, runTurn }: Dependencies) {
   let active: { id: string; controller: AbortController } | undefined
 
-  async function start(
-    turnId: string, request: AgentTurnRequest, onText: (delta: string) => void, { structured, model, effort, onModels }: TurnOptions = {}
+  async function run(
+    turnId: string, request: AgentTurnRequest, onText: (delta: string) => void, { structured, model, effort, onModels }: TurnOptions
   ): Promise<AgentTurnStatus> {
     if (active) return 'busy'
     const controller = new AbortController()
@@ -47,7 +48,11 @@ export function createAgentSessions({ settings, confirmTools, runTurn }: Depende
   }
 
   return {
-    start,
+    async start(turnId: string, request: AgentTurnRequest, onText: (delta: string) => void, options: TurnOptions = {}): Promise<AgentTurnStatus> {
+      const status = await run(turnId, request, onText, options)
+      logProviderOutcome('codex', status, options.onModels ? 'provider_models_failed' : 'provider_run_failed')
+      return status
+    },
     cancel(turnId: string): void {
       if (active?.id === turnId) active.controller.abort()
     }
