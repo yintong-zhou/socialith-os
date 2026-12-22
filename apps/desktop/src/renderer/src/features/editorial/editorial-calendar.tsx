@@ -42,7 +42,7 @@ function Agenda({ entries, title, empty, timeZone, busy, onOpen, onExport, onRec
                       <span className="block text-label">{date.format(planned.at)}</span>
                       <span className="block text-caption text-text-muted">{time.format(planned.at)}</span>
                     </time>
-                  ) : <span className="text-caption text-text-muted">{m.editorial.noTime}</span>}
+                  ) : <span className="block text-caption text-text-muted">{m.editorial.noTime}</span>}
                 </div>
                 <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
                   <div className="min-w-0">

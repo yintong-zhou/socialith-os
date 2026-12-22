@@ -11,7 +11,7 @@ export function ProfileSection({ profile, onChange }: { profile: LocalProfile; o
   return (
     <div className="grid gap-5">
       <Card className="grid gap-4" aria-labelledby="profile-title">
-        <h1 id="profile-title" className="text-xl font-semibold">{labels.title}</h1>
+        <h1 id="profile-title" className="text-section-title">{labels.title}</h1>
         <ProfileForm initialName={profile.displayName} submitLabel={labels.save} savingLabel={labels.saving}
           successLabel={labels.saved} onSubmit={(name) => window.socialith.updateProfile(name)} onSaved={onChange} />
       </Card>

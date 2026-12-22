@@ -1,8 +1,10 @@
 import { NativeSelect } from '@/components/ui/native-select'
 import { useI18n } from '@/i18n'
 import type { SavedChoice } from '../../../../shared/ai-defaults'
-import { perMillion, type OpenRouterModel } from '../../../../shared/ai-provider'
+import type { AgentTurnStatus } from '../../../../shared/agent'
+import { perMillion, type CliProvider, type OpenRouterModel } from '../../../../shared/ai-provider'
 import type { CodexModel } from '../../../../shared/content-fields'
+import type { CliListStatus } from './use-cli-models'
 
 /**
  * Options of a model select. A selected model without a listed option stays visible, marked once its list is loaded:
@@ -26,12 +28,19 @@ export function ModelOptions({ selected, codex, openRouter, prefix = '' }: {
   </>
 }
 
+/** Outcome of a Codex or Claude Code call, with the wording of that CLI. */
+export function useCliStatus(): (status: CliListStatus | AgentTurnStatus, provider: CliProvider) => string {
+  const { m } = useI18n()
+  const claude: Partial<Record<string, string>> = m.agent.claudeTurnStatuses
+  return (status, provider) => (provider === 'claude' && claude[status]) || m.agent.statuses[status]
+}
+
 /** A saved choice with its provider, so the billing path is always visible. Null is the Codex default. */
 export function useChoiceLabel(): (choice: SavedChoice | null) => string {
   const { m } = useI18n()
   return (choice) => {
-    if (!choice) return m.aiDefaults.codexDefault()
-    const effort = choice.provider === 'codex' && choice.effort
+    if (!choice) return m.aiDefaults.cliDefault.codex()
+    const effort = choice.provider !== 'openrouter' && choice.effort
     return [m.strategy.ai.providers[choice.provider], choice.model, effort && (m.studio.ai.efforts[effort] ?? effort)].filter(Boolean).join(' · ')
   }
 }
@@ -50,7 +59,7 @@ export function EffortSelect({ model, value, problemId, onChange, disabled }: {
   return (
     <label className="grid gap-1 text-label">{t.effort}
       <NativeSelect value={value} disabled={disabled} {...problemProps(unsupported, problemId)} onChange={(event) => onChange(event.target.value)}>
-        <option value="">{t.effortDefault(label(model.defaultEffort))}</option>
+        <option value="">{t.effortDefault(model.defaultEffort === null ? undefined : label(model.defaultEffort))}</option>
         {unsupported && <option value={value} disabled>{m.aiDefaults.unavailable(label(value))}</option>}
         {model.efforts.map((effort) => <option key={effort} value={effort}>{label(effort)}</option>)}
       </NativeSelect>

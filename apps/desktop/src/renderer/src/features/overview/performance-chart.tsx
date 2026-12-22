@@ -115,7 +115,7 @@ export function PerformanceChart({ className }: { className?: string }) {
                 <YAxis yAxisId="left" numTicks={4} formatValue={(value) => `${value}K`} />
                 <YAxis yAxisId="right" orientation="right" numTicks={3} formatValue={(value) => `${value}%`} />
                 {/* No date pill (its date format is en-US only), so labels must stay visible while hovering. */}
-                <XAxis labels={data.map((row) => row.week)} numTicks={{ base: 3, sm: data.length }} hoverEffect="none" />
+                <XAxis labels={data.map((row) => row.week)} numTicks={{ base: 3, sm: data.length }} hoverEffect="none" labelClassName="relative top-1.5" />
                 <ChartTooltip
                   showDatePill={false}
                   showDots={false}

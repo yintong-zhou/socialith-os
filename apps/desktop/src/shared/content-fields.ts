@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import type { AgentTurnStatus } from './agent'
+import { CLI_PROVIDERS } from './ai-provider'
 import { CAPTION_HASHTAG_LIMIT, CAPTION_VISIBLE_CHARACTERS } from './caption-lint'
 import { CONTENT_FORMATS, MAX_CAPTION_LENGTH, MAX_SCRIPT_LENGTH, PLATFORMS } from './studio'
 
@@ -17,16 +18,18 @@ export const MAX_HASHTAGS = CAPTION_HASHTAG_LIMIT
 /** The characters caption-lint counts as a hashtag. */
 export const HASHTAG = /^#[A-Za-z0-9_]{1,50}$/
 
-/** Model ID and reasoning effort as Codex lists them. */
+/** Model ID and reasoning effort as Codex and Claude Code list them. */
 export const codexModelId = z.string().regex(/^[\w.:-]{1,100}$/)
 export const codexEffort = z.string().regex(/^[a-z_]{1,20}$/)
-export type CodexModel = { id: string; name: string; isDefault: boolean; efforts: string[]; defaultEffort: string }
+/** A model of either CLI. Claude Code does not report its default effort: `defaultEffort` is then null. */
+export type CodexModel = { id: string; name: string; isDefault: boolean; efforts: string[]; defaultEffort: string | null }
 export type ModelListResult = { status: 'ready'; models: CodexModel[] } | { status: Exclude<AgentTurnStatus, 'ready'> }
 
 export const generateFieldsRequest = z.strictObject({
   platform: z.enum(PLATFORMS),
   format: z.enum(CONTENT_FORMATS).nullable(),
   tone: z.enum(TONES),
+  provider: z.enum(CLI_PROVIDERS),
   model: codexModelId,
   effort: codexEffort.nullable(),
   fields: z.array(z.enum(CONTENT_FIELDS)).min(1).refine((fields) => new Set(fields).size === fields.length),

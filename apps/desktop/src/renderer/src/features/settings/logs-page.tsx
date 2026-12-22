@@ -64,11 +64,11 @@ export function LogsPage({ workspaceId, onOpenAi }: { workspaceId: string; onOpe
     })
   }
 
-  return <div className="grid min-w-0 gap-4">
+  return <div className="grid min-w-0 grid-cols-1 gap-5">
     <Card className="grid min-w-0 gap-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="grid min-w-0 flex-1 gap-1">
-          <h2 className="text-base font-semibold">{t.heading}</h2>
+        <div className="grid min-w-0 flex-1 basis-56 gap-1">
+          <h2 className="text-section-title">{t.heading}</h2>
           <p className="text-sm text-text-secondary">{t.intro}</p>
         </div>
         <Button variant="secondary" loading={loading} disabled={loading} onClick={refresh}>
@@ -123,7 +123,7 @@ export function LogsPage({ workspaceId, onOpenAi }: { workspaceId: string; onOpe
                 return (
                   <tr key={entry.id} className="border-t align-top">
                     <td className="p-2">
-                      <input type="checkbox" className="size-4 accent-primary" aria-label={t.selectEntry(event, time)} checked={checked}
+                      <input type="checkbox" className="mt-0.5 block size-4 accent-primary" aria-label={t.selectEntry(event, time)} checked={checked}
                         disabled={full && !checked} onChange={(change) => toggle(entry.id, change.target.checked)} />
                     </td>
                     <td className="p-2 whitespace-nowrap tabular-nums text-text-secondary">{time}</td>

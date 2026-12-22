@@ -35,11 +35,11 @@ export function BeatSheet({ script }: { script: string }) {
       </div>
       <ol className="grid gap-1 text-caption">
         {sheet.beats.map((beat) => (
-          <li key={beat.n} className="grid grid-cols-[3.5rem_3rem_4.5rem_1fr] gap-2">
+          <li key={beat.n} className="grid grid-cols-[3.5rem_3rem_minmax(0,1fr)] gap-x-2 sm:grid-cols-[3.5rem_3rem_4.5rem_minmax(0,1fr)]">
             <span className="tabular-nums text-text-muted">{timecode(beat.start)}</span>
             <span className={beat.flags.length ? 'tabular-nums text-warning' : 'tabular-nums'}>{t.seconds(format(beat.duration))}</span>
             <span className="text-text-muted">{beat.label ? t.labels[beat.label] : ''}</span>
-            <span>
+            <span className="max-sm:col-span-full">
               {beat.text}
               {beat.flags.map((flag) => <span key={flag} className="ml-1.5 text-warning">({t.flags[flag]})</span>)}
             </span>

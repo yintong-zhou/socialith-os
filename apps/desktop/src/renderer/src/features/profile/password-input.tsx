@@ -26,7 +26,7 @@ export function PasswordInput({ id, value, fieldLabel, disabled, onChange, ...in
           if (!value || !event.target.value) setRevealed(false)
           onChange?.(event)
         }} />
-      <Button variant="icon" className="absolute inset-y-0 right-0" disabled={disabled || !value}
+      <Button variant="icon" className="absolute top-px right-px size-[38px] disabled:bg-transparent" disabled={disabled || !value}
         aria-controls={id} aria-label={fieldLabel ? `${label} (${fieldLabel})` : label} title={label}
         onClick={() => setRevealed(!visible)}>
         <Icon aria-hidden />

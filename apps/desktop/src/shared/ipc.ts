@@ -1,7 +1,7 @@
 import type { AppLockStatus, RemovePasswordResult, SetPasswordResult, SignOutResult, UnlockResult } from './app-lock'
 import type { AgentSettings, AgentText, AgentTurnRequest, AgentTurnStatus, ClaudeEvent, ClaudeSessionRequest, ClaudeSettings, ClaudeStartStatus } from './agent'
 import type { AiDefaults, AiDefaultsPatch } from './ai-defaults'
-import type { OpenRouterModelsResult, OpenRouterStatus, SecretSaveResult } from './ai-provider'
+import type { CliProvider, OpenRouterModelsResult, OpenRouterStatus, SecretSaveResult } from './ai-provider'
 import type { Comparison, ComparisonResult } from './competitors'
 import type { NicheBrief, NicheBriefInput, NicheDecision, NicheSide, NicheSuggestionRequest, NicheSuggestionResult } from './niche'
 import type { GenerateFieldsRequest, GenerateFieldsResult, ModelListResult } from './content-fields'
@@ -126,8 +126,8 @@ export type SocialithApi = {
   renderStudioMedia: (workspaceId: string, input: StudioRenderInput) => Promise<StudioResult<StudioAsset[]>>
   readStudioPreview: (workspaceId: string, assetId: string) => Promise<StudioResult<MediaPreview>>
   exportStudioPackage: (workspaceId: string, draftId: string, versionId: string) => Promise<StudioResult<{ folder: string } | null>>
-  /** Codex sign-in check that also lists models. Cancel with cancelAgentTurn. */
-  listGenerationModels: (turnId: string, workspaceId: string, locale: 'en' | 'it') => Promise<ModelListResult>
+  /** Codex or Claude Code sign-in check that also lists models. Cancel with cancelAgentTurn. */
+  listGenerationModels: (turnId: string, workspaceId: string, provider: CliProvider, locale: 'en' | 'it') => Promise<ModelListResult>
   /** Returns suggestions only: nothing is saved, approved or published. Cancel with cancelAgentTurn. */
   generateContentFields: (turnId: string, workspaceId: string, request: GenerateFieldsRequest, locale: 'en' | 'it') => Promise<GenerateFieldsResult>
   listEditorialCalendar: (workspaceId: string) => Promise<StudioResult<EditorialEntry[]>>

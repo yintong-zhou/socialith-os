@@ -12,7 +12,7 @@ import { competitorComparisons } from '../storage/schema'
 import { openStore, type Store } from '../storage/store'
 import { ensureWorkspace } from './drafts'
 import {
-  authorPrompt, codexRunner, compareNiches, criticPrompt, getNicheBrief, readAssessment, readAuthorAnswer, saveNicheBrief,
+  authorPrompt, cliRunner, compareNiches, criticPrompt, getNicheBrief, readAssessment, readAuthorAnswer, saveNicheBrief,
   setNicheDecision, suggestNicheBrief
 } from './niche-validation'
 
@@ -225,14 +225,14 @@ describe('suggestNicheBrief', () => {
   })
 })
 
-it('runs Codex without tools or search, on the chosen model and turn', async () => {
-  const start = vi.fn<Parameters<typeof codexRunner>[0]['start']>(async (_id, turn, _text, options) => {
+it.each(['codex', 'claude'] as const)('runs %s without tools or search, on the chosen model and turn', async (provider) => {
+  const start = vi.fn<Parameters<typeof cliRunner>[0]['start']>(async (_id, turn, _text, options) => {
     options?.structured?.onAnswer('{"ok":true}')
     expect(turn).toEqual({ workspaceId: workspace, prompt: 'Prompt', tools: [], locale: 'it' })
     return 'completed'
   })
-  const runner = codexRunner({ start }, 'turn-1', workspace, 'it', { provider: 'codex', model: 'gpt-synthetic' })
+  const runner = cliRunner({ start }, 'turn-1', workspace, 'it', { provider, model: 'gpt-synthetic' })
   expect(await runner('Prompt', { type: 'object' })).toEqual({ status: 'completed', answer: '{"ok":true}', costUsd: null })
   expect(start.mock.calls[0]![0]).toBe('turn-1')
-  expect(start.mock.calls[0]![3]).toEqual({ structured: { outputSchema: { type: 'object' }, webSearch: false, onAnswer: expect.any(Function) }, model: 'gpt-synthetic' })
+  expect(start.mock.calls[0]![3]).toEqual({ structured: { outputSchema: { type: 'object' }, webSearch: false, onAnswer: expect.any(Function) }, provider, model: 'gpt-synthetic' })
 })

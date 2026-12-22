@@ -27,7 +27,7 @@ export function registerLogs(
     const current = preview(request, locale)
     if (current.status !== 'ready') return current
     if (current.preview.token !== token) return { status: 'preview_changed', preview: current.preview }
-    if (choice.provider === 'codex' && !workspaceId) return { status: 'workspace_missing' }
+    if (choice.provider !== 'openrouter' && !workspaceId) return { status: 'workspace_missing' }
     return runs.start<LogAdviceResult>(sender, requestId, {
       choices: [choice], paidCalls: 1, subject: () => subjects[locale], workspaceId: workspaceId ?? '', locale
     }, (status) => ({ status, costUsd: null }), async (runners) => {

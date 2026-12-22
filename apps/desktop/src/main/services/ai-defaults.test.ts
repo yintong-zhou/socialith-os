@@ -5,15 +5,16 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import {
   aiDefaultsPatch, choiceProblem, codexProblem, providerDefault, sectionChoice, type AiDefaults, type SavedChoice
 } from '../../shared/ai-defaults'
-import { codexTurnOptions, createAiDefaults } from './ai-defaults'
+import { cliTurnOptions, createAiDefaults } from './ai-defaults'
 
 const codex = { model: 'gpt-synthetic', effort: 'high' }
 const openRouter = { model: 'vendor/model:free' }
 const codexChoice: SavedChoice = { provider: 'codex', model: 'gpt-section', effort: null }
+const claudeChoice: SavedChoice = { provider: 'claude', model: 'claude-section', effort: 'low' }
 const openRouterChoice: SavedChoice = { provider: 'openrouter', model: 'vendor/section' }
 const noSections = { research: null, contentStudio: null, strategy: null, troubleshooting: null }
-const state = ({ sections, ...providers }: { codex?: AiDefaults['codex']; openRouter?: AiDefaults['openRouter']; sections?: Partial<AiDefaults['sections']> } = {}): AiDefaults =>
-  ({ codex: null, openRouter: null, ...providers, sections: { ...noSections, ...sections } })
+const state = ({ sections, ...providers }: { codex?: AiDefaults['codex']; claude?: AiDefaults['claude']; openRouter?: AiDefaults['openRouter']; sections?: Partial<AiDefaults['sections']> } = {}): AiDefaults =>
+  ({ codex: null, claude: null, openRouter: null, ...providers, sections: { ...noSections, ...sections } })
 let folder: string
 let file: string
 beforeEach(() => {
@@ -82,7 +83,8 @@ describe('saved defaults', () => {
 })
 
 it('accepts only known providers, sections and well-formed values from the renderer', () => {
-  for (const patch of [{ codex: null }, { sections: {} }, { sections: { research: null, strategy: openRouterChoice } }]) {
+  for (const patch of [{ codex: null }, { sections: {} }, { sections: { research: null, strategy: openRouterChoice } },
+    { claude: { model: 'claude-synthetic', effort: 'max' } }, { sections: { research: claudeChoice, contentStudio: claudeChoice } }]) {
     expect(aiDefaultsPatch.safeParse(patch).success).toBe(true)
   }
   for (const patch of [
@@ -113,10 +115,12 @@ describe('sectionChoice', () => {
   })
 })
 
-it('turns a Codex choice into turn options', () => {
-  expect(codexTurnOptions({ provider: 'codex', ...codex })).toEqual(codex)
-  expect(codexTurnOptions(codexChoice)).toEqual({ model: 'gpt-section' })
-  expect(codexTurnOptions(null)).toEqual({})
+it('turns a CLI choice into turn options that always name its provider', () => {
+  expect(cliTurnOptions({ provider: 'codex', ...codex })).toEqual({ provider: 'codex', ...codex })
+  expect(cliTurnOptions(codexChoice)).toEqual({ provider: 'codex', model: 'gpt-section' })
+  expect(cliTurnOptions(claudeChoice)).toEqual(claudeChoice)
+  expect(cliTurnOptions(null)).toEqual({})
+  expect(() => cliTurnOptions(openRouterChoice)).toThrow()
 })
 
 it('names the part of a choice the model list does not offer', () => {
@@ -128,6 +132,9 @@ it('names the part of a choice the model list does not offer', () => {
   expect(codexProblem([], 'a')).toBe('model')
   // Each provider is checked against its own list, and only once that list is loaded.
   expect(choiceProblem(codexChoice, { codexModels })).toBe('model')
+  expect(choiceProblem(claudeChoice, { codexModels })).toBeNull()
+  expect(choiceProblem(claudeChoice, { codexModels, claudeModels: codexModels })).toBe('model')
+  expect(choiceProblem({ provider: 'claude', model: 'a', effort: 'high' }, { claudeModels: codexModels })).toBe('effort')
   expect(choiceProblem(openRouterChoice, { codexModels })).toBeNull()
   expect(choiceProblem(openRouterChoice, { codexModels, openRouterModels: [] })).toBe('model')
 })

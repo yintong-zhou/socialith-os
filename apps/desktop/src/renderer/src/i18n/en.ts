@@ -86,15 +86,15 @@ export const en = {
   },
   competitors: {
     heading: 'AI competitor research', niche: 'Niche to explore', search: 'Find competitors', searching: 'Searching…',
-    hint: 'Codex searches its web index using the niche you enter. Comparisons are saved in this workspace.',
-    setup: 'Set up Codex in Settings', changeModel: 'Change model in Settings', history: 'Saved comparison', competitor: 'Competitor', audience: 'Audience',
+    hint: 'Codex searches its web index, Claude Code searches the live web, using the niche you enter. Comparisons are saved in this workspace.',
+    setup: 'Open AI providers in Settings', changeModel: 'Change model in Settings', history: 'Saved comparison', competitor: 'Competitor', audience: 'Audience',
     offer: 'Offer or format', evidence: 'Evidence and source', direct: 'Direct', adjacent: 'Adjacent',
-    tracedSource: 'URL recorded in search activity', suggestedSource: 'URL suggested by Codex',
+    tracedSource: 'URL recorded in search activity', suggestedSource: 'URL suggested by the AI',
     candidates: (count: number): string => `AI candidates to verify (${count})`,
     outcomes: {
       timed_out: 'Research timed out after five minutes. Try a narrower niche.',
       no_results: 'No sourced candidates found. Try a broader niche.',
-      invalid_result: 'Codex did not return a usable comparison from web search. Try again.'
+      invalid_result: 'The model did not return a usable comparison from web search. Try again.'
     }
   },
   research: {
@@ -279,13 +279,28 @@ export const en = {
       model_unavailable: 'Codex does not offer the selected model or reasoning effort. Nothing was sent. Choose another one, or change the saved model in Settings › AI providers.',
       unavailable: 'Codex could not start. Choose the native Codex executable again.',
       protocol_error: 'Codex sent a response SocialithOS could not read. Update Codex and try again.',
+      rate_limited: 'Your plan’s usage limit is reached. Try again later or choose another model.',
       declined: 'Tool access was not allowed. Nothing was sent.',
       not_configured: 'Choose the Codex executable first.',
       busy: 'Another message is still running.',
       error: 'The request could not be completed.'
     },
+    /** Claude Code wording for the runs the app starts. Anything missing uses the shared text. */
+    claudeTurnStatuses: {
+      ready: 'Claude Code is ready.',
+      failed: 'Claude Code could not finish.',
+      timed_out: 'Claude Code did not answer in time.',
+      authentication_required: 'Sign in to the SocialithOS Claude profile with your Claude subscription in Settings, then try again. API keys are not accepted.',
+      configuration_rejected: 'Claude Code started with settings SocialithOS does not allow, so the run was stopped.',
+      model_unavailable: 'Claude Code does not offer the selected model or reasoning effort on your plan. Nothing was sent. Choose another one, or change the saved model in Settings › AI providers.',
+      unavailable: 'Claude Code could not start. Update it or choose the native executable again in Settings. Installed builds keep Claude models off by default.',
+      protocol_error: 'Claude Code sent a response SocialithOS could not read. Update Claude Code and try again.',
+      not_configured: 'Claude Code is not set up. Choose the executable in Settings.',
+      busy: 'Claude Code is busy with another task. Try again when it finishes.',
+      rate_limited: 'Your Claude plan’s usage limit is reached. Try again later or choose another provider.'
+    } as Partial<Record<string, string>>,
     claude: 'Claude Code',
-    claudeIntro: 'Claude Code runs here in a terminal on your own Claude subscription. You type every message. SocialithOS never sends prompts or reads your sign-in.',
+    claudeIntro: 'Claude Code runs here in a terminal on your own Claude subscription. You type every message here. SocialithOS never writes in this terminal or reads your sign-in.',
     claudeToolsHint: 'Claude Code can use only the tools you select here, for the whole session and for at most one hour. You confirm them when the session starts.',
     claudeStart: 'Start session',
     claudeResume: 'Continue last conversation',
@@ -324,16 +339,11 @@ export const en = {
     platforms: { instagram: 'Instagram' },
     ai: {
       heading: 'Generate with AI',
-      hint: 'Codex writes a title, description and hashtags from this draft’s caption and script, using your ChatGPT plan. Suggestions are not saved, approved or published until you apply them and save the draft. They are no guarantee of reach.',
+      hint: 'Codex or Claude Code writes a title, description and hashtags from this draft’s caption and script, using your own plan. Suggestions are not saved, approved or published until you apply them and save the draft. They are no guarantee of reach.',
       model: 'Model',
-      loadingModels: 'Loading Codex models…',
       reloadModels: 'Load models',
-      codex: 'Codex',
-      claude: 'Claude Code',
-      claudeUnavailable: 'Use it from its terminal through MCP',
-      claudeHint: 'To use Claude Code, run it yourself with SocialithOS MCP access and grant get_draft and update_draft (Settings → MCP access). Save this draft first, then ask Claude Code to write the title, description and hashtags into its caption: update_draft adds a new version. Anthropic’s terms do not let SocialithOS send requests on your Claude plan, so you drive it.',
       effort: 'Reasoning effort',
-      effortDefault: (effort: string): string => `Model default (${effort})`,
+      effortDefault: (effort?: string): string => effort ? `Model default (${effort})` : 'Model default',
       effortUnavailable: 'This model does not offer a reasoning effort choice.',
       efforts: { none: 'None', minimal: 'Minimal', low: 'Low', medium: 'Medium', high: 'High', xhigh: 'Extra high', max: 'Max', ultra: 'Ultra', persistent: 'Persistent' } as Record<string, string>,
       tone: 'Tone of voice',
@@ -343,12 +353,12 @@ export const en = {
       generating: 'Generating…',
       regenerate: (field: string): string => `Regenerate ${field.toLowerCase()}`,
       cancel: 'Cancel',
-      needsBrief: 'Write a caption or script first. Codex uses it as the brief.',
+      needsBrief: 'Write a caption or script first. The AI uses it as the brief.',
       apply: 'Apply to caption',
       applyHint: 'Replaces the caption with the title, description and hashtags. Save the draft to keep it.',
       tooLong: (max: number): string => `The combined caption is longer than ${max} characters.`,
       outcomes: {
-        invalid_result: 'Codex did not return usable fields. Try again.'
+        invalid_result: 'The model did not return usable fields. Try again.'
       }
     },
     format: 'Format',
@@ -730,22 +740,22 @@ export const en = {
     ai: {
       heading: 'Generate with AI',
       hint: 'AI proposes a brief and assesses the niche using only the linked competitor research. Nothing is saved until you apply a proposal and save the brief.',
-      billing: 'Codex runs on your ChatGPT plan quota. OpenRouter is paid on your own OpenRouter account: before each run SocialithOS asks you to confirm the models and their prices.',
+      billing: 'Codex runs on your ChatGPT plan quota and Claude Code on your Claude plan quota. OpenRouter is paid on your own OpenRouter account: before each run SocialithOS asks you to confirm the models and their prices.',
       mode: 'Mode',
       modes: { single: 'Single author', panel: 'Panel: Codex and OpenRouter' },
       author: 'Author',
       codexAuthor: 'Codex author',
       openRouterAuthor: 'OpenRouter author',
       provider: 'Provider',
-      providers: { codex: 'Codex (ChatGPT plan)', openrouter: 'OpenRouter (paid)' },
+      providers: { codex: 'Codex (ChatGPT plan)', claude: 'Claude Code (Claude plan)', openrouter: 'OpenRouter (paid)' },
       model: 'Model',
       critic: 'Add a critic',
       criticHint: 'A second model reviews each proposal. A valid review replaces the proposal’s assessment.',
       criticLabel: 'Critic',
       price: (name: string, input: string, output: string): string => `${name} · $${input} in, $${output} out per 1M tokens`,
       priceUnknown: (name: string): string => `${name} · price unavailable`,
-      loadingCodex: 'Loading Codex models…',
-      loadCodex: 'Load Codex models',
+      loadingCli: { codex: 'Loading Codex models…', claude: 'Loading Claude models…' },
+      loadCli: { codex: 'Load Codex models', claude: 'Load Claude models' },
       loadingOpenRouter: 'Loading OpenRouter models…',
       loadOpenRouter: 'Load OpenRouter models',
       listTimedOut: 'The model list did not arrive in time. Try again.',
@@ -762,7 +772,7 @@ export const en = {
       applied: 'Applied to the brief. Save the brief to keep it.',
       cost: (usd: string): string => `Reported cost: USD ${usd}`,
       costUnavailable: 'Cost unavailable',
-      planQuota: 'ChatGPT plan quota',
+      planQuota: { codex: 'ChatGPT plan quota', claude: 'Claude plan quota' },
       critique: 'Critic review',
       critiqueCost: (cost: string): string => `Critic: ${cost}`,
       outcomes: {
@@ -780,7 +790,7 @@ export const en = {
         not_configured: 'Codex is not set up. Choose the executable in Settings.',
         busy: 'Codex is busy with another task. Try again when it finishes.',
         insufficient_credits: 'Your OpenRouter account has no credits left.',
-        rate_limited: 'OpenRouter is limiting requests. Wait, then try again.',
+        rate_limited: 'The provider is limiting requests. Wait, then try again.',
         provider_error: 'The model provider returned an error. Try again or choose another model.',
         invalid_result: 'The answer did not match the brief format. Try again or choose another model.'
       },
@@ -825,7 +835,7 @@ export const en = {
     },
     claude: {
       heading: 'Work on it with Claude Code',
-      body: 'SocialithOS never sends prompts to Claude Code. Connect Claude Code or another MCP client through MCP access in Settings, grant get_niche_brief and update_niche_brief, then paste the prompt below. Claude Code can edit the brief’s content only, never the decision.',
+      body: 'Besides generating here, you can work on the brief from your own Claude Code terminal. Connect Claude Code or another MCP client through MCP access in Settings, grant get_niche_brief and update_niche_brief, then paste the prompt below. Claude Code can edit the brief’s content only, never the decision.',
       prompt: 'Suggested prompt',
       promptText: 'Use the SocialithOS MCP tools for this workspace. Read the niche brief with get_niche_brief. Improve the audience, positioning, voice, the 3 to 6 content pillars and the 3 to 5 recurring formats (name, description, cadence). Ground your changes in the linked competitor research and keep what already works. Do not invent metrics, follower counts or growth promises. Show me the proposed brief and wait for my OK before saving it with update_niche_brief. Do not try to set the go/no-go decision: only I can.',
       copy: 'Copy prompt',
@@ -838,11 +848,14 @@ export const en = {
     heading: 'Default models',
     intro: 'Every section uses these defaults unless you choose a model for it below. SocialithOS never switches provider on its own and still asks before each paid OpenRouter run.',
     current: 'In use',
-    codexDefault: (model?: string): string => model ? `Codex default (${model})` : 'Codex default',
+    cliDefault: {
+      codex: (model?: string): string => model ? `Codex default (${model})` : 'Codex default',
+      claude: (model?: string): string => model ? `Claude Code default (${model})` : 'Claude Code default'
+    },
     openRouterDefault: 'None (first model in the list)',
-    resetCodex: 'Use Codex default',
+    resetCli: { codex: 'Use Codex default', claude: 'Use Claude Code default' },
     resetOpenRouter: 'Clear default',
-    needsWorkspace: 'Create a workspace first to load the Codex models.',
+    needsWorkspace: 'Create a workspace first to load the models.',
     sectionsHeading: 'Models by section',
     troubleshooting: 'Log troubleshooting',
     sectionsHint: 'In Content Studio, Strategy and Logs you can still choose another model for a single run.',
@@ -936,7 +949,10 @@ export const en = {
       recipient: (provider: string, model: string): string => `This text goes to ${provider}, model ${model}, only when you press Send.`,
       missingEntries: (count: number): string => `Selected entries no longer in the log: ${count}. They are not in this text.`,
       alsoSent: 'This is the whole prompt: fixed instructions, then your entries between <log> and </log>. The request also carries the model settings and the required answer format. No workspace data is included. Times are in UTC.',
-      codexAdds: 'The Codex app also adds its own instructions and session details, which SocialithOS cannot show here. They can include the path of its temporary folder, which may contain your Windows user name.',
+      cliAdds: {
+        codex: 'The Codex app also adds its own instructions and session details, which SocialithOS cannot show here. They can include the path of its temporary folder, which may contain your Windows user name.',
+        claude: 'Claude Code also adds its own instructions and session details, which SocialithOS cannot show here. They can include your account email and the path of its working folder, which may contain your Windows user name.'
+      },
       send: (provider: string): string => `Send to ${provider}`,
       running: 'Waiting for the answer…',
       resultHeading: 'AI recommendation',
@@ -948,7 +964,7 @@ export const en = {
       statuses: {
         logs_unavailable: 'The selected entries are no longer in the log. Nothing was sent. Refresh and select other entries.',
         logs_unreadable: 'The log could not be read. Nothing was sent. Refresh and try again.',
-        workspace_missing: 'Codex needs a workspace to run. Create one first, or choose OpenRouter. No workspace data is sent.',
+        workspace_missing: 'Codex and Claude Code need a workspace to run. Create one first, or choose OpenRouter. No workspace data is sent.',
         preview_changed: 'The log changed since you saw the text, so nothing was sent. Check the new text below, then send again.',
         invalid_result: 'The answer did not have the expected format, so it is not shown. Try again or choose another model.',
         error: 'The request could not be completed.'

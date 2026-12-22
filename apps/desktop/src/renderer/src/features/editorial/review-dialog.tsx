@@ -136,13 +136,15 @@ export function EditorialReviewDialog({ workspace, draftId, onClose }: {
             {review && <span className="text-text-secondary">{planLabel}</span>}
           </div>
           <div className="grid items-start gap-4 md:grid-cols-2">
-            <div className="min-w-0 space-y-3">
-              <h3 className="text-label">{studio.caption}</h3>
-              <p className="whitespace-pre-wrap break-words">{detail.version.caption}</p>
-              {detail.version.script && <>
+            <div className="min-w-0 space-y-4">
+              <div className="space-y-1">
+                <h3 className="text-label">{studio.caption}</h3>
+                <p className="whitespace-pre-wrap break-words">{detail.version.caption}</p>
+              </div>
+              {detail.version.script && <div className="space-y-1">
                 <h3 className="text-label">{studio.script}</h3>
                 <p className="whitespace-pre-wrap break-words text-text-secondary">{detail.version.script}</p>
-              </>}
+              </div>}
               <RenderProvenance version={detail.version} />
             </div>
             <AssetPanel key={detail.version.id} workspaceId={workspace.id} assets={detail.assets} assetIds={detail.version.assetIds}
@@ -155,8 +157,8 @@ export function EditorialReviewDialog({ workspace, draftId, onClose }: {
             </div>
           )}
           {!stale && detail.entry.status !== 'published' && (
-            <details key={review?.id ?? detail.version.id} open={detail.entry.status === 'draft'} className="rounded-input border px-3 py-2">
-              <summary className="mb-2 cursor-pointer text-label">{detail.entry.status === 'draft' ? editorial.plannedTime : editorial.changePlan}</summary>
+            <details key={review?.id ?? detail.version.id} open={detail.entry.status === 'draft'} className="rounded-input border p-3">
+              <summary className="cursor-pointer [details[open]>&]:mb-3 text-label">{detail.entry.status === 'draft' ? editorial.plannedTime : editorial.changePlan}</summary>
               <ReviewPlanForm detail={detail} disabled={busy} submit={(plan) => void run(() =>
                 window.socialith.submitEditorialReview(workspace.id, { draftId, versionId: detail.version.id }, plan))} />
             </details>

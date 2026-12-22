@@ -168,12 +168,19 @@
   .select-brand::picker(select) {
     appearance: base-select;
   }
+  /* A long option stays on one line and stops before the chevron. Chromium ignores text-overflow on a base select. */
+  .select-brand {
+    overflow: clip;
+    overflow-clip-margin: content-box;
+    white-space: nowrap;
+  }
   .select-brand::picker-icon {
     display: none; /* NativeSelect draws the Lucide chevron */
   }
   .select-brand::picker(select) {
     margin-block: 4px;
     padding: 4px;
+    white-space: normal;
     border: 1px solid var(--border);
     border-radius: var(--radius-input);
     background: var(--surface-raised);

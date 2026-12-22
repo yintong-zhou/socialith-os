@@ -83,9 +83,9 @@ export function McpSettingsPage({ onWorkspacesChange }: { onWorkspacesChange: (i
   }
 
   return (
-    <div className="mx-auto grid max-w-3xl gap-5">
+    <div className="grid grid-cols-1 gap-5">
       <Card className="grid gap-4">
-        <h1 className="text-xl font-semibold">{labels.title}</h1>
+        <h1 className="text-section-title">{labels.title}</h1>
         {notice && (
           <p role={notice === 'error' ? 'alert' : 'status'} className="text-sm text-text-secondary">
             {labels[notice]}
@@ -103,7 +103,7 @@ export function McpSettingsPage({ onWorkspacesChange }: { onWorkspacesChange: (i
               </form>
             ) : (
               <div className="flex flex-wrap items-end gap-3">
-                <label className="grid gap-1 text-label">
+                <label className="grid min-w-0 gap-1 text-label">
                   {labels.workspace}
                   <NativeSelect value={workspaceId} onChange={(event) => { setEvents([]); setSelected(event.target.value) }}
                     disabled={busy || listener !== null}>
@@ -131,12 +131,12 @@ export function McpSettingsPage({ onWorkspacesChange }: { onWorkspacesChange: (i
 
       {listener && (
         <Card className="grid gap-4">
-          <h2 className="text-base font-semibold">{labels.clients}</h2>
+          <h2 className="text-card-title">{labels.clients}</h2>
           <fieldset className="grid gap-2 sm:grid-cols-2" disabled={busy}>
             <legend className="mb-2 text-label">{labels.tools}</legend>
             {MCP_TOOLS.map((tool) => (
               <label className="flex items-center gap-2 text-sm" key={tool}>
-                <input type="checkbox" className="accent-primary" checked={tools.includes(tool)}
+                <input type="checkbox" className="size-4 shrink-0 accent-primary" checked={tools.includes(tool)}
                   onChange={(event) => selectTool(tool, event.target.checked)} />
                 {labels.actions[tool]}
               </label>
@@ -165,7 +165,7 @@ export function McpSettingsPage({ onWorkspacesChange }: { onWorkspacesChange: (i
       {workspaceId && (
         <Card className="grid gap-4">
           <div className="flex items-center justify-between gap-3">
-            <h2 className="text-base font-semibold">{labels.audit}</h2>
+            <h2 className="text-card-title">{labels.audit}</h2>
             <Button variant="secondary" disabled={busy} onClick={() => {
               void run(async () => setEvents(await window.socialith.readMcpAudit(workspaceId)))
             }}>{labels.refresh}</Button>

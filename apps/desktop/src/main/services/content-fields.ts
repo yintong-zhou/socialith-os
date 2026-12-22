@@ -3,6 +3,7 @@ import {
   generateFieldsRequest, HASHTAG, MAX_DESCRIPTION_LENGTH, MAX_HASHTAGS, MAX_TITLE_LENGTH,
   type CodexModel, type ContentField, type GenerateFieldsRequest, type GenerateFieldsResult, type GeneratedFields, type ModelListResult
 } from '../../shared/content-fields'
+import type { CliProvider } from '../../shared/ai-provider'
 import { MAX_PROMPT_LENGTH } from '../agents/codex'
 import type { createAgentSessions } from '../agents/sessions'
 import { logProviderOutcome } from './app-log'
@@ -10,17 +11,19 @@ import { logProviderOutcome } from './app-log'
 type Sessions = Pick<ReturnType<typeof createAgentSessions>, 'start'>
 type Locale = 'en' | 'it'
 
-/** Lists the Codex models the signed-in profile offers. A check turn: no prompt, no model usage. */
-export async function listGenerationModels(sessions: Sessions, turnId: string, workspaceId: string, locale: Locale): Promise<ModelListResult> {
+/** Lists the models the signed-in Codex or Claude Code profile offers. A check turn: no prompt, no model usage. */
+export async function listGenerationModels(
+  sessions: Sessions, turnId: string, workspaceId: string, provider: CliProvider, locale: Locale
+): Promise<ModelListResult> {
   let models: CodexModel[] | undefined
-  const status = await sessions.start(turnId, { workspaceId, tools: [], locale }, () => {}, { onModels: (list) => { models = list } })
+  const status = await sessions.start(turnId, { workspaceId, tools: [], locale }, () => {}, { provider, onModels: (list) => { models = list } })
   if (status !== 'ready') return { status }
   if (models) return { status, models }
-  logProviderOutcome('codex', 'protocol_error', 'provider_models_failed')
+  logProviderOutcome(provider, 'protocol_error', 'provider_models_failed')
   return { status: 'protocol_error' }
 }
 
-/** What Codex must return: only the requested fields. */
+/** What the model must return: only the requested fields. */
 const outputShape = { title: z.string(), description: z.string(), hashtags: z.array(z.string()) }
 
 const valid = {
@@ -85,12 +88,13 @@ export async function generateContentFields(
   let answer = ''
   const status = await sessions.start(turnId, { workspaceId, prompt: promptFor(request, locale), tools: [], locale }, () => {}, {
     structured: { outputSchema: z.toJSONSchema(schema), webSearch: false, onAnswer: (text) => { answer = text } },
+    provider: request.provider,
     model: request.model,
     ...(request.effort && { effort: request.effort })
   })
   if (status !== 'completed') return { status }
   const fields = readFields(answer, request.fields)
   if (fields) return { status, fields }
-  logProviderOutcome('codex', 'invalid_result')
+  logProviderOutcome(request.provider, 'invalid_result')
   return { status: 'invalid_result' }
 }

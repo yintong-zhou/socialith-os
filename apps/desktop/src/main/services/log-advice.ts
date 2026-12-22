@@ -51,7 +51,7 @@ export function readAdvice(answer: string): LogAdvice | null {
  */
 export function createAdvicePreviews(log: Pick<AppLog, 'find'>) {
   const hash = (choice: ProviderChoice, text: string) => createHash('sha256')
-    .update(JSON.stringify([choice.provider, choice.model, choice.provider === 'codex' ? choice.effort ?? null : null, text])).digest('hex')
+    .update(JSON.stringify([choice.provider, choice.model, choice.provider === 'openrouter' ? null : choice.effort ?? null, text])).digest('hex')
 
   /** Always reads the log again, so comparing tokens detects entries that rotated away or a changed choice. */
   return ({ ids, choice }: LogAdviceRequest, locale: Locale): LogAdvicePreviewResult => {

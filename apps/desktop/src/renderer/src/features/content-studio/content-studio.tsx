@@ -289,8 +289,8 @@ function WorkspaceStudio({ workspaceId, workspaceName, ref, onReview, pendingIde
           void window.socialith.openExternal(idea.sourceUrl).catch(() => setError('operationFailed'))
         }}>{research.openSource}</Button>
       </Card>}
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
-        <div className="min-w-0 space-y-4">
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
+        <div className="min-w-0 space-y-5">
           <DraftForm key={selection?.id ?? 'new'} workspaceId={workspaceId} fields={activeFields} onChange={setFields} templates={library.templates} onSaveTemplate={saveTemplate}
             disabled={disabled} readOnly={viewing !== null} error={error} />
           {!viewing && (fields.format === 'reel' || fields.format === 'carousel') && (
@@ -299,7 +299,7 @@ function WorkspaceStudio({ workspaceId, workspaceName, ref, onReview, pendingIde
           )}
           {(viewing || !dirty) && <RenderProvenance version={version ?? undefined} />}
         </div>
-        <div className="min-w-0 space-y-4">
+        <div className="min-w-0 space-y-5">
           <PhonePreview workspaceId={workspaceId} workspaceName={workspaceName} fields={activeFields} assets={library.assets} />
           <AssetPanel key={`${viewing?.id ?? selection?.id ?? 'new'}:${renderCount}`} workspaceId={workspaceId} assets={library.assets}
             assetIds={activeFields.assetIds} onChange={(ids) => setFields({ ...fields, assetIds: ids })} onImport={importAsset}

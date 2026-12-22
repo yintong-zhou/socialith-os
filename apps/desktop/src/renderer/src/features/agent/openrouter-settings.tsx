@@ -49,15 +49,15 @@ export function OpenRouterSettings() {
 
   const canSave = status?.encryptionAvailable === true
   return (
-    <Card className="grid gap-4">
+    <Card className="grid grid-cols-1 gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-base font-semibold">{t.heading}</h2>
+        <h2 className="text-card-title">{t.heading}</h2>
         {status && <Badge variant={status.configured ? 'approved' : 'neutral'}>{status.configured ? t.configured : t.notConfigured}</Badge>}
       </div>
       <p className="text-sm text-text-secondary">{t.intro}</p>
       {status && !status.encryptionAvailable && <p className="text-sm text-warning">{t.encryptionUnavailable}</p>}
       <form className="flex flex-wrap items-end gap-2" onSubmit={save}>
-        <label className="grid min-w-0 flex-1 gap-1 text-label">{t.key}
+        <label className="grid min-w-0 flex-1 basis-44 gap-1 text-label">{t.key}
           <Input type="password" autoComplete="off" spellCheck={false} maxLength={1024} value={key} disabled={!canSave || busy}
             onChange={(event) => setKey(event.target.value)} />
         </label>
@@ -68,10 +68,10 @@ export function OpenRouterSettings() {
         })}>{t.remove}</Button>}
       </form>
       <p className="text-caption text-text-secondary">{t.note}</p>
-      <Button variant="ghost" className="justify-self-start" onClick={() => {
+      <Button variant="ghost" className="-ml-2 h-auto min-h-10 justify-self-start px-2 text-left whitespace-normal" onClick={() => {
         void window.socialith.openExternal('https://openrouter.ai/keys').catch(() => setMessage('error'))
       }}><ExternalLink aria-hidden />{t.getKey}</Button>
-      <div aria-live="polite">
+      <div aria-live="polite" className="empty:absolute">
         {message && <p role={message === 'saved' || message === 'removed' ? 'status' : 'alert'}
           className={cn('text-sm', message === 'saved' || message === 'removed' ? 'text-success' : 'text-danger')}>{t[message]}</p>}
       </div>

@@ -39,11 +39,11 @@ export function WritingChecks({ label, text }: { label: string; text: string }) 
       </div>
       <ul className="grid gap-1 text-caption">
         {result.checks.map((check) => (
-          <li key={check.id} className="grid grid-cols-[8rem_2.5rem_1fr] gap-2">
+          <li key={check.id} className="grid grid-cols-[minmax(0,1fr)_2.5rem] gap-x-2 sm:grid-cols-[8rem_2.5rem_minmax(0,1fr)]">
             <span>{t.names[check.id]}</span>
             {/* A check that could not measure has no score, even though the heuristic counts it as 50. */}
             <span className="text-right tabular-nums">{'tooShort' in check && check.tooShort ? '—' : format(check.score)}</span>
-            <span className="text-text-muted">{detail(check, t, format)}</span>
+            <span className="text-text-muted max-sm:col-span-full">{detail(check, t, format)}</span>
           </li>
         ))}
       </ul>

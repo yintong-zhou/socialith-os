@@ -1,5 +1,5 @@
 import {
-  choiceProblem, providerDefault, sectionChoice, type AiDefaults, type ModelLists, type SavedChoice
+  choiceProblem, cliModels, providerDefault, sectionChoice, type AiDefaults, type ModelLists, type SavedChoice
 } from '../../../../shared/ai-defaults'
 import type { ProviderChoice, ProviderId } from '../../../../shared/ai-provider'
 
@@ -21,11 +21,12 @@ export const criticSources = (lists: ModelLists, defaults?: AiDefaults): Sources
  * Until the operator picks a model, a pick follows the saved choice, then the provider's own default. A saved choice shows
  * even while its list is not loaded; without one the model is then empty.
  */
-export function resolvePick(pick: Pick, { codexModels, openRouterModels, saved }: Sources): Pick {
+export function resolvePick(pick: Pick, sources: Sources): Pick {
   if (pick.model) return pick
-  const choice = saved(pick.provider)
-  if (choice) return { ...pick, model: choice.model, effort: choice.provider === 'codex' ? choice.effort ?? '' : '' }
-  const model = pick.provider === 'codex' ? codexModels?.find(({ isDefault }) => isDefault) ?? codexModels?.[0] : openRouterModels?.[0]
+  const choice = sources.saved(pick.provider)
+  if (choice) return { ...pick, model: choice.model, effort: choice.provider === 'openrouter' ? '' : choice.effort ?? '' }
+  const models = pick.provider === 'openrouter' ? undefined : cliModels(sources, pick.provider)
+  const model = pick.provider === 'openrouter' ? sources.openRouterModels?.[0] : models?.find(({ isDefault }) => isDefault) ?? models?.[0]
   return { ...pick, model: model?.id ?? '' }
 }
 
@@ -33,8 +34,8 @@ export function resolvePick(pick: Pick, { codexModels, openRouterModels, saved }
 export function toChoice(pick: Pick, sources: Sources): ProviderChoice | null {
   const value = resolvePick(pick, sources)
   const { provider, model, effort } = value
-  const list = provider === 'codex' ? sources.codexModels : sources.openRouterModels
+  const list = provider === 'openrouter' ? sources.openRouterModels : cliModels(sources, provider)
   if (!list || !model || choiceProblem(value, sources)) return null
   // An OpenRouter choice must not carry an effort: the IPC schema is strict.
-  return provider === 'codex' ? { provider, model, ...(effort && { effort }) } : { provider, model }
+  return provider === 'openrouter' ? { provider, model } : { provider, model, ...(effort && { effort }) }
 }

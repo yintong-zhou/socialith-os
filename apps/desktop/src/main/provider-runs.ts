@@ -7,7 +7,7 @@ import type { SecretStore } from './agents/secret-store'
 import type { createAgentSessions } from './agents/sessions'
 import type { StructuredRunner } from './agents/structured-runner'
 import { logProviderOutcome } from './services/app-log'
-import { codexRunner } from './services/niche-validation'
+import { cliRunner } from './services/niche-validation'
 
 export type Sessions = Pick<ReturnType<typeof createAgentSessions>, 'start' | 'cancel'>
 type Locale = 'en' | 'it'
@@ -34,7 +34,7 @@ const consent = {
 }
 
 type Refusal = 'declined' | 'configuration_rejected' | 'model_unavailable' | 'not_configured'
-type Run = { controller: AbortController; codexTurn?: string }
+type Run = { controller: AbortController; cliTurns: Set<string> }
 type RunRequest = {
   /** Every model the run can use. */
   choices: ProviderChoice[]
@@ -42,7 +42,7 @@ type RunRequest = {
   paidCalls: number
   /** What the dialog says the requests are for. */
   subject: () => string
-  /** Codex needs one to open its session; no workspace data is added to the prompt. */
+  /** The CLIs need one to open their session; no workspace data is added to the prompt. */
   workspaceId: string
   locale: Locale
 }
@@ -88,7 +88,7 @@ export function createProviderRuns({ window, sessions, secrets }: {
 
   function abort(run: Run): void {
     run.controller.abort()
-    if (run.codexTurn) sessions.cancel(run.codexTurn)
+    for (const turn of run.cliTurns) sessions.cancel(turn)
   }
 
   return {
@@ -102,7 +102,7 @@ export function createProviderRuns({ window, sessions, secrets }: {
     ): Promise<T> {
       if (runs.has(requestId)) throw new Error('Duplicate request')
       // Reserved before the dialog, so a duplicate id is refused and a cancel during the dialog is honored.
-      const run: Run = { controller: new AbortController() }
+      const run: Run = { controller: new AbortController(), cliTurns: new Set() }
       runs.set(requestId, run)
       const { signal } = run.controller
       // A reload or a renderer crash keeps the WebContents: watch those too, so paid calls never run orphaned.
@@ -128,10 +128,10 @@ export function createProviderRuns({ window, sessions, secrets }: {
             const key = await secrets.read()
             return openRouterRunner({ key, model: choice.model, signal })(prompt, schema)
           }
-          // A new turn id per Codex run: the session slot matches only the running turn.
+          // A new turn id per CLI run: each session slot matches only the running turn.
           const turn = randomUUID()
-          run.codexTurn = turn
-          return codexRunner(sessions, turn, request.workspaceId, request.locale, choice)(prompt, schema)
+          run.cliTurns.add(turn)
+          return cliRunner(sessions, turn, request.workspaceId, request.locale, choice)(prompt, schema)
         })
       } finally {
         runs.delete(requestId)
