@@ -7,6 +7,7 @@ import { IPC, type SocialithApi } from '../shared/ipc'
 const api: SocialithApi = {
   openExternal: (url) => ipcRenderer.invoke(IPC.openExternal, url),
   appLockStatus: () => ipcRenderer.invoke(IPC.appLockStatus),
+  signOut: () => ipcRenderer.invoke(IPC.signOut),
   unlockApp: (password) => ipcRenderer.invoke(IPC.unlockApp, password),
   setAppPassword: (current, next) => ipcRenderer.invoke(IPC.setAppPassword, current, next),
   removeAppPassword: (current) => ipcRenderer.invoke(IPC.removeAppPassword, current),

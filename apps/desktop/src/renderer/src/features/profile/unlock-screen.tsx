@@ -2,9 +2,9 @@ import { useId, useState, type FormEvent } from 'react'
 import { Logo } from '@/components/brand/logo'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
 import { useI18n } from '@/i18n'
 import { APP_PASSWORD_MAX } from '../../../../shared/app-lock'
+import { PasswordInput } from './password-input'
 
 /** Rendered instead of the app while main reports the app locked. Main refuses every other call until it unlocks. */
 export function UnlockScreen({ onUnlocked }: { onUnlocked: () => void }) {
@@ -24,6 +24,7 @@ export function UnlockScreen({ onUnlocked }: { onUnlocked: () => void }) {
       setPassword('')
       setError('unlockWrong')
     } catch {
+      setPassword('')
       setError('unlockError')
     } finally {
       setBusy(false)
@@ -41,7 +42,7 @@ export function UnlockScreen({ onUnlocked }: { onUnlocked: () => void }) {
         <form className="grid gap-4" onSubmit={(event) => void submit(event)} noValidate>
           <div className="grid gap-1">
             <label htmlFor={id} className="text-label">{t.password}</label>
-            <Input id={id} type="password" autoFocus autoComplete="current-password" value={password} disabled={busy}
+            <PasswordInput id={id} autoFocus autoComplete="current-password" value={password} disabled={busy}
               maxLength={APP_PASSWORD_MAX} aria-invalid={error === 'unlockWrong' || undefined}
               aria-describedby={error ? `${id}-error` : undefined}
               onChange={(event) => { setPassword(event.target.value); setError(undefined) }} />
@@ -51,6 +52,10 @@ export function UnlockScreen({ onUnlocked }: { onUnlocked: () => void }) {
             {busy ? t.unlocking : t.unlock}
           </Button>
         </form>
+        <details className="text-sm text-text-secondary">
+          <summary className="cursor-pointer text-text">{t.recoveryTitle}</summary>
+          <p className="mt-2">{t.recoveryBody}</p>
+        </details>
       </Card>
     </main>
   )

@@ -1,4 +1,4 @@
-import type { AppLockStatus, RemovePasswordResult, SetPasswordResult, UnlockResult } from './app-lock'
+import type { AppLockStatus, RemovePasswordResult, SetPasswordResult, SignOutResult, UnlockResult } from './app-lock'
 import type { AgentSettings, AgentText, AgentTurnRequest, AgentTurnStatus, ClaudeEvent, ClaudeSessionRequest, ClaudeSettings, ClaudeStartStatus } from './agent'
 import type { OpenRouterModelsResult, OpenRouterStatus, SecretSaveResult } from './ai-provider'
 import type { Comparison, ComparisonResult } from './competitors'
@@ -16,6 +16,7 @@ import type { StudioRenderInput } from './studio-render'
 export const IPC = {
   openExternal: 'shell:open-external',
   appLockStatus: 'lock:status',
+  signOut: 'lock:sign-out',
   unlockApp: 'lock:unlock',
   setAppPassword: 'lock:set-password',
   removeAppPassword: 'lock:remove-password',
@@ -83,6 +84,7 @@ export type SocialithApi = {
   /** Opens an https URL in the default browser. Main rejects anything else. */
   openExternal: (url: string) => Promise<void>
   appLockStatus: () => Promise<AppLockStatus>
+  signOut: () => Promise<SignOutResult>
   unlockApp: (password: string) => Promise<UnlockResult>
   /** `current` is null only when no password is set yet. */
   setAppPassword: (current: string | null, next: string) => Promise<SetPasswordResult>

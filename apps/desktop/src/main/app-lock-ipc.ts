@@ -10,6 +10,7 @@ export function registerAppLock(ipc: Pick<IpcMain, 'handle'>, origins: readonly 
   const whileLocked = { whileLocked: true }
   ipc.handle(IPC.appLockStatus, createHandler(origins, z.tuple([]), () => lock.status(), whileLocked))
   ipc.handle(IPC.unlockApp, createHandler(origins, z.tuple([passwordSchema]), (password) => lock.unlock(password), whileLocked))
+  ipc.handle(IPC.signOut, createHandler(origins, z.tuple([]), () => lock.signOut()))
   ipc.handle(IPC.setAppPassword, createHandler(origins, z.tuple([passwordSchema.nullable(), newPasswordSchema]),
     (current, next) => lock.setPassword(current, next)))
   ipc.handle(IPC.removeAppPassword, createHandler(origins, z.tuple([passwordSchema]), (current) => lock.removePassword(current)))

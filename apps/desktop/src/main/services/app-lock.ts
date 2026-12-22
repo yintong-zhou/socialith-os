@@ -2,7 +2,7 @@ import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
 import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { setTimeout as delay } from 'node:timers/promises'
 import { z } from 'zod'
-import type { AppLockStatus, RemovePasswordResult, SetPasswordResult, UnlockResult } from '../../shared/app-lock'
+import type { AppLockStatus, RemovePasswordResult, SetPasswordResult, SignOutResult, UnlockResult } from '../../shared/app-lock'
 
 type Cost = { N: number; r: number; p: number }
 
@@ -62,13 +62,22 @@ export function createAppLock(file: string, { cost = DEFAULT_COST, wrongDelayMs 
   return {
     isLocked: () => locked,
     status: (): AppLockStatus => ({ hasPassword: existsSync(file), locked }),
-    unlock: (password: string) => serial(async (): Promise<UnlockResult> => {
-      if (!locked) return 'unlocked'
-      if (!(await verify(password))) return 'wrong'
-      locked = false
-      return 'unlocked'
+    signOut: () => serial(async (): Promise<SignOutResult> => {
+      if (!locked && !existsSync(file)) return 'no-password'
+      locked = true
+      return 'signed-out'
     }),
+    unlock: async (password: string): Promise<UnlockResult> => {
+      if (!locked) return 'unlocked'
+      return serial(async () => {
+        if (!locked) return 'unlocked'
+        if (!(await verify(password))) return 'wrong'
+        locked = false
+        return 'unlocked'
+      })
+    },
     setPassword: (current: string | null, next: string) => serial(async (): Promise<SetPasswordResult> => {
+      if (locked) throw new Error('App locked')
       if (existsSync(file) && (current === null || !(await verify(current)))) return 'wrong'
       const salt = randomBytes(16)
       const hash = await derive(next, salt, cost)
@@ -78,6 +87,7 @@ export function createAppLock(file: string, { cost = DEFAULT_COST, wrongDelayMs 
       return 'saved'
     }),
     removePassword: (current: string) => serial(async (): Promise<RemovePasswordResult> => {
+      if (locked) throw new Error('App locked')
       if (!(await verify(current))) return 'wrong'
       rmSync(file, { force: true })
       return 'removed'

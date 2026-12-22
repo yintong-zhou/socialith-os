@@ -17,6 +17,10 @@ function setup() {
   const lock = {
     isLocked: () => locked,
     status: () => ({ hasPassword: true, locked }),
+    signOut: vi.fn(async () => {
+      locked = true
+      return 'signed-out' as const
+    }),
     unlock: vi.fn(async (password: string) => {
       if (password !== 'right password') return 'wrong' as const
       locked = false
@@ -35,7 +39,7 @@ function setup() {
 afterEach(() => setLockCheck(() => false))
 
 describe('app lock IPC', () => {
-  it('refuses every other channel in main until the app is unlocked', async () => {
+  it('blocks protected IPC on startup and immediately after sign-out', async () => {
     const { lock, handlers } = setup()
     await expect(handlers.get(IPC.readProfile)!(trusted)).rejects.toThrow('App locked')
     await expect(handlers.get(IPC.setAppPassword)!(trusted, null, 'new password')).rejects.toThrow('App locked')
@@ -47,6 +51,13 @@ describe('app lock IPC', () => {
     await expect(handlers.get(IPC.readProfile)!(trusted)).rejects.toThrow('App locked')
     await expect(handlers.get(IPC.unlockApp)!(trusted, 'right password')).resolves.toBe('unlocked')
     await expect(handlers.get(IPC.readProfile)!(trusted)).resolves.toBeNull()
+
+    await expect(handlers.get(IPC.signOut)!({ senderFrame: null } as IpcMainInvokeEvent)).rejects.toThrow('Request refused')
+    expect(lock.signOut).not.toHaveBeenCalled()
+    await expect(handlers.get(IPC.signOut)!(trusted)).resolves.toBe('signed-out')
+    await expect(handlers.get(IPC.readProfile)!(trusted)).rejects.toThrow('App locked')
+    await expect(handlers.get(IPC.removeAppPassword)!(trusted, 'right password')).rejects.toThrow('App locked')
+    expect(lock.removePassword).not.toHaveBeenCalled()
   })
 
   it('validates passwords without trimming them', async () => {
