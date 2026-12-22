@@ -4,10 +4,11 @@ import { IPC } from '../shared/ipc'
 import { saveTemplateInput, studioDraftFields, studioId, workspaceName, type StudioError, type StudioResult } from '../shared/studio'
 import { studioRenderInput } from '../shared/studio-render'
 import { createHandler, unexpectedFailure, type IpcHandlers } from './ipc'
-import { ensureWorkspace, getWorkspace, listDraftVersions, listWorkspaces, reviseDraft, ServiceError } from './services/drafts'
+import { ensureWorkspace, getWorkspace, listDraftVersions, reviseDraft, ServiceError } from './services/drafts'
 import { createStudioDraft, exportStudioPackage, prepareStudioPackage, readStudioLibrary, saveStudioTemplate, studioAsset } from './services/studio'
 import { importStudioAsset, readStudioPreview, StudioFailure } from './services/studio-media'
 import { createStudioRenderer } from './services/studio-render'
+import { listWorkspaces } from './services/workspaces'
 import type { Store } from './storage/store'
 
 export async function studioResult<T>(run: () => T | Promise<T>, missing: StudioError = 'draftMissing'): Promise<StudioResult<T>> {
@@ -40,8 +41,8 @@ export function registerStudio(
 
   bind(IPC.listStudioWorkspaces, z.tuple([]), () => listWorkspaces(store))
   bind(IPC.createStudioWorkspace, z.tuple([workspaceName]), (name) => {
-    const { id, name: savedName } = ensureWorkspace(store, name)
-    return { id, name: savedName }
+    const { id } = ensureWorkspace(store, name)
+    return listWorkspaces(store).find((workspace) => workspace.id === id)!
   })
   bind(IPC.readStudioLibrary, z.tuple([studioId]), (workspaceId) =>
     studioResult(() => readStudioLibrary(store, workspaceId), 'workspaceMissing'))

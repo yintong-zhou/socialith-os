@@ -1,3 +1,5 @@
+import type { StudioWorkspace } from './studio'
+
 export const MCP_TOOLS = [
   'get_workspace',
   'list_assets',
@@ -19,9 +21,9 @@ export const MCP_TOOLS = [
 export type McpTool = (typeof MCP_TOOLS)[number]
 
 export type McpClient = { id: string; tools: McpTool[]; expiresAt: number }
-export type McpWorkspace = { id: string; name: string }
+
 export type McpListener = { workspaceId: string; port: number; clients: McpClient[]; environmentToken: boolean }
-export type McpSettings = { workspaces: McpWorkspace[]; listener: McpListener | null }
+export type McpSettings = { workspaces: StudioWorkspace[]; listener: McpListener | null }
 export type McpAuditEvent = {
   id: string
   actorType: 'agent' | 'human'

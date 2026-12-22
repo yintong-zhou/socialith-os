@@ -5,7 +5,8 @@ import { IPC } from '../../shared/ipc'
 import type { McpAuditEvent, McpSettings, McpTool } from '../../shared/mcp'
 import { createHandler, failedAs, type IpcHandlers } from '../ipc'
 import { errorDetails, logEvent } from '../services/app-log'
-import { ensureWorkspace, getWorkspace, listWorkspaces } from '../services/drafts'
+import { ensureWorkspace, getWorkspace } from '../services/drafts'
+import { listWorkspaces } from '../services/workspaces'
 import { agentAuditEvents } from '../storage/schema'
 import type { Store } from '../storage/store'
 import { mcpTool } from './access'
@@ -93,6 +94,13 @@ export function createMcpSettings(store: Store) {
     return change
   }
 
+  /** Stops the listener if it serves this workspace. Called before the workspace is deleted. */
+  function release(workspaceId: string): Promise<void> {
+    const change = transitions.then(async () => { if (current?.workspaceId === workspaceId) await stop() })
+    transitions = change.catch(() => {})
+    return change
+  }
+
   function listenerFor(workspaceId: string): Listener {
     if (shuttingDown || !current || current.workspaceId !== workspaceId || current.connection !== store.client) {
       throw new McpStartupError('MCP listener is unavailable for this workspace')
@@ -137,6 +145,7 @@ export function createMcpSettings(store: Store) {
   return {
     inspect,
     changeListener,
+    release,
     grant,
     audit,
     revoke: (workspaceId: string, clientId: string) => listenerFor(workspaceId).server.revoke(clientId),

@@ -17,6 +17,7 @@ export const it: Messages = {
   settings: {
     label: 'Categorie delle impostazioni',
     profile: 'Profilo',
+    workspaces: 'Workspace',
     ai: 'Provider AI',
     mcp: 'Accesso MCP',
     logs: 'Log'
@@ -585,8 +586,32 @@ export const it: Messages = {
       permalinkTaken: 'Questo post è già registrato in questo workspace.',
       publishedTimeInvalid: 'L’orario di pubblicazione non può precedere l’approvazione di questa versione né essere nel futuro.',
       snapshotOutsideWindow: 'L’orario di lettura è fuori dalla finestra di questa rilevazione o nel futuro. Se hai letto i numeri in ritardo, segna la rilevazione come saltata e scrivili nella nota.',
-      snapshotStillOpen: 'Questa rilevazione si può ancora fare. Segnala come saltata solo dopo la chiusura della finestra.'
+      snapshotStillOpen: 'Questa rilevazione si può ancora fare. Segnala come saltata solo dopo la chiusura della finestra.',
+      workspaceNameTaken: 'Un altro workspace ha già questo nome.',
+      workspaceInUse: 'Un file di questo workspace è aperto, quindi non è stato eliminato nulla. Chiudi anteprime e sessioni degli agenti, poi riprova.',
+      accountExists: 'Questo account è già in questo workspace.',
+      accountMissing: 'Questo account non è più in questo workspace.'
     }
+  },
+  workspaces: {
+    title: 'Workspace',
+    intro: 'Ogni workspace tiene separati contenuti, ricerche, strategia e risultati. Aggiungi tutti gli account social che gestisci al suo interno.',
+    active: 'Attivo',
+    rename: 'Rinomina',
+    delete: 'Elimina',
+    save: 'Salva',
+    cancel: 'Annulla',
+    accounts: 'Account social',
+    noAccounts: 'Nessun account. Aggiungine uno per distinguere i suoi post in Analytics. SocialithOS non si collega a Instagram: i numeri li inserisci a mano.',
+    addAccount: 'Aggiungi account',
+    handle: 'Nome utente Instagram',
+    handleInvalid: 'Inserisci un nome utente Instagram: fino a 30 lettere, numeri, punti e trattini bassi.',
+    focus: 'Ruolo nella strategia (facoltativo)',
+    focusExample: 'Per esempio: dietro le quinte, per studenti',
+    editAccount: (name: string): string => `Modifica ${name}`,
+    removeAccount: (name: string): string => `Rimuovi ${name}`,
+    confirmRemove: (name: string): string => `Rimuovi ${name}`,
+    removeHint: 'I post registrati e le loro metriche restano in questo workspace, senza account.'
   },
   editorial: {
     calendar: 'Calendario editoriale',
@@ -635,6 +660,13 @@ export const it: Messages = {
     permalink: 'Indirizzo del post',
     publishedAt: 'Pubblicato il',
     publishedOn: (date: string, zone: string): string => `Pubblicato ${date} (${zone})`,
+    account: 'Account',
+    chooseAccount: 'Scegli un account',
+    allAccounts: 'Tutti gli account',
+    noAccount: 'Nessun account',
+    noneForAccount: 'Nessun post registrato per questa selezione.',
+    addAccounts: 'Aggiungi gli account di questo workspace per distinguere i loro post.',
+    manageAccounts: 'Gestisci account',
     boosted: 'Post sponsorizzato',
     save: 'Salva',
     cancel: 'Annulla',
@@ -702,6 +734,13 @@ export const it: Messages = {
     loading: 'Caricamento del brief di nicchia…',
     loadError: 'Impossibile caricare il brief di nicchia.',
     retry: 'Riprova',
+    accounts: {
+      heading: 'Account',
+      body: 'Il brief di nicchia qui sotto vale per tutti. Usa il ruolo per dire che cosa aggiunge ogni account.',
+      empty: 'Questo workspace non ha ancora account. Aggiungi quelli a cui è rivolta questa strategia.',
+      noFocus: 'Nessun ruolo indicato',
+      manage: 'Gestisci account'
+    },
     editor: {
       heading: 'Brief di nicchia',
       niche: 'Nicchia',

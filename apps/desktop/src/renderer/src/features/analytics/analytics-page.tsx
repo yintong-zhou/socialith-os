@@ -2,14 +2,15 @@ import { Plus } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
+import { NativeSelect } from '@/components/ui/native-select'
 import { useI18n } from '@/i18n'
 import type { PublicationLibrary } from '../../../../shared/publications'
-import type { StudioError, StudioResult } from '../../../../shared/studio'
+import type { StudioError, StudioResult, StudioWorkspace } from '../../../../shared/studio'
 import { PublicationCard } from './publication-card'
 import { PublicationForm } from './publication-form'
 
-export function AnalyticsPage({ workspaceId, initialReviewId, onOpenPublishing }: {
-  workspaceId: string; initialReviewId?: string; onOpenPublishing: () => void
+export function AnalyticsPage({ workspace: { id: workspaceId, accounts }, initialReviewId, onOpenPublishing, onOpenAccounts }: {
+  workspace: StudioWorkspace; initialReviewId?: string; onOpenPublishing: () => void; onOpenAccounts: () => void
 }) {
   const { m } = useI18n()
   const t = m.publications
@@ -23,6 +24,8 @@ export function AnalyticsPage({ workspaceId, initialReviewId, onOpenPublishing }
   const [attempt, setAttempt] = useState(0)
   // ponytail: refreshed on load and after each save; tick it if windows must open while the page stays untouched.
   const [now, setNow] = useState(Date.now)
+  // 'all', 'none' (posts without an account) or an account id. It filters only: reach never adds up across accounts (EXPERIMENTS.md, section 2).
+  const [filter, setFilter] = useState('all')
   const waiting = useRef(false)
 
   useEffect(() => {
@@ -62,6 +65,7 @@ export function AnalyticsPage({ workspaceId, initialReviewId, onOpenPublishing }
 
   const { socialith } = window
   const message = error && m.studio.errors[error]
+  const shown = library?.publications.filter(({ accountId }) => filter === 'all' || (accountId ?? 'none') === filter) ?? []
   return (
     <section className="space-y-5">
       <header className="flex flex-wrap items-end justify-between gap-3">
@@ -80,8 +84,12 @@ export function AnalyticsPage({ workspaceId, initialReviewId, onOpenPublishing }
       {library && adding && library.approved.length > 0 && (
         <Card className="space-y-3">
           <h2 className="text-section-title">{t.record}</h2>
-          <PublicationForm approved={library.approved} initialReviewId={initialReviewId} busy={busy} onCancel={() => setAdding(false)}
-            onSubmit={(input) => void run('form', () => socialith.recordPublication(workspaceId, input)).then((ok) => { if (ok) setAdding(false) })} />
+          <PublicationForm approved={library.approved} accounts={accounts} initialReviewId={initialReviewId} busy={busy} onCancel={() => setAdding(false)}
+            onSubmit={(input) => void run('form', () => socialith.recordPublication(workspaceId, input)).then((ok) => {
+              if (!ok) return
+              setAdding(false)
+              setFilter('all')
+            })} />
           {message && target === 'form' && <p role="alert" className="text-danger">{message}</p>}
         </Card>
       )}
@@ -91,12 +99,29 @@ export function AnalyticsPage({ workspaceId, initialReviewId, onOpenPublishing }
           {!library.approved.length && <Button variant="secondary" onClick={onOpenPublishing}>{t.openPublishing}</Button>}
         </Card>
       )}
-      {library && library.publications.length > 0 && (
+      {library && library.publications.length > 0 && (accounts.length > 0 ? (
+        <label className="flex flex-wrap items-center gap-3 text-label">
+          {t.account}
+          <NativeSelect value={filter} onChange={(event) => setFilter(event.target.value)}>
+            <option value="all">{t.allAccounts}</option>
+            {accounts.map(({ id, handle }) => <option key={id} value={id}>@{handle}</option>)}
+            <option value="none">{t.noAccount}</option>
+          </NativeSelect>
+        </label>
+      ) : (
+        <div className="flex flex-wrap items-center gap-3">
+          <p className="text-text-secondary">{t.addAccounts}</p>
+          <Button variant="secondary" onClick={onOpenAccounts}>{t.manageAccounts}</Button>
+        </div>
+      ))}
+      {library && library.publications.length > 0 && shown.length === 0 && <p className="text-text-secondary">{t.noneForAccount}</p>}
+      {shown.length > 0 && (
         <ul className="grid grid-cols-1 gap-4">
-          {library.publications.map((publication) => (
+          {shown.map((publication) => (
             <li key={publication.id}>
-              <PublicationCard publication={publication} now={now} busy={busy} error={target === publication.id ? message : undefined}
+              <PublicationCard publication={publication} accounts={accounts} now={now} busy={busy} error={target === publication.id ? message : undefined}
                 onSnapshot={(input) => run(publication.id, () => socialith.saveMetricSnapshot(workspaceId, input))}
+                onAccount={(accountId) => void run(publication.id, () => socialith.setPublicationAccount(workspaceId, publication.id, accountId))}
                 onBoosted={(boosted) => void run(publication.id, () => socialith.setPublicationBoosted(workspaceId, publication.id, boosted))}
                 onRemove={() => void run(publication.id, () => socialith.removePublication(workspaceId, publication.id))} />
             </li>

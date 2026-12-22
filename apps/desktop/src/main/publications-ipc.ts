@@ -3,7 +3,7 @@ import { IPC } from '../shared/ipc'
 import { publicationInput, snapshotInput } from '../shared/publications'
 import { studioId } from '../shared/studio'
 import { createHandler, type IpcHandlers } from './ipc'
-import { listPublications, recordPublication, removePublication, saveMetricSnapshot, setPublicationBoosted } from './services/publications'
+import { listPublications, recordPublication, removePublication, saveMetricSnapshot, setPublicationAccount, setPublicationBoosted } from './services/publications'
 import type { Store } from './storage/store'
 import { studioResult } from './studio-ipc'
 
@@ -17,5 +17,7 @@ export function registerPublications(ipc: IpcHandlers, origins: readonly string[
   bind(IPC.removePublication, z.tuple([studioId, studioId]), (workspaceId, id) => removePublication(store, workspaceId, id))
   bind(IPC.setPublicationBoosted, z.tuple([studioId, studioId, z.boolean()]), (workspaceId, id, boosted) =>
     setPublicationBoosted(store, workspaceId, id, boosted))
+  bind(IPC.setPublicationAccount, z.tuple([studioId, studioId, studioId.nullable()]), (workspaceId, id, accountId) =>
+    setPublicationAccount(store, workspaceId, id, accountId))
   bind(IPC.saveMetricSnapshot, z.tuple([studioId, snapshotInput]), (workspaceId, input) => saveMetricSnapshot(store, workspaceId, input))
 }

@@ -48,7 +48,7 @@ A terminal has no turns, so the grant is per session instead of per turn. Like e
 - SocialithOS does not store terminal output or input. Scrollback lives only in the renderer's memory.
 - Claude Code stores its own transcripts in `claude-home`. `--no-session-persistence` works only with `--print`, so interactive sessions are always saved there. This is user-owned local data outside the repository.
 - Resume uses Claude's own store: the page can start a session with `--continue`. SocialithOS builds no session history of its own in this ADR.
-- There is no workspace deletion yet. When it is added, it must remove the workspace's working directory. Removing its transcripts from `claude-home` uses `claude purge` and stays a separate, explicit action.
+- Deleting a workspace removes its working directory. Removing its transcripts from `claude-home` uses `claude purge` and stays a separate, explicit action.
 
 ## Verification
 

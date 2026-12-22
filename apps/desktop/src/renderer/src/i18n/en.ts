@@ -15,6 +15,7 @@ export const en = {
   settings: {
     label: 'Settings categories',
     profile: 'Profile',
+    workspaces: 'Workspaces',
     ai: 'AI providers',
     mcp: 'MCP access',
     logs: 'Logs'
@@ -584,8 +585,32 @@ export const en = {
       permalinkTaken: 'This post is already recorded in this workspace.',
       publishedTimeInvalid: 'The publication time cannot be before the approval of this version or in the future.',
       snapshotOutsideWindow: 'The reading time is outside the window of this snapshot or in the future. If you read the numbers late, mark the snapshot as missed and write them in the note.',
-      snapshotStillOpen: 'This snapshot can still be read. Mark it as missed only after its window closes.'
+      snapshotStillOpen: 'This snapshot can still be read. Mark it as missed only after its window closes.',
+      workspaceNameTaken: 'Another workspace has this name.',
+      workspaceInUse: 'A file of this workspace is open, so nothing was deleted. Close previews and agent sessions, then try again.',
+      accountExists: 'This account is already in this workspace.',
+      accountMissing: 'This account is no longer in this workspace.'
     }
+  },
+  workspaces: {
+    title: 'Workspaces',
+    intro: 'Each workspace keeps its own content, research, strategy and results. Add every social account you run for it.',
+    active: 'Active',
+    rename: 'Rename',
+    delete: 'Delete',
+    save: 'Save',
+    cancel: 'Cancel',
+    accounts: 'Social accounts',
+    noAccounts: 'No accounts yet. Add one to tell its posts apart in Analytics. SocialithOS does not connect to Instagram: you enter the numbers by hand.',
+    addAccount: 'Add account',
+    handle: 'Instagram username',
+    handleInvalid: 'Enter an Instagram username: up to 30 letters, numbers, periods and underscores.',
+    focus: 'Role in the strategy (optional)',
+    focusExample: 'For example: behind the scenes, for students',
+    editAccount: (name: string): string => `Edit ${name}`,
+    removeAccount: (name: string): string => `Remove ${name}`,
+    confirmRemove: (name: string): string => `Remove ${name}`,
+    removeHint: 'Its recorded posts and metrics stay in this workspace, without an account.'
   },
   editorial: {
     calendar: 'Editorial calendar',
@@ -634,6 +659,13 @@ export const en = {
     permalink: 'Post address',
     publishedAt: 'Published on',
     publishedOn: (date: string, zone: string): string => `Published ${date} (${zone})`,
+    account: 'Account',
+    chooseAccount: 'Choose an account',
+    allAccounts: 'All accounts',
+    noAccount: 'No account',
+    noneForAccount: 'No posts recorded for this selection.',
+    addAccounts: 'Add the accounts of this workspace to tell their posts apart.',
+    manageAccounts: 'Manage accounts',
     boosted: 'Boosted post',
     save: 'Save',
     cancel: 'Cancel',
@@ -700,6 +732,13 @@ export const en = {
     loading: 'Loading the niche brief…',
     loadError: 'The niche brief could not be loaded.',
     retry: 'Try again',
+    accounts: {
+      heading: 'Accounts',
+      body: 'The niche brief below is shared by all of them. Use the role to say what each account adds.',
+      empty: 'This workspace has no accounts yet. Add the ones this strategy is for.',
+      noFocus: 'No role set',
+      manage: 'Manage accounts'
+    },
     editor: {
       heading: 'Niche brief',
       niche: 'Niche',

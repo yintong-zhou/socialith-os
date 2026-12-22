@@ -4,16 +4,18 @@ import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
 import { deviceTimeZone, TimeZoneSelect } from '@/features/editorial/time-zone-select'
 import { intlLocale, useI18n } from '@/i18n'
+import type { SocialAccount } from '../../../../shared/accounts'
 import type { ApprovedVersion, PublicationInput } from '../../../../shared/publications'
 
 /** Records a post the operator already published by hand. It publishes nothing. */
-export function PublicationForm({ approved, initialReviewId, busy, onSubmit, onCancel }: {
-  approved: ApprovedVersion[]; initialReviewId?: string; busy: boolean
+export function PublicationForm({ approved, accounts, initialReviewId, busy, onSubmit, onCancel }: {
+  approved: ApprovedVersion[]; accounts: SocialAccount[]; initialReviewId?: string; busy: boolean
   onSubmit: (input: PublicationInput) => void; onCancel: () => void
 }) {
   const { locale, m } = useI18n()
   const t = m.publications
   const [reviewId, setReviewId] = useState(() => approved.find((item) => item.reviewId === initialReviewId && !item.recorded)?.reviewId ?? '')
+  const [accountId, setAccountId] = useState(accounts.length === 1 ? accounts[0]!.id : '')
   const [permalink, setPermalink] = useState('')
   const [time, setTime] = useState('')
   const [timeZone, setTimeZone] = useState(deviceTimeZone)
@@ -22,7 +24,7 @@ export function PublicationForm({ approved, initialReviewId, busy, onSubmit, onC
   return (
     <form className="grid gap-4" onSubmit={(event) => {
       event.preventDefault()
-      onSubmit({ reviewId, permalink, publishedAt: { local: time, timeZone }, boosted })
+      onSubmit({ reviewId, permalink, publishedAt: { local: time, timeZone }, boosted, ...(accountId && { accountId }) })
     }}>
       <p className="text-text-secondary">{t.formHint}</p>
       <label className="grid gap-1 text-label">
@@ -37,6 +39,13 @@ export function PublicationForm({ approved, initialReviewId, busy, onSubmit, onC
           ))}
         </NativeSelect>
       </label>
+      {accounts.length > 0 && <label className="grid gap-1 text-label">
+        {t.account}
+        <NativeSelect className="w-full" required value={accountId} disabled={busy} onChange={(event) => setAccountId(event.target.value)}>
+          <option value="">{t.chooseAccount}</option>
+          {accounts.map(({ id, handle }) => <option key={id} value={id}>@{handle}</option>)}
+        </NativeSelect>
+      </label>}
       <label className="grid gap-1 text-label">
         {t.permalink}
         <Input type="url" required maxLength={500} placeholder="https://www.instagram.com/p/…" value={permalink} disabled={busy}
