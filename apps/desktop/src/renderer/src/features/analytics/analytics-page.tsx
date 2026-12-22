@@ -92,7 +92,7 @@ export function AnalyticsPage({ workspaceId, initialReviewId, onOpenPublishing }
         </Card>
       )}
       {library && library.publications.length > 0 && (
-        <ul className="grid gap-4">
+        <ul className="grid grid-cols-1 gap-4">
           {library.publications.map((publication) => (
             <li key={publication.id}>
               <PublicationCard publication={publication} now={now} busy={busy} error={target === publication.id ? message : undefined}
