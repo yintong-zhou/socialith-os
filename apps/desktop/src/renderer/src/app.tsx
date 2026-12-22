@@ -13,6 +13,7 @@ import { OverviewPage } from '@/features/overview/overview-page'
 import { ResearchPage } from '@/features/research/research-page'
 import { ProfileSection } from '@/features/profile/profile-section'
 import { ProfileSetup } from '@/features/profile/profile-setup'
+import { UnlockScreen } from '@/features/profile/unlock-screen'
 import { McpSettingsPage } from '@/features/settings/mcp-settings'
 import { StrategyPage } from '@/features/strategy/strategy-page'
 import { useTheme, type Theme } from '@/hooks/use-theme'
@@ -32,15 +33,22 @@ export function App() {
   const [profile, setProfile] = useState<LocalProfile | null | undefined>()
   const [profileError, setProfileError] = useState(false)
   const [profileAttempt, setProfileAttempt] = useState(0)
+  const [locked, setLocked] = useState(false)
 
+  // Main refuses every call but the lock channels while locked, so ask for the lock state first.
   useEffect(() => {
     let current = true
-    void window.socialith.readProfile().then((value) => {
+    void window.socialith.appLockStatus().then(async (status) => {
+      if (!current) return
+      setLocked(status.locked)
+      if (status.locked) return
+      const value = await window.socialith.readProfile()
       if (current) setProfile(value)
     }).catch(() => { if (current) setProfileError(true) })
     return () => { current = false }
   }, [profileAttempt])
 
+  if (locked) return <UnlockScreen onUnlocked={() => { setLocked(false); setProfileAttempt((value) => value + 1) }} />
   if (profile) return <AppShell profile={profile} onProfileChange={setProfile} theme={theme} onToggleTheme={toggleTheme} />
   if (profile === null) return <ProfileSetup onCreated={setProfile} />
   return (
