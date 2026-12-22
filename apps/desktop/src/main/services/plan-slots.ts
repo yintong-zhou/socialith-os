@@ -55,11 +55,24 @@ export function savePlanSlot(store: Store, workspaceId: string, slotId: string |
 }
 
 /** A slot with a draft stays: it holds the draft's pillar and recurring format. */
-export function deletePlanSlot(store: Store, workspaceId: string, slotId: string): void {
+function requireFreeSlot(db: Reader, workspaceId: string, slotId: string): typeof planSlots.$inferSelect {
+  const slot = requireSlot(db, workspaceId, slotId)
+  if (slot.draftId) throw new StudioFailure('slotHasDraft')
+  return slot
+}
+
+/** Deletes a free slot once the operator confirms. False when they decline. */
+export async function deletePlanSlot(
+  store: Store, workspaceId: string, slotId: string, confirm: (slot: { planned: PlannedTime; angle: string }) => Promise<boolean>
+): Promise<boolean> {
+  const { plannedAt, timeZone, angle } = requireFreeSlot(store.db, workspaceId, slotId)
+  if (!await confirm({ planned: { at: plannedAt, timeZone }, angle })) return false
   store.db.transaction((tx) => {
-    if (requireSlot(tx, workspaceId, slotId).draftId) throw new StudioFailure('slotHasDraft')
+    // The slot may have changed while the confirmation was open.
+    requireFreeSlot(tx, workspaceId, slotId)
     tx.delete(planSlots).where(scoped(workspaceId, slotId)).run()
   }, { behavior: 'immediate' })
+  return true
 }
 
 /** Gives a free slot its draft. Call it in the transaction that creates the draft: a slot that is gone or taken cancels both. */

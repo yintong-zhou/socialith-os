@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { DateTimeInput } from '@/components/ui/date-time-input'
 import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
 import { useI18n } from '@/i18n'
@@ -19,10 +20,11 @@ export function SlotDialog({ workspaceId, slot, timeZone, onClose, onChanged, on
   onClose: () => void; onChanged: () => void
   onCreateDraft: (slot: PlanSlot) => void; onReview: (draftId: string) => void; onOpenStrategy: () => void
 }) {
-  const { m } = useI18n()
+  const { locale, m } = useI18n()
   const { plan, studio } = m
   const dialog = useRef<HTMLDialogElement>(null)
   const waiting = useRef(false)
+  const timeId = useId()
   const [source, setSource] = useState<{ brief: NicheBrief | null; ideas: ResearchIdea[] }>()
   const [error, setError] = useState<StudioError>()
   const [busy, setBusy] = useState(false)
@@ -96,10 +98,10 @@ export function SlotDialog({ workspaceId, slot, timeZone, onClose, onChanged, on
           save((event.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'draft')
         }}>
           <div className="flex flex-wrap items-end gap-3">
-            <label className="grid min-w-0 gap-1 text-label">
-              {m.editorial.plannedTime}
-              <Input type="datetime-local" required value={time} disabled={busy} onChange={(event) => setTime(event.target.value)} />
-            </label>
+            <div className="grid min-w-0 gap-1 text-label">
+              <label htmlFor={timeId}>{m.editorial.plannedTime}</label>
+              <DateTimeInput id={timeId} required value={time} disabled={busy} onValueChange={setTime} />
+            </div>
             <TimeZoneSelect value={zone} onChange={setZone} disabled={busy} />
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -149,7 +151,7 @@ export function SlotDialog({ workspaceId, slot, timeZone, onClose, onChanged, on
               : <Button type="submit" value="draft" variant="secondary" disabled={busy}>{plan.saveAndDraft}</Button>}
             <Button variant="ghost" disabled={busy} onClick={onClose}>{studio.cancel}</Button>
             {slot && !linked && <Button variant="danger" className="ml-auto" disabled={busy}
-              onClick={() => void run(() => window.socialith.deletePlanSlot(workspaceId, slot.id), onClose)}>{plan.delete}</Button>}
+              onClick={() => void run(() => window.socialith.deletePlanSlot(workspaceId, slot.id, locale), (deleted) => { if (deleted) onClose() })}>{plan.delete}</Button>}
           </div>
         </form>
       ) : error ? (

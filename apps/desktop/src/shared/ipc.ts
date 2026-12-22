@@ -159,7 +159,8 @@ export type SocialithApi = {
   /** Adds a slot when `slotId` is null. A slot is a plan: it approves and publishes nothing. */
   savePlanSlot: (workspaceId: string, slotId: string | null, input: PlanSlotInput) => Promise<StudioResult<PlanSlot>>
   /** Refused once the slot has a draft. */
-  deletePlanSlot: (workspaceId: string, slotId: string) => Promise<StudioResult<void>>
+  /** False when the operator declines the confirmation. */
+  deletePlanSlot: (workspaceId: string, slotId: string, locale: 'en' | 'it') => Promise<StudioResult<boolean>>
   listPublications: (workspaceId: string) => Promise<StudioResult<PublicationLibrary>>
   /** Records a post the operator already published by hand. Publishes nothing and never fetches the permalink. */
   recordPublication: (workspaceId: string, input: PublicationInput) => Promise<StudioResult<PublicationLibrary>>

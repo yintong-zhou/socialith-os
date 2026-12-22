@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, expect, it } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { PlanSlotInput } from '../../shared/plan'
 import { openStore, type Store } from '../storage/store'
 import { archiveDraft, ensureWorkspace, reviseDraft } from './drafts'
@@ -18,6 +18,7 @@ const plannedAt = { at: Date.parse('2027-01-19T08:30:00Z'), timeZone: 'Europe/Ro
 const input: PlanSlotInput = { planned, pillar: 'Light', recurringFormat: 'Quick lesson', postType: 'image', angle: 'Arrive before dawn', ideaId: null }
 const fields = { platform: 'instagram', format: 'image', caption: 'Synthetic caption', script: '', assetIds: [] as string[] } as const
 const code = (value: string) => expect.objectContaining({ code: value })
+const agree = async () => true
 let directory: string
 let store: Store
 let workspaceId: string
@@ -44,7 +45,7 @@ beforeEach(() => {
 })
 afterEach(() => { store.close(); rmSync(directory, { recursive: true, force: true }) })
 
-it('adds, moves and deletes a slot', () => {
+it('adds, moves and deletes a slot', async () => {
   const ideaId = saveIdea(workspaceId)
   const slot = savePlanSlot(store, workspaceId, null, { ...input, ideaId })
   expect(slot).toMatchObject({ planned: plannedAt, pillar: 'Light', recurringFormat: 'Quick lesson', postType: 'image', idea: { id: ideaId, title: 'Dawn' }, draftId: null })
@@ -53,7 +54,11 @@ it('adds, moves and deletes a slot', () => {
 
   const moved = savePlanSlot(store, workspaceId, slot.id, { ...input, planned: { local: '2027-01-17T10:00', timeZone: 'UTC' }, pillar: 'Gear' })
   expect(moved).toMatchObject({ id: slot.id, planned: { at: Date.parse('2027-01-17T10:00:00Z'), timeZone: 'UTC' }, pillar: 'Gear', idea: null })
-  deletePlanSlot(store, workspaceId, slot.id)
+  const confirm = vi.fn(async () => false)
+  expect(await deletePlanSlot(store, workspaceId, slot.id, confirm)).toBe(false)
+  expect(confirm).toHaveBeenCalledWith({ planned: moved.planned, angle: input.angle })
+  expect(listPlanSlots(store, workspaceId)).toEqual([moved, earlier])
+  expect(await deletePlanSlot(store, workspaceId, slot.id, agree)).toBe(true)
   expect(listPlanSlots(store, workspaceId)).toEqual([earlier])
   expect(() => savePlanSlot(store, workspaceId, slot.id, input)).toThrow(code('slotMissing'))
   // Rome skips 02:30 that night.
@@ -73,7 +78,7 @@ it('takes the pillar and the recurring format from the brief and keeps them when
   expect(() => savePlanSlot(store, workspaceId, slot.id, input)).toThrow(code('slotOutsideBrief'))
 })
 
-it('gives a slot one draft, keeps it from deletion and stores no draft when the slot is taken', () => {
+it('gives a slot one draft, keeps it from deletion and stores no draft when the slot is taken', async () => {
   const ideaId = saveIdea(workspaceId)
   const slot = savePlanSlot(store, workspaceId, null, input)
   const draft = createStudioDraft(store, workspaceId, fields, undefined, slot.id)
@@ -83,25 +88,33 @@ it('gives a slot one draft, keeps it from deletion and stores no draft when the 
   expect(() => createStudioDraft(store, workspaceId, fields, undefined, crypto.randomUUID())).toThrow(code('slotUnavailable'))
   expect(readStudioLibrary(store, workspaceId)).toMatchObject({ drafts: [{ id: draft.id }], draftIdeas: {} })
 
-  expect(() => deletePlanSlot(store, workspaceId, slot.id)).toThrow(code('slotHasDraft'))
+  const ask = vi.fn(agree)
+  await expect(deletePlanSlot(store, workspaceId, slot.id, ask)).rejects.toThrow(code('slotHasDraft'))
+  expect(ask).not.toHaveBeenCalled()
   expect(() => savePlanSlot(store, workspaceId, slot.id, { ...input, postType: 'reel' })).toThrow(code('slotHasDraft'))
   expect(() => savePlanSlot(store, workspaceId, slot.id, { ...input, ideaId })).toThrow(code('slotHasDraft'))
   expect(savePlanSlot(store, workspaceId, slot.id, { ...input, pillar: 'Gear' })).toMatchObject({ pillar: 'Gear', draftId: draft.id })
   archiveDraft(store, workspaceId, draft.id)
-  expect(() => deletePlanSlot(store, workspaceId, slot.id)).toThrow(code('slotHasDraft'))
+  await expect(deletePlanSlot(store, workspaceId, slot.id, agree)).rejects.toThrow(code('slotHasDraft'))
 
   const second = savePlanSlot(store, workspaceId, null, input)
+  // A draft that takes the slot while the confirmation is open keeps it.
+  const raced = savePlanSlot(store, workspaceId, null, input)
+  await expect(deletePlanSlot(store, workspaceId, raced.id, async () => {
+    createStudioDraft(store, workspaceId, fields, undefined, raced.id)
+    return true
+  })).rejects.toThrow(code('slotHasDraft'))
   expect(() => store.client.prepare('UPDATE plan_slots SET draft_id = ? WHERE id = ?').run(draft.id, second.id)).toThrow(/UNIQUE/)
 })
 
-it('keeps slots, ideas and drafts inside their workspace', () => {
+it('keeps slots, ideas and drafts inside their workspace', async () => {
   saveBrief(other)
   const slot = savePlanSlot(store, workspaceId, null, input)
   const foreignIdea = saveIdea(other)
   const foreignDraft = createStudioDraft(store, other, fields)
   expect(listPlanSlots(store, other)).toEqual([])
   expect(() => savePlanSlot(store, other, slot.id, input)).toThrow(code('slotMissing'))
-  expect(() => deletePlanSlot(store, other, slot.id)).toThrow(code('slotMissing'))
+  await expect(deletePlanSlot(store, other, slot.id, agree)).rejects.toThrow(code('slotMissing'))
   expect(() => createStudioDraft(store, other, fields, undefined, slot.id)).toThrow(code('slotUnavailable'))
   expect(() => savePlanSlot(store, workspaceId, null, { ...input, ideaId: foreignIdea })).toThrow(code('ideaMissing'))
   expect(() => listPlanSlots(store, crypto.randomUUID())).toThrow(code('NOT_FOUND'))
