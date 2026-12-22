@@ -38,7 +38,7 @@ type Run = { controller: AbortController; codexTurn?: string }
 type RunRequest = {
   /** Every model the run can use. */
   choices: ProviderChoice[]
-  /** The most OpenRouter requests it can make. The dialog states it. */
+  /** The most OpenRouter requests it can make. The dialog states it and the runner enforces it. */
   paidCalls: number
   /** What the dialog says the requests are for. */
   subject: () => string
@@ -115,6 +115,7 @@ export function createProviderRuns({ window, sessions, secrets }: {
           if (consented !== 'configuration_rejected') logProviderOutcome('openrouter', consented)
           return refused(consented)
         }
+        let paid = 0
         return await work((choice) => async (prompt, schema) => {
           if (signal.aborted) return { status: 'cancelled', answer: '', costUsd: null }
           if (choice.provider === 'openrouter') {
@@ -122,6 +123,7 @@ export function createProviderRuns({ window, sessions, secrets }: {
             if (!request.choices.some(({ provider, model }) => provider === 'openrouter' && model === choice.model)) {
               throw new Error('Model not confirmed')
             }
+            if (++paid > request.paidCalls) throw new Error('More paid requests than confirmed')
             // Decrypted right before each request (ADR 0006): clearing the key stops the remaining calls.
             const key = await secrets.read()
             return openRouterRunner({ key, model: choice.model, signal })(prompt, schema)
