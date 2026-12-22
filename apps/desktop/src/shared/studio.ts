@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import type { SocialAccount } from './accounts'
+import type { PlanSlot } from './plan'
 import type { ResearchReference } from './research'
 import type { BackgroundProvenance } from './studio-render'
 
@@ -56,6 +57,8 @@ export type StudioAsset = {
 export type StudioLibrary = {
   drafts: StudioDraft[]
   draftIdeas: Record<string, ResearchReference>
+  /** The plan slot each draft fills, if any. */
+  draftSlots: Record<string, PlanSlot>
   assets: StudioAsset[]
   templates: StudioTemplate[]
 }
@@ -68,6 +71,7 @@ export type StudioError =
   | 'operationFailed' | 'invalidPlannedTime' | 'reviewChanged' | 'approvalRequired' | 'ideaMissing'
   | 'publicationMissing' | 'publicationHasMetrics' | 'permalinkInvalid' | 'permalinkTaken' | 'publishedTimeInvalid'
   | 'snapshotOutsideWindow' | 'snapshotStillOpen'
+  | 'slotMissing' | 'slotUnavailable' | 'slotHasDraft' | 'slotOutsideBrief'
   | 'workspaceNameTaken' | 'workspaceInUse' | 'accountExists' | 'accountMissing'
 export type StudioResult<T> = { ok: true; value: T } | { ok: false; error: StudioError }
 export type MediaPreview = { mime: string; bytes: Uint8Array<ArrayBuffer> }

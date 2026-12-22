@@ -6,7 +6,7 @@ import { EmptyState } from '@/components/patterns/empty-state'
 import { Button } from '@/components/ui/button'
 import { NativeSelect } from '@/components/ui/native-select'
 import { AnalyticsPage } from '@/features/analytics/analytics-page'
-import { ContentStudio, WorkspaceForm, type StudioNavigation } from '@/features/content-studio/content-studio'
+import { ContentStudio, WorkspaceForm, type DraftStart, type StudioNavigation } from '@/features/content-studio/content-studio'
 import { EditorialCalendar } from '@/features/editorial/editorial-calendar'
 import { EditorialReviewDialog } from '@/features/editorial/review-dialog'
 import { OverviewPage } from '@/features/overview/overview-page'
@@ -20,7 +20,6 @@ import { useI18n } from '@/i18n'
 import { fade } from '@/lib/motion'
 import { modules, type ModuleId } from '@/modules'
 import type { LocalProfile } from '../../shared/profile'
-import type { ResearchReference } from '../../shared/research'
 import type { StudioWorkspace } from '../../shared/studio'
 
 const activeWorkspaceKey = 'socialith.workspace'
@@ -82,7 +81,7 @@ function AppShell({ profile, onProfileChange, theme, onToggleTheme }: AppShellPr
   const [reviewDraftId, setReviewDraftId] = useState<string>()
   const [recordReviewId, setRecordReviewId] = useState<string>()
   const [calendarAt, setCalendarAt] = useState<number>()
-  const [ideaDraft, setIdeaDraft] = useState<{ workspaceId: string; idea: ResearchReference }>()
+  const [draftStart, setDraftStart] = useState<{ workspaceId: string; start: DraftStart }>()
   const [addingResearchWorkspace, setAddingResearchWorkspace] = useState(false)
   const [calendarRefresh, setCalendarRefresh] = useState(0)
   const [selectedId, setSelectedId] = useState(() => localStorage.getItem(activeWorkspaceKey) ?? '')
@@ -103,7 +102,7 @@ function AppShell({ profile, onProfileChange, theme, onToggleTheme }: AppShellPr
     if (module === active) { if (section) setSettingsSection(section); return }
     const changeModule = () => {
       if (section) setSettingsSection(section)
-      setIdeaDraft(undefined)
+      setDraftStart(undefined)
       setRecordReviewId(undefined)
       setCalendarAt(undefined)
       setAddingResearchWorkspace(false)
@@ -116,7 +115,7 @@ function AppShell({ profile, onProfileChange, theme, onToggleTheme }: AppShellPr
   function selectWorkspace(id: string): void {
     localStorage.setItem(activeWorkspaceKey, id)
     setSelectedId(id)
-    setIdeaDraft(undefined)
+    setDraftStart(undefined)
     setRecordReviewId(undefined)
     setAddingResearchWorkspace(false)
   }
@@ -176,12 +175,12 @@ function AppShell({ profile, onProfileChange, theme, onToggleTheme }: AppShellPr
                   onCreateWorkspace={createWorkspace} onWorkspacesChange={changeWorkspaces} workspaceId={workspaceId} />
               ) : active === 'contentStudio' ? (
                 workspaces ? <ContentStudio key={workspaceId} ref={studio} workspaceId={workspaceId} workspaceName={workspace?.name ?? ''} onCreate={createWorkspace}
-                  onReview={setReviewDraftId} initialIdea={ideaDraft?.workspaceId === workspaceId ? ideaDraft.idea : undefined} /> : workspaceLoading
+                  onReview={setReviewDraftId} initialStart={draftStart?.workspaceId === workspaceId ? draftStart.start : undefined} /> : workspaceLoading
               ) : active === 'research' ? (
                 workspace ? <ResearchPage key={workspaceId} workspaceId={workspaceId} onAddWorkspace={() => setAddingResearchWorkspace(true)}
                   onOpenAgent={() => navigate('settings', 'ai')}
                   workspaceForm={addingResearchWorkspace && <WorkspaceForm onCreate={createWorkspace} onCancel={() => setAddingResearchWorkspace(false)} />}
-                  onCreateDraft={(idea) => { setIdeaDraft({ workspaceId, idea }); setActive('contentStudio') }} /> :
+                  onCreateDraft={(idea) => { setDraftStart({ workspaceId, start: { idea } }); setActive('contentStudio') }} /> :
                   <section className="space-y-4">
                     <h1 className="text-page-title">{m.nav.research}</h1>
                     {workspaces ? <WorkspaceForm onCreate={createWorkspace} /> : workspaceLoading}
@@ -195,7 +194,8 @@ function AppShell({ profile, onProfileChange, theme, onToggleTheme }: AppShellPr
                   </section>
               ) : active === 'publishing' ? (
                 <EditorialCalendar key={workspaceId} workspace={workspace} refresh={calendarRefresh} initialAt={calendarAt} onReview={setReviewDraftId}
-                  onRecord={(reviewId) => { setRecordReviewId(reviewId); setActive('analytics') }} />
+                  onRecord={(reviewId) => { setRecordReviewId(reviewId); setActive('analytics') }} onOpenStrategy={() => navigate('strategy')}
+                  onCreateDraft={(slot) => { setDraftStart({ workspaceId, start: { idea: slot.idea ?? undefined, slot } }); setActive('contentStudio') }} />
               ) : active === 'analytics' ? (
                 workspace ? <AnalyticsPage key={workspaceId} workspace={workspace} initialReviewId={recordReviewId}
                   onOpenPublishing={() => navigate('publishing')} onOpenAccounts={() => navigate('settings', 'workspaces')} /> :

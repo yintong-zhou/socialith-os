@@ -146,7 +146,8 @@ it.each(['research', 'editorial'])('adds the linked draft migration to a standal
   const oldMigrations = join(directory, 'branch-migrations')
   mkdirSync(oldMigrations)
   for (const migration of readdirSync(migrations)) {
-    if (migration.endsWith('_draft_research_link')) continue
+    // Plan slots reference an index that the draft link migration creates, so they always come after it.
+    if (['_draft_research_link', '_plan_slots'].some((name) => migration.endsWith(name))) continue
     const research = migration.endsWith('_research_ideas')
     // Publications reference editorial reviews, so a database without the reviews cannot have them yet.
     const editorial = ['_content_studio', '_editorial_reviews', '_publications'].some((name) => migration.endsWith(name))

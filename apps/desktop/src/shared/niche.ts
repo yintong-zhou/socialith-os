@@ -19,7 +19,7 @@ export const NICHE_LIMITS = {
 // No bidi overrides or tag characters either: invisible text could carry instructions to agents that read the brief over MCP.
 // Other format characters stay allowed, so ZWJ emoji keep working.
 const invisible = /[\u202A-\u202E\u2066-\u2069\u{E0000}-\u{E007F}]/u
-const line = (max: number) => z.string().trim().min(1).max(max).regex(/^[^\p{Cc}\p{Cs}]*$/u).refine((value) => !invisible.test(value))
+export const line = (max: number) => z.string().trim().min(1).max(max).regex(/^[^\p{Cc}\p{Cs}]*$/u).refine((value) => !invisible.test(value))
 /** Bounded text for anything a model wrote: no control characters, bidi overrides or tag characters. Other invisible ones, such as ZWJ, pass. */
 export const text = (max: number) => z.string().trim().min(1).max(max).regex(/^(?:[^\p{Cc}\p{Cs}]|[\t\n\r])*$/u)
   .refine((value) => !invisible.test(value))

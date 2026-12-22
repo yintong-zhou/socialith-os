@@ -37,6 +37,8 @@ export type EditorialDetail = {
   version: StudioVersion
   assets: StudioAsset[]
   history: EditorialReview[]
+  /** The time of the plan slot this draft fills: a suggestion for the review, never an approval. */
+  slotTime: PlannedTime | null
 }
 
 export function wallTimeFormatter(timeZone: string): Intl.DateTimeFormat {

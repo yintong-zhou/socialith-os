@@ -6,8 +6,10 @@ import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
 import { intlLocale, useI18n } from '@/i18n'
 import type { DraftFields, StudioError, StudioLibrary, StudioResult, StudioVersion } from '../../../../shared/studio'
+import type { PlanSlot } from '../../../../shared/plan'
 import type { ResearchReference } from '../../../../shared/research'
 import type { StudioRenderInput } from '../../../../shared/studio-render'
+import { SlotSummary } from '@/features/editorial/plan-slot'
 import { AssetPanel } from './asset-panel'
 import { DraftForm } from './draft-form'
 import { PhonePreview } from './phone-preview'
@@ -15,6 +17,8 @@ import { RenderForm } from './render-form'
 import { RenderProvenance } from './render-provenance'
 
 export type StudioNavigation = { leave: (next: () => void) => void }
+/** What a new draft starts from. The first save links it. */
+export type DraftStart = { idea?: ResearchReference; slot?: PlanSlot }
 const emptyDraft: DraftFields = { platform: 'instagram', caption: '', script: '', format: null, assetIds: [] }
 
 function draftFields({ platform, caption, script, format, assetIds }: DraftFields): DraftFields {
@@ -63,14 +67,14 @@ export function WorkspaceForm({ onCreate, onCancel }: { onCreate: (name: string)
 }
 
 export function ContentStudio({
-  workspaceId, workspaceName, onCreate, onReview, ref, initialIdea
+  workspaceId, workspaceName, onCreate, onReview, ref, initialStart = {}
 }: {
   workspaceId: string; workspaceName: string; onCreate: (name: string) => Promise<void>; onReview: (id: string) => void
-  ref: Ref<StudioNavigation>; initialIdea?: ResearchReference
+  ref: Ref<StudioNavigation>; initialStart?: DraftStart
 }) {
   const { m } = useI18n()
   const [adding, setAdding] = useState(false)
-  const [pendingIdea, setPendingIdea] = useState(initialIdea)
+  const [start, setStart] = useState(initialStart)
   const editor = useRef<StudioNavigation>(null)
   useImperativeHandle(ref, () => ({ leave: (next) => editor.current ? editor.current.leave(next) : next() }))
 
@@ -92,7 +96,7 @@ export function ContentStudio({
             onCancel={workspaceId ? () => setAdding(false) : undefined} />
         </div>
       ) : <WorkspaceStudio key={workspaceId} workspaceId={workspaceId} workspaceName={workspaceName} ref={editor} onReview={onReview}
-        pendingIdea={pendingIdea} clearPendingIdea={() => setPendingIdea(undefined)} />}
+        start={start} onStartChange={setStart} />}
     </div>
   )
 }
@@ -100,16 +104,18 @@ export function ContentStudio({
 type Selection = { id: string; versions: StudioVersion[] }
 type Operation = 'open' | 'save' | 'import' | 'template' | 'export' | 'render'
 
-function WorkspaceStudio({ workspaceId, workspaceName, ref, onReview, pendingIdea, clearPendingIdea }: {
+function WorkspaceStudio({ workspaceId, workspaceName, ref, onReview, start, onStartChange }: {
   workspaceId: string; workspaceName: string; ref: Ref<StudioNavigation>; onReview: (id: string) => void
-  pendingIdea?: ResearchReference; clearPendingIdea: () => void
+  start: DraftStart; onStartChange: (start: DraftStart) => void
 }) {
-  const { locale, m: { studio, editorial, research } } = useI18n()
+  const { locale, m: { studio, editorial, plan, research } } = useI18n()
+  // The post type of the slot is a starting point, not an edit: leaving an untouched draft asks nothing.
+  const blank = { ...emptyDraft, format: start.slot?.postType ?? null }
   const [library, setLibrary] = useState<StudioLibrary>()
   const [loadError, setLoadError] = useState<StudioError>()
   const [attempt, setAttempt] = useState(0)
   const [selection, setSelection] = useState<Selection | null>(null)
-  const [fields, setFields] = useState<DraftFields>(emptyDraft)
+  const [fields, setFields] = useState<DraftFields>(blank)
   const [viewing, setViewing] = useState<StudioVersion | null>(null)
   const [newerVersions, setNewerVersions] = useState<StudioVersion[]>()
   const [pending, setPending] = useState<Operation>()
@@ -120,8 +126,9 @@ function WorkspaceStudio({ workspaceId, workspaceName, ref, onReview, pendingIde
   const preview = useRef<HTMLElement>(null)
   const busy = useRef(false)
   const latest = selection?.versions[0]
-  const idea = selection ? library?.draftIdeas[selection.id] : pendingIdea
-  const dirty = JSON.stringify(fields) !== JSON.stringify(latest ? draftFields(latest) : emptyDraft)
+  const idea = selection ? library?.draftIdeas[selection.id] : start.idea
+  const slot = selection ? library?.draftSlots[selection.id] : start.slot
+  const dirty = JSON.stringify(fields) !== JSON.stringify(latest ? draftFields(latest) : blank)
   const version = viewing ?? latest
   const activeFields = viewing ?? fields
 
@@ -168,7 +175,7 @@ function WorkspaceStudio({ workspaceId, workspaceName, ref, onReview, pendingIde
     leave(() => {
       if (!id) {
         setSelection(null)
-        clearPendingIdea()
+        onStartChange({})
         setFields(emptyDraft)
         setViewing(null)
         setNewerVersions(undefined)
@@ -179,7 +186,7 @@ function WorkspaceStudio({ workspaceId, workspaceName, ref, onReview, pendingIde
       void run('open', () => window.socialith.readStudioVersions(workspaceId, id)).then((versions) => {
         if (!versions?.[0]) return
         setSelection({ id, versions })
-        clearPendingIdea()
+        onStartChange({})
         setFields(draftFields(versions[0]))
         setViewing(null)
         setNewerVersions(undefined)
@@ -189,15 +196,21 @@ function WorkspaceStudio({ workspaceId, workspaceName, ref, onReview, pendingIde
 
   async function save(): Promise<boolean> {
     const ref = selection && latest ? { id: selection.id, versionId: latest.id } : null
-    const saved = await run('save', () => window.socialith.saveStudioDraft(workspaceId, ref, fields, pendingIdea?.id))
+    const saved = await run('save', async () => {
+      const result = await window.socialith.saveStudioDraft(workspaceId, ref, fields, start.idea?.id, start.slot?.id)
+      // Keep the text: the next save stores the draft without the slot.
+      if (!result.ok && result.error === 'slotUnavailable') onStartChange({ idea: start.idea })
+      return result
+    })
     if (!saved) return false
     setLibrary((previous) => previous && {
       ...previous,
       drafts: [saved, ...previous.drafts.filter(({ id }) => id !== saved.id)],
-      draftIdeas: pendingIdea ? { ...previous.draftIdeas, [saved.id]: pendingIdea } : previous.draftIdeas
+      draftIdeas: start.idea ? { ...previous.draftIdeas, [saved.id]: start.idea } : previous.draftIdeas,
+      draftSlots: start.slot ? { ...previous.draftSlots, [saved.id]: { ...start.slot, draftId: saved.id } } : previous.draftSlots
     })
     setSelection({ id: saved.id, versions: [saved.version, ...(selection?.versions ?? [])] })
-    clearPendingIdea()
+    onStartChange({})
     setFields(draftFields(saved.version))
     setViewing(null)
     setNewerVersions(undefined)
@@ -280,6 +293,14 @@ function WorkspaceStudio({ workspaceId, workspaceName, ref, onReview, pendingIde
         )}
         {selection && <Button variant="secondary" disabled={disabled} onClick={() => openDraft('')}><Plus aria-hidden />{studio.newDraft}</Button>}
       </div>
+      {slot && <Card className="space-y-1">
+        <h2 className="text-section-title">{plan.slot}</h2>
+        <p className="break-words font-medium">{slot.angle}</p>
+        <p className="break-words text-text-secondary"><SlotSummary slot={slot} /></p>
+        <p className="text-caption text-text-muted">{new Intl.DateTimeFormat(intlLocale[locale], {
+          dateStyle: 'medium', timeStyle: 'short', timeZone: slot.planned.timeZone
+        }).format(slot.planned.at)} ({slot.planned.timeZone})</p>
+      </Card>}
       {idea && <Card className="space-y-2">
         <h2 className="text-section-title">{research.linkedIdea}</h2>
         <p className="break-words font-medium">{idea.title}</p>

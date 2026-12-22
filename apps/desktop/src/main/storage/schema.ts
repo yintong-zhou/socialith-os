@@ -139,6 +139,30 @@ export const draftResearchIdeas = sqliteTable('draft_research_ideas', {
   foreignKey({ columns: [table.ideaId, table.workspaceId], foreignColumns: [researchIdeas.id, researchIdeas.workspaceId] }).onDelete('cascade')
 ])
 
+/**
+ * The weekly plan (YIN-72): a time to fill, with its pillar and recurring format copied as text from the niche brief.
+ * No delete action on the idea and the draft: a slot keeps them. Deleting a workspace still works, as for version assets.
+ */
+export const planSlots = sqliteTable('plan_slots', {
+  id: text('id').primaryKey().$defaultFn(() => uuidv7()),
+  workspaceId: text('workspace_id').notNull().references(() => workspaces.id, { onDelete: 'cascade' }),
+  plannedAt: integer('planned_at').notNull(),
+  timeZone: text('time_zone').notNull(),
+  pillar: text('pillar').notNull(),
+  recurringFormat: text('recurring_format').notNull(),
+  postType: text('post_type', { enum: CONTENT_FORMATS }).notNull(),
+  angle: text('angle').notNull(),
+  ideaId: text('idea_id'),
+  draftId: text('draft_id'),
+  createdAt: createdAt()
+}, (table) => [
+  foreignKey({ columns: [table.ideaId, table.workspaceId], foreignColumns: [researchIdeas.id, researchIdeas.workspaceId] }),
+  foreignKey({ columns: [table.draftId, table.workspaceId], foreignColumns: [contents.id, contents.workspaceId] }),
+  // One slot per draft. SQLite treats every NULL as different, so free slots do not collide.
+  uniqueIndex('plan_slots_draft').on(table.draftId),
+  index('plan_slots_workspace_date').on(table.workspaceId, table.plannedAt)
+])
+
 /** Immutable: every revision inserts a row. Order by `number`, not by id (UUIDv7 is not monotonic within a millisecond). */
 export const contentVersions = sqliteTable(
   'content_versions',

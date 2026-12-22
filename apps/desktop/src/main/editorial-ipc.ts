@@ -2,9 +2,11 @@ import { app, dialog, type BrowserWindow } from 'electron'
 import { z } from 'zod'
 import { editorialDecision, editorialDraftRef, editorialPlan, editorialReviewRef, type PlannedTime } from '../shared/editorial'
 import { IPC } from '../shared/ipc'
+import { planSlotInput } from '../shared/plan'
 import { studioId, type StudioVersion } from '../shared/studio'
 import { createHandler, type IpcHandlers } from './ipc'
 import { decideEditorialReview, exportApprovedPackage, listEditorialCalendar, readEditorialDetail, submitEditorialReview } from './services/editorial'
+import { deletePlanSlot, listPlanSlots, savePlanSlot } from './services/plan-slots'
 import { chooseStudioPath, studioResult } from './studio-ipc'
 import type { Store } from './storage/store'
 
@@ -43,6 +45,12 @@ export function registerEditorial(
 ): void {
   ipc.handle(IPC.listEditorialCalendar, createHandler(origins, z.tuple([studioId]), (workspaceId) =>
     studioResult(() => listEditorialCalendar(store, workspaceId), 'workspaceMissing')))
+  ipc.handle(IPC.listPlanSlots, createHandler(origins, z.tuple([studioId]), (workspaceId) =>
+    studioResult(() => listPlanSlots(store, workspaceId), 'workspaceMissing')))
+  ipc.handle(IPC.savePlanSlot, createHandler(origins, z.tuple([studioId, studioId.nullable(), planSlotInput]), (workspaceId, slotId, input) =>
+    studioResult(() => savePlanSlot(store, workspaceId, slotId, input), 'workspaceMissing')))
+  ipc.handle(IPC.deletePlanSlot, createHandler(origins, z.tuple([studioId, studioId]), (workspaceId, slotId) =>
+    studioResult(() => deletePlanSlot(store, workspaceId, slotId))))
   ipc.handle(IPC.readEditorialDetail, createHandler(origins, z.tuple([studioId, studioId]), (workspaceId, draftId) =>
     studioResult(() => readEditorialDetail(store, workspaceId, draftId))))
   ipc.handle(IPC.submitEditorialReview, createHandler(origins, z.tuple([studioId, editorialDraftRef, editorialPlan]), (workspaceId, ref, plan) =>
