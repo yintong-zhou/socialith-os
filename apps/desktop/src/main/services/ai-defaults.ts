@@ -1,25 +1,30 @@
 import { readFileSync, renameSync, writeFileSync } from 'node:fs'
-import { aiDefaults, type AiDefaults, type AiDefaultsPatch } from '../../shared/ai-defaults'
+import { aiDefaults, type AiDefaults, type AiDefaultsPatch, type SavedChoice } from '../../shared/ai-defaults'
 
-/** Default model per provider (YIN-67), in its own file because agent-settings.json is rewritten whole. A missing or invalid file means no defaults. */
+/** Values left undefined keep the saved ones. */
+function merge<T extends object>(saved: T, patch: { [K in keyof T]?: T[K] | undefined }): T {
+  return { ...saved, ...Object.fromEntries(Object.entries(patch).filter(([, value]) => value !== undefined)) }
+}
+
+/**
+ * Default model per provider (YIN-67) and per section (YIN-68), in their own file because agent-settings.json is
+ * rewritten whole. A missing or invalid file means no defaults.
+ */
 export function createAiDefaults(file: string) {
   // Synchronous, so a turn that reads its default can still be cancelled from the moment it is requested.
   function read(): AiDefaults {
     try {
       return aiDefaults.parse(JSON.parse(readFileSync(file, 'utf8')))
     } catch {
-      return { codex: null, openRouter: null }
+      return aiDefaults.parse({})
     }
   }
 
   return {
     read,
-    save(patch: AiDefaultsPatch): AiDefaults {
+    save({ sections = {}, ...providers }: AiDefaultsPatch): AiDefaults {
       const saved = read()
-      const next: AiDefaults = {
-        codex: patch.codex === undefined ? saved.codex : patch.codex,
-        openRouter: patch.openRouter === undefined ? saved.openRouter : patch.openRouter
-      }
+      const next: AiDefaults = { ...merge(saved, providers), sections: merge(saved.sections, sections) }
       writeFileSync(file + '.tmp', JSON.stringify(next), 'utf8')
       renameSync(file + '.tmp', file)
       return next
@@ -27,7 +32,7 @@ export function createAiDefaults(file: string) {
   }
 }
 
-/** Turn options for features without their own model picker. */
-export function codexTurnOptions({ codex }: AiDefaults): { model?: string; effort?: string } {
-  return codex ? { model: codex.model, ...(codex.effort && { effort: codex.effort }) } : {}
+/** Turn options for Codex features without their own model picker. */
+export function codexTurnOptions(choice: SavedChoice | null): { model?: string; effort?: string } {
+  return choice?.provider === 'codex' ? { model: choice.model, ...(choice.effort && { effort: choice.effort }) } : {}
 }

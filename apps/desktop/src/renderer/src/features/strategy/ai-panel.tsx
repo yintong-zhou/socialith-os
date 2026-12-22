@@ -5,7 +5,9 @@ import { NativeSelect } from '@/components/ui/native-select'
 import { ChoiceProblem, EffortSelect, ModelOptions } from '@/features/agent/model-select'
 import { useI18n } from '@/i18n'
 import { cn } from '@/lib/utils'
-import { codexProblem, type AiDefaults } from '../../../../shared/ai-defaults'
+import {
+  choiceProblem, providerDefault, sectionChoice, type AiDefaults, type ModelLists, type SavedChoice
+} from '../../../../shared/ai-defaults'
 import type { OpenRouterModel, OpenRouterStatus, ProviderChoice, ProviderId } from '../../../../shared/ai-provider'
 import type { CodexModel } from '../../../../shared/content-fields'
 import type {
@@ -55,36 +57,28 @@ function ProviderPicker({ label, value: pick, onChange, fixed, sources, disabled
         </NativeSelect>
       </label>
       {codex && <EffortSelect model={codex} value={value.effort} onChange={(effort) => onChange({ ...value, effort })} />}
-      <ChoiceProblem problem={pickProblem(value, sources)} />
+      <ChoiceProblem problem={value.model ? choiceProblem(value, sources) : null} />
     </fieldset>
   )
 }
 
-/** The loaded lists and the operator's saved defaults. */
-type Sources = { codexModels?: CodexModel[]; openRouterModels?: OpenRouterModel[]; defaults?: AiDefaults }
+/** The loaded lists and what the operator saved for a provider: authors follow the Strategy choice, the critic only the provider defaults. */
+type Sources = ModelLists & { saved: (provider: ProviderId) => SavedChoice | null }
 
-/** Until the operator picks a model, a pick follows the saved default, then the provider's own. Empty while the list is not loaded. */
-function resolvePick(pick: Pick, { codexModels, openRouterModels, defaults }: Sources): Pick {
-  if (pick.model) return pick
-  if (pick.provider === 'codex') {
-    if (!codexModels) return pick
-    if (defaults?.codex) return { ...pick, model: defaults.codex.model, effort: defaults.codex.effort ?? '' }
-    return { ...pick, model: (codexModels.find(({ isDefault }) => isDefault) ?? codexModels[0])?.id ?? '' }
-  }
-  return openRouterModels ? { ...pick, model: defaults?.openRouter?.model ?? openRouterModels[0]?.id ?? '' } : pick
-}
-
-function pickProblem({ provider, model, effort }: Pick, { codexModels, openRouterModels }: Sources): 'model' | 'effort' | null {
-  if (!model) return null
-  if (provider === 'codex') return codexModels ? codexProblem(codexModels, model, effort) : null
-  return openRouterModels && !openRouterModels.some(({ id }) => id === model) ? 'model' : null
+/** Until the operator picks a model, a pick follows the saved choice, then the provider's own default. Empty while the list is not loaded. */
+function resolvePick(pick: Pick, { codexModels, openRouterModels, saved }: Sources): Pick {
+  const list = pick.provider === 'codex' ? codexModels : openRouterModels
+  if (pick.model || !list) return pick
+  const choice = saved(pick.provider)
+  if (choice) return { ...pick, model: choice.model, effort: choice.provider === 'codex' ? choice.effort ?? '' : '' }
+  return { ...pick, model: ((pick.provider === 'codex' && codexModels?.find(({ isDefault }) => isDefault)) || list[0])?.id ?? '' }
 }
 
 /** Null when nothing usable is selected, so a run never starts with a model or effort the list does not offer. */
 function toChoice(pick: Pick, sources: Sources): ProviderChoice | null {
   const value = resolvePick(pick, sources)
   const { model, effort } = value
-  if (!model || pickProblem(value, sources)) return null
+  if (!model || choiceProblem(value, sources)) return null
   // An OpenRouter choice must not carry an effort: the IPC schema is strict.
   return pick.provider === 'codex' ? { provider: 'codex', model, ...(effort && { effort }) } : { provider: 'openrouter', model }
 }
@@ -170,7 +164,8 @@ export function AiPanel({ workspaceId, draft, onApply, onUseAssessment, onOpenAg
   const [loadingOpenRouter, setLoadingOpenRouter] = useState(false)
   const [defaults, setDefaults] = useState<AiDefaults>()
   const [mode, setMode] = useState<NicheSuggestionRequest['mode']>('single')
-  const [single, setSingle] = useState<Pick>({ provider: 'codex', model: '', effort: '' })
+  /** Unset until the operator changes it: the provider then follows the Strategy choice saved in Settings. */
+  const [singlePick, setSingle] = useState<Pick>()
   const [panelCodex, setPanelCodex] = useState<Pick>({ provider: 'codex', model: '', effort: '' })
   const [panelOpenRouter, setPanelOpenRouter] = useState<Pick>({ provider: 'openrouter', model: '', effort: '' })
   const [criticOn, setCriticOn] = useState(false)
@@ -223,10 +218,12 @@ export function AiPanel({ workspaceId, draft, onApply, onUseAssessment, onOpenAg
 
   const codexReady = Boolean(codexModels?.length)
   const openRouterReady = Boolean(openRouter?.configured && openRouterModels?.length)
-  const sources: Sources = { codexModels, openRouterModels: openRouterReady ? openRouterModels : undefined, defaults }
-  const choice = (pick: Pick) => toChoice(pick, sources)
-  const authors = mode === 'single' ? [choice(single)] : [choice(panelCodex), choice(panelOpenRouter)]
-  const criticChoice = criticOn ? choice(critic) : null
+  const lists: ModelLists = { codexModels, openRouterModels: openRouterReady ? openRouterModels : undefined }
+  const authorSources: Sources = { ...lists, saved: (provider) => defaults ? sectionChoice(defaults, 'strategy', provider) : null }
+  const criticSources: Sources = { ...lists, saved: (provider) => defaults ? providerDefault(defaults, provider) : null }
+  const single = singlePick ?? { provider: (defaults && sectionChoice(defaults, 'strategy')?.provider) ?? 'codex', model: '', effort: '' }
+  const authors = (mode === 'single' ? [single] : [panelCodex, panelOpenRouter]).map((pick) => toChoice(pick, authorSources))
+  const criticChoice = criticOn ? toChoice(critic, criticSources) : null
   const niche = draft.niche.trim()
   const canRun = !running && !loadingCodex && Boolean(niche) && authors.every(Boolean) && (!criticOn || Boolean(criticChoice)) &&
     (mode === 'single' || (codexReady && openRouterReady))
@@ -249,7 +246,7 @@ export function AiPanel({ workspaceId, draft, onApply, onUseAssessment, onOpenAg
     finally { if (request.current === id) { request.current = undefined; setRunning(false) } }
   }
 
-  const pickerProps = { sources, disabled: running }
+  const pickerProps = { sources: authorSources, disabled: running }
   return (
     <details className="group rounded-card border bg-surface p-5"
       onToggle={(event) => {
@@ -297,7 +294,7 @@ export function AiPanel({ workspaceId, draft, onApply, onUseAssessment, onOpenAg
             {t.critic}
           </label>
           <p className="text-caption text-text-secondary">{t.criticHint}</p>
-          {criticOn && <ProviderPicker label={t.criticLabel} value={critic} onChange={setCritic} {...pickerProps} />}
+          {criticOn && <ProviderPicker label={t.criticLabel} value={critic} onChange={setCritic} sources={criticSources} disabled={running} />}
         </div>
         {!niche && <p className="text-caption text-warning">{t.needsNiche}</p>}
         <div className="flex flex-wrap gap-2">

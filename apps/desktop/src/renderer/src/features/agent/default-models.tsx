@@ -8,11 +8,12 @@ import { codexProblem, type AiDefaults, type AiDefaultsPatch } from '../../../..
 import type { OpenRouterModel, OpenRouterModelsResult } from '../../../../shared/ai-provider'
 import type { CodexModel, ModelListResult } from '../../../../shared/content-fields'
 import { ChoiceProblem, EffortSelect, ModelOptions } from './model-select'
+import { SectionModels } from './section-models'
 
 type CodexStatus = Exclude<ModelListResult['status'], 'ready'> | 'error'
 type OpenRouterStatus = Exclude<OpenRouterModelsResult['status'], 'completed'> | 'error'
 
-/** One default model per provider (YIN-67). Lists load only on request: the Codex one takes the single session slot. */
+/** One default model per provider (YIN-67) and an optional one per section (YIN-68). Lists load only on request: the Codex one takes the single session slot. */
 export function DefaultModels({ workspaceId }: { workspaceId: string }) {
   const { locale, m } = useI18n()
   const t = m.aiDefaults
@@ -122,6 +123,7 @@ export function DefaultModels({ workspaceId }: { workspaceId: string }) {
           <ChoiceProblem problem={openRouterMissing ? 'model' : null} />
         </>}
       </ProviderDefault>
+      {defaults && <SectionModels defaults={defaults} lists={{ codexModels, openRouterModels }} onSave={(patch) => void save(patch)} />}
       <div aria-live="polite">
         {message && <p role={message === 'saved' ? 'status' : 'alert'}
           className={cn('text-sm', message === 'saved' ? 'text-success' : 'text-danger')}>{t[message]}</p>}

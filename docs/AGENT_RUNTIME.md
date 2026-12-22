@@ -14,16 +14,25 @@ A turn with an explicit `model` first sends `model/list` on the same process. If
 
 ## Default models
 
-**Settings › AI providers › Default models** ([YIN-67](https://linear.app/yintong/issue/YIN-67)) stores one default per provider: a model and an optional reasoning effort for Codex, a model for OpenRouter. Without a saved default, Codex uses its own default model and the OpenRouter picker starts on the first model in its list. Main keeps them in `ai-defaults.json` in the app data folder ([ai-defaults.ts](../apps/desktop/src/main/services/ai-defaults.ts)), separate from `agent-settings.json`. A missing or invalid file means no defaults. The file holds no secrets.
+**Settings › AI providers › Default models** ([YIN-67](https://linear.app/yintong/issue/YIN-67)) stores one default per provider: a model and an optional reasoning effort for Codex, a model for OpenRouter. Without a saved default, Codex uses its own default model and the OpenRouter picker starts on the first model in its list. Main keeps them in `ai-defaults.json` in the app data folder ([ai-defaults.ts](../apps/desktop/src/main/services/ai-defaults.ts)), separate from `agent-settings.json`. A missing or invalid file means no defaults; an invalid entry is dropped without affecting the others. The file holds no secrets.
 
-- **Without a model picker** (competitor research and conversation turns), main applies the Codex default itself.
-- **With a model picker** (Content Studio and Strategy), the pickers start from the saved defaults and the operator can choose another model for that run. A saved model or effort that the loaded list does not offer stays selected, marked as not available, and generation is blocked until the operator chooses another one.
-- **In Settings**, each list loads only when the operator asks for it. The Codex list needs a workspace and takes the single session slot; leaving the page cancels it. The OpenRouter list is fetched only when a key is saved. Changing the model resets the effort.
-- A default never switches provider or billing path, and a default OpenRouter model still needs the native confirmation before each paid run.
+**Models by section** ([YIN-68](https://linear.app/yintong/issue/YIN-68)), in the same card and file, optionally overrides the default for one section. `SECTION_PROVIDERS` in [shared/ai-defaults.ts](../apps/desktop/src/shared/ai-defaults.ts) is the only list of sections and of the providers each one supports. The schema built from it makes main refuse any other provider. `sectionChoice` in the same file resolves the effective choice for main and the renderer: the override, else the default of the section's first provider.
+
+| Section | Providers | Where the choice applies |
+| --- | --- | --- |
+| Research | Codex | Main applies it to **Find competitors**. The page shows the model in use and links to Settings. |
+| Content Studio | Codex | The picker starts from it. |
+| Strategy | Codex, OpenRouter | It sets the starting provider and model of the single author. In panel mode it sets the author on the same provider; the other author starts from its own provider default. The critic always starts from the provider defaults. |
+
+The conversation component is not mounted, so it has no section: its turns keep the Codex default. Claude Code is never selectable, because the app does not drive it.
+
+- **Pickers** in Content Studio and Strategy change a single run. Only Settings saves a choice. A saved model or effort that the loaded list does not offer stays selected, marked as not available, and generation is blocked until the operator chooses another one.
+- **In Settings**, each list loads only when the operator asks for it. The Codex list needs a workspace and takes the single session slot; leaving the page cancels it. The OpenRouter list is fetched only when a key is saved. The section rows reuse those lists. Changing the model resets the effort.
+- A saved choice never changes billing on its own. An OpenRouter default alone moves no section to OpenRouter, a section uses it only when the operator chooses it there, and every paid run still needs the native confirmation in main.
 
 ## Competitor research
 
-The Research page also uses the configured Codex executable and dedicated profile. **Find competitors** sends the entered niche and UI language in an ephemeral turn with no workspace tools. This turn enables Codex's [cached web search](https://learn.chatgpt.com/docs/config-file/config-basic) over its pre-indexed results. Browser and shell tools stay disabled. Research and chat share the session slot and cancellation mechanism. The research deadline is five minutes. The turn uses the saved [Codex default](#default-models), if any.
+The Research page also uses the configured Codex executable and dedicated profile. **Find competitors** sends the entered niche and UI language in an ephemeral turn with no workspace tools. This turn enables Codex's [cached web search](https://learn.chatgpt.com/docs/config-file/config-basic) over its pre-indexed results. Browser and shell tools stay disabled. Research and chat share the session slot and cancellation mechanism. The research deadline is five minutes. The turn uses the [Research model, else the Codex default](#default-models).
 
 The app requires a completed search event and validates the [structured answer](https://learn.chatgpt.com/docs/app-server) before saving up to 20 candidates to the selected workspace. A source URL that also appeared in an indexed open-page or find-in-page action is labeled in the table. The other links are labeled as suggestions from Codex. The operator checks whether the pages support the claims. Empty, failed and cancelled searches do not create a comparison.
 

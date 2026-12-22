@@ -145,7 +145,7 @@ export type SocialithApi = {
   clearOpenRouterKey: () => Promise<OpenRouterStatus>
   listOpenRouterModels: () => Promise<OpenRouterModelsResult>
   readAiDefaults: () => Promise<AiDefaults>
-  /** Changes only the providers present and returns the saved defaults. Null resets one to the provider's own default. */
+  /** Changes only the providers and sections present and returns everything saved. Null resets one. Main refuses a provider the section does not support. */
   saveAiDefaults: (patch: AiDefaultsPatch) => Promise<AiDefaults>
   inspectAgent: () => Promise<AgentSettings>
   /** Opens a native file dialog in main. The renderer never supplies the path. */

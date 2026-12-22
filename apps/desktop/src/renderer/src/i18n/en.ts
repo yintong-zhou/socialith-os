@@ -86,7 +86,7 @@ export const en = {
   competitors: {
     heading: 'AI competitor research', niche: 'Niche to explore', search: 'Find competitors', searching: 'Searching…',
     hint: 'Codex searches its web index using the niche you enter. Comparisons are saved in this workspace.',
-    setup: 'Set up Codex in Settings', history: 'Saved comparison', competitor: 'Competitor', audience: 'Audience',
+    setup: 'Set up Codex in Settings', changeModel: 'Change model in Settings',history: 'Saved comparison', competitor: 'Competitor', audience: 'Audience',
     offer: 'Offer or format', evidence: 'Evidence and source', direct: 'Direct', adjacent: 'Adjacent',
     tracedSource: 'URL recorded in search activity', suggestedSource: 'URL suggested by Codex',
     candidates: (count: number): string => `AI candidates to verify (${count})`,
@@ -275,7 +275,7 @@ export const en = {
       timed_out: 'Codex did not finish within 2 minutes.',
       authentication_required: 'Sign in to the SocialithOS Codex profile, then try again.',
       configuration_rejected: 'Codex reported settings SocialithOS does not allow. Check the Codex profile.',
-      model_unavailable: 'Codex does not offer the selected model or reasoning effort. Nothing was sent. Choose another one, or change the default in Settings › AI providers.',
+      model_unavailable: 'Codex does not offer the selected model or reasoning effort. Nothing was sent. Choose another one, or change the saved model in Settings › AI providers.',
       unavailable: 'Codex could not start. Choose the native Codex executable again.',
       protocol_error: 'Codex sent a response SocialithOS could not read. Update Codex and try again.',
       declined: 'Tool access was not allowed. Nothing was sent.',
@@ -704,7 +704,7 @@ export const en = {
         timed_out: 'No answer within 5 minutes.',
         authentication_required: 'Sign in to the SocialithOS Codex profile in Settings, then try again.',
         configuration_rejected: 'The provider rejected these settings. Choose another model.',
-        model_unavailable: 'A selected model or reasoning effort is not available. Choose another one, or change the default in Settings › AI providers.',
+        model_unavailable: 'A selected model or reasoning effort is not available. Choose another one, or change the saved model in Settings › AI providers.',
         unavailable: 'Codex could not start. Check the executable in Settings.',
         protocol_error: 'The answer could not be read. Try again.',
         declined: 'Paid request not confirmed. Nothing was sent.',
@@ -719,7 +719,7 @@ export const en = {
         not_configured: 'Add your OpenRouter key in Settings first.',
         authentication_required: 'OpenRouter rejected the key. Replace it in Settings.',
         configuration_rejected: 'The OpenRouter model list is unavailable, so prices could not be checked. Nothing was sent. Try again later.',
-        model_unavailable: 'A selected OpenRouter model is not in the current model list. Nothing was sent. Choose another one, or change the default in Settings › AI providers.'
+        model_unavailable: 'A selected OpenRouter model is not in the current model list. Nothing was sent. Choose another one, or change the saved model in Settings › AI providers.'
       } as Partial<Record<string, string>>
     },
     assessment: {
@@ -767,19 +767,24 @@ export const en = {
   },
   aiDefaults: {
     heading: 'Default models',
-    intro: 'Research uses the Codex default. Content Studio and Strategy start from these defaults, and you can still change the model there. A default never switches provider, and SocialithOS still asks before each paid OpenRouter request.',
+    intro: 'Every section uses these defaults unless you choose a model for it below. SocialithOS never switches provider on its own and still asks before each paid OpenRouter request.',
     current: 'In use',
     codexDefault: (model?: string): string => model ? `Codex default (${model})` : 'Codex default',
     openRouterDefault: 'None (first model in the list)',
     resetCodex: 'Use Codex default',
     resetOpenRouter: 'Clear default',
     needsWorkspace: 'Create a workspace first to load the Codex models.',
+    sectionsHeading: 'Models by section',
+    sectionsHint: 'In Content Studio and Strategy you can still choose another model for a single run.',
+    sectionsLoad: 'Load the models above to choose one for a section.',
+    useDefault: (choice: string): string => `Use default: ${choice}`,
+    strategyHint: 'sets the author; the critic uses the provider defaults',
     unavailable: (name: string): string => `${name} (not available)`,
     problems: {
       model: 'The selected model is not in the current model list. Choose another model.',
       effort: 'This model does not support the selected reasoning effort. Choose another effort.'
     },
-    saved: 'Default saved.',
+    saved: 'Saved.',
     error: 'The request could not be completed.'
   },
   openRouter: {

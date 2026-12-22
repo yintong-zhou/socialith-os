@@ -1,4 +1,4 @@
-// YIN-67: saved defaults reach the Codex turns of features without a model picker. The Codex process is mocked.
+// YIN-67, YIN-68: saved defaults and section choices reach the Codex turns of features without a model picker. The Codex process is mocked.
 import { EventEmitter } from 'node:events'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -15,6 +15,7 @@ const { registerAgent } = await import('./agent-ipc')
 const { openStore } = await import('./storage/store')
 const { ensureWorkspace } = await import('./services/drafts')
 
+const none = { codex: null, openRouter: null, sections: { research: null, contentStudio: null, strategy: null } }
 const origin = 'app://renderer'
 const event = {
   senderFrame: { url: origin + '/index.html', parent: null },
@@ -44,7 +45,7 @@ const lastInput = () => runTurn.mock.lastCall?.[2]
 it('applies the saved Codex default to research and prompts, also after a restart, and reports a refusal', async () => {
   await call(IPC.saveAiDefaults, { codex: { model: 'gpt-synthetic', effort: 'high' } })
   register()
-  expect(await call(IPC.readAiDefaults)).toEqual({ codex: { model: 'gpt-synthetic', effort: 'high' }, openRouter: null })
+  expect(await call(IPC.readAiDefaults)).toEqual({ ...none, codex: { model: 'gpt-synthetic', effort: 'high' } })
   expect(await research()).toEqual({ status: 'model_unavailable' })
   expect(lastInput()).toMatchObject({ model: 'gpt-synthetic', effort: 'high' })
   await turn('Hi')
@@ -60,7 +61,21 @@ it('sends no model without a default', async () => {
   expect(lastInput()).not.toHaveProperty('effort')
 })
 
-it('rejects a malformed save', async () => {
-  await expect(call(IPC.saveAiDefaults, { codex: { model: 'a b', effort: null } })).rejects.toThrow('Invalid request')
-  expect(await call(IPC.readAiDefaults)).toEqual({ codex: null, openRouter: null })
+it('gives Research its own model while conversation turns keep the Codex default', async () => {
+  await call(IPC.saveAiDefaults, { codex: { model: 'gpt-synthetic', effort: 'high' } })
+  await call(IPC.saveAiDefaults, { sections: { research: { provider: 'codex', model: 'gpt-research', effort: null } } })
+  await research()
+  expect(lastInput()).toMatchObject({ model: 'gpt-research' })
+  // The effort of the default belongs to the default model only.
+  expect(lastInput()).not.toHaveProperty('effort')
+  await turn('Hi')
+  expect(lastInput()).toMatchObject({ model: 'gpt-synthetic', effort: 'high' })
+})
+
+it.each([
+  ['a malformed model', { codex: { model: 'a b', effort: null } }],
+  ['a provider the section does not support', { sections: { research: { provider: 'openrouter', model: 'vendor/model' } } }]
+])('refuses to save %s', async (_name, patch) => {
+  await expect(call(IPC.saveAiDefaults, patch)).rejects.toThrow('Invalid request')
+  expect(await call(IPC.readAiDefaults)).toEqual(none)
 })

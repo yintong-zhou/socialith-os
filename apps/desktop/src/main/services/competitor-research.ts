@@ -54,7 +54,7 @@ function promptFor(niche: string, locale: 'en' | 'it') {
 
 export async function researchCompetitors(
   store: Store, sessions: Sessions, turnId: string, workspaceId: string, input: string, locale: 'en' | 'it',
-  /** The operator's default model and effort. Empty means the Codex default. */
+  /** The operator's model and effort for Research. Empty means the Codex default. */
   choice: { model?: string; effort?: string } = {}
 ): Promise<ComparisonResult> {
   const niche = competitorNiche.parse(input)

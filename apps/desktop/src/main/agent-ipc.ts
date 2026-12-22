@@ -6,7 +6,7 @@ import { z } from 'zod'
 import type { AgentSettings, AgentText, AgentTurnRequest, ClaudeEvent, ClaudeSettings } from '../shared/agent'
 import { IPC } from '../shared/ipc'
 import { competitorNiche } from '../shared/competitors'
-import { aiDefaultsPatch } from '../shared/ai-defaults'
+import { aiDefaultsPatch, providerDefault, sectionChoice } from '../shared/ai-defaults'
 import { codexTurnOptions, createAiDefaults } from './services/ai-defaults'
 import { researchCompetitors } from './services/competitor-research'
 import { generateFieldsRequest } from '../shared/content-fields'
@@ -277,12 +277,13 @@ export function registerAgent(
   ipc.handle(IPC.startAgentTurn, (event, ...input) => createHandler(origins, turnArgs, (turnId, request) =>
     whileOpen(event.sender, turnId, () => sessions.start(turnId, request, (delta) => {
       if (!event.sender.isDestroyed()) event.sender.send(IPC.agentText, { turnId, delta } satisfies AgentText)
-    }, request.prompt === undefined ? {} : codexTurnOptions(defaults.read()))))(event, ...input))
+    }, request.prompt === undefined ? {} : codexTurnOptions(providerDefault(defaults.read(), 'codex')))))(event, ...input))
 
   const researchArgs = z.tuple([z.uuid(), z.uuid(), competitorNiche, z.enum(['en', 'it'])])
   ipc.handle(IPC.researchCompetitors, (event, ...input) => createHandler(origins, researchArgs, (turnId, workspaceId, niche, locale) =>
     whileOpen(event.sender, turnId, () =>
-      researchCompetitors(store, sessions, turnId, workspaceId, niche, locale, codexTurnOptions(defaults.read()))))(event, ...input))
+      researchCompetitors(store, sessions, turnId, workspaceId, niche, locale,
+        codexTurnOptions(sectionChoice(defaults.read(), 'research')))))(event, ...input))
 
   ipc.handle(IPC.readAiDefaults, createHandler(origins, z.tuple([]), () => defaults.read()))
   ipc.handle(IPC.saveAiDefaults, createHandler(origins, z.tuple([aiDefaultsPatch]), (patch) => defaults.save(patch)))

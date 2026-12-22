@@ -1,25 +1,39 @@
 import { NativeSelect } from '@/components/ui/native-select'
 import { useI18n } from '@/i18n'
+import type { SavedChoice } from '../../../../shared/ai-defaults'
 import { perMillion, type OpenRouterModel } from '../../../../shared/ai-provider'
 import type { CodexModel } from '../../../../shared/content-fields'
 
 /**
- * Options of a model select. A selected model the loaded list does not offer stays visible and marked:
+ * Options of a model select. A selected model without a listed option stays visible, marked once its list is loaded:
  * without its own option the browser would show another model as if it had been chosen.
  */
-export function ModelOptions({ selected, codex, openRouter }: { selected: string; codex?: CodexModel[]; openRouter?: OpenRouterModel[] }) {
+export function ModelOptions({ selected, codex, openRouter, prefix = '' }: {
+  selected: string; codex?: CodexModel[]; openRouter?: OpenRouterModel[]; prefix?: string
+}) {
   const { m } = useI18n()
   const t = m.strategy.ai
   const list = codex ?? openRouter
   return <>
-    {selected && list && !list.some(({ id }) => id === selected) && <option value={selected} disabled>{m.aiDefaults.unavailable(selected)}</option>}
-    {codex?.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+    {selected && !list?.some(({ id }) => id === selected) &&
+      <option value={prefix + selected} disabled={Boolean(list)}>{list ? m.aiDefaults.unavailable(selected) : selected}</option>}
+    {codex?.map(({ id, name }) => <option key={id} value={prefix + id}>{name}</option>)}
     {openRouter?.map(({ id, name, promptPrice, completionPrice }) => {
       const input = perMillion(promptPrice)
       const output = perMillion(completionPrice)
-      return <option key={id} value={id}>{input && output ? t.price(name, input, output) : t.priceUnknown(name)}</option>
+      return <option key={id} value={prefix + id}>{input && output ? t.price(name, input, output) : t.priceUnknown(name)}</option>
     })}
   </>
+}
+
+/** A saved choice with its provider, so the billing path is always visible. Null is the Codex default. */
+export function useChoiceLabel(): (choice: SavedChoice | null) => string {
+  const { m } = useI18n()
+  return (choice) => {
+    if (!choice) return m.aiDefaults.codexDefault()
+    const effort = choice.provider === 'codex' && choice.effort
+    return [m.strategy.ai.providers[choice.provider], choice.model, effort && (m.studio.ai.efforts[effort] ?? effort)].filter(Boolean).join(' · ')
+  }
 }
 
 /** Only the efforts the model supports. An unsupported one that is still selected stays visible, like a missing model. */

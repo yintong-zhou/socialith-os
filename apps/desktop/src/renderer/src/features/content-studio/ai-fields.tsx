@@ -6,7 +6,7 @@ import { NativeSelect } from '@/components/ui/native-select'
 import { ChoiceProblem, EffortSelect, ModelOptions } from '@/features/agent/model-select'
 import { useI18n } from '@/i18n'
 import { cn } from '@/lib/utils'
-import { codexProblem } from '../../../../shared/ai-defaults'
+import { codexProblem, sectionChoice } from '../../../../shared/ai-defaults'
 import {
   composeCaption, CONTENT_FIELDS, MAX_DESCRIPTION_LENGTH, MAX_TITLE_LENGTH, TONES,
   type CodexModel, type ContentField, type GenerateFieldsResult, type ModelListResult, type Tone
@@ -60,10 +60,12 @@ export function AiFields({ workspaceId, fields, disabled, onApply }: {
       window.socialith.listGenerationModels(id, workspaceId, locale), window.socialith.readAiDefaults()
     ]))
     if (!loaded) return
-    const [result, { codex }] = loaded
+    const [result, defaults] = loaded
     if (result.status !== 'ready') { setStatus(result.status); return }
     setModels(result.models)
-    // A saved default the list does not offer is still selected: the operator sees it and chooses another.
+    const saved = sectionChoice(defaults, 'contentStudio')
+    const codex = saved?.provider === 'codex' ? saved : null
+    // A saved choice the list does not offer is still selected: the operator sees it and chooses another.
     setModelId(codex?.model ?? (result.models.find(({ isDefault }) => isDefault) ?? result.models[0])?.id ?? '')
     setEffort(codex?.effort ?? '')
   }
