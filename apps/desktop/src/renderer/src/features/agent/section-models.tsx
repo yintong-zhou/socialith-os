@@ -1,10 +1,11 @@
+import { useId } from 'react'
 import { NativeSelect } from '@/components/ui/native-select'
 import { useI18n } from '@/i18n'
 import {
   AI_SECTIONS, choiceProblem, providerDefault, SECTION_PROVIDERS, sectionChoice, sectionSupports,
   type AiDefaults, type AiDefaultsPatch, type ModelLists, type SavedChoice
 } from '../../../../shared/ai-defaults'
-import { ChoiceProblem, EffortSelect, ModelOptions, useChoiceLabel } from './model-select'
+import { ChoiceProblem, EffortSelect, ModelOptions, problemProps, useChoiceLabel } from './model-select'
 
 /** Select values carry the provider: Strategy lists both. */
 function parseValue(value: string): SavedChoice | null {
@@ -22,6 +23,7 @@ export function SectionModels({ defaults, lists, onSave }: {
   const { providers } = m.strategy.ai
   const describe = useChoiceLabel()
   const { codexModels, openRouterModels } = lists
+  const id = useId()
   return (
     <div className="grid gap-4 border-t pt-4">
       <div className="grid gap-1">
@@ -33,11 +35,13 @@ export function SectionModels({ defaults, lists, onSave }: {
         const saved = defaults.sections[section]
         const codex = saved?.provider === 'codex' ? saved : null
         const codexModel = codex ? codexModels?.find(({ id }) => id === codex.model) : undefined
+        const problem = saved && choiceProblem(saved, lists)
+        const problemId = `${id}-${section}`
         const save = (choice: SavedChoice | null) => onSave({ sections: { [section]: choice } })
         return (
           <div key={section} role="group" aria-label={m.nav[section]} className="grid gap-3 sm:grid-cols-2">
             <label className="grid min-w-0 content-start gap-1 text-label">{m.nav[section]}
-              <NativeSelect className="w-full" value={saved ? `${saved.provider}:${saved.model}` : ''}
+              <NativeSelect className="w-full" value={saved ? `${saved.provider}:${saved.model}` : ''} {...problemProps(problem === 'model', problemId)}
                 onChange={(event) => save(parseValue(event.target.value))}>
                 <option value="">{t.useDefault(describe(providerDefault(defaults, SECTION_PROVIDERS[section][0])))}</option>
                 <optgroup label={providers.codex}><ModelOptions prefix="codex:" selected={codex?.model ?? ''} codex={codexModels} /></optgroup>
@@ -46,9 +50,9 @@ export function SectionModels({ defaults, lists, onSave }: {
                 </optgroup>}
               </NativeSelect>
             </label>
-            {codex && codexModel && <EffortSelect model={codexModel} value={codex.effort ?? ''}
+            {codex && codexModel && <EffortSelect model={codexModel} value={codex.effort ?? ''} problemId={problemId}
               onChange={(effort) => save({ ...codex, effort: effort || null })} />}
-            <ChoiceProblem problem={saved && choiceProblem(saved, lists)} />
+            <ChoiceProblem id={problemId} problem={problem} />
             <p className="text-caption break-words text-text-secondary sm:col-span-full">
               {t.current}: {describe(sectionChoice(defaults, section))}{section === 'strategy' && ` · ${t.strategyHint}`}
             </p>

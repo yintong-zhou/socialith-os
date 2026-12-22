@@ -86,7 +86,7 @@ export const en = {
   competitors: {
     heading: 'AI competitor research', niche: 'Niche to explore', search: 'Find competitors', searching: 'Searching…',
     hint: 'Codex searches its web index using the niche you enter. Comparisons are saved in this workspace.',
-    setup: 'Set up Codex in Settings', changeModel: 'Change model in Settings',history: 'Saved comparison', competitor: 'Competitor', audience: 'Audience',
+    setup: 'Set up Codex in Settings', changeModel: 'Change model in Settings', history: 'Saved comparison', competitor: 'Competitor', audience: 'Audience',
     offer: 'Offer or format', evidence: 'Evidence and source', direct: 'Direct', adjacent: 'Adjacent',
     tracedSource: 'URL recorded in search activity', suggestedSource: 'URL suggested by Codex',
     candidates: (count: number): string => `AI candidates to verify (${count})`,
@@ -680,6 +680,7 @@ export const en = {
       loadCodex: 'Load Codex models',
       loadingOpenRouter: 'Loading OpenRouter models…',
       loadOpenRouter: 'Load OpenRouter models',
+      listTimedOut: 'The model list did not arrive in time. Try again.',
       openRouterMissing: 'OpenRouter is not set up. Add your API key in Settings to use it.',
       openRouterSetup: 'Set up OpenRouter',
       needsNiche: 'Enter the niche in the brief first.',
@@ -767,7 +768,7 @@ export const en = {
   },
   aiDefaults: {
     heading: 'Default models',
-    intro: 'Every section uses these defaults unless you choose a model for it below. SocialithOS never switches provider on its own and still asks before each paid OpenRouter request.',
+    intro: 'Every section uses these defaults unless you choose a model for it below. SocialithOS never switches provider on its own and still asks before each paid OpenRouter run.',
     current: 'In use',
     codexDefault: (model?: string): string => model ? `Codex default (${model})` : 'Codex default',
     openRouterDefault: 'None (first model in the list)',

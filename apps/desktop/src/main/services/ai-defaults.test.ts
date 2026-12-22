@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -63,6 +63,14 @@ describe('saved defaults', () => {
     expect(createAiDefaults(file).read()).toEqual(expected)
     createAiDefaults(file).save({})
     expect(createAiDefaults(file).read()).toEqual(expected)
+  })
+
+  it('are not replaced by empty ones when the file cannot be read', () => {
+    // A folder in its place gives a read error other than a missing file on every platform.
+    mkdirSync(file)
+    expect(() => createAiDefaults(file).read()).toThrow('EISDIR')
+    expect(() => createAiDefaults(file).save({ codex })).toThrow('EISDIR')
+    expect(existsSync(file + '.tmp')).toBe(false)
   })
 
   it('read a YIN-67 file without sections, and ignore missing and unknown keys', () => {

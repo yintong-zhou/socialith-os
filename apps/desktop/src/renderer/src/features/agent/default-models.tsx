@@ -1,13 +1,13 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { NativeSelect } from '@/components/ui/native-select'
 import { useI18n } from '@/i18n'
 import { cn } from '@/lib/utils'
-import { codexProblem, type AiDefaults, type AiDefaultsPatch } from '../../../../shared/ai-defaults'
+import { choiceProblem, type AiDefaults, type AiDefaultsPatch } from '../../../../shared/ai-defaults'
 import type { OpenRouterModel, OpenRouterModelsResult } from '../../../../shared/ai-provider'
 import type { CodexModel, ModelListResult } from '../../../../shared/content-fields'
-import { ChoiceProblem, EffortSelect, ModelOptions } from './model-select'
+import { ChoiceProblem, EffortSelect, ModelOptions, problemProps, useChoiceLabel } from './model-select'
 import { SectionModels } from './section-models'
 
 type CodexStatus = Exclude<ModelListResult['status'], 'ready'> | 'error'
@@ -18,6 +18,8 @@ export function DefaultModels({ workspaceId }: { workspaceId: string }) {
   const { locale, m } = useI18n()
   const t = m.aiDefaults
   const ai = m.strategy.ai
+  const describe = useChoiceLabel()
+  const id = useId()
   const [defaults, setDefaults] = useState<AiDefaults>()
   const [message, setMessage] = useState<'saved' | 'error'>()
   const [codexModels, setCodexModels] = useState<CodexModel[]>()
@@ -78,8 +80,9 @@ export function DefaultModels({ workspaceId }: { workspaceId: string }) {
   const codex = defaults?.codex ?? null
   const openRouter = defaults?.openRouter ?? null
   const codexModel = codexModels?.find(({ id }) => id === codex?.model)
-  const openRouterMissing = Boolean(openRouter && openRouterModels && !openRouterModels.some(({ id }) => id === openRouter.model))
-  const effort = codex?.effort ? ` · ${m.studio.ai.efforts[codex.effort] ?? codex.effort}` : ''
+  const lists = { codexModels, openRouterModels }
+  const codexProblem = codex && choiceProblem({ provider: 'codex', ...codex }, lists)
+  const openRouterProblem = openRouter && choiceProblem({ provider: 'openrouter', ...openRouter }, lists)
 
   return (
     <Card className="grid gap-5">
@@ -87,7 +90,7 @@ export function DefaultModels({ workspaceId }: { workspaceId: string }) {
         <h2 className="text-base font-semibold">{t.heading}</h2>
         <p className="text-sm text-text-secondary">{t.intro}</p>
       </div>
-      <ProviderDefault name={ai.providers.codex} saved={codex ? codex.model + effort : t.codexDefault()}
+      <ProviderDefault name={ai.providers.codex} saved={defaults && describe(codex && { provider: 'codex', ...codex })}
         error={codexStatus && m.agent.statuses[codexStatus]} hint={workspaceId ? undefined : t.needsWorkspace}
         load={<Button variant="secondary" loading={loadingCodex} disabled={!workspaceId || loadingCodex} onClick={() => void loadCodex()}>
           {loadingCodex ? ai.loadingCodex : ai.loadCodex}
@@ -95,35 +98,36 @@ export function DefaultModels({ workspaceId }: { workspaceId: string }) {
         reset={<Button variant="ghost" disabled={!codex} onClick={() => void save({ codex: null })}>{t.resetCodex}</Button>}>
         {defaults && codexModels && <>
           <label className="grid min-w-0 gap-1 text-label">{ai.model}
-            <NativeSelect className="w-full" value={codex?.model ?? ''} onChange={({ target: { value } }) =>
+            <NativeSelect className="w-full" value={codex?.model ?? ''} {...problemProps(codexProblem === 'model', `${id}-codex`)} onChange={({ target: { value } }) =>
               void save({ codex: value ? { model: value, effort: null } : null })}>
               <option value="">{t.codexDefault(codexModels.find(({ isDefault }) => isDefault)?.name)}</option>
               <ModelOptions selected={codex?.model ?? ''} codex={codexModels} />
             </NativeSelect>
           </label>
-          {codex && codexModel && <EffortSelect model={codexModel} value={codex.effort ?? ''}
+          {codex && codexModel && <EffortSelect model={codexModel} value={codex.effort ?? ''} problemId={`${id}-codex`}
             onChange={(value) => void save({ codex: { model: codex.model, effort: value || null } })} />}
-          <ChoiceProblem problem={codex && codexProblem(codexModels, codex.model, codex.effort)} />
+          <ChoiceProblem id={`${id}-codex`} problem={codexProblem} />
         </>}
       </ProviderDefault>
-      <ProviderDefault name={ai.providers.openrouter} saved={openRouter?.model ?? t.openRouterDefault}
-        error={openRouterStatus && (openRouterStatus === 'error' ? t.error : ai.openRouterOutcomes[openRouterStatus] ?? ai.outcomes[openRouterStatus])}
+      <ProviderDefault name={ai.providers.openrouter} saved={defaults && (openRouter ? describe({ provider: 'openrouter', ...openRouter }) : t.openRouterDefault)}
+        error={openRouterStatus && (openRouterStatus === 'error' ? t.error : openRouterStatus === 'timed_out' ? ai.listTimedOut
+          : ai.openRouterOutcomes[openRouterStatus] ?? ai.outcomes[openRouterStatus])}
         load={<Button variant="secondary" loading={loadingOpenRouter} disabled={loadingOpenRouter} onClick={() => void loadOpenRouter()}>
           {loadingOpenRouter ? ai.loadingOpenRouter : ai.loadOpenRouter}
         </Button>}
         reset={<Button variant="ghost" disabled={!openRouter} onClick={() => void save({ openRouter: null })}>{t.resetOpenRouter}</Button>}>
         {defaults && openRouterModels && <>
           <label className="grid min-w-0 gap-1 text-label sm:col-span-full">{ai.model}
-            <NativeSelect className="w-full" value={openRouter?.model ?? ''} onChange={({ target: { value } }) =>
+            <NativeSelect className="w-full" value={openRouter?.model ?? ''} {...problemProps(openRouterProblem === 'model', `${id}-openrouter`)} onChange={({ target: { value } }) =>
               void save({ openRouter: value ? { model: value } : null })}>
               <option value="">{t.openRouterDefault}</option>
               <ModelOptions selected={openRouter?.model ?? ''} openRouter={openRouterModels} />
             </NativeSelect>
           </label>
-          <ChoiceProblem problem={openRouterMissing ? 'model' : null} />
+          <ChoiceProblem id={`${id}-openrouter`} problem={openRouterProblem} />
         </>}
       </ProviderDefault>
-      {defaults && <SectionModels defaults={defaults} lists={{ codexModels, openRouterModels }} onSave={(patch) => void save(patch)} />}
+      {defaults && <SectionModels defaults={defaults} lists={lists} onSave={(patch) => void save(patch)} />}
       <div aria-live="polite">
         {message && <p role={message === 'saved' ? 'status' : 'alert'}
           className={cn('text-sm', message === 'saved' ? 'text-success' : 'text-danger')}>{t[message]}</p>}
@@ -133,13 +137,13 @@ export function DefaultModels({ workspaceId }: { workspaceId: string }) {
 }
 
 function ProviderDefault({ name, saved, error, hint, load, reset, children }: {
-  name: string; saved: string; error?: string; hint?: string; load: ReactNode; reset: ReactNode; children: ReactNode
+  name: string; saved?: string; error?: string; hint?: string; load: ReactNode; reset: ReactNode; children: ReactNode
 }) {
   const { m } = useI18n()
   return (
     <div role="group" aria-label={name} className="grid min-w-0 gap-3 border-t pt-4">
       <h3 className="text-sm font-semibold">{name}</h3>
-      <p className="text-sm break-words text-text-secondary">{m.aiDefaults.current}: <span className="text-text">{saved}</span></p>
+      {saved && <p className="text-sm break-words text-text-secondary">{m.aiDefaults.current}: <span className="text-text">{saved}</span></p>}
       <div className="grid gap-3 empty:hidden sm:grid-cols-2">{children}</div>
       <div className="flex flex-wrap gap-2">{load}{reset}</div>
       {hint && <p className="text-caption text-text-secondary">{hint}</p>}

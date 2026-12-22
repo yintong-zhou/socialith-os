@@ -28,6 +28,7 @@ class FakeCodex extends EventEmitter {
   sandbox = 'readOnly'
   webSearch = 'disabled'
   models: unknown[] = []
+  onModelList: (message: Message) => void = (message) => this.reply(message, { data: this.models, nextCursor: null })
 
   constructor() {
     super()
@@ -75,7 +76,7 @@ class FakeCodex extends EventEmitter {
         this.onTurnStart(message)
         break
       case 'model/list':
-        this.reply(message, { data: this.models, nextCursor: null })
+        this.onModelList(message)
         break
       case 'turn/interrupt':
         if (this.replyToInterrupt) {
@@ -201,6 +202,29 @@ describe('Codex App Server protocol', () => {
     }
     expect(await methods({ model: 'a' })).toEqual(['model/list', 'thread/start', 'turn/start'])
     expect(await methods({})).toEqual(['account/read', 'thread/start', 'turn/start'])
+  })
+
+  it.each(['cancelled', 'timed_out'] as const)('starts no thread when the model list arrives after the turn is %s', async (status) => {
+    vi.useFakeTimers()
+    const fake = new FakeCodex()
+    const abort = new AbortController()
+    let pending: Message | undefined
+    fake.closeOnEnd = false
+    fake.onModelList = (message) => { pending = message }
+    const result = run(fake, { model: 'a', signal: abort.signal, timeoutMs: 100 })
+    await vi.advanceTimersByTimeAsync(50)
+    if (!pending) throw new Error('model/list was not requested')
+    if (status === 'cancelled') abort.abort()
+    else await vi.advanceTimersByTimeAsync(100)
+
+    // Input is closed by now, so a late request would show up only as a write.
+    const write = vi.spyOn(fake.stdin, 'write')
+    fake.reply(pending, { data: [listedModel('a')], nextCursor: null })
+    await vi.advanceTimersByTimeAsync(10)
+    fake.emit('close', 0)
+    expect(await result).toBe(status)
+    expect(write).not.toHaveBeenCalled()
+    expect(fake.requests.some(({ method }) => method === 'thread/start')).toBe(false)
   })
 
   it('streams UTF-8 fragments before the start response and forwards only assistant text', async () => {

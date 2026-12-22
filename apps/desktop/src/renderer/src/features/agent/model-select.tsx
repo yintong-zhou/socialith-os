@@ -37,27 +37,31 @@ export function useChoiceLabel(): (choice: SavedChoice | null) => string {
 }
 
 /** Only the efforts the model supports. An unsupported one that is still selected stays visible, like a missing model. */
-export function EffortSelect({ model, value, onChange, disabled }: {
-  model: CodexModel; value: string; onChange: (effort: string) => void; disabled?: boolean
+export function EffortSelect({ model, value, problemId, onChange, disabled }: {
+  model: CodexModel; value: string; problemId: string; onChange: (effort: string) => void; disabled?: boolean
 }) {
   const { m } = useI18n()
   const t = m.studio.ai
+  const unsupported = Boolean(value) && !model.efforts.includes(value)
   const label = (effort: string): string => t.efforts[effort] ?? effort
   if (model.efforts.length <= 1 && !value) {
     return <p className="grid gap-1 text-label">{t.effort}<span className="text-caption text-text-muted">{t.effortUnavailable}</span></p>
   }
   return (
     <label className="grid gap-1 text-label">{t.effort}
-      <NativeSelect value={value} disabled={disabled} onChange={(event) => onChange(event.target.value)}>
+      <NativeSelect value={value} disabled={disabled} {...problemProps(unsupported, problemId)} onChange={(event) => onChange(event.target.value)}>
         <option value="">{t.effortDefault(label(model.defaultEffort))}</option>
-        {value && !model.efforts.includes(value) && <option value={value} disabled>{m.aiDefaults.unavailable(label(value))}</option>}
+        {unsupported && <option value={value} disabled>{m.aiDefaults.unavailable(label(value))}</option>}
         {model.efforts.map((effort) => <option key={effort} value={effort}>{label(effort)}</option>)}
       </NativeSelect>
     </label>
   )
 }
 
-export function ChoiceProblem({ problem }: { problem: 'model' | 'effort' | null }) {
+/** Ties a select to the ChoiceProblem below it while it holds the value to change. */
+export const problemProps = (invalid: boolean, problemId: string) => invalid ? { 'aria-invalid': true, 'aria-describedby': problemId } : {}
+
+export function ChoiceProblem({ id, problem }: { id: string; problem: 'model' | 'effort' | null }) {
   const { m } = useI18n()
-  return problem && <p role="status" className="text-sm text-warning sm:col-span-full">{m.aiDefaults.problems[problem]}</p>
+  return problem && <p id={id} role="status" className="text-sm text-warning sm:col-span-full">{m.aiDefaults.problems[problem]}</p>
 }

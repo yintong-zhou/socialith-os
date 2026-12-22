@@ -8,14 +8,17 @@ function merge<T extends object>(saved: T, patch: { [K in keyof T]?: T[K] | unde
 
 /**
  * Default model per provider (YIN-67) and per section (YIN-68), in their own file because agent-settings.json is
- * rewritten whole. A missing or invalid file means no defaults.
+ * rewritten whole. A missing file or invalid content means no defaults. Any other read error is thrown: a busy file must
+ * neither change the model of a run nor let a save replace the saved entries with nulls.
  */
 export function createAiDefaults(file: string) {
   // Synchronous, so a turn that reads its default can still be cancelled from the moment it is requested.
   function read(): AiDefaults {
     try {
       return aiDefaults.parse(JSON.parse(readFileSync(file, 'utf8')))
-    } catch {
+    } catch (error) {
+      const { code } = error as NodeJS.ErrnoException
+      if (code && code !== 'ENOENT') throw error
       return aiDefaults.parse({})
     }
   }

@@ -88,7 +88,7 @@ export const it: Messages = {
   competitors: {
     heading: 'Ricerca competitor con AI', niche: 'Nicchia da esplorare', search: 'Trova competitor', searching: 'Ricerca in corso…',
     hint: 'Codex cerca nel suo indice web usando la nicchia che inserisci. I confronti vengono salvati in questo workspace.',
-    setup: 'Configura Codex in Impostazioni', changeModel: 'Cambia modello in Impostazioni',history: 'Confronto salvato', competitor: 'Competitor', audience: 'Pubblico',
+    setup: 'Configura Codex in Impostazioni', changeModel: 'Cambia modello in Impostazioni', history: 'Confronto salvato', competitor: 'Competitor', audience: 'Pubblico',
     offer: 'Offerta o formato', evidence: 'Evidenza e fonte', direct: 'Diretto', adjacent: 'Affine',
     tracedSource: 'URL presente nella traccia di ricerca', suggestedSource: 'URL suggerito da Codex',
     candidates: (count: number): string => `Candidati proposti dall’AI da verificare (${count})`,
@@ -682,6 +682,7 @@ export const it: Messages = {
       loadCodex: 'Carica modelli Codex',
       loadingOpenRouter: 'Caricamento modelli OpenRouter…',
       loadOpenRouter: 'Carica modelli OpenRouter',
+      listTimedOut: 'L’elenco dei modelli non è arrivato in tempo. Riprova.',
       openRouterMissing: 'OpenRouter non è configurato. Aggiungi la tua API key in Impostazioni per usarlo.',
       openRouterSetup: 'Configura OpenRouter',
       needsNiche: 'Prima inserisci la nicchia nel brief.',
@@ -769,7 +770,7 @@ export const it: Messages = {
   },
   aiDefaults: {
     heading: 'Modelli predefiniti',
-    intro: 'Ogni sezione usa questi predefiniti, a meno che tu non scelga un modello specifico qui sotto. SocialithOS non cambia mai provider da solo e chiede sempre conferma prima di ogni richiesta OpenRouter a pagamento.',
+    intro: 'Ogni sezione usa questi predefiniti, a meno che tu non scelga un modello specifico qui sotto. SocialithOS non cambia mai provider da solo e chiede sempre conferma prima di ogni esecuzione OpenRouter a pagamento.',
     current: 'In uso',
     codexDefault: (model?: string): string => model ? `Predefinito di Codex (${model})` : 'Predefinito di Codex',
     openRouterDefault: 'Nessuno (primo modello dell’elenco)',

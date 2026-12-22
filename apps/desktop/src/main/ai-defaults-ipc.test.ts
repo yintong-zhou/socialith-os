@@ -1,6 +1,6 @@
 // YIN-67, YIN-68: saved defaults and section choices reach the Codex turns of features without a model picker. The Codex process is mocked.
 import { EventEmitter } from 'node:events'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -59,6 +59,13 @@ it('sends no model without a default', async () => {
   await research()
   expect(lastInput()).not.toHaveProperty('model')
   expect(lastInput()).not.toHaveProperty('effort')
+})
+
+it('starts no run on another model when the defaults cannot be read', async () => {
+  mkdirSync(join(folder, 'ai-defaults.json'))
+  await expect(research()).rejects.toThrow('Request failed')
+  await expect(turn('Hi')).rejects.toThrow('Request failed')
+  expect(runTurn).not.toHaveBeenCalled()
 })
 
 it('gives Research its own model while conversation turns keep the Codex default', async () => {

@@ -93,7 +93,7 @@ export function CompetitorPanel({ workspaceId, onOpenAgent }: { workspaceId: str
       <p className="min-w-0 text-sm break-words text-text-secondary">
         {m.strategy.ai.model}: <span className="text-text">{describe(sectionChoice(defaults, 'research'))}</span>
       </p>
-      <Button variant="ghost" onClick={onOpenAgent}>{labels.changeModel}</Button>
+      <Button variant="ghost" disabled={running} onClick={onOpenAgent}>{labels.changeModel}</Button>
     </div>}
     {status && <p role="status" className="text-sm">{messages[status]}</p>}
     {(status === 'not_configured' || status === 'authentication_required' || status === 'unavailable') &&
