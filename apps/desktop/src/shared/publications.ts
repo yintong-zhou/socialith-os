@@ -53,7 +53,9 @@ export const publicationInput = z.strictObject({
   reviewId: studioId,
   permalink: z.string().trim().min(1).max(500),
   publishedAt: editorialPlan.unwrap(),
-  boosted: z.boolean()
+  boosted: z.boolean(),
+  /** The account of the workspace the post went out on. */
+  accountId: studioId.optional()
 })
 export type PublicationInput = z.infer<typeof publicationInput>
 
@@ -93,6 +95,7 @@ export type Publication = {
   publishedAt: number
   timeZone: string
   boosted: boolean
+  accountId: string | null
   /** Newest first: the first one counts, the others are the values it corrected. */
   snapshots: Record<SnapshotWindow, MetricSnapshot[]>
 }

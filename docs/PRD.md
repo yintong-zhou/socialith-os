@@ -14,7 +14,7 @@ SocialithOS is an open-source, local-first desktop app that runs the whole lifec
 
 ## 2. Personas
 
-**Primary: the owner-operator.** One person who runs several owned social accounts, starting with two Instagram profiles, and already pays for an AI assistant (Codex or Claude Code). They want one workspace per account, repeatable production and honest results. This is also the first real user: the project is dogfooded on two owned profiles.
+**Primary: the owner-operator.** One person who runs several owned social accounts, starting with two Instagram profiles, and already pays for an AI assistant (Codex or Claude Code). They want one workspace per brand, repeatable production and honest results. This is also the first real user: the project is dogfooded on two owned profiles.
 
 **Future, not validated:** small teams or agencies, and creators in other niches. Not in the MVP. Whether they exist as a market is tested by YIN-51 (validate two niches) and YIN-43 (willingness to pay). **[Assumption]** that more personas will be needed after the pilot.
 
@@ -44,7 +44,7 @@ Until Meta approval is in place, publishing is manual. The full API loop depends
 
 | Workflow | Summary | Rules |
 | --- | --- | --- |
-| Workspace | One isolated workspace per account, with its own assets, history and credentials. | Every account operation is scoped to an authorized workspace. |
+| Workspace | One isolated workspace per brand, with one or more social accounts and its own assets, history and credentials. It can be renamed and deleted. | Every account operation is scoped to an authorized workspace. |
 | Create | Research and idea backlog, then draft, render and versioning. | Original content only. |
 | Approve | A person reviews and approves each piece. | The application enforces approval. An agent cannot approve its own action. Editing approved content invalidates the approval. |
 | Publish | Calendar and scheduler, delivery through official Meta APIs, retries and logs. | Success is reported only after external confirmation. Retries are bounded and duplicates prevented. The local scheduler cannot run while the machine is off. |

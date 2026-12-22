@@ -1,3 +1,4 @@
+import type { AccountInput } from './accounts'
 import type { AppLockStatus, RemovePasswordResult, SetPasswordResult, SignOutResult, UnlockResult } from './app-lock'
 import type { AgentSettings, AgentText, AgentTurnRequest, AgentTurnStatus, ClaudeEvent, ClaudeSessionRequest, ClaudeSettings, ClaudeStartStatus } from './agent'
 import type { AiDefaults, AiDefaultsPatch } from './ai-defaults'
@@ -35,6 +36,10 @@ export const IPC = {
   createMcpWorkspace: 'mcp:create-workspace',
   listStudioWorkspaces: 'studio:list-workspaces',
   createStudioWorkspace: 'studio:create-workspace',
+  renameWorkspace: 'workspaces:rename',
+  deleteWorkspace: 'workspaces:delete',
+  saveAccount: 'workspaces:save-account',
+  removeAccount: 'workspaces:remove-account',
   readStudioLibrary: 'studio:read-library',
   readStudioVersions: 'studio:read-versions',
   saveStudioDraft: 'studio:save-draft',
@@ -54,6 +59,7 @@ export const IPC = {
   recordPublication: 'publications:record',
   removePublication: 'publications:remove',
   setPublicationBoosted: 'publications:set-boosted',
+  setPublicationAccount: 'publications:set-account',
   saveMetricSnapshot: 'publications:save-snapshot',
   listResearchIdeas: 'research:list-ideas',
   listComparisons: 'research:list-comparisons',
@@ -116,6 +122,13 @@ export type SocialithApi = {
   createMcpWorkspace: (name: string) => Promise<McpSettings>
   listStudioWorkspaces: () => Promise<StudioWorkspace[]>
   createStudioWorkspace: (name: string) => Promise<StudioWorkspace>
+  /** The workspace changes below return the new list. */
+  renameWorkspace: (workspaceId: string, name: string) => Promise<StudioResult<StudioWorkspace[]>>
+  /** Main asks for confirmation in a native dialog. Null when the operator declines. */
+  deleteWorkspace: (workspaceId: string, locale: 'en' | 'it') => Promise<StudioResult<StudioWorkspace[] | null>>
+  /** Adds an account when `accountId` is null. It only names the account: no credentials, no connection. */
+  saveAccount: (workspaceId: string, accountId: string | null, input: AccountInput) => Promise<StudioResult<StudioWorkspace[]>>
+  removeAccount: (workspaceId: string, accountId: string) => Promise<StudioResult<StudioWorkspace[]>>
   readStudioLibrary: (workspaceId: string) => Promise<StudioResult<StudioLibrary>>
   readStudioVersions: (workspaceId: string, draftId: string) => Promise<StudioResult<StudioVersion[]>>
   saveStudioDraft: (
@@ -143,6 +156,8 @@ export type SocialithApi = {
   /** Only while the post has no metrics: for a record entered by mistake. */
   removePublication: (workspaceId: string, publicationId: string) => Promise<StudioResult<PublicationLibrary>>
   setPublicationBoosted: (workspaceId: string, publicationId: string, boosted: boolean) => Promise<StudioResult<PublicationLibrary>>
+  /** Null leaves the post without an account. */
+  setPublicationAccount: (workspaceId: string, publicationId: string, accountId: string | null) => Promise<StudioResult<PublicationLibrary>>
   /** Saving the same window again is a correction: the earlier values are kept. */
   saveMetricSnapshot: (workspaceId: string, input: SnapshotInput) => Promise<StudioResult<PublicationLibrary>>
   listResearchIdeas: (workspaceId: string) => Promise<ResearchIdea[]>

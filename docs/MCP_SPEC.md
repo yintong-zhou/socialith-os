@@ -15,13 +15,13 @@ The desktop app can run a local MCP server inside its main process. An MCP clien
 
 ## 2. Turn it on
 
-In **Settings → MCP access**, select a local workspace and start the listener. If the store is empty, create a workspace there first. Select the tools for each client and confirm in the native dialog to copy a new bearer token. Paste it into the local MCP client. The app keeps only its hash in memory. A grant expires after one hour. Revoke a client to invalidate its token immediately, or stop the listener to invalidate all tokens issued by the UI. A new app session starts with fresh grants. Reconnecting the database during restore also invalidates the listener's grants.
+In **Settings → MCP access**, select a local workspace and start the listener. If the store is empty, create a workspace there first. Select the tools for each client and confirm in the native dialog to copy a new bearer token. Paste it into the local MCP client. The app keeps only its hash in memory. A grant expires after one hour. Revoke a client to invalidate its token immediately, or stop the listener to invalidate all tokens issued by the UI. Deleting the workspace stops its listener. A new app session starts with fresh grants. Reconnecting the database during restore also invalidates the listener's grants.
 
 The existing environment startup is available for scripted setup:
 
 | Variable | Required | Meaning |
 | --- | --- | --- |
-| `SOCIALITH_MCP_WORKSPACE` | Yes | The workspace **name**. An unset value disables environment startup. A missing workspace is created. An ambiguous name prevents startup. |
+| `SOCIALITH_MCP_WORKSPACE` | Yes | The workspace **name**. An unset value disables environment startup. A missing workspace is created, so update this value after renaming or deleting the workspace in Settings. An ambiguous name prevents startup. |
 | `SOCIALITH_MCP_TOKEN` | Yes | The bearer credential clients must send. Use at least 32 characters from the bearer token alphabet. The main process removes the variable from its environment before creating the window. |
 | `SOCIALITH_MCP_PORT` | No | An integer from 1 to 65535. Default `47821`. |
 | `SOCIALITH_MCP_TOOLS` | No | Comma-separated tool names from section 4. Defaults to an empty grant. Unknown names prevent startup. |

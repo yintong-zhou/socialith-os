@@ -7,7 +7,8 @@ import { metricValues } from '../storage/schema'
 import { openStore, type Store } from '../storage/store'
 import { archiveDraft, createDraft, ensureWorkspace, reviseDraft } from './drafts'
 import { decideEditorialReview, listEditorialCalendar, readEditorialDetail, submitEditorialReview } from './editorial'
-import { listPublications, recordPublication, removePublication, saveMetricSnapshot, setPublicationBoosted } from './publications'
+import { listPublications, recordPublication, removePublication, saveMetricSnapshot, setPublicationAccount, setPublicationBoosted } from './publications'
+import { listWorkspaces, removeAccount, saveAccount } from './workspaces'
 import { importStudioAsset } from './studio-media'
 
 const pixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0ioAAAAASUVORK5CYII=', 'base64')
@@ -183,4 +184,30 @@ it('removes a record entered by mistake, but never one that has metrics', async 
   const again = recordPublication(store, workspaceId, { reviewId, permalink, publishedAt: utc(publishedAt), boosted: false }, after(1)).publications[0]!.id
   saveMetricSnapshot(store, workspaceId, reading(again, after(24)), after(24))
   expect(() => removePublication(store, workspaceId, again)).toThrow(code('publicationHasMetrics'))
+})
+
+it('attributes posts to accounts of the same workspace and keeps their metrics when the account is removed', async () => {
+  const { workspaceId, input } = await setup()
+  const other = ensureWorkspace(store, 'Other workspace').id
+  const add = (workspace: string, handle: string) => {
+    saveAccount(store, workspace, null, { platform: 'instagram', handle, focus: '' })
+    return listWorkspaces(store).find(({ id }) => id === workspace)!.accounts.find((account) => account.handle === handle)!.id
+  }
+  const [first, second, foreign] = [add(workspaceId, 'first'), add(workspaceId, 'second'), add(other, 'foreign')]
+
+  expect(() => recordPublication(store, workspaceId, { ...input, accountId: foreign }, after(1))).toThrow(code('accountMissing'))
+  expect(listPublications(store, workspaceId).publications).toEqual([])
+
+  const [post] = recordPublication(store, workspaceId, { ...input, accountId: first }, after(1)).publications
+  expect(post).toMatchObject({ accountId: first })
+  expect(() => setPublicationAccount(store, workspaceId, post!.id, foreign)).toThrow(code('accountMissing'))
+  expect(() => setPublicationAccount(store, other, post!.id, foreign)).toThrow(code('publicationMissing'))
+  // The database refuses the link too, not only the service (SECURITY T12).
+  expect(() => store.client.prepare('UPDATE publication_accounts SET account_id = ?').run(foreign)).toThrow(/FOREIGN KEY/)
+  expect(setPublicationAccount(store, workspaceId, post!.id, null).publications).toMatchObject([{ accountId: null }])
+  expect(setPublicationAccount(store, workspaceId, post!.id, second).publications).toMatchObject([{ accountId: second }])
+
+  const { snapshots } = saveMetricSnapshot(store, workspaceId, reading(post!.id, after(24)), after(25)).publications[0]!
+  removeAccount(store, workspaceId, second)
+  expect(listPublications(store, workspaceId).publications).toMatchObject([{ id: post!.id, accountId: null, snapshots }])
 })

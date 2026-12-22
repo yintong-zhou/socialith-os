@@ -63,11 +63,6 @@ export function getWorkspace(store: Store, workspaceId: string): Workspace {
   return toWorkspace(requireWorkspace(store.db, workspaceId))
 }
 
-export function listWorkspaces(store: Store): { id: string; name: string }[] {
-  return store.db.select({ id: workspaces.id, name: workspaces.name })
-    .from(workspaces).orderBy(asc(workspaces.name), asc(workspaces.id)).all()
-}
-
 export function ensureWorkspace(store: Store, name: string): Workspace {
   return store.db.transaction((tx) => {
     const matches = tx.select().from(workspaces).where(eq(workspaces.name, name)).limit(2).all()

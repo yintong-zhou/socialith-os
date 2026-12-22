@@ -40,9 +40,10 @@ function ClaudeCard({ onOpenAgent }: { onOpenAgent: () => void }) {
 }
 
 /** Strategy page (YIN-51): the workspace's niche brief, AI suggestions, the pilot comparison and the Claude Code path. */
-export function StrategyPage({ workspaceId, workspaces, onOpenSettings }: {
-  workspaceId: string; workspaces: StudioWorkspace[]; onOpenSettings: (section: SettingsSectionId) => void
+export function StrategyPage({ workspace, workspaces, onOpenSettings }: {
+  workspace: StudioWorkspace; workspaces: StudioWorkspace[]; onOpenSettings: (section: SettingsSectionId) => void
 }) {
+  const workspaceId = workspace.id
   const { locale, m } = useI18n()
   const t = m.strategy
   const labels = t.editor
@@ -120,6 +121,21 @@ export function StrategyPage({ workspaceId, workspaces, onOpenSettings }: {
   return (
     <section className="mx-auto grid max-w-5xl gap-5">
       {header}
+      <Card className="grid gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-section-title">{t.accounts.heading}</h2>
+          <Button variant="ghost" onClick={() => onOpenSettings('workspaces')}>{t.accounts.manage}</Button>
+        </div>
+        <p className="text-text-secondary">{workspace.accounts.length ? t.accounts.body : t.accounts.empty}</p>
+        {workspace.accounts.length > 0 && <ul className="divide-y">
+          {workspace.accounts.map(({ id, handle, focus }) => (
+            <li key={id} className="py-2 last:pb-0">
+              <span className="break-all font-medium">@{handle}</span>
+              <span className="block break-words text-text-secondary">{focus || t.accounts.noFocus}</span>
+            </li>
+          ))}
+        </ul>}
+      </Card>
       <Card className="grid min-w-0 gap-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-section-title">{labels.heading}</h2>

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { SocialAccount } from './accounts'
 import type { ResearchReference } from './research'
 import type { BackgroundProvenance } from './studio-render'
 
@@ -31,7 +32,7 @@ export type DraftFields = z.infer<typeof studioDraftFields>
 export type TemplateInput = z.infer<typeof saveTemplateInput>
 export type StudioTemplate = TemplateInput & { id: string }
 
-export type StudioWorkspace = { id: string; name: string }
+export type StudioWorkspace = { id: string; name: string; accounts: SocialAccount[] }
 export type StudioVersion = DraftFields & {
   id: string
   number: number
@@ -67,5 +68,6 @@ export type StudioError =
   | 'operationFailed' | 'invalidPlannedTime' | 'reviewChanged' | 'approvalRequired' | 'ideaMissing'
   | 'publicationMissing' | 'publicationHasMetrics' | 'permalinkInvalid' | 'permalinkTaken' | 'publishedTimeInvalid'
   | 'snapshotOutsideWindow' | 'snapshotStillOpen'
+  | 'workspaceNameTaken' | 'workspaceInUse' | 'accountExists' | 'accountMissing'
 export type StudioResult<T> = { ok: true; value: T } | { ok: false; error: StudioError }
 export type MediaPreview = { mime: string; bytes: Uint8Array<ArrayBuffer> }

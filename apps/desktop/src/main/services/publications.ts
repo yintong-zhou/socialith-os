@@ -3,11 +3,12 @@ import {
   METRICS, parsePermalink, snapshotRange, type ApprovedVersion, type MetricSnapshot, type MetricValue, type MetricValues,
   type Publication, type PublicationInput, type PublicationLibrary, type SnapshotInput
 } from '../../shared/publications'
-import { contentVersions, editorialReviews, metricSnapshots, metricValues, publications } from '../storage/schema'
+import { contentVersions, editorialReviews, metricSnapshots, metricValues, publicationAccounts, publications } from '../storage/schema'
 import type { Database, Store } from '../storage/store'
 import { requireWorkspace } from './drafts'
 import { resolvePlannedTime } from './editorial-time'
 import { StudioFailure } from './studio-media'
+import { requireAccount } from './workspaces'
 
 type Reader = Pick<Database, 'select'>
 
@@ -54,13 +55,16 @@ export function listPublications(store: Store, workspaceId: string): Publication
     const byReview = new Map(reviews.map((row) => [row.review.id, row]))
     const rows = tx.select().from(publications).where(eq(publications.workspaceId, workspaceId))
       .orderBy(desc(publications.publishedAt), desc(publications.id)).all()
+    const accounts = new Map(tx.select().from(publicationAccounts).where(eq(publicationAccounts.workspaceId, workspaceId)).all()
+      .map(({ publicationId, accountId }) => [publicationId, accountId]))
     const recorded = new Set(rows.map(({ reviewId }) => reviewId))
     return {
       publications: rows.map(({ id, reviewId, permalink, publishedAt, timeZone, boosted }): Publication => {
         const { review, version } = byReview.get(reviewId)!
         return {
           id, reviewId, draftId: review.contentId, revision: version.number, caption: version.caption, format: version.format,
-          permalink, publishedAt, timeZone, boosted, snapshots: snapshots.get(id) ?? { h24: [], h72: [], d7: [] }
+          permalink, publishedAt, timeZone, boosted, accountId: accounts.get(id) ?? null,
+          snapshots: snapshots.get(id) ?? { h24: [], h72: [], d7: [] }
         }
       }),
       approved: reviews.map(({ review, version }): ApprovedVersion => ({
@@ -89,6 +93,7 @@ export function recordPublication(store: Store, workspaceId: string, input: Publ
       workspaceId, reviewId: review.id, mode: 'manual', ...link, publishedAt: published.at, timeZone: published.timeZone, boosted: input.boosted
     }).onConflictDoNothing({ target: [publications.workspaceId, publications.shortcode] }).returning({ id: publications.id }).get()
     if (!added) throw new StudioFailure('permalinkTaken')
+    if (input.accountId) linkAccount(tx, workspaceId, added.id, input.accountId)
   }, { behavior: 'immediate' })
   return listPublications(store, workspaceId)
 }
@@ -110,6 +115,25 @@ export function removePublication(store: Store, workspaceId: string, publication
 export function setPublicationBoosted(store: Store, workspaceId: string, publicationId: string, boosted: boolean): PublicationLibrary {
   const row = store.db.update(publications).set({ boosted }).where(scoped(workspaceId, publicationId)).returning({ id: publications.id }).get()
   if (!row) throw new StudioFailure('publicationMissing')
+  return listPublications(store, workspaceId)
+}
+
+function linkAccount(db: Pick<Database, 'select' | 'insert'>, workspaceId: string, publicationId: string, accountId: string): void {
+  requireAccount(db, workspaceId, accountId)
+  db.insert(publicationAccounts).values({ publicationId, workspaceId, accountId })
+    .onConflictDoUpdate({ target: publicationAccounts.publicationId, set: { accountId } }).run()
+}
+
+export function setPublicationAccount(
+  store: Store, workspaceId: string, publicationId: string, accountId: string | null
+): PublicationLibrary {
+  store.db.transaction((tx) => {
+    if (!tx.select({ id: publications.id }).from(publications).where(scoped(workspaceId, publicationId)).get()) {
+      throw new StudioFailure('publicationMissing')
+    }
+    if (accountId) linkAccount(tx, workspaceId, publicationId, accountId)
+    else tx.delete(publicationAccounts).where(eq(publicationAccounts.publicationId, publicationId)).run()
+  }, { behavior: 'immediate' })
   return listPublications(store, workspaceId)
 }
 

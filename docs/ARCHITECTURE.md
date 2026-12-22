@@ -101,8 +101,8 @@ erDiagram
 
 | Entity | Meaning | Invariants |
 | --- | --- | --- |
-| **Workspace** | The brand and the unit of isolation. | Every service call carries a workspace id. Nothing is shared across workspaces by default. **[Assumption]** MVP has one Instagram account per workspace; the model allows several accounts under one workspace. |
-| **Account** | A social account on one platform. | Platform, external id and status. Credentials by reference only. Instagram is the only platform in the MVP. |
+| **Workspace** | The brand and the unit of isolation. | Every service call carries a workspace id. Nothing is shared across workspaces by default. A workspace can hold several accounts. Deleting it deletes everything it owns except its audit events ([DATABASE §4](DATABASE.md#deleting-a-workspace)). |
+| **Account** | A social account on one platform. | Platform, external id and status. Credentials by reference only. Instagram is the only platform in the MVP. Today a record holds the platform, the username and an optional role in the strategy. The external id, status and credentials come with the connection (YIN-62). |
 | **Credential** | A pointer to a secret in the OS keychain. | The secret is never stored in the database, never sent to the renderer, a prompt, a log or an MCP response. |
 | **Content** | An idea or piece of work and its lifecycle. | Owned by one workspace. Its content lives in versions. |
 | **ContentVersion** | One immutable snapshot of the piece. | Immutable once submitted for approval. Has a hash over the caption, the asset hashes, the target account and the schedule. |
@@ -119,7 +119,7 @@ erDiagram
 
 ### 3.3 Lifecycle of a publication
 
-This is a proposal for the state names. YIN-31, YIN-33 and YIN-34 own the final state machine. A post published by hand (YIN-49) skips it: its row is created once the post is live, with the permalink as confirmation. There is no Account table yet, so a publication belongs to its workspace, under the assumption of one account per workspace.
+This is a proposal for the state names. YIN-31, YIN-33 and YIN-34 own the final state machine. A post published by hand (YIN-49) skips it: its row is created once the post is live, with the permalink as confirmation. The operator names the account it went out on when recording it; older records have none until the operator chooses one.
 
 ```mermaid
 stateDiagram-v2
@@ -177,6 +177,6 @@ The local edition stays the core. The cloud edition (YIN-44, YIN-45) is not buil
 
 ## 6. Open questions
 
-1. Is one account per workspace the rule for the MVP, or should the model enforce it? (Linked to PRD question 1.)
+1. Should an approval name its target account? A workspace can hold several accounts, but the approval fingerprint covers only the manual Instagram destination, and the account is chosen when the post is recorded. Needed before publishing through the API.
 2. Are agent transcripts stored, and for how long? This is both a privacy and an audit question.
 3. External MCP clients use Streamable HTTP on IPv4 loopback. [ADR 0002](adr/0002-mcp-transport.md) records the decision for boundary B4.

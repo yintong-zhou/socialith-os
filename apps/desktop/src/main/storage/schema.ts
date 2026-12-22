@@ -27,6 +27,23 @@ export const workspaces = sqliteTable('workspaces', {
   createdAt: createdAt()
 })
 
+/**
+ * A social account the operator runs in this workspace. No credentials and no connection state: that is YIN-62.
+ * `platform` has no CHECK, like content_versions: SQLite would have to rebuild the table to allow the next one.
+ */
+export const socialAccounts = sqliteTable('social_accounts', {
+  id: text('id').primaryKey().$defaultFn(() => uuidv7()),
+  workspaceId: text('workspace_id').notNull().references(() => workspaces.id, { onDelete: 'cascade' }),
+  platform: text('platform', { enum: PLATFORMS }).notNull(),
+  handle: text('handle').notNull(),
+  focus: text('focus').notNull(),
+  createdAt: createdAt()
+}, (table) => [
+  uniqueIndex('social_accounts_identity').on(table.workspaceId, table.platform, table.handle),
+  // Target of the composite foreign key in publication_accounts.
+  uniqueIndex('social_accounts_id_workspace').on(table.id, table.workspaceId)
+])
+
 export const competitorComparisons = sqliteTable('competitor_comparisons', {
   id: text('id').primaryKey(),
   workspaceId: text('workspace_id').notNull().references(() => workspaces.id, { onDelete: 'cascade' }),
@@ -221,6 +238,19 @@ export const publications = sqliteTable('publications', {
   uniqueIndex('publications_workspace_shortcode').on(table.workspaceId, table.shortcode),
   uniqueIndex('publications_id_workspace').on(table.id, table.workspaceId),
   check('publications_mode', sql`${table.mode} in ('manual', 'api')`)
+])
+
+/**
+ * The account a post went out on. A post without a row has none: it was recorded before accounts existed, or its account was removed.
+ * A separate table, because a composite foreign key on `publications` would rebuild it, and dropping the old copy cascades to the metrics.
+ */
+export const publicationAccounts = sqliteTable('publication_accounts', {
+  publicationId: text('publication_id').primaryKey(),
+  workspaceId: text('workspace_id').notNull(),
+  accountId: text('account_id').notNull()
+}, (table) => [
+  foreignKey({ columns: [table.publicationId, table.workspaceId], foreignColumns: [publications.id, publications.workspaceId] }).onDelete('cascade'),
+  foreignKey({ columns: [table.accountId, table.workspaceId], foreignColumns: [socialAccounts.id, socialAccounts.workspaceId] }).onDelete('cascade')
 ])
 
 /** Append-only: a correction adds the next `revision` and the highest one counts. */

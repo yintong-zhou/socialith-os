@@ -2,7 +2,9 @@ import { useState } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
+import { NativeSelect } from '@/components/ui/native-select'
 import { intlLocale, useI18n } from '@/i18n'
+import type { SocialAccount } from '../../../../shared/accounts'
 import {
   deriveMetrics, METRICS, SNAPSHOT_WINDOWS, snapshotRange,
   type Derived, type DerivedMetrics, type MetricSnapshot, type MetricValue, type Publication, type SnapshotInput, type SnapshotWindow
@@ -116,11 +118,11 @@ function History({ snapshots, timeZone }: { snapshots: Publication['snapshots'];
   )
 }
 
-export function PublicationCard({ publication, now, busy, error, onSnapshot, onBoosted, onRemove }: {
-  publication: Publication; now: number; busy: boolean; error?: string
+export function PublicationCard({ publication, accounts, now, busy, error, onSnapshot, onAccount, onBoosted, onRemove }: {
+  publication: Publication; accounts: SocialAccount[]; now: number; busy: boolean; error?: string
   /** Resolves to true when the snapshot was saved. */
   onSnapshot: (input: SnapshotInput) => Promise<boolean>
-  onBoosted: (boosted: boolean) => void; onRemove: () => void
+  onAccount: (accountId: string | null) => void; onBoosted: (boosted: boolean) => void; onRemove: () => void
 }) {
   const { locale, m } = useI18n()
   const t = m.publications
@@ -138,6 +140,11 @@ export function PublicationCard({ publication, now, busy, error, onSnapshot, onB
           <p className="break-all text-caption text-text-muted select-text">{publication.permalink}</p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
+          {accounts.length > 0 && <NativeSelect aria-label={t.account} value={publication.accountId ?? ''} disabled={busy}
+            onChange={(event) => onAccount(event.target.value || null)}>
+            <option value="">{t.noAccount}</option>
+            {accounts.map(({ id, handle }) => <option key={id} value={id}>@{handle}</option>)}
+          </NativeSelect>}
           {format && <Badge>{m.studio.formats[format]}</Badge>}
           <label className="flex items-center gap-2 text-label">
             <input type="checkbox" className="size-4 accent-primary" checked={publication.boosted} disabled={busy} onChange={(event) => onBoosted(event.target.checked)} />

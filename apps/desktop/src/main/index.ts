@@ -22,6 +22,7 @@ import { ServiceError } from './services/drafts'
 import { openStore, type Store } from './storage/store'
 import { registerStrategy } from './strategy-ipc'
 import { registerStudio } from './studio-ipc'
+import { registerWorkspaces } from './workspaces-ipc'
 
 // Development gets its own data folder, so dev migrations never touch the installed app's data.
 if (!app.isPackaged) app.setPath('userData', `${app.getPath('userData')} Dev`)
@@ -139,6 +140,7 @@ app.whenReady().then(() => {
   registerMcpSettings(ipc, trustedOrigins, mcp, () => BrowserWindow.getFocusedWindow())
   registerProfile(ipc, trustedOrigins, store)
   registerStudio(ipc, trustedOrigins, store, () => BrowserWindow.getFocusedWindow())
+  registerWorkspaces(ipc, trustedOrigins, store, mcp, () => BrowserWindow.getFocusedWindow())
   registerEditorial(ipc, trustedOrigins, store, () => BrowserWindow.getFocusedWindow())
   registerPublications(ipc, trustedOrigins, store)
   registerResearch(ipc, trustedOrigins, store)

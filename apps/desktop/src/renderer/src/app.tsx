@@ -119,6 +119,13 @@ function AppShell({ profile, onProfileChange, theme, onToggleTheme }: AppShellPr
     setAddingResearchWorkspace(false)
   }
 
+  /** Keeps the active workspace selected by id. As a mere first in the list, a rename could move another one into its place. */
+  function changeWorkspaces(items: StudioWorkspace[]): void {
+    setWorkspaces(items)
+    const next = items.find(({ id }) => id === workspaceId) ?? items[0]
+    if (next?.id !== selectedId) selectWorkspace(next?.id ?? '')
+  }
+
   function switchWorkspace(id: string): void {
     if (id === workspaceId) return
     const switchTo = () => { selectWorkspace(id); setActive('overview') }
@@ -162,7 +169,8 @@ function AppShell({ profile, onProfileChange, theme, onToggleTheme }: AppShellPr
                 <OverviewPage onNavigate={navigate} />
               ) : active === 'settings' ? (
                 <SettingsPage section={settingsSection} onSectionChange={setSettingsSection}
-                  profile={profile} onProfileChange={onProfileChange} onWorkspacesChange={setWorkspaces} workspaceId={workspaceId} />
+                  profile={profile} onProfileChange={onProfileChange} workspaces={workspaces} workspacesLoading={workspaceLoading}
+                  onCreateWorkspace={createWorkspace} onWorkspacesChange={changeWorkspaces} workspaceId={workspaceId} />
               ) : active === 'contentStudio' ? (
                 workspaces ? <ContentStudio key={workspaceId} ref={studio} workspaceId={workspaceId} workspaceName={workspace?.name ?? ''} onCreate={createWorkspace}
                   onReview={setReviewDraftId} initialIdea={ideaDraft?.workspaceId === workspaceId ? ideaDraft.idea : undefined} /> : workspaceLoading
@@ -176,7 +184,7 @@ function AppShell({ profile, onProfileChange, theme, onToggleTheme }: AppShellPr
                     {workspaces ? <WorkspaceForm onCreate={createWorkspace} /> : workspaceLoading}
                   </section>
               ) : active === 'strategy' ? (
-                workspace ? <StrategyPage key={workspaceId} workspaceId={workspaceId} workspaces={workspaces ?? []}
+                workspace ? <StrategyPage key={workspaceId} workspace={workspace} workspaces={workspaces ?? []}
                   onOpenSettings={(section) => navigate('settings', section)} /> :
                   <section className="space-y-4">
                     <h1 className="text-page-title">{m.nav.strategy}</h1>
@@ -186,8 +194,8 @@ function AppShell({ profile, onProfileChange, theme, onToggleTheme }: AppShellPr
                 <EditorialCalendar key={workspaceId} workspace={workspace} refresh={calendarRefresh} onReview={setReviewDraftId}
                   onRecord={(reviewId) => { setRecordReviewId(reviewId); setActive('analytics') }} />
               ) : active === 'analytics' ? (
-                workspace ? <AnalyticsPage key={workspaceId} workspaceId={workspaceId} initialReviewId={recordReviewId}
-                  onOpenPublishing={() => navigate('publishing')} /> :
+                workspace ? <AnalyticsPage key={workspaceId} workspace={workspace} initialReviewId={recordReviewId}
+                  onOpenPublishing={() => navigate('publishing')} onOpenAccounts={() => navigate('settings', 'workspaces')} /> :
                   <section className="space-y-4">
                     <h1 className="text-page-title">{m.nav.analytics}</h1>
                     {workspaces ? <WorkspaceForm onCreate={createWorkspace} /> : workspaceLoading}

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Bot, Plug, ScrollText, UserRound, type LucideIcon } from 'lucide-react'
+import { Bot, BriefcaseBusiness, Plug, ScrollText, UserRound, type LucideIcon } from 'lucide-react'
 import { AgentPage } from '@/features/agent/agent-page'
 import { ProfileSection } from '@/features/profile/profile-section'
 import { useI18n } from '@/i18n'
@@ -8,10 +8,15 @@ import type { LocalProfile } from '../../../../shared/profile'
 import type { StudioWorkspace } from '../../../../shared/studio'
 import { LogsPage } from './logs-page'
 import { McpSettingsPage } from './mcp-settings'
+import { WorkspacesPage } from './workspaces-page'
 
 type SectionProps = {
   profile: LocalProfile
   onProfileChange: (profile: LocalProfile) => void
+  /** Null until loaded; `workspacesLoading` is shown meanwhile. */
+  workspaces: StudioWorkspace[] | null
+  workspacesLoading: ReactNode
+  onCreateWorkspace: (name: string) => Promise<void>
   onWorkspacesChange: (items: StudioWorkspace[]) => void
   /** Empty before the first workspace exists. */
   workspaceId: string
@@ -21,6 +26,8 @@ type SectionProps = {
 /** Settings categories. The id doubles as the `settings` message key; add a category here only. */
 export const settingsSections = [
   { id: 'profile', icon: UserRound, render: (p: SectionProps) => <ProfileSection profile={p.profile} onChange={p.onProfileChange} /> },
+  { id: 'workspaces', icon: BriefcaseBusiness, render: (p: SectionProps) => <WorkspacesPage workspaces={p.workspaces} workspaceId={p.workspaceId}
+    loading={p.workspacesLoading} onCreate={p.onCreateWorkspace} onChange={p.onWorkspacesChange} /> },
   { id: 'ai', icon: Bot, render: (p: SectionProps) => <AgentPage workspaceId={p.workspaceId} /> },
   { id: 'mcp', icon: Plug, render: (p: SectionProps) => <McpSettingsPage onWorkspacesChange={p.onWorkspacesChange} /> },
   { id: 'logs', icon: ScrollText, render: (p: SectionProps) => <LogsPage workspaceId={p.workspaceId} onOpenAi={p.onOpenAi} /> }
