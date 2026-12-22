@@ -806,7 +806,7 @@ export const it: Messages = {
     removed: 'Key rimossa.',
     invalid: 'Non sembra una API key di OpenRouter.',
     error: 'Non è stato possibile completare la richiesta.',
-    note: 'La key è cifrata con il portachiavi del sistema operativo (Electron safeStorage) e non viene più mostrata. Viene usata solo dopo che hai confermato ogni richiesta a pagamento.',
+    note: 'La key è cifrata con il portachiavi del sistema operativo (Electron safeStorage) e non viene più mostrata. Viene usata solo dopo che hai confermato un’esecuzione a pagamento. Una conferma vale per tutte le richieste di quell’esecuzione.',
     getKey: 'Ottieni una key su openrouter.ai/keys'
   },
   logs: {
@@ -868,7 +868,7 @@ export const it: Messages = {
       preview: (count: number): string => `Mostra il testo da inviare (${count})`,
       previewHeading: 'Testo da inviare',
       previewText: 'Testo esatto della richiesta',
-      recipient: (provider: string, model: string): string => `Questo testo va a ${provider}, modello ${model}. Non è ancora stato inviato nulla.`,
+      recipient: (provider: string, model: string): string => `Questo testo va a ${provider}, modello ${model}, solo quando premi Invia.`,
       missingEntries: (count: number): string => `Voci selezionate non più presenti nel log: ${count}. Non sono in questo testo.`,
       alsoSent: 'Questo è l’intero prompt: istruzioni fisse, poi le tue voci tra <log> e </log>. La richiesta contiene anche le impostazioni del modello e il formato richiesto per la risposta. SocialithOS non aggiunge altri dati dei tuoi workspace o del computer. Gli orari sono in UTC.',
       send: (provider: string): string => `Invia a ${provider}`,

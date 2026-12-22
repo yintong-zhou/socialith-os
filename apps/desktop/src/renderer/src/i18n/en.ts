@@ -804,7 +804,7 @@ export const en = {
     removed: 'Key removed.',
     invalid: 'This does not look like an OpenRouter API key.',
     error: 'The request could not be completed.',
-    note: 'The key is encrypted with your operating system’s keychain (Electron safeStorage) and never shown again. It is used only after you confirm each paid request.',
+    note: 'The key is encrypted with your operating system’s keychain (Electron safeStorage) and never shown again. It is used only after you confirm a paid run. One confirmation covers every request of that run.',
     getKey: 'Get a key at openrouter.ai/keys'
   },
   logs: {
@@ -866,7 +866,7 @@ export const en = {
       preview: (count: number): string => `Show the text to send (${count})`,
       previewHeading: 'Text to send',
       previewText: 'Exact text of the request',
-      recipient: (provider: string, model: string): string => `This text goes to ${provider}, model ${model}. Nothing has been sent yet.`,
+      recipient: (provider: string, model: string): string => `This text goes to ${provider}, model ${model}, only when you press Send.`,
       missingEntries: (count: number): string => `Selected entries no longer in the log: ${count}. They are not in this text.`,
       alsoSent: 'This is the whole prompt: fixed instructions, then your entries between <log> and </log>. The request also carries the model settings and the required answer format. SocialithOS adds no other data from your workspaces or computer. Times are in UTC.',
       send: (provider: string): string => `Send to ${provider}`,
