@@ -56,6 +56,7 @@ const api: SocialithApi = {
   listOpenRouterModels: () => ipcRenderer.invoke(IPC.listOpenRouterModels),
   readAiDefaults: () => ipcRenderer.invoke(IPC.readAiDefaults),
   saveAiDefaults: (patch) => ipcRenderer.invoke(IPC.saveAiDefaults, patch),
+  readLogs: () => ipcRenderer.invoke(IPC.readLogs),
   inspectAgent: () => ipcRenderer.invoke(IPC.inspectAgent),
   chooseCodexExecutable: () => ipcRenderer.invoke(IPC.chooseCodexExecutable),
   saveDetectedCodexExecutable: () => ipcRenderer.invoke(IPC.saveDetectedCodexExecutable),

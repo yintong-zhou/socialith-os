@@ -18,7 +18,8 @@ export const it: Messages = {
     label: 'Categorie delle impostazioni',
     profile: 'Profilo',
     ai: 'Provider AI',
-    mcp: 'Accesso MCP'
+    mcp: 'Accesso MCP',
+    logs: 'Log'
   },
   shell: {
     workspace: 'Workspace',
@@ -806,5 +807,56 @@ export const it: Messages = {
     error: 'Non è stato possibile completare la richiesta.',
     note: 'La key è cifrata con il portachiavi del sistema operativo (Electron safeStorage) e non viene più mostrata. Viene usata solo dopo che hai confermato ogni richiesta a pagamento.',
     getKey: 'Ottieni una key su openrouter.ai/keys'
+  },
+  logs: {
+    heading: 'Log',
+    intro: 'Problemi ed eventi registrati su questo computer. Il log contiene solo codici evento: niente messaggi, percorsi di file, prompt, key o nomi di account e workspace.',
+    refresh: 'Aggiorna',
+    loading: 'Caricamento del log…',
+    error: 'Impossibile caricare il log. Riprova con Aggiorna.',
+    unreadable: 'Il file di log esiste ma non è stato possibile leggerlo. Controlla che nessun altro programma lo stia usando, poi aggiorna.',
+    partlyUnreadable: 'Una parte del log non è leggibile: potrebbero mancare voci più vecchie o più recenti.',
+    empty: 'Ancora nessuna voce registrata.',
+    noMatch: 'Nessuna voce corrisponde a questi filtri.',
+    clearFilters: 'Azzera filtri',
+    search: 'Cerca',
+    all: 'Tutte',
+    table: 'Voci del log, dalla più recente',
+    time: 'Ora',
+    level: 'Gravità',
+    source: 'Origine',
+    event: 'Evento',
+    select: 'Seleziona',
+    selectEntry: (event: string, time: string): string => `Seleziona: ${event}, ${time}`,
+    shown: (visible: number, total: number): string => `${visible} di ${total} voci`,
+    selected: (count: number, hidden: number): string => `${count} ${count === 1 ? 'selezionata' : 'selezionate'}${hidden ? ` (${hidden} ${hidden === 1 ? 'nascosta' : 'nascoste'} dai filtri)` : ''}`,
+    full: (max: number): string => `il massimo è ${max}`,
+    clearSelection: 'Deseleziona tutto',
+    levels: { info: 'Info', warning: 'Avviso', error: 'Errore' },
+    sources: {
+      app: 'App', ipc: 'Richieste interne', codex: 'Codex', openrouter: 'OpenRouter', claude: 'Claude Code', mcp: 'MCP',
+      rendering: 'Rendering dei media', renderer: 'Finestra'
+    },
+    events: {
+      app_started: 'SocialithOS avviato',
+      data_open_failed: 'Impossibile aprire i dati locali',
+      uncaught_exception: 'Errore imprevisto nell’app',
+      unhandled_rejection: 'Errore imprevisto in un’attività in background',
+      renderer_gone: 'La finestra ha smesso di funzionare',
+      child_process_gone: 'Un processo dell’app ha smesso di funzionare',
+      ipc_refused: 'Rifiutata una richiesta da una pagina non attendibile',
+      ipc_invalid_request: 'Rifiutata una richiesta non valida',
+      ipc_failed: 'Un’operazione non è riuscita',
+      provider_run_failed: 'Una richiesta AI non è riuscita',
+      provider_models_failed: 'Elenco dei modelli AI o controllo dell’accesso non riuscito',
+      claude_session_failed: 'Claude Code non si è avviato',
+      mcp_start_failed: 'Il server MCP non si è avviato',
+      mcp_listener_failed: 'Il server MCP si è fermato per un errore',
+      mcp_request_failed: 'Una richiesta MCP non è riuscita',
+      mcp_close_failed: 'Il server MCP non si è chiuso correttamente',
+      mcp_clipboard_clear_failed: 'Impossibile rimuovere il token MCP dagli appunti',
+      render_failed: 'Rendering dei media non riuscito',
+      render_cleanup_failed: 'Impossibile rimuovere i file temporanei del rendering'
+    }
   }
 }

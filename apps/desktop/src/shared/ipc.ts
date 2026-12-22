@@ -5,6 +5,7 @@ import type { OpenRouterModelsResult, OpenRouterStatus, SecretSaveResult } from 
 import type { Comparison, ComparisonResult } from './competitors'
 import type { NicheBrief, NicheBriefInput, NicheDecision, NicheSide, NicheSuggestionRequest, NicheSuggestionResult } from './niche'
 import type { GenerateFieldsRequest, GenerateFieldsResult, ModelListResult } from './content-fields'
+import type { LogReadResult } from './logs'
 import type { McpAuditEvent, McpSettings, McpTool } from './mcp'
 import type { EditorialDecision, EditorialDetail, EditorialDraftRef, EditorialEntry, EditorialPlan, EditorialReviewRef } from './editorial'
 import type { LocalProfile } from './profile'
@@ -64,6 +65,7 @@ export const IPC = {
   listOpenRouterModels: 'openrouter:list-models',
   readAiDefaults: 'ai-defaults:read',
   saveAiDefaults: 'ai-defaults:save',
+  readLogs: 'logs:read',
   inspectAgent: 'agent:inspect',
   chooseCodexExecutable: 'agent:choose-codex-executable',
   saveDetectedCodexExecutable: 'agent:save-detected-codex-executable',
@@ -147,6 +149,8 @@ export type SocialithApi = {
   readAiDefaults: () => Promise<AiDefaults>
   /** Changes only the providers and sections present and returns everything saved. Null resets one. Main refuses a provider the section does not support. */
   saveAiDefaults: (patch: AiDefaultsPatch) => Promise<AiDefaults>
+  /** Newest first, event codes only. `unreadable` tells a broken log from an empty one. */
+  readLogs: () => Promise<LogReadResult>
   inspectAgent: () => Promise<AgentSettings>
   /** Opens a native file dialog in main. The renderer never supplies the path. */
   chooseCodexExecutable: () => Promise<AgentSettings>

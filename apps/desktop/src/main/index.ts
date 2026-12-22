@@ -8,6 +8,7 @@ import { registerAgent } from './agent-ipc'
 import { createSecretStore } from './agents/secret-store'
 import { registerEditorial } from './editorial-ipc'
 import { createHandler, externalUrl, logIpcFailures, setLockCheck } from './ipc'
+import { registerLogs } from './logs-ipc'
 import { registerResearch } from './research-ipc'
 import { McpStartupError } from './mcp/http'
 import { createMcpSettings, registerMcpSettings } from './mcp/settings'
@@ -25,7 +26,8 @@ import { registerStudio } from './studio-ipc'
 if (!app.isPackaged) app.setPath('userData', `${app.getPath('userData')} Dev`)
 
 // Local log (SECURITY.md §6). After setPath, so development has its own.
-setAppLog(createAppLog(app.getPath('userData')))
+const appLog = createAppLog(app.getPath('userData'))
+setAppLog(appLog)
 // The monitor only observes: Electron still handles the exception as before.
 process.on('uncaughtExceptionMonitor', (error) =>
   logEvent({ level: 'error', source: 'app', event: 'uncaught_exception', ...errorDetails(error) }))
@@ -134,6 +136,7 @@ app.whenReady().then(() => {
     createHandler(trustedOrigins, z.tuple([externalUrl]), (url) => shell.openExternal(url))
   )
   registerMcpSettings(ipc, trustedOrigins, mcp, () => BrowserWindow.getFocusedWindow())
+  registerLogs(ipc, trustedOrigins, appLog)
   registerProfile(ipc, trustedOrigins, store)
   registerStudio(ipc, trustedOrigins, store, () => BrowserWindow.getFocusedWindow())
   registerEditorial(ipc, trustedOrigins, store, () => BrowserWindow.getFocusedWindow())

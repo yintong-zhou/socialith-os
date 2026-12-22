@@ -80,6 +80,8 @@ export const logEntry = z.strictObject({
 })
 
 export type LogEntry = z.infer<typeof logEntry>
+export type LogLevel = LogEntry['level']
+export type LogSource = LogEntry['source']
 export type LogDetails = z.infer<typeof logDetails>
 /** What a caller records. The store adds the id and the time. */
 export type LogInput = Omit<LogEntry, 'id' | 'time'>
@@ -93,6 +95,11 @@ export const MAX_LOG_TEXT_LENGTH = 8_000
 /** Space kept for the line that reports omitted entries. */
 const OMITTED_LINE_LENGTH = 60
 
+/** The event code and its details, as the viewer and the AI text show them. */
+export function logCode(entry: LogEntry): string {
+  return [entry.event, ...logDetails.keyof().options.flatMap((field) => entry[field] === undefined ? [] : [`${field}=${entry[field]}`])].join(' ')
+}
+
 /**
  * The exact text shown to the user and sent to an AI provider: use it for both, so they cannot differ.
  * Newest first whatever the selection order. Entries that are invalid or over the limits are counted, never cut mid-line.
@@ -103,8 +110,7 @@ export function formatLogEntries(entries: readonly LogEntry[]): string {
   const valid = entries.flatMap((entry) => logEntry.safeParse(entry).data ?? [])
     .sort((a, b) => b.time - a.time || (a.id < b.id ? -1 : 1))
   for (const entry of valid.slice(0, MAX_SELECTED_LOGS)) {
-    const details = logDetails.keyof().options.flatMap((field) => entry[field] === undefined ? [] : [`${field}=${entry[field]}`])
-    const line = [new Date(entry.time).toISOString(), entry.level, entry.source, entry.event, ...details].join(' ')
+    const line = [new Date(entry.time).toISOString(), entry.level, entry.source, logCode(entry)].join(' ')
     if (length + line.length + 1 > MAX_LOG_TEXT_LENGTH - OMITTED_LINE_LENGTH) break
     lines.push(line)
     length += line.length + 1

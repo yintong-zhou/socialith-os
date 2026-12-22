@@ -16,7 +16,8 @@ export const en = {
     label: 'Settings categories',
     profile: 'Profile',
     ai: 'AI providers',
-    mcp: 'MCP access'
+    mcp: 'MCP access',
+    logs: 'Logs'
   },
   shell: {
     workspace: 'Workspace',
@@ -804,6 +805,57 @@ export const en = {
     error: 'The request could not be completed.',
     note: 'The key is encrypted with your operating system’s keychain (Electron safeStorage) and never shown again. It is used only after you confirm each paid request.',
     getKey: 'Get a key at openrouter.ai/keys'
+  },
+  logs: {
+    heading: 'Logs',
+    intro: 'Problems and events recorded on this computer. The log holds event codes only: no messages, file paths, prompts, keys, or account and workspace names.',
+    refresh: 'Refresh',
+    loading: 'Loading the log…',
+    error: 'The log could not be loaded. Try again with Refresh.',
+    unreadable: 'The log file exists but could not be read. Check that no other program is using it, then refresh.',
+    partlyUnreadable: 'Part of the log could not be read, so older or newer entries may be missing.',
+    empty: 'Nothing recorded yet.',
+    noMatch: 'No entry matches these filters.',
+    clearFilters: 'Clear filters',
+    search: 'Search',
+    all: 'All',
+    table: 'Log entries, newest first',
+    time: 'Time',
+    level: 'Severity',
+    source: 'Source',
+    event: 'Event',
+    select: 'Select',
+    selectEntry: (event: string, time: string): string => `Select: ${event}, ${time}`,
+    shown: (visible: number, total: number): string => `${visible} of ${total} entries`,
+    selected: (count: number, hidden: number): string => `${count} selected${hidden ? ` (${hidden} hidden by the filters)` : ''}`,
+    full: (max: number): string => `${max} is the maximum`,
+    clearSelection: 'Clear selection',
+    levels: { info: 'Info', warning: 'Warning', error: 'Error' },
+    sources: {
+      app: 'App', ipc: 'Internal requests', codex: 'Codex', openrouter: 'OpenRouter', claude: 'Claude Code', mcp: 'MCP',
+      rendering: 'Media rendering', renderer: 'Window'
+    },
+    events: {
+      app_started: 'SocialithOS started',
+      data_open_failed: 'The local data could not be opened',
+      uncaught_exception: 'Unexpected error in the app',
+      unhandled_rejection: 'Unexpected error in a background task',
+      renderer_gone: 'The window stopped working',
+      child_process_gone: 'An app process stopped working',
+      ipc_refused: 'A request from an untrusted page was refused',
+      ipc_invalid_request: 'An invalid request was refused',
+      ipc_failed: 'An operation failed',
+      provider_run_failed: 'An AI request failed',
+      provider_models_failed: 'The AI model list or sign-in check failed',
+      claude_session_failed: 'Claude Code could not start',
+      mcp_start_failed: 'The MCP server could not start',
+      mcp_listener_failed: 'The MCP server stopped because of an error',
+      mcp_request_failed: 'An MCP request failed',
+      mcp_close_failed: 'The MCP server did not close correctly',
+      mcp_clipboard_clear_failed: 'The MCP token could not be cleared from the clipboard',
+      render_failed: 'Media could not be rendered',
+      render_cleanup_failed: 'Temporary render files could not be removed'
+    }
   }
 }
 
