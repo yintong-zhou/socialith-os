@@ -14,7 +14,7 @@ A turn with an explicit `model` first sends `model/list` on the same process. If
 
 ## Default models
 
-**Settings › AI providers › Default models** ([YIN-67](https://linear.app/yintong/issue/YIN-67)) stores one default per provider: a model and an optional reasoning effort for Codex, a model for OpenRouter. No default means the provider's own default. Main keeps them in `ai-defaults.json` in the app data folder ([ai-defaults.ts](../apps/desktop/src/main/services/ai-defaults.ts)), separate from `agent-settings.json`. A missing or invalid file means no defaults. The file holds no secrets.
+**Settings › AI providers › Default models** ([YIN-67](https://linear.app/yintong/issue/YIN-67)) stores one default per provider: a model and an optional reasoning effort for Codex, a model for OpenRouter. Without a saved default, Codex uses its own default model and the OpenRouter picker starts on the first model in its list. Main keeps them in `ai-defaults.json` in the app data folder ([ai-defaults.ts](../apps/desktop/src/main/services/ai-defaults.ts)), separate from `agent-settings.json`. A missing or invalid file means no defaults. The file holds no secrets.
 
 - **Without a model picker** (competitor research and conversation turns), main applies the Codex default itself.
 - **With a model picker** (Content Studio and Strategy), the pickers start from the saved defaults and the operator can choose another model for that run. A saved model or effort that the loaded list does not offer stays selected, marked as not available, and generation is blocked until the operator chooses another one.
