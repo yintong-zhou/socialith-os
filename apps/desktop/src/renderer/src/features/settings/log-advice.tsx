@@ -200,6 +200,7 @@ export function LogAdvicePanel({ ids, workspaceId, onOpenAi }: {
             className={notice === 'preview_changed' ? 'text-sm text-warning' : 'text-sm text-danger'}>{statusText(notice, pick.provider)}</p>}
           {running && <p role="status" className="text-sm">{t.running}</p>}
         </div>
+        {notice && !defaults && <Button variant="secondary" className="justify-self-start" onClick={() => void open()}>{m.logs.refresh}</Button>}
         {shown && choice && <section aria-label={t.previewHeading} className="grid min-w-0 gap-3 rounded-input border p-4">
           <h3 className="text-card-title">{t.previewHeading}</h3>
           <p role="status" className="text-sm break-words">{t.recipient(ai.providers[choice.provider], choice.model)}</p>
