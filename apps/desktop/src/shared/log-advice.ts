@@ -19,7 +19,7 @@ export const logAdvice = z.strictObject({
 })
 export type LogAdvice = z.infer<typeof logAdvice>
 
-/** `text` is the whole prompt. `token` proves main built it for this provider and model. `missing` counts selected entries no longer in the log. */
+/** `text` is the whole prompt. `token` changes with the text, provider, model or effort. `missing` counts selected entries no longer in the log. */
 export type LogAdvicePreview = { text: string; token: string; missing: number }
 type LogsGone = 'logs_unavailable' | 'logs_unreadable'
 export type LogAdvicePreviewResult = { status: 'ready'; preview: LogAdvicePreview } | { status: LogsGone }

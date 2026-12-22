@@ -11,10 +11,10 @@ import type { LogAdvice, LogAdvicePreview, LogAdviceResult } from '../../../../s
 
 type Status = LogAdviceResult['status'] | 'error'
 /** The provider that produced the result: the picker can change afterwards. */
-type Outcome = { choice: ProviderChoice; result: Exclude<LogAdviceResult, { status: 'preview_changed' }> }
+type Outcome = { choice: ProviderChoice; result: Exclude<LogAdviceResult, { status: 'preview_changed' }> | { status: 'error' } }
 
 /** Refused before any request, so there is no cost to report. */
-const NOT_SENT: Status[] = ['logs_unavailable', 'logs_unreadable', 'workspace_missing', 'declined', 'not_configured', 'configuration_rejected', 'model_unavailable']
+const NOT_SENT: Status[] = ['logs_unavailable', 'logs_unreadable', 'workspace_missing', 'declined', 'not_configured', 'configuration_rejected', 'model_unavailable', 'busy']
 
 function useStatusText(): (status: Status, provider: ProviderId) => string {
   const { m } = useI18n()
@@ -71,17 +71,24 @@ export function LogAdvicePanel({ ids, workspaceId, onOpenAi }: {
   const [preview, setPreview] = useState<{ key: string; value: LogAdvicePreview }>()
   const [building, setBuilding] = useState(false)
   const [running, setRunning] = useState(false)
-  const [notice, setNotice] = useState<Status>()
+  const [defaultsFailed, setDefaultsFailed] = useState(false)
+  /** Belongs to the selection and provider it was about, like the preview. */
+  const [notice, setNotice] = useState<{ key: string; status: Status }>()
   const [outcome, setOutcome] = useState<Outcome>()
   const opened = useRef(false)
+  const mounted = useRef(false)
   const modelTurn = useRef<string | undefined>(undefined)
   const request = useRef<string | undefined>(undefined)
 
-  useEffect(() => () => {
-    if (modelTurn.current) void window.socialith.cancelAgentTurn(modelTurn.current).catch(() => {})
-    if (request.current) void window.socialith.cancelLogAdvice(request.current).catch(() => {})
-    modelTurn.current = undefined
-    request.current = undefined
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+      if (modelTurn.current) void window.socialith.cancelAgentTurn(modelTurn.current).catch(() => {})
+      if (request.current) void window.socialith.cancelLogAdvice(request.current).catch(() => {})
+      modelTurn.current = undefined
+      request.current = undefined
+    }
   }, [])
 
   async function loadCodex() {
@@ -116,9 +123,11 @@ export function LogAdvicePanel({ ids, workspaceId, onOpenAi }: {
   async function open() {
     if (opened.current) return
     opened.current = true
-    setNotice(undefined)
+    setDefaultsFailed(false)
     // The saved choice comes first: a list must not appear with another provider or model selected.
-    try { setDefaults(await window.socialith.readAiDefaults()) } catch { setNotice('error'); opened.current = false; return }
+    try { setDefaults(await window.socialith.readAiDefaults()) } catch { setDefaultsFailed(true); opened.current = false; return }
+    // Nothing would cancel a list started after the page is gone.
+    if (!mounted.current) return
     void loadCodex()
     void loadOpenRouter()
   }
@@ -129,6 +138,8 @@ export function LogAdvicePanel({ ids, workspaceId, onOpenAi }: {
   // Any change to what would be sent, or to whom, hides the preview.
   const key = JSON.stringify([locale, choice, [...ids].sort()])
   const shown = preview?.key === key ? preview.value : undefined
+  const noticeStatus = notice?.key === key ? notice.status : undefined
+  const fail = (status: Status) => setNotice({ key, status })
   const providerStatus = pick.provider === 'codex' ? codexStatus : openRouterStatus
   const needsWorkspace = pick.provider === 'codex' && !workspaceId
 
@@ -139,8 +150,8 @@ export function LogAdvicePanel({ ids, workspaceId, onOpenAi }: {
     try {
       const result = await window.socialith.previewLogAdvice({ ids, choice }, locale)
       if (result.status === 'ready') setPreview({ key, value: result.preview })
-      else setNotice(result.status)
-    } catch { setNotice('error') }
+      else fail(result.status)
+    } catch { fail('error') }
     finally { setBuilding(false) }
   }
 
@@ -156,9 +167,9 @@ export function LogAdvicePanel({ ids, workspaceId, onOpenAi }: {
       if (request.current !== id) return
       if (result.status === 'preview_changed') {
         setPreview({ key, value: result.preview })
-        setNotice('preview_changed')
+        fail('preview_changed')
       } else setOutcome({ choice, result })
-    } catch { if (request.current === id) setNotice('error') }
+    } catch { if (request.current === id) setOutcome({ choice, result: { status: 'error' } }) }
     finally { if (request.current === id) { request.current = undefined; setRunning(false) } }
   }
 
@@ -177,7 +188,7 @@ export function LogAdvicePanel({ ids, workspaceId, onOpenAi }: {
         {(['codex', 'openrouter'] as const).map((provider) => {
           const status = provider === 'codex' ? codexStatus : openRouterStatus
           return status && <p key={provider} className={provider === pick.provider ? 'text-sm text-danger' : 'text-sm text-text-secondary'}>
-            {ai.providers[provider]}: {statusText(status, provider)}
+            {ai.providers[provider]}: {status === 'timed_out' ? ai.listTimedOut : statusText(status, provider)}
           </p>
         })}
         <div className="flex flex-wrap gap-2 empty:hidden">
@@ -192,15 +203,16 @@ export function LogAdvicePanel({ ids, workspaceId, onOpenAi }: {
           <Button variant={shown ? 'secondary' : 'primary'} disabled={!choice || ids.length === 0 || needsWorkspace || building || running} loading={building}
             onClick={() => void build()}>{t.preview(ids.length)}</Button>
           {running && <Button variant="secondary" onClick={() => {
-            if (request.current) void window.socialith.cancelLogAdvice(request.current).catch(() => setNotice('error'))
+            if (request.current) void window.socialith.cancelLogAdvice(request.current).catch(() => fail('error'))
           }}>{ai.cancel}</Button>}
         </div>
         <div aria-live="polite" className="grid gap-2 empty:hidden">
-          {notice && <p role={notice === 'preview_changed' ? 'status' : 'alert'}
-            className={notice === 'preview_changed' ? 'text-sm text-warning' : 'text-sm text-danger'}>{statusText(notice, pick.provider)}</p>}
+          {defaultsFailed && <p role="alert" className="text-sm text-danger">{t.statuses.error}</p>}
+          {noticeStatus && <p role={noticeStatus === 'preview_changed' ? 'status' : 'alert'}
+            className={noticeStatus === 'preview_changed' ? 'text-sm text-warning' : 'text-sm text-danger'}>{statusText(noticeStatus, pick.provider)}</p>}
           {running && <p role="status" className="text-sm">{t.running}</p>}
         </div>
-        {notice && !defaults && <Button variant="secondary" className="justify-self-start" onClick={() => void open()}>{m.logs.refresh}</Button>}
+        {defaultsFailed && <Button variant="secondary" className="justify-self-start" onClick={() => void open()}>{m.logs.refresh}</Button>}
         {shown && choice && <section aria-label={t.previewHeading} className="grid min-w-0 gap-3 rounded-input border p-4">
           <h3 className="text-card-title">{t.previewHeading}</h3>
           <p role="status" className="text-sm break-words">{t.recipient(ai.providers[choice.provider], choice.model)}</p>

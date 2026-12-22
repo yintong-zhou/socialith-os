@@ -32,7 +32,8 @@ export function LogsPage({ workspaceId, onOpenAi }: { workspaceId: string; onOpe
       if (!active) return
       setLog(value)
       setError(false)
-      // Entries that were rotated away can no longer be sent.
+      // Entries that were rotated away can no longer be sent. An unreadable log does not say which ones those are.
+      if (value.unreadable) return
       const ids = new Set(value.entries.map(({ id }) => id))
       setSelected((current) => new Set([...current].filter((id) => ids.has(id))))
     }, () => { if (active) setError(true) }).finally(() => { if (active) setLoading(false) })
@@ -136,6 +137,7 @@ export function LogsPage({ workspaceId, onOpenAi }: { workspaceId: string; onOpe
           </div>}
       </>}
     </Card>
-    {rows.length > 0 && <LogAdvicePanel ids={[...selected]} workspaceId={workspaceId} onOpenAi={onOpenAi} />}
+    {/* Kept without rows too: unmounting it cancels a running request and loses the answer. */}
+    {log && <LogAdvicePanel ids={[...selected]} workspaceId={workspaceId} onOpenAi={onOpenAi} />}
   </div>
 }

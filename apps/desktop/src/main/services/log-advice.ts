@@ -1,4 +1,4 @@
-import { createHmac, randomBytes } from 'node:crypto'
+import { createHash } from 'node:crypto'
 import { z } from 'zod'
 import type { ProviderChoice } from '../../shared/ai-provider'
 import { logAdvice, type LogAdvice, type LogAdvicePreviewResult, type LogAdviceRequest } from '../../shared/log-advice'
@@ -45,10 +45,12 @@ export function readAdvice(answer: string): LogAdvice | null {
   }
 }
 
-/** Builds previews from the log and recognizes its own: the secret lives as long as the process. */
+/**
+ * Builds previews from the log. The token is a plain hash of what would be sent and to whom, so a stale preview is noticed.
+ * It does not prove that anyone saw the text: whoever can call main can also ask for a token (SECURITY.md §6).
+ */
 export function createAdvicePreviews(log: Pick<AppLog, 'find'>) {
-  const secret = randomBytes(32)
-  const sign = (choice: ProviderChoice, text: string) => createHmac('sha256', secret)
+  const hash = (choice: ProviderChoice, text: string) => createHash('sha256')
     .update(JSON.stringify([choice.provider, choice.model, choice.provider === 'codex' ? choice.effort ?? null : null, text])).digest('hex')
 
   /** Always reads the log again, so comparing tokens detects entries that rotated away or a changed choice. */
@@ -56,6 +58,6 @@ export function createAdvicePreviews(log: Pick<AppLog, 'find'>) {
     const { entries, unreadable } = log.find(ids)
     if (entries.length === 0) return { status: unreadable ? 'logs_unreadable' : 'logs_unavailable' }
     const text = advicePrompt(entries, locale)
-    return { status: 'ready', preview: { text, token: sign(choice, text), missing: ids.length - entries.length } }
+    return { status: 'ready', preview: { text, token: hash(choice, text), missing: ids.length - entries.length } }
   }
 }
