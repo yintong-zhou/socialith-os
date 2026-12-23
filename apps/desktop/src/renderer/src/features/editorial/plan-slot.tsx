@@ -10,7 +10,7 @@ export function SlotBadge({ slot }: { slot: PlanSlot }) {
   return <Badge><CalendarPlus aria-hidden />{m.plan.empty}</Badge>
 }
 
-export function SlotSummary({ slot }: { slot: PlanSlot }) {
+export function SlotSummary({ slot }: { slot: Pick<PlanSlot, 'pillar' | 'recurringFormat' | 'postType'> }) {
   const { m } = useI18n()
   return <>{slot.pillar} · {slot.recurringFormat} · {m.studio.formats[slot.postType]}</>
 }

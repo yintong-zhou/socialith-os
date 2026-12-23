@@ -1,4 +1,4 @@
-import { CalendarDays, ChevronLeft, ChevronRight, Download, List, Plus, RefreshCw } from 'lucide-react'
+import { CalendarDays, ChevronLeft, ChevronRight, Download, List, Plus, RefreshCw, Sparkles } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { StatusBadge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -12,6 +12,7 @@ import { MonthGrid } from './month-grid'
 import { SlotBadge, SlotSummary } from './plan-slot'
 import { SlotDialog } from './slot-dialog'
 import { deviceTimeZone, TimeZoneSelect } from './time-zone-select'
+import { WeekDialog } from './week-dialog'
 
 function currentMonth(timeZone: string, at = Date.now()): number {
   const date = wallTime(wallTimeFormatter(timeZone), at)
@@ -95,6 +96,7 @@ export function EditorialCalendar({ workspace, refresh, initialAt, onReview, onR
   const [calendar, setCalendar] = useState<{ entries: EditorialEntry[]; slots: PlanSlot[] }>()
   /** Null adds a slot. */
   const [editing, setEditing] = useState<PlanSlot | null>()
+  const [proposing, setProposing] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const [error, setError] = useState<StudioError>()
   const [notice, setNotice] = useState('')
@@ -107,7 +109,7 @@ export function EditorialCalendar({ workspace, refresh, initialAt, onReview, onR
       if (!active) return
       if (!entries.ok) setError(entries.error)
       else if (!slots.ok) setError(slots.error)
-      else setCalendar({ entries: entries.value, slots: openSlots(slots.value, entries.value) })
+      else setCalendar({ entries: entries.value, slots: slots.value })
     }).catch(() => { if (active) setError('operationFailed') })
     return () => { active = false }
   }, [workspaceId, refresh, attempt])
@@ -142,7 +144,8 @@ export function EditorialCalendar({ workspace, refresh, initialAt, onReview, onR
   const byZone = wallTimeFormatter(timeZone)
   const monthLabel = new Intl.DateTimeFormat(intlLocale[locale], { timeZone: 'UTC', month: 'long', year: 'numeric' }).format(month)
   const monthKey = new Date(month).toISOString().slice(0, 7)
-  const { entries, slots } = calendar ?? { entries: [], slots: [] }
+  const entries = calendar?.entries ?? []
+  const slots = openSlots(calendar?.slots ?? [], entries)
   const items = calendarItems(entries, slots)
   const planned = items.filter(({ at }) => wallTime(byZone, at).startsWith(monthKey))
   const inSlot = new Set(slots.map(({ draftId }) => draftId))
@@ -163,6 +166,7 @@ export function EditorialCalendar({ workspace, refresh, initialAt, onReview, onR
           <TimeZoneSelect value={timeZone} onChange={setTimeZone} />
           <Button variant="icon" title={editorial.reload} aria-label={editorial.reload} disabled={exporting}
             onClick={reload}><RefreshCw aria-hidden /></Button>
+          <Button variant="secondary" disabled={!calendar} onClick={() => { setNotice(''); setProposing(true) }}><Sparkles aria-hidden />{plan.week.propose}</Button>
           <Button onClick={() => setEditing(null)}><Plus aria-hidden />{plan.add}</Button>
         </div>
       </header>
@@ -191,6 +195,14 @@ export function EditorialCalendar({ workspace, refresh, initialAt, onReview, onR
       {editing !== undefined && <SlotDialog key={editing?.id ?? 'new'} workspaceId={workspace.id} slot={editing} timeZone={timeZone}
         onClose={() => setEditing(undefined)} onChanged={reload} onCreateDraft={onCreateDraft} onOpenStrategy={onOpenStrategy}
         onReview={(id) => { setEditing(undefined); onReview(id) }} />}
+      {proposing && calendar && <WeekDialog workspaceId={workspace.id} timeZone={timeZone} slots={calendar.slots} entries={entries}
+        onClose={() => setProposing(false)} onChanged={reload} onOpenStrategy={onOpenStrategy}
+        onSaved={(count, local) => {
+          setProposing(false)
+          setNotice(plan.week.added(count))
+          setMonth(Date.parse(`${local.slice(0, 7)}-01`))
+          reload()
+        }} />}
     </div>
   )
 }

@@ -46,6 +46,7 @@ const api: SocialithApi = {
   listPlanSlots: (workspaceId) => ipcRenderer.invoke(IPC.listPlanSlots, workspaceId),
   savePlanSlot: (workspaceId, slotId, input) => ipcRenderer.invoke(IPC.savePlanSlot, workspaceId, slotId, input),
   deletePlanSlot: (workspaceId, slotId, locale) => ipcRenderer.invoke(IPC.deletePlanSlot, workspaceId, slotId, locale),
+  proposeWeek: (turnId, workspaceId, request, locale) => ipcRenderer.invoke(IPC.proposeWeek, turnId, workspaceId, request, locale),
   listPublications: (workspaceId) => ipcRenderer.invoke(IPC.listPublications, workspaceId),
   recordPublication: (workspaceId, input) => ipcRenderer.invoke(IPC.recordPublication, workspaceId, input),
   removePublication: (workspaceId, publicationId) => ipcRenderer.invoke(IPC.removePublication, workspaceId, publicationId),

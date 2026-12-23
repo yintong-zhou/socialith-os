@@ -31,13 +31,13 @@ The main-process entry point is [runClaudeTurn](../apps/desktop/src/main/agents/
 | Section | Providers | Where the choice applies |
 | --- | --- | --- |
 | Research | Codex, Claude Code | Main applies it to **Find competitors**. The page shows the model in use and links to Settings. |
-| Content Studio | Codex, Claude Code | The picker starts from it. |
+| Content Studio | Codex, Claude Code | The picker starts from it, in Content Studio and in **Propose week** ([Week proposal](#week-proposal)). |
 | Strategy | Codex, Claude Code, OpenRouter | It sets the starting provider and model of the single author. Panel mode stays Codex and OpenRouter: there it sets the author on the same provider; the other author starts from its own provider default. The critic always starts from the provider defaults. |
 | Log troubleshooting | Codex, Claude Code, OpenRouter | The advice panel in **Settings › Logs** starts from it. |
 
 The conversation component is not mounted, so it has no section: its turns keep the Codex default.
 
-- **Pickers** in Content Studio, Strategy and Logs change a single run. Only Settings saves a choice. A saved model or effort that the loaded list does not offer stays selected, marked as not available, and generation is blocked until the operator chooses another one.
+- **Pickers** in Content Studio, **Propose week**, Strategy and Logs change a single run. Only Settings saves a choice. A saved model or effort that the loaded list does not offer stays selected, marked as not available, and generation is blocked until the operator chooses another one.
 - **In Settings**, each list loads only when the operator asks for it. The Codex and Claude Code lists need a workspace and take the single session slot of their CLI; leaving the page cancels them. The OpenRouter list is fetched only when a key is saved. The section rows reuse those lists. Changing the model resets the effort.
 - A saved choice never changes billing on its own. A Claude Code or OpenRouter default alone moves no section to that provider, a section uses it only when the operator chooses it there, and every paid run still needs main's confirmation window ([ADR 0008](adr/0008-app-styled-confirmation-window.md)).
 
@@ -65,6 +65,17 @@ The renderer passes only the idea's ID. Main reads both from the active workspac
 Suggestions live in the panel's memory. **Apply to caption** only fills the caption field. Saving a revision is the write, and approval stays in the editorial review. The prompt forbids invented facts and promises of reach.
 
 Claude Code can also work as an MCP client: the operator runs it with MCP access to the workspace, grants `get_draft` and `update_draft`, and asks it to write into a saved draft's caption. `update_draft` adds a version, which Content Studio reports as a newer version.
+
+## Week proposal
+
+**Propose week** in Publishing ([YIN-72](https://linear.app/yintong/issue/YIN-72)) asks Codex or Claude Code for the plan slots still missing in one week. It uses the Content Studio model choice, the same structured turn without workspace tools or web search, and the same session slots, cancellation and five-minute deadline. Main runs [plan-week.ts](../apps/desktop/src/main/services/plan-week.ts).
+
+- **What is sent.** The renderer passes only the first day of the week, the time zone and the model. Main reads the rest from the active workspace and quotes it as data: the brief's niche, audience, positioning, pillars and recurring formats with their description and cadence; the titles of shortlisted and saved ideas, in that order; and the slots already in that week, except those of archived drafts. The brief's voice, assessment and decision, and an idea's evidence and source, are never sent. The panel lists what goes out before the run. Idea titles that would push the prompt past the turn limit are dropped from the end.
+- **When it runs.** A missing or No-go brief blocks it, in the panel and again in main. An undecided brief does not. A week that is over is refused.
+- **What is accepted.** Main checks every proposed slot: a valid time that is inside the week and not in the past, a pillar and a recurring format copied exactly from the brief, a known post type, a one-line angle, and an idea from the list that was sent. One invalid slot, or more than 21, rejects the whole answer. An empty list is valid: the model found the week already covered.
+- **Nothing is saved by AI.** The proposal lives in the dialog's memory. The operator edits slots or leaves them out, then adds the rest. Each one goes through the same save as a slot added by hand, which checks the brief and the idea again. A slot approves and publishes nothing.
+
+The cadence is free text that the model interprets, and the proposed times are its suggestions: they are not based on the account's results. A post planned only in its review, without a slot, is not sent, so the model cannot count it.
 
 ## Niche validation
 

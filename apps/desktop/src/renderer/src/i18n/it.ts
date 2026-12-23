@@ -73,7 +73,35 @@ export const it: Messages = {
     delete: 'Elimina slot',
     noBrief: 'Gli slot usano i pilastri e i format ricorrenti del brief di nicchia. Salva prima un brief per questo workspace.',
     openStrategy: 'Apri Strategia',
-    suggestedTime: 'Suggerito dallo slot nel calendario. Puoi cambiarlo.'
+    suggestedTime: 'Suggerito dallo slot nel calendario. Puoi cambiarlo.',
+    week: {
+      propose: 'Proponi settimana',
+      title: 'Proponi una settimana',
+      hint: 'Codex o Claude Code propone gli slot che mancano in una settimana, usando il tuo piano. Prima li controlli tu: nulla viene salvato, approvato o pubblicato finché non li aggiungi.',
+      week: 'Settimana',
+      thisWeek: (range: string): string => `Questa settimana, ${range}`,
+      nextWeek: (range: string): string => `Settimana prossima, ${range}`,
+      sentBrief: (niche: string): string => `Brief di nicchia: ${niche} (pubblico, posizionamento, pilastri e format ricorrenti con descrizione e cadenza)`,
+      sentIdeas: (count: number): string => count === 0 ? 'Nessuna idea dalla ricerca: non ce ne sono di salvate o selezionate'
+        : `Titoli delle idee salvate e selezionate: ${count}, prima le selezionate. Se non ci stanno tutti, gli ultimi restano fuori`,
+      sentSlots: (count: number): string => count === 0 ? 'Nessuno slot: questa settimana non ne ha ancora'
+        : `Slot già presenti in questa settimana: ${count} (orario, pilastro, format ricorrente, tipo di post e taglio)`,
+      run: 'Proponi slot',
+      running: 'Preparo la proposta…',
+      stop: 'Interrompi',
+      results: (range: string): string => `Proposta per ${range}`,
+      times: (timeZone: string): string => `Orari in ${timeZone}. Sono suggerimenti del modello, non basati sui tuoi risultati.`,
+      include: (angle: string): string => `Includi: ${angle}`,
+      fromIdea: (title: string): string => `Idea: ${title}`,
+      edit: 'Modifica',
+      apply: 'Applica modifiche',
+      add: (count: number): string => count === 1 ? 'Aggiungi 1 slot' : `Aggiungi ${count} slot`,
+      added: (count: number): string => count === 1 ? '1 slot aggiunto al calendario.' : `${count} slot aggiunti al calendario.`,
+      again: 'Ricomincia',
+      nothing: 'L’AI non ha proposto slot: considera questa settimana già coperta.',
+      noGo: 'Il brief di nicchia è segnato No-go, quindi non si può proporre una settimana. Cambia la decisione in Strategia o aggiungi gli slot a mano.',
+      invalid: 'L’AI ha proposto uno slot che non rientra nella settimana, nel brief o nelle tue idee, quindi l’intera risposta è stata scartata. Riprova.'
+    }
   },
   status: {
     approved: 'Approvato',
@@ -957,7 +985,7 @@ export const it: Messages = {
     needsWorkspace: 'Crea prima un workspace per caricare i modelli.',
     sectionsHeading: 'Modelli per sezione',
     troubleshooting: 'Diagnosi dei log',
-    sectionsHint: 'In Content Studio, Strategia e Log puoi comunque scegliere un altro modello per una singola esecuzione.',
+    sectionsHint: 'In Content Studio, Strategia e Log puoi comunque scegliere un altro modello per una singola esecuzione. Le proposte di settimana in Pubblicazione usano la scelta di Content Studio.',
     sectionsLoad: 'Carica i modelli qui sopra per sceglierne uno per una sezione.',
     useDefault: (choice: string): string => `Usa predefinito: ${choice}`,
     strategyHint: 'imposta l’autore; il revisore usa i predefiniti dei provider',

@@ -11,7 +11,7 @@ import type { LogReadResult } from './logs'
 import type { McpAuditEvent, McpSettings, McpTool } from './mcp'
 import type { EditorialDecision, EditorialDetail, EditorialDraftRef, EditorialEntry, EditorialPlan, EditorialReviewRef } from './editorial'
 import type { PublicationInput, PublicationLibrary, SnapshotInput } from './publications'
-import type { PlanSlot, PlanSlotInput } from './plan'
+import type { PlanSlot, PlanSlotInput, ProposeWeekRequest, ProposeWeekResult } from './plan'
 import type { LocalProfile } from './profile'
 import type { AddIdeaResult, IdeaInput, IdeaStatus, ResearchIdea } from './research'
 import type { DraftFields, MediaPreview, StudioAsset, StudioDraft, StudioLibrary, StudioResult, StudioTemplate, StudioVersion, StudioWorkspace, TemplateInput } from './studio'
@@ -59,6 +59,7 @@ export const IPC = {
   listPlanSlots: 'plan:list-slots',
   savePlanSlot: 'plan:save-slot',
   deletePlanSlot: 'plan:delete-slot',
+  proposeWeek: 'plan:propose-week',
   listPublications: 'publications:list',
   recordPublication: 'publications:record',
   removePublication: 'publications:remove',
@@ -161,6 +162,8 @@ export type SocialithApi = {
   /** Refused once the slot has a draft. */
   /** False when the operator declines the confirmation. */
   deletePlanSlot: (workspaceId: string, slotId: string, locale: 'en' | 'it') => Promise<StudioResult<boolean>>
+  /** Returns slots to check and save one by one with savePlanSlot: it saves nothing. Cancel with cancelAgentTurn. */
+  proposeWeek: (turnId: string, workspaceId: string, request: ProposeWeekRequest, locale: 'en' | 'it') => Promise<ProposeWeekResult>
   listPublications: (workspaceId: string) => Promise<StudioResult<PublicationLibrary>>
   /** Records a post the operator already published by hand. Publishes nothing and never fetches the permalink. */
   recordPublication: (workspaceId: string, input: PublicationInput) => Promise<StudioResult<PublicationLibrary>>
