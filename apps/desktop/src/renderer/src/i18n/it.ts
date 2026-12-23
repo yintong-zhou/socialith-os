@@ -176,7 +176,41 @@ export const it: Messages = {
       invalid_result: 'Il modello non ha restituito un confronto utilizzabile dalla ricerca web. Riprova.'
     }
   },
+  brand: {
+    heading: 'Ricerca sul nome del prodotto', name: 'Nome del prodotto', description: 'Cosa fa', search: 'Avvia la ricerca sul nome',
+    hint: 'Codex cerca nel suo indice web, Claude Code sul web in tempo reale. Il nome e la descrizione vengono inviati all’AI. La verifica viene salvata nel tuo profilo, non in un workspace.',
+    disclaimer: 'Questa è una ricerca preliminare, non una verifica di anteriorità del marchio né una consulenza legale.',
+    loading: 'Caricamento delle verifiche salvate…', empty: 'Nessuna verifica salvata.', history: 'Verifiche salvate',
+    savedAside: (name: string): string => `La verifica di “${name}” è salvata. Qui hai ancora modifiche non salvate: salvale o scartale, poi selezionala tra le verifiche salvate.`,
+    unsaved: 'Salva o scarta le modifiche qui sotto per aprire un’altra verifica.',
+    kinds: { open_source: 'Open source', saas: 'SaaS', other: 'Altro' },
+    competitors: (count: number): string => `Prodotti concorrenti da verificare (${count})`,
+    noCompetitors: 'La ricerca AI non ha trovato prodotti concorrenti. Questo non significa che non ce ne siano.',
+    similarNames: (count: number): string => `Nomi simili già in uso da verificare (${count})`,
+    noSimilarNames: 'La ricerca AI non ha trovato nomi simili. Questo non significa che nessuno usi questo nome.',
+    similarName: 'Nome', usedFor: 'Usato per',
+    linkError: 'Non è stato possibile aprire la pagina. Riprova.',
+    lookupsHeading: 'Verifiche manuali',
+    lookupsHint: 'Ogni pulsante apre il sito nel browser. ICANN Lookup copre i domini generici come .com; i domini nazionali come .it richiedono il proprio registro. Nei registri dei marchi, scrivi il nome e fai la ricerca a mano.',
+    lookups: {
+      domain: 'Dominio (ICANN Lookup)', instagram: 'Handle Instagram', github: 'Repository GitHub', tmview: 'TMview (marchi UE e altri)',
+      uibm: 'UIBM (marchi italiani)', wipo: 'WIPO Global Brand Database', uspto: 'USPTO (marchi USA)'
+    },
+    open: 'Apri', openLookup: (lookup: string): string => `Apri ${lookup}`, resultOf: (lookup: string): string => `Esito: ${lookup}`,
+    results: { unchecked: 'Non verificato', no_conflict: 'Nessun conflitto trovato', conflict: 'Conflitto trovato' },
+    decision: 'Decisione sul nome',
+    decisions: { undecided: 'Da decidere', go: 'Tieni il nome', no_go: 'Scarta il nome' },
+    decidedAt: (date: string): string => `Decisione salvata il ${date}.`,
+    note: 'Nota', save: 'Salva esiti e decisione', saving: 'Salvataggio…', saved: 'Esiti e decisione salvati.',
+    saveError: 'Non è stato possibile salvare. Le tue modifiche sono ancora qui. Riprova.',
+    outcomes: {
+      timed_out: 'La ricerca ha impiegato troppo tempo ed è stata interrotta. Riprova con una descrizione più breve.',
+      invalid_result: 'Il modello non ha restituito un risultato utilizzabile dalla ricerca web. Riprova.'
+    }
+  },
   research: {
+    scope: 'Ambito della ricerca',
+    scopes: { workspace: 'Questo workspace', profile: 'Il mio profilo' },
     addIdea: 'Aggiungi idea',
     title: 'Titolo dell’idea',
     source: 'URL della fonte',

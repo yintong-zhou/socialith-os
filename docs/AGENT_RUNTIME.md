@@ -30,7 +30,7 @@ The main-process entry point is [runClaudeTurn](../apps/desktop/src/main/agents/
 
 | Section | Providers | Where the choice applies |
 | --- | --- | --- |
-| Research | Codex, Claude Code | Main applies it to **Find competitors**. The page shows the model in use and links to Settings. |
+| Research | Codex, Claude Code | Main applies it to **Find competitors** and to [brand research](#brand-research). The page shows the model in use and links to Settings. |
 | Content Studio | Codex, Claude Code | The picker starts from it, in Content Studio and in **Propose week** ([Week proposal](#week-proposal)). |
 | Strategy | Codex, Claude Code, OpenRouter | It sets the starting provider and model of the single author. Panel mode stays Codex and OpenRouter: there it sets the author on the same provider; the other author starts from its own provider default. The critic always starts from the provider defaults. |
 | Log troubleshooting | Codex, Claude Code, OpenRouter | The advice panel in **Settings › Logs** starts from it. |
@@ -46,6 +46,16 @@ The conversation component is not mounted, so it has no section: its turns keep 
 The Research page also uses the configured Codex executable and dedicated profile. **Find competitors** sends the entered niche and UI language in an ephemeral turn with no workspace tools. This turn enables Codex's [cached web search](https://learn.chatgpt.com/docs/config-file/config-basic) over its pre-indexed results. Browser and shell tools stay disabled. Research and chat share the session slot and cancellation mechanism. The research deadline is five minutes. The turn uses the [Research model, else the Codex default](#default-models). With a Claude Code model, the run uses Claude Code's live web search instead of the cached index.
 
 The app requires a completed search event and validates the [structured answer](https://learn.chatgpt.com/docs/app-server) before saving up to 20 candidates to the selected workspace. A source URL that also appeared in an indexed open-page or find-in-page action, or in Claude Code's search results, is labeled in the table. The other links are labeled as suggestions from the AI. The operator checks whether the pages support the claims. Empty, failed and cancelled searches do not create a comparison.
+
+## Brand research
+
+**My profile** in Research ([YIN-5](https://linear.app/yintong/issue/YIN-5)) checks a candidate product name before any workspace exists. The operator enters the name and what the product does. Only those two texts and the UI language go to the AI, in the same kind of turn as competitor research: Research model, web search, no workspace tools, shared session slot, five-minute deadline. The code is [brand-research.ts](../apps/desktop/src/main/services/brand-research.ts).
+
+- **No workspace.** The turn carries no workspace ID. Main refuses MCP tools in such a turn before it starts a process, and never picks a workspace on its own. The renderer's chat still needs one.
+- **Answer.** Up to 20 competing products (open source, SaaS or other) and up to 20 similar names, each with an HTTPS source. Rows without a valid source are dropped. A search that finds nothing is saved too, because the operator still records the lookups and the decision. If every row of a list is invalid, nothing is saved.
+- **Lookups are manual.** Domain, Instagram, GitHub and the trademark registers open in the browser, and the operator records *Not checked*, *No conflict found* or *Conflict found*. The registers block automated access ([TRADEMARK.md](legal/TRADEMARK.md)) and Instagram is not scraped.
+- **Decision.** Keep or drop the name, with a note. It is operator-only: no AI or MCP path sets the lookups or the decision, and MCP cannot read a check. The page says that this is preliminary research, not a trademark clearance.
+- **Known limit.** The model lists in Settings still need a workspace. Without one, brand research runs on the saved Research choice, else on the Codex default.
 
 ## Content fields
 

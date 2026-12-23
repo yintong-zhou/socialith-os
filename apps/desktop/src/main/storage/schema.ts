@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { sql } from 'drizzle-orm'
 import { check, foreignKey, index, integer, primaryKey, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
 import { IDEA_STATUSES } from '../../shared/research'
+import type { BrandCompetitor, BrandLookups, SimilarName } from '../../shared/brand'
 import type { Competitor } from '../../shared/competitors'
 import { METRIC_QUALITIES, METRIC_SOURCES, METRICS, MISSING_REASONS, SNAPSHOT_WINDOWS } from '../../shared/publications'
 import { NICHE_DECISIONS, type NicheAssessment, type NicheFormat } from '../../shared/niche'
@@ -336,3 +337,21 @@ export const localProfile = sqliteTable('local_profile', {
   id: integer('id').primaryKey(),
   displayName: text('display_name').notNull()
 }, (table) => [check('local_profile_singleton', sql`${table.id} = 1`)])
+
+/**
+ * Brand research of the local profile (YIN-5). No workspace_id on purpose: it holds no workspace data and must work before the
+ * first workspace exists. No owner column either, because a database has one profile. Lookups and decision are operator-only.
+ */
+export const brandChecks = sqliteTable('brand_checks', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  description: text('description').notNull(),
+  competitors: text('competitors', { mode: 'json' }).$type<BrandCompetitor[]>().notNull(),
+  similarNames: text('similar_names', { mode: 'json' }).$type<SimilarName[]>().notNull(),
+  lookups: text('lookups', { mode: 'json' }).$type<BrandLookups>().notNull(),
+  decision: text('decision', { enum: NICHE_DECISIONS }).notNull(),
+  decisionNote: text('decision_note').notNull(),
+  decidedAt: integer('decided_at'),
+  createdAt: createdAt()
+}, (table) => [check('brand_checks_decision', sql`(${table.decision} = 'undecided' and ${table.decidedAt} is null) or
+  (${table.decision} in ('go', 'no_go') and ${table.decidedAt} is not null)`)])

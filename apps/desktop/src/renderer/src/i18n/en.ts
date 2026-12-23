@@ -174,7 +174,41 @@ export const en = {
       invalid_result: 'The model did not return a usable comparison from web search. Try again.'
     }
   },
+  brand: {
+    heading: 'Product name research', name: 'Product name', description: 'What it does', search: 'Research the name',
+    hint: 'Codex searches its web index, Claude Code searches the live web. The name and the description are sent to the AI. The check is saved in your profile, not in a workspace.',
+    disclaimer: 'This is preliminary research, not a trademark clearance or legal advice.',
+    loading: 'Loading saved checks…', empty: 'No saved checks yet.', history: 'Saved checks',
+    savedAside: (name: string): string => `The check for “${name}” is saved. Your unsaved edits are still open here: save or discard them, then select it from the saved checks.`,
+    unsaved: 'Save or discard your edits below to open another check.',
+    kinds: { open_source: 'Open source', saas: 'SaaS', other: 'Other' },
+    competitors: (count: number): string => `Competing products to verify (${count})`,
+    noCompetitors: 'The AI search found no competing products. This does not mean that there are none.',
+    similarNames: (count: number): string => `Similar names in use to verify (${count})`,
+    noSimilarNames: 'The AI search found no similar names. This does not mean that nobody uses this name.',
+    similarName: 'Name', usedFor: 'Used for',
+    linkError: 'The page could not be opened. Try again.',
+    lookupsHeading: 'Manual lookups',
+    lookupsHint: 'Each button opens the site in your browser. ICANN Lookup covers generic domains such as .com; country domains such as .it need their own registry. In the trademark registers, type the name and search by hand.',
+    lookups: {
+      domain: 'Domain (ICANN Lookup)', instagram: 'Instagram handle', github: 'GitHub repositories', tmview: 'TMview (EU and other trademarks)',
+      uibm: 'UIBM (Italian trademarks)', wipo: 'WIPO Global Brand Database', uspto: 'USPTO (US trademarks)'
+    },
+    open: 'Open', openLookup: (lookup: string): string => `Open ${lookup}`, resultOf: (lookup: string): string => `Result: ${lookup}`,
+    results: { unchecked: 'Not checked', no_conflict: 'No conflict found', conflict: 'Conflict found' },
+    decision: 'Decision on the name',
+    decisions: { undecided: 'Undecided', go: 'Keep the name', no_go: 'Drop the name' },
+    decidedAt: (date: string): string => `Decision saved on ${date}.`,
+    note: 'Note', save: 'Save review', saving: 'Saving…', saved: 'Review saved.',
+    saveError: 'The review could not be saved. Your edits are still here. Try again.',
+    outcomes: {
+      timed_out: 'The search took too long and was stopped. Try again with a shorter description.',
+      invalid_result: 'The model did not return a usable result from web search. Try again.'
+    }
+  },
   research: {
+    scope: 'Research scope',
+    scopes: { workspace: 'This workspace', profile: 'My profile' },
     addIdea: 'Add idea',
     title: 'Idea title',
     source: 'Source URL',

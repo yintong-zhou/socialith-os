@@ -19,6 +19,7 @@ const { registerAgent } = await import('./agent-ipc')
 const { openStore } = await import('./storage/store')
 const { ensureWorkspace } = await import('./services/drafts')
 const { saveNicheBrief } = await import('./services/niche-validation')
+const { workspaces } = await import('./storage/schema')
 
 const none = { codex: null, claude: null, openRouter: null, sections: { research: null, contentStudio: null, strategy: null, troubleshooting: null } }
 const origin = 'app://renderer'
@@ -99,6 +100,25 @@ it('runs a Claude choice on Claude Code and never on Codex', async () => {
   await turn('Hi')
   expect(runClaude).toHaveBeenCalledTimes(1)
   expect(runTurn).toHaveBeenCalledTimes(1)
+})
+
+it('researches a brand with the Research choice while no workspace exists', async () => {
+  store.db.delete(workspaces).run()
+  const brand = { name: 'Fieldli', description: 'Plans shifts' }
+  const researchBrand = (input: object = brand) => call(IPC.researchBrand, crypto.randomUUID(), input, 'en')
+  await call(IPC.saveAiDefaults, { sections: { research: { provider: 'codex', model: 'gpt-research', effort: 'low' } } })
+  expect(await researchBrand()).toEqual({ status: 'model_unavailable' })
+  expect(lastInput()).toMatchObject({ model: 'gpt-research', effort: 'low', mcpTools: [] })
+  expect(lastInput().workspaceId).toBeUndefined()
+  await call(IPC.saveAiDefaults, { sections: { research: { provider: 'claude', model: 'claude-synthetic', effort: null } } })
+  expect(await researchBrand()).toEqual({ status: 'rate_limited' })
+  expect(runClaude.mock.lastCall![1]).toMatchObject({ model: 'claude-synthetic', mcpTools: [] })
+  await expect(researchBrand({ ...brand, workspaceId })).rejects.toThrow('Invalid request')
+  // A conversation turn from the renderer still needs a workspace.
+  await expect(call(IPC.startAgentTurn, crypto.randomUUID(), { prompt: 'Hi', tools: [], locale: 'en' })).rejects.toThrow('Invalid request')
+  expect(store.db.select().from(workspaces).all()).toEqual([])
+  expect(runTurn).toHaveBeenCalledTimes(1)
+  expect(runClaude).toHaveBeenCalledTimes(1)
 })
 
 it('runs a week proposal on the chosen CLI, cancels it and refuses a metered provider', async () => {

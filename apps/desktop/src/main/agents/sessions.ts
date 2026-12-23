@@ -6,7 +6,9 @@ import { logProviderOutcome } from '../services/app-log'
 import type { StructuredTurn } from './codex-protocol'
 
 export type CodexSettings = { executable: string; codexHome: string }
-export type TurnInput = { workspaceId: string; prompt?: string; mcpTools: McpTool[]; model?: string; effort?: string; timeoutMs?: number }
+/** Main-only: a feature of the local profile runs without a workspace, and then without MCP tools. The renderer always sends one. */
+export type TurnRequest = Omit<AgentTurnRequest, 'workspaceId'> & { workspaceId?: string }
+export type TurnInput = { workspaceId?: string; prompt?: string; mcpTools: McpTool[]; model?: string; effort?: string; timeoutMs?: number }
 export type TurnObserver = { onText: (delta: string) => void; signal: AbortSignal; structured?: StructuredTurn; onModels?: (models: CodexModel[]) => void }
 /** Options for main-process features that run their own turns. The renderer's chat never sets them. */
 export type TurnOptions = {
@@ -33,7 +35,7 @@ export function createAgentSessions<Settings = CodexSettings>({ provider = 'code
   let active: { id: string; controller: AbortController } | undefined
 
   async function run(
-    turnId: string, request: AgentTurnRequest, onText: (delta: string) => void, { structured, model, effort, onModels }: TurnOptions
+    turnId: string, request: TurnRequest, onText: (delta: string) => void, { structured, model, effort, onModels }: TurnOptions
   ): Promise<AgentTurnStatus> {
     if (active) return 'busy'
     const controller = new AbortController()
@@ -41,11 +43,16 @@ export function createAgentSessions<Settings = CodexSettings>({ provider = 'code
     try {
       const saved = await settings()
       if (!saved) return 'not_configured'
+      const { workspaceId } = request
       const tools = request.prompt === undefined ? [] : request.tools
-      if (tools.length > 0 && !(await confirmTools({ ...request, tools }))) return 'declined'
+      if (tools.length > 0) {
+        // MCP access is always scoped to one workspace.
+        if (workspaceId === undefined) return 'configuration_rejected'
+        if (!(await confirmTools({ ...request, workspaceId, tools }))) return 'declined'
+      }
       if (controller.signal.aborted) return 'cancelled'
       const result = await runTurn(saved, {
-        workspaceId: request.workspaceId, prompt: request.prompt, mcpTools: tools,
+        workspaceId, prompt: request.prompt, mcpTools: tools,
         ...(model && { model }), ...(effort && { effort }), ...(structured && { timeoutMs: 300_000 })
       }, { onText, signal: controller.signal, structured, onModels })
       return controller.signal.aborted ? 'cancelled' : result
@@ -55,7 +62,7 @@ export function createAgentSessions<Settings = CodexSettings>({ provider = 'code
   }
 
   return {
-    async start(turnId: string, request: AgentTurnRequest, onText: (delta: string) => void, options: TurnOptions = {}): Promise<AgentTurnStatus> {
+    async start(turnId: string, request: TurnRequest, onText: (delta: string) => void, options: TurnOptions = {}): Promise<AgentTurnStatus> {
       const status = await run(turnId, request, onText, options)
       logProviderOutcome(provider, status, options.onModels ? 'provider_models_failed' : 'provider_run_failed')
       return status

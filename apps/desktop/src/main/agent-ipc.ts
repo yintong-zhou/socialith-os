@@ -6,10 +6,12 @@ import { z } from 'zod'
 import { confirmInApp } from './confirm'
 import type { AgentSettings, AgentText, AgentTurnRequest, ClaudeEvent, ClaudeSettings } from '../shared/agent'
 import { IPC } from '../shared/ipc'
+import { brandInput } from '../shared/brand'
 import { competitorNiche } from '../shared/competitors'
 import { CLI_PROVIDERS } from '../shared/ai-provider'
 import { aiDefaultsPatch, providerDefault, sectionChoice } from '../shared/ai-defaults'
 import { cliTurnOptions, createAiDefaults } from './services/ai-defaults'
+import { researchBrand } from './services/brand-research'
 import { researchCompetitors } from './services/competitor-research'
 import { generateFieldsRequest } from '../shared/content-fields'
 import { generateContentFields, listGenerationModels } from './services/content-fields'
@@ -313,6 +315,10 @@ export function registerAgent(
     whileOpen(event.sender, turnId, () =>
       researchCompetitors(store, sessions, turnId, workspaceId, niche, locale,
         cliTurnOptions(sectionChoice(defaults.read(), 'research')))))(event, ...input))
+
+  ipc.handle(IPC.researchBrand, (event, ...input) => createHandler(origins, z.tuple([z.uuid(), brandInput, z.enum(['en', 'it'])]),
+    (turnId, brand, language) => whileOpen(event.sender, turnId, () =>
+      researchBrand(store, sessions, turnId, brand, language, cliTurnOptions(sectionChoice(defaults.read(), 'research')))))(event, ...input))
 
   ipc.handle(IPC.readAiDefaults, createHandler(origins, z.tuple([]), () => defaults.read()))
   ipc.handle(IPC.saveAiDefaults, createHandler(origins, z.tuple([aiDefaultsPatch]), (patch) => defaults.save(patch)))

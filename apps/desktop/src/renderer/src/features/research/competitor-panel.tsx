@@ -6,27 +6,38 @@ import { NativeSelect } from '@/components/ui/native-select'
 import { useChoiceLabel, useCliStatus } from '@/features/agent/model-select'
 import { useI18n } from '@/i18n'
 import { sectionChoice, type AiDefaults } from '../../../../shared/ai-defaults'
-import type { Comparison, ComparisonResult } from '../../../../shared/competitors'
+import type { BrandCompetitor } from '../../../../shared/brand'
+import type { Comparison, ComparisonResult, Competitor } from '../../../../shared/competitors'
 
-function ComparisonTable({ comparison, onError }: { comparison: Comparison; onError: () => void }) {
+/** The link to a source, and whether the search itself recorded it. */
+export function SourceLink({ row, onOpened }: { row: Pick<Competitor, 'sourceUrl' | 'sourceInSearchTrace'>; onOpened: (ok: boolean) => void }) {
   const { m: { competitors: labels } } = useI18n()
+  return <>
+    <button type="button" className="mt-1 block break-all text-left text-primary underline" data-tooltip={row.sourceUrl} aria-description={row.sourceUrl}
+      onClick={() => void window.socialith.openExternal(row.sourceUrl).then(() => onOpened(true), () => onOpened(false))}>
+      {new URL(row.sourceUrl).hostname}
+    </button><span className="text-caption text-text-secondary">
+      {row.sourceInSearchTrace ? labels.tracedSource : labels.suggestedSource}
+    </span>
+  </>
+}
+
+/** Rows of a brand check also carry the kind of product. */
+export function ComparisonTable({ rows, caption, onOpened }: {
+  rows: (Competitor & Partial<Pick<BrandCompetitor, 'kind'>>)[]; caption: string; onOpened: (ok: boolean) => void
+}) {
+  const { m: { brand, competitors: labels } } = useI18n()
   return <div className="overflow-x-auto">
     <table className="w-full text-left text-sm">
-      <caption className="pb-3 text-left font-semibold">{labels.candidates(comparison.competitors.length)}</caption>
+      <caption className="pb-3 text-left font-semibold">{caption}</caption>
       <thead><tr>{[labels.competitor, labels.audience, labels.offer, labels.evidence].map((title) =>
         <th key={title} scope="col" className="border-b p-2 text-label">{title}</th>)}</tr></thead>
-      <tbody>{comparison.competitors.map((row) =>
-        <tr key={row.name} className="border-b align-top">
+      <tbody>{rows.map((row, index) =>
+        <tr key={index} className="border-b align-top">
           <th scope="row" className="p-2"><span className="block">{row.name}</span>
-            <span className="font-normal text-text-secondary">{labels[row.relevance]}</span></th>
+            <span className="font-normal text-text-secondary">{labels[row.relevance]}{row.kind && ` · ${brand.kinds[row.kind]}`}</span></th>
           <td className="p-2">{row.audience}</td><td className="p-2">{row.offer}</td>
-          <td className="p-2">{row.evidence}
-            <button type="button" className="mt-1 block break-all text-left text-primary underline" data-tooltip={row.sourceUrl} aria-description={row.sourceUrl}
-              onClick={() => void window.socialith.openExternal(row.sourceUrl).catch(onError)}>
-              {new URL(row.sourceUrl).hostname}
-            </button><span className="text-caption text-text-secondary">
-              {row.sourceInSearchTrace ? labels.tracedSource : labels.suggestedSource}
-            </span></td>
+          <td className="p-2">{row.evidence}<SourceLink row={row} onOpened={onOpened} /></td>
         </tr>)}</tbody>
     </table>
   </div>
@@ -111,7 +122,7 @@ export function CompetitorPanel({ workspaceId, onOpenAgent }: { workspaceId: str
           </option>)}
         </NativeSelect>
       </label>
-      <ComparisonTable comparison={selected} onError={() => setStatus('error')} />
+      <ComparisonTable rows={selected.competitors} caption={labels.candidates(selected.competitors.length)} onOpened={(ok) => { if (!ok) setStatus('error') }} />
     </>}
   </Card>
 }

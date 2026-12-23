@@ -10,6 +10,7 @@ import { ContentStudio, WorkspaceForm, type DraftStart, type StudioNavigation } 
 import { EditorialCalendar } from '@/features/editorial/editorial-calendar'
 import { EditorialReviewDialog } from '@/features/editorial/review-dialog'
 import { OverviewPage } from '@/features/overview/overview-page'
+import { BrandPanel } from '@/features/research/brand-panel'
 import { ResearchPage } from '@/features/research/research-page'
 import { ProfileSetup } from '@/features/profile/profile-setup'
 import { UnlockScreen } from '@/features/profile/unlock-screen'
@@ -84,11 +85,14 @@ function AppShell({ profile, onProfileChange, theme, onToggleTheme }: AppShellPr
   const [calendarAt, setCalendarAt] = useState<number>()
   const [draftStart, setDraftStart] = useState<{ workspaceId: string; start: DraftStart }>()
   const [addingResearchWorkspace, setAddingResearchWorkspace] = useState(false)
+  const [chosenScope, setChosenScope] = useState<'workspace' | 'profile'>()
   const [calendarRefresh, setCalendarRefresh] = useState(0)
   const [selectedId, setSelectedId] = useState(() => localStorage.getItem(activeWorkspaceKey) ?? '')
   const workspace = workspaces?.find(({ id }) => id === selectedId) ?? workspaces?.[0]
   const studio = useRef<StudioNavigation>(null)
   const workspaceId = workspace?.id ?? ''
+  // The profile is the default only once there is surely no workspace: a late list must not swap the panel, nor a failed one stay hidden.
+  const researchScope = chosenScope ?? (workspaces?.length === 0 ? 'profile' : 'workspace')
   const activeModule = modules.find((module) => module.id === active)!
 
   useEffect(() => {
@@ -119,6 +123,7 @@ function AppShell({ profile, onProfileChange, theme, onToggleTheme }: AppShellPr
     setDraftStart(undefined)
     setRecordReviewId(undefined)
     setAddingResearchWorkspace(false)
+    setChosenScope(undefined)
   }
 
   /** Keeps the active workspace selected by id. As a mere first in the list, a rename could move another one into its place. */
@@ -179,14 +184,23 @@ function AppShell({ profile, onProfileChange, theme, onToggleTheme }: AppShellPr
                 workspaces ? <ContentStudio key={workspaceId} ref={studio} workspaceId={workspaceId} workspaceName={workspace?.name ?? ''} onCreate={createWorkspace}
                   onReview={setReviewDraftId} initialStart={draftStart?.workspaceId === workspaceId ? draftStart.start : undefined} /> : workspaceLoading
               ) : active === 'research' ? (
-                workspace ? <ResearchPage key={workspaceId} workspaceId={workspaceId} onAddWorkspace={() => setAddingResearchWorkspace(true)}
-                  onOpenAgent={() => navigate('settings', 'ai')}
-                  workspaceForm={addingResearchWorkspace && <WorkspaceForm onCreate={createWorkspace} onCancel={() => setAddingResearchWorkspace(false)} />}
-                  onCreateDraft={(idea) => { setDraftStart({ workspaceId, start: { idea } }); setActive('contentStudio') }} /> :
-                  <section className="space-y-4">
+                <div className="space-y-5">
+                  <header className="flex flex-wrap items-center justify-between gap-2">
                     <h1 className="text-page-title">{m.nav.research}</h1>
-                    {workspaces ? <WorkspaceForm onCreate={createWorkspace} /> : workspaceLoading}
-                  </section>
+                    <div role="group" aria-label={m.research.scope} className="flex flex-wrap gap-1">
+                      {(['workspace', 'profile'] as const).map((value) => (
+                        <Button key={value} variant={researchScope === value ? 'secondary' : 'ghost'} aria-pressed={researchScope === value}
+                          onClick={() => setChosenScope(value)}>{m.research.scopes[value]}</Button>
+                      ))}
+                    </div>
+                  </header>
+                  {researchScope === 'profile' ? <BrandPanel onOpenAgent={() => navigate('settings', 'ai')} />
+                    : workspace ? <ResearchPage key={workspaceId} workspaceId={workspaceId} onAddWorkspace={() => setAddingResearchWorkspace(true)}
+                      onOpenAgent={() => navigate('settings', 'ai')}
+                      workspaceForm={addingResearchWorkspace && <WorkspaceForm onCreate={createWorkspace} onCancel={() => setAddingResearchWorkspace(false)} />}
+                      onCreateDraft={(idea) => { setDraftStart({ workspaceId, start: { idea } }); setActive('contentStudio') }} />
+                      : workspaces ? <WorkspaceForm onCreate={createWorkspace} /> : workspaceLoading}
+                </div>
               ) : active === 'strategy' ? (
                 workspace ? <StrategyPage key={workspaceId} workspace={workspace} workspaces={workspaces ?? []}
                   onOpenSettings={(section) => navigate('settings', section)} /> :
