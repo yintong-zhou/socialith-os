@@ -84,7 +84,7 @@ Template [Choose template  ▾]      [Add from library] [Import file]
 - The editor accepts captions, scripts and ordered assets. The asset picker displays local metadata and previews for the active workspace. Offer keyboard controls for changing asset order.
 - **Save revision** creates a new immutable version. Version history opens earlier versions for inspection. When the draft has changed since it was opened, refresh the latest version and preserve the operator's unsaved edits for reconciliation.
 - **Export review package** validates media and required fields first and reports issues against the affected fields. It includes the revision's content and ordered assets for offline review. **Export for manual publishing** is available in Publishing after approval.
-- **Send for review** shows the target and lets the operator set an optional planned time with a time zone. It submits the saved version with those details. If media or preview work fails, keep the draft available for correction and retry.
+- **Send for review** shows the target and lets the operator set an optional planned time with a time zone. A draft that fills a plan slot gets the slot's time as a suggestion. It submits the saved version with those details. If media or preview work fails, keep the draft available for correction and retry.
 
 ### Content Studio export
 
@@ -157,6 +157,14 @@ Instagram permalink [________________________________] [Record confirmation]
 ```
 
 - The calendar groups planned reviews by month in the selected display time zone and lists drafts and reviews without a planned time. Changing the display time zone preserves the approved instant. The planned time is editorial information. YIN-33 owns publication and YIN-34 owns job scheduling.
+- **Add slot** plans a post before a draft exists ([YIN-72](https://linear.app/yintong/issue/YIN-72)): date and time, content pillar, recurring format, post type, a one-line angle and an optional research idea. Pillars and recurring formats come from the workspace's niche brief; without one, the dialog leads to Strategy.
+  - The calendar shows slots among the planned posts with a dashed border in the month view and the label **Empty slot**, or **Draft** once a draft fills them. A slot approves and publishes nothing.
+  - **Create draft** opens Content Studio with the slot's idea and post type. The first save links the draft, and Content Studio keeps showing the slot's angle, pillar and recurring format.
+  - Each piece appears once. When the draft goes to review, the post replaces its slot. If the draft is edited again, the slot returns at the time last sent to review. The slot of an archived draft is not shown.
+  - Deleting an empty slot asks for confirmation in the window owned by main ([ADR 0008](../adr/0008-app-styled-confirmation-window.md)). A slot with a draft cannot be deleted. To move a slot, edit its date.
+- **Propose week** asks Codex or Claude Code for the slots still missing in the current week or one of the next seven. The dialog shows the model and [what is sent](../AGENT_RUNTIME.md#week-proposal) before the run. A missing or No-go brief leads to Strategy instead.
+  - The proposal is a list to check. Each slot can be edited or left out, and nothing is saved until the operator adds the rest. Closing the dialog discards it.
+  - Slots are added one at a time. If one is refused, the error appears on it, the ones already added leave the list, and adding again continues from there.
 - **Export for manual publishing** produces a package with the current review ID and approved plan. The main process prepares the package in the app's local data folder. It checks the approval before the destination picker and rechecks it in a transaction before writing anything to the selected destination. A revision or reschedule before the final check prevents release.
 - The manual route shows the approved package and a field for the Instagram permalink after the operator posts. Record the confirmation source as operator-provided for manual publication and platform-confirmed for API publication.
 - **Published** requires a recorded confirmation. Show **Awaiting confirmation** when the result is unresolved. A failed job shows the reason and any available recovery action. The service checks the previous attempt's status before retrying.

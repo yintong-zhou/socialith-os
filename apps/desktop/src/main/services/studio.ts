@@ -9,6 +9,7 @@ import { assetPath, getAsset, listAssets } from '../storage/assets'
 import { contentTemplates, draftResearchIdeas, researchIdeas, type Asset } from '../storage/schema'
 import type { Store } from '../storage/store'
 import { createDraft, getDraftVersion, getWorkspace, listDrafts } from './drafts'
+import { fillPlanSlot, listPlanSlots } from './plan-slots'
 import { researchReferenceFields } from './research'
 import { inspectMedia, StudioFailure } from './studio-media'
 
@@ -28,17 +29,18 @@ export function readStudioLibrary(store: Store, workspaceId: string): StudioLibr
     .innerJoin(researchIdeas, and(eq(researchIdeas.id, draftResearchIdeas.ideaId), eq(researchIdeas.workspaceId, draftResearchIdeas.workspaceId)))
     .where(eq(draftResearchIdeas.workspaceId, workspaceId)).all()
   const draftIdeas = Object.fromEntries(links.map(({ draftId, idea }) => [draftId, idea]))
-  return { drafts: listDrafts(store, workspaceId), draftIdeas, assets: listAssets(store, workspaceId).map(studioAsset), templates }
+  const draftSlots = Object.fromEntries(listPlanSlots(store, workspaceId).flatMap((slot) => slot.draftId ? [[slot.draftId, slot]] : []))
+  return { drafts: listDrafts(store, workspaceId), draftIdeas, draftSlots, assets: listAssets(store, workspaceId).map(studioAsset), templates }
 }
 
-export function createStudioDraft(store: Store, workspaceId: string, fields: DraftFields, ideaId?: string) {
-  if (!ideaId) return createDraft(store, workspaceId, fields)
+export function createStudioDraft(store: Store, workspaceId: string, fields: DraftFields, ideaId?: string, slotId?: string) {
+  if (!ideaId && !slotId) return createDraft(store, workspaceId, fields)
   return store.db.transaction((tx) => {
-    const idea = tx.select({ id: researchIdeas.id }).from(researchIdeas)
-      .where(and(eq(researchIdeas.id, ideaId), eq(researchIdeas.workspaceId, workspaceId))).get()
-    if (!idea) throw new StudioFailure('ideaMissing')
+    if (ideaId && !tx.select({ id: researchIdeas.id }).from(researchIdeas)
+      .where(and(eq(researchIdeas.id, ideaId), eq(researchIdeas.workspaceId, workspaceId))).get()) throw new StudioFailure('ideaMissing')
     const draft = createDraft({ db: tx }, workspaceId, fields)
-    tx.insert(draftResearchIdeas).values({ draftId: draft.id, workspaceId, ideaId }).run()
+    if (ideaId) tx.insert(draftResearchIdeas).values({ draftId: draft.id, workspaceId, ideaId }).run()
+    if (slotId) fillPlanSlot(tx, workspaceId, slotId, draft.id)
     return draft
   }, { behavior: 'immediate' })
 }

@@ -49,11 +49,11 @@ export function registerStudio(
   bind(IPC.readStudioVersions, z.tuple([studioId, studioId]), (workspaceId, draftId) =>
     studioResult(() => listDraftVersions(store, workspaceId, draftId)))
   const draftRef = z.strictObject({ id: studioId, versionId: studioId }).nullable()
-  bind(IPC.saveStudioDraft, z.tuple([studioId, draftRef, studioDraftFields, studioId.optional()])
-    .refine(([, draft, , ideaId]) => draft === null || ideaId === undefined), (workspaceId, draft, fields, ideaId) =>
+  bind(IPC.saveStudioDraft, z.tuple([studioId, draftRef, studioDraftFields, studioId.optional(), studioId.optional()])
+    .refine(([, draft, , ideaId, slotId]) => draft === null || (ideaId === undefined && slotId === undefined)), (workspaceId, draft, fields, ideaId, slotId) =>
     studioResult(() => draft
       ? reviseDraft(store, workspaceId, { ...fields, draftId: draft.id, expectedVersionId: draft.versionId })
-      : createStudioDraft(store, workspaceId, fields, ideaId), draft ? 'draftMissing' : 'workspaceMissing'))
+      : createStudioDraft(store, workspaceId, fields, ideaId, slotId), draft ? 'draftMissing' : 'workspaceMissing'))
   bind(IPC.saveStudioTemplate, z.tuple([studioId, saveTemplateInput]), (workspaceId, input) =>
     studioResult(() => saveStudioTemplate(store, workspaceId, input), 'workspaceMissing'))
   bind(IPC.readStudioPreview, z.tuple([studioId, studioId]), (workspaceId, assetId) =>

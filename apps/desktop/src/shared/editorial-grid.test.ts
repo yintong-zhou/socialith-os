@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { EditorialEntry, EditorialStatus } from './editorial'
-import { monthGrid, plannedByDay } from './editorial-grid'
+import { calendarItems, itemsByDay, monthGrid } from './editorial-grid'
+import type { PlanSlot } from './plan'
 
 const keys = (weeks: ReturnType<typeof monthGrid>): string[] => weeks.flat().map(({ key }) => key)
 const inMonth = (weeks: ReturnType<typeof monthGrid>): string[] => weeks.flat().filter((day) => day.inMonth).map(({ key }) => key)
@@ -57,7 +58,9 @@ describe('monthGrid', () => {
   })
 })
 
-describe('plannedByDay', () => {
+const plannedByDay = (entries: EditorialEntry[], timeZone: string, slots: PlanSlot[] = []) => itemsByDay(calendarItems(entries, slots), timeZone)
+
+describe('calendarItems and itemsByDay', () => {
   it('groups by the local date in the chosen time zone', () => {
     const entries = [entry('nye', Date.UTC(2026, 11, 31, 23, 30))]
     expect([...plannedByDay(entries, 'UTC').keys()]).toEqual(['2026-12-31'])
@@ -70,7 +73,7 @@ describe('plannedByDay', () => {
     // Rome springs forward at 2026-03-29T01:00Z (02:00 local becomes 03:00).
     const grouped = plannedByDay([entry('after', Date.UTC(2026, 2, 29, 1, 30)), entry('before', Date.UTC(2026, 2, 29, 0, 30))], 'Europe/Rome')
     expect([...grouped.keys()]).toEqual(['2026-03-29'])
-    expect(grouped.get('2026-03-29')!.map(({ draftId }) => draftId)).toEqual(['before', 'after'])
+    expect(grouped.get('2026-03-29')!.map((item) => item.entry?.draftId)).toEqual(['before', 'after'])
   })
 
   it('excludes drafts and entries without a planned time', () => {
@@ -78,6 +81,16 @@ describe('plannedByDay', () => {
       entry('draft', Date.UTC(2026, 11, 1), 'draft'), entry('unplanned', null, 'inReview'),
       entry('review', Date.UTC(2026, 11, 1, 9), 'inReview')
     ], 'UTC')
-    expect([...grouped.values()].flat().map(({ draftId }) => draftId)).toEqual(['review'])
+    expect([...grouped.values()].flat().map((item) => item.entry?.draftId)).toEqual(['review'])
+  })
+
+  it('puts slots between the posts of the same day', () => {
+    const slot = (id: string, at: number): PlanSlot => ({
+      id, planned: { at, timeZone: 'UTC' }, pillar: 'Light', recurringFormat: 'Quick lesson', postType: 'reel', angle: id, idea: null, draftId: null
+    })
+    const grouped = plannedByDay([entry('late', Date.UTC(2026, 11, 1, 18)), entry('early', Date.UTC(2026, 11, 1, 8))], 'UTC',
+      [slot('other day', Date.UTC(2026, 11, 2, 9)), slot('noon', Date.UTC(2026, 11, 1, 12))])
+    expect([...grouped].map(([day, items]) => [day, items.map((item) => item.slot?.id ?? item.entry?.draftId)]))
+      .toEqual([['2026-12-01', ['early', 'noon', 'late']], ['2026-12-02', ['other day']]])
   })
 })

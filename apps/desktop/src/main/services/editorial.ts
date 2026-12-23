@@ -9,6 +9,7 @@ import { assets, contentVersions, editorialReviews, publications } from '../stor
 import type { Database, Store } from '../storage/store'
 import { getWorkspace, listDrafts, readDraft, ServiceError } from './drafts'
 import { resolvePlannedTime } from './editorial-time'
+import { moveSlotOfDraft, slotTime } from './plan-slots'
 import { exportStudioPackage, prepareStudioPackage, studioAsset } from './studio'
 import { StudioFailure } from './studio-media'
 
@@ -81,7 +82,8 @@ export function readEditorialDetail(store: Store, workspaceId: string, draftId: 
   return store.db.transaction((tx) => {
     const draft = activeDraft(tx, workspaceId, draftId)
     const history = scopedReviews(tx, workspaceId, draftId).all().map(({ review, revision }) => reviewDto(review, revision))
-    return { entry: editorialEntry(draft, publishedVersions(tx, workspaceId), history[0]), version: draft.version, assets: draftAssets(tx, draft).map(studioAsset), history }
+    return { entry: editorialEntry(draft, publishedVersions(tx, workspaceId), history[0]), version: draft.version, assets: draftAssets(tx, draft).map(studioAsset), history,
+      slotTime: slotTime(tx, workspaceId, draftId) }
   })
 }
 
@@ -109,6 +111,7 @@ export async function submitEditorialReview(store: Store, workspaceId: string, r
   await prepareStudioPackage(store, workspaceId, ref.draftId, ref.versionId)
   store.db.transaction((tx) => {
     const draft = checkVersion(tx, workspaceId, ref)
+    if (planned) moveSlotOfDraft(tx, workspaceId, draft.id, planned)
     const last = scopedReviews(tx, workspaceId, draft.id).get()?.review
     const digest = fingerprint(tx, draft, planned)
     if (last?.fingerprint === digest && last.decision !== 'changesRequested') return

@@ -1,5 +1,6 @@
 import { and, eq } from 'drizzle-orm'
 import { z } from 'zod'
+import type { AgentTurnStatus } from '../../shared/agent'
 import type { CliProvider, ProviderChoice } from '../../shared/ai-provider'
 import type { Competitor } from '../../shared/competitors'
 import {
@@ -147,21 +148,22 @@ const assessmentSchema = z.toJSONSchema(assessmentShape)
 const assessmentAnswer = nicheAssessmentFields.extend({ citedCompetitors: z.array(z.string()) })
 const authorAnswer = z.object({ brief: nicheBriefFields.omit({ niche: true }), assessment: assessmentAnswer })
 
-function json(answer: string): unknown {
+/** The JSON of a model answer, or undefined when it is empty, oversized or not JSON. */
+export function answerJson(answer: string): unknown {
   if (!answer || answer.length > 100_000) return undefined
   try { return JSON.parse(answer) } catch { return undefined }
 }
 
 /** Parses an author answer. Anything invalid makes the whole answer unusable; unknown citations are dropped. */
 export function readAuthorAnswer(answer: string, niche: string, competitors: readonly Competitor[]) {
-  const parsed = authorAnswer.safeParse(json(answer))
+  const parsed = authorAnswer.safeParse(answerJson(answer))
   if (!parsed.success) return null
   const { brief, assessment } = parsed.data
   return { brief: { niche, ...brief }, assessment: { ...assessment, citedCompetitors: cite(assessment.citedCompetitors, competitors) } }
 }
 
 export function readAssessment(answer: string, competitors: readonly Competitor[]) {
-  const parsed = assessmentAnswer.safeParse(json(answer))
+  const parsed = assessmentAnswer.safeParse(answerJson(answer))
   return parsed.success ? { ...parsed.data, citedCompetitors: cite(parsed.data.citedCompetitors, competitors) } : null
 }
 
@@ -245,7 +247,7 @@ export async function suggestNicheBrief({ store, workspaceId, request: input, lo
 /** A structured Codex or Claude Code run on the plan quota: no tools, no web search, no metered cost. */
 export function cliRunner(
   sessions: Sessions, turnId: string, workspaceId: string, locale: Locale, choice: Extract<ProviderChoice, { provider: CliProvider }>
-): StructuredRunner {
+): (...args: Parameters<StructuredRunner>) => Promise<{ status: AgentTurnStatus; answer: string; costUsd: null }> {
   return async (prompt, outputSchema) => {
     let answer = ''
     const status = await sessions.start(turnId, { workspaceId, prompt, tools: [], locale }, () => {}, {

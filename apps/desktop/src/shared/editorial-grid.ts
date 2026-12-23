@@ -1,4 +1,5 @@
 import { wallTime, wallTimeFormatter, type EditorialEntry } from './editorial'
+import type { PlanSlot } from './plan'
 
 const day = 86_400_000
 
@@ -23,15 +24,23 @@ export function monthGrid(year: number, month: number, weekStart: 0 | 1): GridDa
   return weeks
 }
 
-/** Non-draft entries with a planned time, keyed by their local date (YYYY-MM-DD) in `timeZone`, sorted by time. */
-export function plannedByDay(entries: EditorialEntry[], timeZone: string): Map<string, EditorialEntry[]> {
+/** A post with a planned time, or a slot of the plan that still waits for one. */
+export type CalendarItem = { at: number; entry: EditorialEntry; slot?: never } | { at: number; slot: PlanSlot; entry?: never }
+
+/** Non-draft entries with a planned time and the given slots, sorted by time. */
+export function calendarItems(entries: EditorialEntry[], slots: PlanSlot[]): CalendarItem[] {
+  const posts = entries.flatMap((entry): CalendarItem[] =>
+    entry.status !== 'draft' && entry.review?.planned ? [{ at: entry.review.planned.at, entry }] : [])
+  return [...posts, ...slots.map((slot) => ({ at: slot.planned.at, slot }))].sort((a, b) => a.at - b.at)
+}
+
+/** Items keyed by their local date (YYYY-MM-DD) in `timeZone`, in the given order. */
+export function itemsByDay(items: CalendarItem[], timeZone: string): Map<string, CalendarItem[]> {
   const formatter = wallTimeFormatter(timeZone)
-  const byDay = new Map<string, EditorialEntry[]>()
-  const planned = entries.filter(({ status, review }) => status !== 'draft' && review?.planned)
-    .sort((a, b) => a.review!.planned!.at - b.review!.planned!.at)
-  for (const entry of planned) {
-    const key = wallTime(formatter, entry.review!.planned!.at).slice(0, 10)
-    byDay.set(key, [...(byDay.get(key) ?? []), entry])
+  const byDay = new Map<string, CalendarItem[]>()
+  for (const item of items) {
+    const key = wallTime(formatter, item.at).slice(0, 10)
+    byDay.set(key, [...(byDay.get(key) ?? []), item])
   }
   return byDay
 }

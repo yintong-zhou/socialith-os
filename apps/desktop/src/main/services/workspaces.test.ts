@@ -12,6 +12,7 @@ import { ensureWorkspace } from './drafts'
 import { decideEditorialReview, submitEditorialReview } from './editorial'
 import { saveNicheBrief } from './niche-validation'
 import { recordPublication, saveMetricSnapshot } from './publications'
+import { savePlanSlot } from './plan-slots'
 import { createStudioDraft, saveStudioTemplate } from './studio'
 import { importStudioAsset } from './studio-media'
 import { deleteWorkspace, listWorkspaces, removeAccount, renameWorkspace, saveAccount } from './workspaces'
@@ -72,7 +73,6 @@ async function populated(name: string) {
     workspaceId, title: 'Idea', titleKey: 'idea', sourceUrl: '', sourceKey: '', niche: '', evidence: '', status: 'saved'
   }).returning().get()
   const fields = { platform: 'instagram', format: 'image', caption: 'Synthetic caption', script: '' } as const
-  const draft = createStudioDraft(store, workspaceId, { ...fields, assetIds: [asset.id] }, idea.id)
   saveStudioTemplate(store, workspaceId, { name: 'Template', caption: '', script: '', format: null })
   const comparisonId = crypto.randomUUID()
   store.db.insert(competitorComparisons).values({ id: comparisonId, workspaceId, niche: 'Niche', competitors: [] }).run()
@@ -80,6 +80,10 @@ async function populated(name: string) {
   saveNicheBrief(store, workspaceId, {
     niche: 'Niche', audience: 'Audience', positioning: 'Positioning', voice: 'Voice', pillars: ['A', 'B', 'C'], formats: [format, format, format], comparisonId
   })
+  const slot = savePlanSlot(store, workspaceId, null, {
+    planned: { local: '2027-01-19T09:30', timeZone: 'UTC' }, pillar: 'A', recurringFormat: 'Format', postType: 'image', angle: 'Angle', ideaId: idea.id
+  })
+  const draft = createStudioDraft(store, workspaceId, { ...fields, assetIds: [asset.id] }, idea.id, slot.id)
   saveAccount(store, workspaceId, null, account('northwind'))
   const accountId = accountsOf(workspaceId)[0]!.id
   const ref = { draftId: draft.id, versionId: draft.version.id }

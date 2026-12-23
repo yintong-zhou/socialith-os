@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { IPC } from '../shared/ipc'
+import { upcomingWeeks } from '../shared/plan'
 
 const runTurn = vi.fn()
 const runClaude = vi.fn()
@@ -17,6 +18,7 @@ vi.mock('./agents/codex', async (original) => ({
 const { registerAgent } = await import('./agent-ipc')
 const { openStore } = await import('./storage/store')
 const { ensureWorkspace } = await import('./services/drafts')
+const { saveNicheBrief } = await import('./services/niche-validation')
 
 const none = { codex: null, claude: null, openRouter: null, sections: { research: null, contentStudio: null, strategy: null, troubleshooting: null } }
 const origin = 'app://renderer'
@@ -97,6 +99,27 @@ it('runs a Claude choice on Claude Code and never on Codex', async () => {
   await turn('Hi')
   expect(runClaude).toHaveBeenCalledTimes(1)
   expect(runTurn).toHaveBeenCalledTimes(1)
+})
+
+it('runs a week proposal on the chosen CLI, cancels it and refuses a metered provider', async () => {
+  saveNicheBrief(store, workspaceId, {
+    niche: 'Harbours', audience: 'Hobbyists', positioning: 'Practical', voice: 'Calm', pillars: ['Light', 'Gear', 'Places'],
+    formats: ['Quick lesson', 'Field notes', 'Before and after'].map((name) => ({ name, description: 'Synthetic', cadence: 'weekly' }))
+  })
+  const week = { start: upcomingWeeks(new Date().toISOString().slice(0, 10), 1, 2)[1], timeZone: 'UTC', provider: 'claude', model: 'claude-synthetic', effort: null }
+  runClaude.mockImplementation((_settings, _input, { signal }) =>
+    new Promise((resolve) => signal.addEventListener('abort', () => resolve('cancelled'))))
+  const id = crypto.randomUUID()
+  const proposal = call(IPC.proposeWeek, id, workspaceId, week, 'en')
+  await vi.waitFor(() => expect(runClaude).toHaveBeenCalled())
+  expect(runClaude.mock.lastCall![1]).toMatchObject({ workspaceId, model: 'claude-synthetic', mcpTools: [], timeoutMs: 300_000 })
+  expect(await call(IPC.proposeWeek, crypto.randomUUID(), workspaceId, week, 'en')).toEqual({ status: 'busy' })
+  await call(IPC.cancelAgentTurn, id)
+  expect(await proposal).toEqual({ status: 'cancelled' })
+  expect(runTurn).not.toHaveBeenCalled()
+  for (const change of [{ provider: 'openrouter' }, { start: 'tomorrow' }, { brief: 'mine' }]) {
+    await expect(call(IPC.proposeWeek, crypto.randomUUID(), workspaceId, { ...week, ...change }, 'en')).rejects.toThrow('Invalid request')
+  }
 })
 
 it('keeps the two CLIs in separate slots and cancels only the named turn', async () => {

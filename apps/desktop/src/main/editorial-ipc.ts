@@ -3,9 +3,11 @@ import { z } from 'zod'
 import { confirmInApp } from './confirm'
 import { editorialDecision, editorialDraftRef, editorialPlan, editorialReviewRef, type PlannedTime } from '../shared/editorial'
 import { IPC } from '../shared/ipc'
+import { planSlotInput } from '../shared/plan'
 import { studioId, type StudioVersion } from '../shared/studio'
 import { createHandler, type IpcHandlers } from './ipc'
 import { decideEditorialReview, exportApprovedPackage, listEditorialCalendar, readEditorialDetail, submitEditorialReview } from './services/editorial'
+import { deletePlanSlot, listPlanSlots, savePlanSlot } from './services/plan-slots'
 import { chooseStudioPath, studioResult } from './studio-ipc'
 import type { Store } from './storage/store'
 
@@ -22,15 +24,30 @@ const confirmation = {
   }
 }
 
+const slotDeletion = {
+  en: { title: 'Delete slot', message: 'Delete this planned slot?', final: 'It cannot be undone.', cancel: 'Cancel', confirm: 'Delete slot' },
+  it: { title: 'Elimina slot', message: 'Eliminare questo slot pianificato?', final: 'Non si può annullare.', cancel: 'Annulla', confirm: 'Elimina slot' }
+}
+
+function plannedText({ at, timeZone }: PlannedTime, locale: keyof typeof confirmation): string {
+  return new Intl.DateTimeFormat(locale, { timeZone, dateStyle: 'medium', timeStyle: 'short' }).format(at) + ` (${timeZone})`
+}
+
+async function confirmSlotDeletion(
+  owner: BrowserWindow | null, locale: keyof typeof slotDeletion, { planned, angle }: { planned: PlannedTime; angle: string }
+): Promise<boolean> {
+  if (!owner) return false
+  const { final, ...labels } = slotDeletion[locale]
+  return confirmInApp(owner, { ...labels, detail: `${plannedText(planned, locale)}\n${angle}\n\n${final}`, locale, danger: true })
+}
+
 async function confirmEditorialApproval(
   owner: BrowserWindow | null, locale: keyof typeof confirmation,
   { workspaceName, version, planned }: { workspaceName: string; version: StudioVersion; planned: PlannedTime | null }
 ): Promise<boolean> {
   if (!owner) return false
   const labels = confirmation[locale]
-  const time = planned ? new Intl.DateTimeFormat(locale, {
-    timeZone: planned.timeZone, dateStyle: 'medium', timeStyle: 'short'
-  }).format(planned.at) + ` (${planned.timeZone})` : labels.unscheduled
+  const time = planned ? plannedText(planned, locale) : labels.unscheduled
   return confirmInApp(owner, {
     title: labels.title, message: labels.message(workspaceName, version.number),
     detail: `${time}\n\n${version.caption.slice(0, 240)}`,
@@ -43,6 +60,12 @@ export function registerEditorial(
 ): void {
   ipc.handle(IPC.listEditorialCalendar, createHandler(origins, z.tuple([studioId]), (workspaceId) =>
     studioResult(() => listEditorialCalendar(store, workspaceId), 'workspaceMissing')))
+  ipc.handle(IPC.listPlanSlots, createHandler(origins, z.tuple([studioId]), (workspaceId) =>
+    studioResult(() => listPlanSlots(store, workspaceId), 'workspaceMissing')))
+  ipc.handle(IPC.savePlanSlot, createHandler(origins, z.tuple([studioId, studioId.nullable(), planSlotInput]), (workspaceId, slotId, input) =>
+    studioResult(() => savePlanSlot(store, workspaceId, slotId, input), 'workspaceMissing')))
+  ipc.handle(IPC.deletePlanSlot, createHandler(origins, z.tuple([studioId, studioId, z.enum(['en', 'it'])]), (workspaceId, slotId, locale) =>
+    studioResult(() => deletePlanSlot(store, workspaceId, slotId, (slot) => confirmSlotDeletion(window(), locale, slot)))))
   ipc.handle(IPC.readEditorialDetail, createHandler(origins, z.tuple([studioId, studioId]), (workspaceId, draftId) =>
     studioResult(() => readEditorialDetail(store, workspaceId, draftId))))
   ipc.handle(IPC.submitEditorialReview, createHandler(origins, z.tuple([studioId, editorialDraftRef, editorialPlan]), (workspaceId, ref, plan) =>

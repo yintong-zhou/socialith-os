@@ -11,6 +11,7 @@ import type { LogReadResult } from './logs'
 import type { McpAuditEvent, McpSettings, McpTool } from './mcp'
 import type { EditorialDecision, EditorialDetail, EditorialDraftRef, EditorialEntry, EditorialPlan, EditorialReviewRef } from './editorial'
 import type { PublicationInput, PublicationLibrary, SnapshotInput } from './publications'
+import type { PlanSlot, PlanSlotInput, ProposeWeekRequest, ProposeWeekResult } from './plan'
 import type { LocalProfile } from './profile'
 import type { AddIdeaResult, IdeaInput, IdeaStatus, ResearchIdea } from './research'
 import type { DraftFields, MediaPreview, StudioAsset, StudioDraft, StudioLibrary, StudioResult, StudioTemplate, StudioVersion, StudioWorkspace, TemplateInput } from './studio'
@@ -55,6 +56,10 @@ export const IPC = {
   submitEditorialReview: 'editorial:submit-review',
   decideEditorialReview: 'editorial:decide-review',
   exportApprovedPackage: 'editorial:export-approved-package',
+  listPlanSlots: 'plan:list-slots',
+  savePlanSlot: 'plan:save-slot',
+  deletePlanSlot: 'plan:delete-slot',
+  proposeWeek: 'plan:propose-week',
   listPublications: 'publications:list',
   recordPublication: 'publications:record',
   removePublication: 'publications:remove',
@@ -131,8 +136,9 @@ export type SocialithApi = {
   removeAccount: (workspaceId: string, accountId: string) => Promise<StudioResult<StudioWorkspace[]>>
   readStudioLibrary: (workspaceId: string) => Promise<StudioResult<StudioLibrary>>
   readStudioVersions: (workspaceId: string, draftId: string) => Promise<StudioResult<StudioVersion[]>>
+  /** `ideaId` and `slotId` belong to the first save only: they link the new draft to its idea and its plan slot. */
   saveStudioDraft: (
-    workspaceId: string, draft: { id: string; versionId: string } | null, fields: DraftFields, ideaId?: string
+    workspaceId: string, draft: { id: string; versionId: string } | null, fields: DraftFields, ideaId?: string, slotId?: string
   ) => Promise<StudioResult<StudioDraft>>
   saveStudioTemplate: (workspaceId: string, input: TemplateInput) => Promise<StudioResult<StudioTemplate>>
   importStudioAsset: (workspaceId: string) => Promise<StudioResult<StudioAsset | null>>
@@ -150,6 +156,14 @@ export type SocialithApi = {
     workspaceId: string, ref: EditorialReviewRef, decision: EditorialDecision, locale: 'en' | 'it'
   ) => Promise<StudioResult<EditorialDetail | null>>
   exportApprovedPackage: (workspaceId: string, ref: EditorialReviewRef) => Promise<StudioResult<{ folder: string } | null>>
+  listPlanSlots: (workspaceId: string) => Promise<StudioResult<PlanSlot[]>>
+  /** Adds a slot when `slotId` is null. A slot is a plan: it approves and publishes nothing. */
+  savePlanSlot: (workspaceId: string, slotId: string | null, input: PlanSlotInput) => Promise<StudioResult<PlanSlot>>
+  /** Refused once the slot has a draft. */
+  /** False when the operator declines the confirmation. */
+  deletePlanSlot: (workspaceId: string, slotId: string, locale: 'en' | 'it') => Promise<StudioResult<boolean>>
+  /** Returns slots to check and save one by one with savePlanSlot: it saves nothing. Cancel with cancelAgentTurn. */
+  proposeWeek: (turnId: string, workspaceId: string, request: ProposeWeekRequest, locale: 'en' | 'it') => Promise<ProposeWeekResult>
   listPublications: (workspaceId: string) => Promise<StudioResult<PublicationLibrary>>
   /** Records a post the operator already published by hand. Publishes nothing and never fetches the permalink. */
   recordPublication: (workspaceId: string, input: PublicationInput) => Promise<StudioResult<PublicationLibrary>>

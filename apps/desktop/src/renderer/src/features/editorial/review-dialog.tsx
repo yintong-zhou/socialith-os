@@ -12,9 +12,10 @@ import { deviceTimeZone, TimeZoneSelect } from './time-zone-select'
 function ReviewPlanForm({ detail, disabled, submit }: {
   detail: EditorialDetail; disabled: boolean; submit: (plan: EditorialPlan) => void
 }) {
-  const { m: { editorial } } = useI18n()
+  const { m: { editorial, plan } } = useI18n()
   const timeId = useId()
-  const previous = detail.history[0]?.planned
+  // A slot follows the last time sent to review, so its own time is the most recent choice.
+  const previous = detail.slotTime ?? detail.history[0]?.planned
   const [zone, setZone] = useState(previous?.timeZone ?? deviceTimeZone)
   const [time, setTime] = useState(previous ? wallTime(wallTimeFormatter(previous.timeZone), previous.at).slice(0, 16) : '')
   return (
@@ -30,6 +31,7 @@ function ReviewPlanForm({ detail, disabled, submit }: {
       <Button type="submit" disabled={disabled} loading={disabled}>
         {detail.entry.status === 'draft' ? editorial.submit : editorial.resubmit}
       </Button>
+      {detail.slotTime && detail.entry.status === 'draft' && <p className="basis-full text-caption text-text-muted">{plan.suggestedTime}</p>}
     </form>
   )
 }

@@ -3,15 +3,17 @@ import { StatusBadge } from '@/components/ui/badge'
 import { Card } from '@/components/ui/card'
 import { intlLocale, useI18n } from '@/i18n'
 import { cn } from '@/lib/utils'
-import { wallTime, wallTimeFormatter, type EditorialEntry } from '../../../../shared/editorial'
-import { monthGrid, plannedByDay } from '../../../../shared/editorial-grid'
+import { wallTime, wallTimeFormatter } from '../../../../shared/editorial'
+import { itemsByDay, monthGrid, type CalendarItem } from '../../../../shared/editorial-grid'
+import type { PlanSlot } from '../../../../shared/plan'
+import { SlotBadge } from './plan-slot'
 
 const visible = 3
 const steps: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }
 
-/** Month grid of planned posts. `month` is UTC midnight on the 1st; `entries` may span adjacent months. */
-export function MonthGrid({ entries, month, timeZone, label, onOpen }: {
-  entries: EditorialEntry[]; month: number; timeZone: string; label: string; onOpen: (id: string) => void
+/** Month grid of planned posts and slots. `month` is UTC midnight on the 1st; `items` may span adjacent months. */
+export function MonthGrid({ items, month, timeZone, label, onOpen, onEditSlot }: {
+  items: CalendarItem[]; month: number; timeZone: string; label: string; onOpen: (id: string) => void; onEditSlot: (slot: PlanSlot) => void
 }) {
   const { locale, m } = useI18n()
   const [focus, setFocus] = useState<string>()
@@ -22,7 +24,7 @@ export function MonthGrid({ entries, month, timeZone, label, onOpen }: {
   const start = new Date(month)
   const weeks = monthGrid(start.getUTCFullYear(), start.getUTCMonth(), locale === 'it' ? 1 : 0)
   const days = weeks.flat()
-  const byDay = plannedByDay(entries, timeZone)
+  const byDay = itemsByDay(items, timeZone)
   const today = wallTime(wallTimeFormatter(timeZone), now).slice(0, 10)
   const monthKey = start.toISOString().slice(0, 7)
   const active = days.some(({ key }) => key === focus) ? focus : today.startsWith(monthKey) ? today : `${monthKey}-01`
@@ -77,21 +79,19 @@ export function MonthGrid({ entries, month, timeZone, label, onOpen }: {
                     </time>
                     {shown.length > 0 && (
                       <ul className="space-y-1">
-                        {shown.map((entry) => {
-                          const planned = entry.review!.planned!.at
-                          return (
-                            <li key={entry.draftId}>
-                              <button type="button" tabIndex={tab} onClick={() => onOpen(entry.draftId)}
-                                className="grid w-full gap-1 rounded-input border bg-surface px-1.5 py-1 text-left text-caption text-text hover:bg-primary-soft">
-                                <span className="flex flex-wrap items-center justify-between gap-1">
-                                  <time dateTime={new Date(planned).toISOString()}>{time.format(planned)}</time>
-                                  <StatusBadge status={entry.status} label={m.status[entry.status]} />
-                                </span>
-                                <span className="truncate">{entry.caption.trim().split('\n')[0] || m.studio.untitled}</span>
-                              </button>
-                            </li>
-                          )
-                        })}
+                        {shown.map(({ at: planned, entry, slot }) => (
+                          <li key={slot ? slot.id : entry.draftId}>
+                            <button type="button" tabIndex={tab} onClick={() => slot ? onEditSlot(slot) : onOpen(entry.draftId)}
+                              className={cn('grid w-full gap-1 rounded-input border bg-surface px-1.5 py-1 text-left text-caption text-text hover:bg-primary-soft',
+                                slot && 'border-dashed border-border-control')}>
+                              <span className="flex flex-wrap items-center justify-between gap-1">
+                                <time dateTime={new Date(planned).toISOString()}>{time.format(planned)}</time>
+                                {slot ? <SlotBadge slot={slot} /> : <StatusBadge status={entry.status} label={m.status[entry.status]} />}
+                              </span>
+                              <span className="truncate">{slot ? slot.angle : entry.caption.trim().split('\n')[0] || m.studio.untitled}</span>
+                            </button>
+                          </li>
+                        ))}
                       </ul>
                     )}
                     {posts.length > visible && (
