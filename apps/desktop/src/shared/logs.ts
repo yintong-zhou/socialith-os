@@ -15,6 +15,7 @@ export const LOG_EVENTS = [
   'uncaught_exception',
   'unhandled_rejection',
   'renderer_gone',
+  'confirmation_failed',
   'child_process_gone',
   'ipc_refused',
   'ipc_invalid_request',

@@ -6,6 +6,7 @@ import { NativeSelect } from '@/components/ui/native-select'
 import { useI18n } from '@/i18n'
 import { cn } from '@/lib/utils'
 import { AiFields } from './ai-fields'
+import type { ResearchReference } from '../../../../shared/research'
 import { BeatSheet } from './beat-sheet'
 import { CaptionChecks } from './caption-checks'
 import { HookChecks } from './hook-checks'
@@ -16,6 +17,7 @@ import { MAX_CAPTION_LENGTH, PLATFORM_FORMATS, PLATFORMS, MAX_SCRIPT_LENGTH, typ
 type DraftFormProps = {
   workspaceId: string
   fields: DraftFields
+  idea: ResearchReference | undefined
   onChange: (fields: DraftFields) => void
   templates: StudioTemplate[]
   onSaveTemplate: (name: string) => Promise<boolean>
@@ -24,7 +26,7 @@ type DraftFormProps = {
   error?: StudioError
 }
 
-export function DraftForm({ workspaceId, fields, onChange, templates, onSaveTemplate, readOnly, disabled, error }: DraftFormProps) {
+export function DraftForm({ workspaceId, fields, idea, onChange, templates, onSaveTemplate, readOnly, disabled, error }: DraftFormProps) {
   const { m: { studio } } = useI18n()
   const [name, setName] = useState('')
   const canSaveTemplate = Boolean(name.trim() && (fields.caption.trim() || fields.script.trim() || fields.format))
@@ -66,7 +68,7 @@ export function DraftForm({ workspaceId, fields, onChange, templates, onSaveTemp
           </NativeSelect>
         </label>
       </div>
-      {!readOnly && <AiFields workspaceId={workspaceId} fields={fields} disabled={disabled}
+      {!readOnly && <AiFields workspaceId={workspaceId} fields={fields} idea={idea} disabled={disabled}
         onApply={(caption) => onChange({ ...fields, caption })} />}
       <label className="grid gap-1 text-label">
         <span className="flex justify-between gap-2">{studio.caption}

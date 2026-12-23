@@ -3,6 +3,7 @@ import { mkdir, readFile, stat, writeFile } from 'node:fs/promises'
 import { isAbsolute, join } from 'node:path'
 import { app, dialog, type BrowserWindow, type WebContents } from 'electron'
 import { z } from 'zod'
+import { confirmInApp } from './confirm'
 import type { AgentSettings, AgentText, AgentTurnRequest, ClaudeEvent, ClaudeSettings } from '../shared/agent'
 import { IPC } from '../shared/ipc'
 import { competitorNiche } from '../shared/competitors'
@@ -199,17 +200,14 @@ export function registerAgent(
     const owner = window()
     if (!owner) return false
     const labels = confirmation[request.locale]
-    const result = await dialog.showMessageBox(owner, {
-      type: 'question',
+    return confirmInApp(owner, {
       title: labels.title(agent),
       message: labels.message(agent, getWorkspace(store, request.workspaceId).name, labels.scopes[scope]),
       detail: request.tools.join('\n'),
-      buttons: [labels.cancel, labels.allow],
-      defaultId: 0,
-      cancelId: 0,
-      noLink: true
+      cancel: labels.cancel,
+      confirm: labels.allow,
+      locale: request.locale
     })
-    return result.response === 1
   }
 
   const codexSessions = createAgentSessions({
@@ -323,7 +321,7 @@ export function registerAgent(
       listGenerationModels(sessions, turnId, getWorkspace(store, workspaceId).id, provider, language)))(event, ...input))
   ipc.handle(IPC.generateContentFields, (event, ...input) => createHandler(origins, z.tuple([z.uuid(), z.uuid(), generateFieldsRequest, locale]),
     (turnId, workspaceId, request, language) => whileOpen(event.sender, turnId, () =>
-      generateContentFields(sessions, turnId, getWorkspace(store, workspaceId).id, request, language)))(event, ...input))
+      generateContentFields(store, sessions, turnId, getWorkspace(store, workspaceId).id, request, language)))(event, ...input))
 
   ipc.handle(IPC.cancelAgentTurn, createHandler(origins, z.tuple([z.uuid()]), (turnId) => sessions.cancel(turnId)))
 

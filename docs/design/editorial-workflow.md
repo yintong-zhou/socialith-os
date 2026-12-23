@@ -4,7 +4,7 @@
 
 The operator selects an Instagram workspace, records an idea from an authorized source, creates and previews an original piece, and approves a specific version. After publication, the operator can use recorded results to inform the next draft. All account names and content in the wireframes are synthetic.
 
-The desktop has an Overview with sample data, a local workspace switcher, Content Studio, a review dialog, an editorial calendar and MCP settings. The editor supports workspace-scoped draft revisions and ordered assets. Research, automated publishing and results screens below are proposed. See [product requirements](../PRD.md), [brand guidelines](brand-guidelines.md), [architecture](../ARCHITECTURE.md#33-lifecycle-of-a-publication), [local storage](../DATABASE.md#4-schema) and [MCP tools](../MCP_SPEC.md#4-tools).
+The desktop has an Overview with real next actions and sample metrics, a local workspace switcher, Content Studio, a review dialog, an editorial calendar and MCP settings. The editor supports workspace-scoped draft revisions and ordered assets. Research, automated publishing and results screens below are proposed. See [product requirements](../PRD.md), [brand guidelines](brand-guidelines.md), [architecture](../ARCHITECTURE.md#33-lifecycle-of-a-publication), [local storage](../DATABASE.md#4-schema) and [MCP tools](../MCP_SPEC.md#4-tools).
 
 ## Flow
 
@@ -65,7 +65,7 @@ Trail checklist         Hiking     Saved       Open source
 
 Search matches all entered terms across the title, niche, evidence and source. An idea is a duplicate when the same workspace already contains its normalized title and source URL. Title matching folds case and whitespace. Source matching ignores URL fragments and UTM parameters. The original source link opens in the browser.
 
-**Create draft** starts a blank draft with the idea's title, niche, evidence and source link visible in Content Studio. The first save records the link. Later revisions retain the reference, which stays local to the editor.
+**Create draft** starts a blank draft with the idea's title, niche, evidence and source link visible in Content Studio. The first save records the link. Later revisions retain the reference. **Generate with AI** can start from it before the operator writes anything: the panel lists what it sends, which includes the idea's title and evidence but not its source link.
 
 ## Content Studio
 
@@ -140,7 +140,7 @@ Preview · slide 1 of 3             Caption and ordered assets
 - A newer revision sends the piece back to Draft and invalidates the approval. If the review screen becomes stale, explain that a revision is available and open it for review. Keep the previous version and decision in history.
 - Main-process application services enforce the workspace and human approval bound to the exact version hash, including target and schedule. Changing the target or planned time covered by the approval requires a new review. MCP draft edits follow the same invalidation rule. MCP and agents have no approval action.
 
-In the current desktop flow, the destination is manual Instagram publishing for the selected local workspace. The operator confirms approval in a native dialog. A change to the planned time creates a new review. The date picker uses wall time in the selected IANA zone. Times skipped or repeated during a clock change must be changed to a time that occurs once.
+In the current desktop flow, the destination is manual Instagram publishing for the selected local workspace. The operator confirms approval in a confirmation window owned by the main process. A change to the planned time creates a new review. The date picker uses wall time in the selected IANA zone. Times skipped or repeated during a clock change must be changed to a time that occurs once.
 
 ## Publishing and results
 

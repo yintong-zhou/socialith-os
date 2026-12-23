@@ -4,28 +4,40 @@ import {
   ArrowRight,
   ArrowUpRight,
   Calendar,
-  FileText,
-  Info,
-  MessageSquare,
+  ChartLine,
+  PencilLine,
   Plus,
-  TrendingUp,
+  Send,
   type LucideIcon
 } from 'lucide-react'
-import { Badge, StatusBadge } from '@/components/ui/badge'
+import { StatusBadge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { NativeSelect } from '@/components/ui/native-select'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { intlLocale, useI18n } from '@/i18n'
 import { animeEase, reducedMotionQuery } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 import type { ModuleId } from '@/modules'
 import { sampleKpis, sampleUpcoming } from '@/sample-data'
-import { PerformanceChart } from './performance-chart'
+import { nextActions, type NextAction } from '../../../../shared/next-actions'
+import type { StudioResult } from '../../../../shared/studio'
+import { PerformanceChart, SampleBadge } from './performance-chart'
 
 type Navigate = (module: ModuleId) => void
+type OpenAction = { onNavigate: Navigate; onReview: (draftId: string) => void; onOpenCalendar: (at: number) => void }
 
-export function OverviewPage({ onNavigate }: { onNavigate: Navigate }) {
+export function OverviewPage({ workspaceId, workspacesLoading, refresh, onNavigate, onReview, onOpenCalendar }: {
+  /** Empty without a workspace. */
+  workspaceId: string
+  /** Shown in place of the next actions while the workspaces are not known yet. */
+  workspacesLoading: ReactNode
+  refresh: number
+  onNavigate: Navigate
+  onReview: (draftId: string) => void
+  /** Opens the calendar on the month of `at`: an overdue post can be in an earlier one. */
+  onOpenCalendar: (at: number) => void
+}) {
   const { m } = useI18n()
   const o = m.overview
   const root = useRef<HTMLDivElement>(null)
@@ -44,13 +56,7 @@ export function OverviewPage({ onNavigate }: { onNavigate: Navigate }) {
     <div ref={root} className="flex flex-col gap-5">
       <div data-enter className="mb-3 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-page-title">{o.title}</h1>
-            <Badge>
-              <Info aria-hidden />
-              {o.sampleData}
-            </Badge>
-          </div>
+          <h1 className="text-page-title">{o.title}</h1>
           <p className="mt-1 text-text-secondary">{o.subtitle}</p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
@@ -70,7 +76,13 @@ export function OverviewPage({ onNavigate }: { onNavigate: Navigate }) {
 
       <div data-enter className="grid grid-cols-1 gap-5 xl:grid-cols-12">
         <PerformanceChart className="xl:col-span-8" />
-        <NextActions className="xl:col-span-4" onNavigate={onNavigate} />
+        <Card className="xl:col-span-4">
+          <h2 className="text-card-title">{o.actions.title}</h2>
+          <p className="mt-2 mb-4 text-text-secondary">{o.actions.intro}</p>
+          {workspaceId ? <NextActions key={workspaceId} workspaceId={workspaceId} refresh={refresh}
+            onNavigate={onNavigate} onReview={onReview} onOpenCalendar={onOpenCalendar} />
+            : workspacesLoading || <p>{o.actions.noWorkspace}</p>}
+        </Card>
       </div>
 
       <UpcomingContent onNavigate={onNavigate} />
@@ -122,6 +134,7 @@ function KpiRow() {
 
   return (
     <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
+      <div data-enter className="col-span-full -mb-2 flex"><SampleBadge /></div>
       {cards.map((card) => (
         <Card key={card.label} data-enter>
           <h2 className="text-label text-text-secondary">{card.label}</h2>
@@ -164,39 +177,105 @@ function CountUp({ value, format }: { value: number; format: (n: number) => stri
   return format(reduce ? value : shown)
 }
 
-function NextActions({ className, onNavigate }: { className?: string; onNavigate: Navigate }) {
+/** Mounted once per workspace (keyed), so the items of another workspace never show. */
+function NextActions({ workspaceId, refresh, ...open }: { workspaceId: string; refresh: number } & OpenAction) {
   const { m } = useI18n()
-  const a = m.overview.ai
-  const items: { icon: LucideIcon; title: string; source: string; action: string; target: ModuleId }[] = [
-    { icon: FileText, title: a.reviewDrafts, source: a.reviewDraftsSource, action: a.review, target: 'contentStudio' },
-    { icon: TrendingUp, title: a.exploreTrends, source: a.exploreTrendsSource, action: a.explore, target: 'research' },
-    { icon: MessageSquare, title: a.approveReplies, source: a.approveRepliesSource, action: a.review, target: 'community' }
-  ]
+  // Replaced only by a newer answer: a reload keeps the items on screen, and a failed one takes them away.
+  const [result, setResult] = useState<StudioResult<NextAction[]>>()
+  const [attempt, setAttempt] = useState(0)
 
+  // Windows open and close, and days end, while the page stays untouched: read again every minute, and at once on focus.
+  useEffect(() => {
+    const reload = () => setAttempt((value) => value + 1)
+    const timer = setInterval(reload, 60_000)
+    window.addEventListener('focus', reload)
+    return () => {
+      clearInterval(timer)
+      window.removeEventListener('focus', reload)
+    }
+  }, [])
+
+  useEffect(() => {
+    let active = true
+    const { socialith } = window
+    void Promise.all([socialith.listEditorialCalendar(workspaceId), socialith.listPublications(workspaceId)]).then(([calendar, library]) => {
+      if (!active) return
+      if (!calendar.ok) setResult(calendar)
+      else if (!library.ok) setResult(library)
+      else {
+        const now = Date.now()
+        setResult({ ok: true, value: nextActions(calendar.value, library.value.publications, now, new Date(now).setHours(24, 0, 0, 0)) })
+      }
+    }).catch(() => { if (active) setResult({ ok: false, error: 'operationFailed' }) })
+    return () => { active = false }
+  }, [workspaceId, refresh, attempt])
+
+  // Always mounted, so screen readers announce what replaces the loading text and later changes.
   return (
-    <Card className={className}>
-      <h2 className="text-card-title">{a.title}</h2>
-      <p className="mt-2 text-text-secondary">{a.intro}</p>
-      <ul className="mt-4 divide-y border-y">
-        {items.map((item) => (
-          <li key={item.title} className="flex flex-wrap items-center gap-3 py-4">
-            <span className="grid size-10 shrink-0 place-items-center rounded-button border bg-surface-raised text-text-secondary">
-              <item.icon aria-hidden className="size-5" />
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="font-medium text-text">{item.title}</p>
-              <p className="text-caption text-text-muted">{item.source}</p>
-            </div>
-            <Button variant="secondary" onClick={() => onNavigate(item.target)}>
-              {item.action}
-            </Button>
-          </li>
-        ))}
-      </ul>
-      <TextLink className="mt-4" onClick={() => onNavigate('contentStudio')}>
-        {a.viewAll}
-      </TextLink>
-    </Card>
+    <div aria-live="polite">
+      {!result ? <p>{m.studio.loading}</p> : !result.ok ? (
+        <div className="flex flex-wrap items-center gap-3">
+          <p role="alert" className="text-danger">{m.studio.errors[result.error]}</p>
+          <Button variant="secondary" onClick={() => { setResult(undefined); setAttempt((value) => value + 1) }}>{m.studio.retry}</Button>
+        </div>
+      ) : !result.value.length ? <p>{m.overview.actions.none}</p> : (
+        <ul className="divide-y border-y">
+          {result.value.map((action) => <ActionRow key={action.kind} action={action} {...open} />)}
+        </ul>
+      )}
+    </div>
+  )
+}
+
+function ActionRow({ action, onNavigate, onReview, onOpenCalendar }: { action: NextAction } & OpenAction) {
+  const { m, locale } = useI18n()
+  const a = m.overview.actions
+  const date = new Intl.DateTimeFormat(intlLocale[locale], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+
+  function content(): { icon: LucideIcon; title: string; time: string; button: string; open: () => void } {
+    switch (action.kind) {
+      case 'metrics': return {
+        icon: ChartLine,
+        title: (action.open ? a.metrics : a.metricsLater)(action.count),
+        time: (action.open ? a.closes : a.opens)(m.publications.windows[action.window], date.format(action.at)),
+        button: a.openMetrics,
+        open: () => onNavigate('analytics')
+      }
+      case 'posts': return {
+        icon: Send,
+        title: a.posts(action.count),
+        time: (action.overdue ? a.overdue : a.planned)(date.format(action.at)),
+        button: a.openCalendar,
+        open: () => onOpenCalendar(action.at)
+      }
+      case 'reviews': return {
+        icon: PencilLine,
+        title: a.reviews(action.count),
+        time: action.at === null ? a.noTime : a.planned(date.format(action.at)),
+        button: a.openReview,
+        open: () => onReview(action.draftId)
+      }
+    }
+  }
+
+  const { icon: Icon, title, time, button, open } = content()
+  return (
+    <li className="flex gap-3 py-4">
+      <span className="grid size-10 shrink-0 place-items-center rounded-button border bg-surface-raised text-text-secondary">
+        <Icon aria-hidden className="size-5" />
+      </span>
+      {/* The button moves below the text when the card is too narrow for both. */}
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2">
+        <div className="min-w-0 grow basis-40">
+          <p className="font-medium text-text">{title}</p>
+          <p className="flex flex-wrap gap-x-2 text-caption text-text-muted">
+            <span className="truncate text-text-secondary">{action.caption.trim().split('\n')[0] || m.studio.untitled}</span>
+            <span>{time}</span>
+          </p>
+        </div>
+        <Button variant="secondary" onClick={open} className="h-auto min-h-10 max-w-full py-2 whitespace-normal">{button}</Button>
+      </div>
+    </li>
   )
 }
 
@@ -210,7 +289,10 @@ function UpcomingContent({ onNavigate }: { onNavigate: Navigate }) {
   return (
     <Card data-enter className="p-0">
       <div className="flex flex-wrap items-center justify-between gap-3 p-5">
-        <h2 className="text-card-title">{u.title}</h2>
+        <div className="flex flex-wrap items-center gap-3">
+          <h2 className="text-card-title">{u.title}</h2>
+          <SampleBadge />
+        </div>
         <TextLink onClick={() => onNavigate('publishing')}>{u.openCalendar}</TextLink>
       </div>
       <div className="overflow-x-auto">
@@ -248,12 +330,12 @@ function UpcomingContent({ onNavigate }: { onNavigate: Navigate }) {
   )
 }
 
-function TextLink({ className, onClick, children }: { className?: string; onClick: () => void; children: string }) {
+function TextLink({ onClick, children }: { onClick: () => void; children: string }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      className={cn('inline-flex items-center gap-2 rounded-input text-label text-primary hover:text-primary-hover', className)}
+      className="inline-flex items-center gap-2 rounded-input text-label text-primary hover:text-primary-hover"
     >
       {children}
       <ArrowRight aria-hidden className="size-4" />

@@ -5,6 +5,7 @@ import { z } from 'zod'
 import icon from '../../resources/icon.png?asset'
 import { IPC } from '../shared/ipc'
 import { registerAgent } from './agent-ipc'
+import { CONFIRM_PARTITION, setConfirmPage } from './confirm'
 import { createSecretStore } from './agents/secret-store'
 import { registerEditorial } from './editorial-ipc'
 import { createHandler, externalUrl, logIpcFailures, setLockCheck } from './ipc'
@@ -56,6 +57,8 @@ const trustedOrigins = devServerUrl ? [RENDERER_ORIGIN, new URL(devServerUrl).or
 let store: Store | undefined
 let mcp: ReturnType<typeof createMcpSettings> | undefined
 let closingMcp = false
+// Dialogs and pickers belong to this window. The focused one may be a confirmation window, or none.
+let mainWindow: BrowserWindow | null = null
 
 function logMcpStartupError(error: unknown): void {
   const message = error instanceof McpStartupError || error instanceof ServiceError ? error.message : 'Startup failed'
@@ -82,6 +85,8 @@ function createWindow(): void {
     }
   })
 
+  mainWindow = window
+  window.once('closed', () => { if (mainWindow === window) mainWindow = null })
   window.once('ready-to-show', () => window.show())
 
   // The renderer never opens windows or navigates away (reloads of the same page are allowed);
@@ -119,14 +124,17 @@ app.whenReady().then(() => {
   void mcp.startFromEnvironment().catch(logMcpStartupError)
   delete process.env['SOCIALITH_MCP_TOKEN']
 
-  // Electron grants permission requests by default. The renderer needs none (SECURITY.md, T3).
-  session.defaultSession.setPermissionRequestHandler((_webContents, _permission, callback) => callback(false))
-  session.defaultSession.setPermissionCheckHandler(() => false)
-
-  protocol.handle(RENDERER_SCHEME, (request) => {
-    const file = resolveRendererFile(rendererRoot, request.url)
-    return file ? net.fetch(pathToFileURL(file).toString()) : new Response('Not found', { status: 404 })
-  })
+  // The app page, and the confirmation window in its own partition (ADR 0008).
+  for (const target of [session.defaultSession, session.fromPartition(CONFIRM_PARTITION)]) {
+    // Electron grants permission requests by default. The renderer needs none (SECURITY.md, T3).
+    target.setPermissionRequestHandler((_webContents, _permission, callback) => callback(false))
+    target.setPermissionCheckHandler(() => false)
+    target.protocol.handle(RENDERER_SCHEME, (request) => {
+      const file = resolveRendererFile(rendererRoot, request.url)
+      return file ? net.fetch(pathToFileURL(file).toString()) : new Response('Not found', { status: 404 })
+    })
+  }
+  setConfirmPage(new URL('/confirm.html', devServerUrl ?? RENDERER_INDEX_URL).href)
 
   // SECURITY.md §6: one validated handler per channel in shared/ipc.ts. The lock is set before any handler can run.
   const ipc = logIpcFailures(ipcMain)
@@ -137,18 +145,18 @@ app.whenReady().then(() => {
     IPC.openExternal,
     createHandler(trustedOrigins, z.tuple([externalUrl]), (url) => shell.openExternal(url))
   )
-  registerMcpSettings(ipc, trustedOrigins, mcp, () => BrowserWindow.getFocusedWindow())
+  registerMcpSettings(ipc, trustedOrigins, mcp, () => mainWindow)
   registerProfile(ipc, trustedOrigins, store)
-  registerStudio(ipc, trustedOrigins, store, () => BrowserWindow.getFocusedWindow())
-  registerWorkspaces(ipc, trustedOrigins, store, mcp, () => BrowserWindow.getFocusedWindow())
-  registerEditorial(ipc, trustedOrigins, store, () => BrowserWindow.getFocusedWindow())
+  registerStudio(ipc, trustedOrigins, store, () => mainWindow)
+  registerWorkspaces(ipc, trustedOrigins, store, mcp, () => mainWindow)
+  registerEditorial(ipc, trustedOrigins, store, () => mainWindow)
   registerPublications(ipc, trustedOrigins, store)
   registerResearch(ipc, trustedOrigins, store)
-  const sessions = registerAgent(ipc, trustedOrigins, store, () => BrowserWindow.getFocusedWindow(), app.getPath('userData'))
+  const sessions = registerAgent(ipc, trustedOrigins, store, () => mainWindow, app.getPath('userData'))
   // After whenReady: on Windows safeStorage reports no encryption before then (ADR 0006).
   const secrets = createSecretStore({ safeStorage, file: join(app.getPath('userData'), 'openrouter-key.bin') })
-  registerStrategy(ipc, trustedOrigins, store, () => BrowserWindow.getFocusedWindow(), sessions, secrets)
-  registerLogs(ipc, trustedOrigins, appLog, () => BrowserWindow.getFocusedWindow(), sessions, secrets)
+  registerStrategy(ipc, trustedOrigins, store, () => mainWindow, sessions, secrets)
+  registerLogs(ipc, trustedOrigins, appLog, () => mainWindow, sessions, secrets)
 
   createWindow()
   app.on('activate', () => {

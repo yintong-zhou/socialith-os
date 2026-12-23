@@ -1,4 +1,23 @@
 export const en = {
+  controls: {
+    openCalendar: 'Open calendar',
+    previousMonth: 'Previous month',
+    nextMonth: 'Next month',
+    hour: 'Hour',
+    minute: 'Minute',
+    validation: {
+      required: 'Fill in this field.',
+      select: 'Choose an option.',
+      url: 'Enter a full address, starting with https://.',
+      number: 'Enter a number.',
+      dateTime: 'Enter a complete date and time.',
+      wholeNumber: 'Enter a whole number.',
+      min: (min: string) => `Enter a value of at least ${min}.`,
+      max: (max: string) => `Enter a value of at most ${max}.`,
+      tooShort: (length: number) => `Enter at least ${length} characters.`,
+      invalid: 'Check the value of this field.'
+    }
+  },
   nav: {
     label: 'Main navigation',
     modules: 'Modules',
@@ -63,18 +82,23 @@ export const en = {
       viewAsChart: 'View as chart',
       caption: 'Weekly totals · synthetic sample data'
     },
-    ai: {
+    actions: {
       title: 'Next actions',
-      intro: 'Suggestions wait for your review. Nothing is published without approval.',
-      reviewDrafts: 'Review 3 drafts',
-      reviewDraftsSource: 'Content Studio · from the Winter launch brief',
-      exploreTrends: 'Explore 2 trends',
-      exploreTrendsSource: 'Research · detected Dec 16',
-      approveReplies: 'Approve 5 suggested replies',
-      approveRepliesSource: 'Community · Instagram comments',
-      review: 'Review',
-      explore: 'Explore',
-      viewAll: 'View all suggestions'
+      intro: 'What this workspace needs from you now. Nothing is published without your approval.',
+      none: 'Nothing is due right now.',
+      noWorkspace: 'Create a workspace to see what needs you.',
+      reviews: (count: number): string => count === 1 ? '1 draft waits for review' : `${count} drafts wait for review`,
+      posts: (count: number): string => count === 1 ? '1 approved post to publish by hand' : `${count} approved posts to publish by hand`,
+      metrics: (count: number): string => count === 1 ? '1 metric reading is open' : `${count} metric readings are open`,
+      metricsLater: (count: number): string => count === 1 ? '1 metric reading opens later today' : `${count} metric readings open later today`,
+      planned: (date: string): string => `Planned ${date}`,
+      overdue: (date: string): string => `Was planned ${date}`,
+      noTime: 'No planned time',
+      closes: (window: string, date: string): string => `${window} after publishing · read by ${date}`,
+      opens: (window: string, date: string): string => `${window} after publishing · opens ${date}`,
+      openReview: 'Review',
+      openCalendar: 'Open calendar',
+      openMetrics: 'Open metrics'
     },
     upcoming: {
       title: 'Upcoming content',
@@ -340,7 +364,7 @@ export const en = {
     platforms: { instagram: 'Instagram' },
     ai: {
       heading: 'Generate with AI',
-      hint: 'Codex or Claude Code writes a title, description and hashtags from this draft’s caption and script, using your own plan. Suggestions are not saved, approved or published until you apply them and save the draft. They are no guarantee of reach.',
+      hint: 'Codex or Claude Code writes a title, description and hashtags, using your own plan. It receives what is listed here. Suggestions are not saved, approved or published until you apply them and save the draft. They are no guarantee of reach.',
       model: 'Model',
       reloadModels: 'Load models',
       effort: 'Reasoning effort',
@@ -354,7 +378,13 @@ export const en = {
       generating: 'Generating…',
       regenerate: (field: string): string => `Regenerate ${field.toLowerCase()}`,
       cancel: 'Cancel',
-      needsBrief: 'Write a caption or script first. The AI uses it as the brief.',
+      needsTopic: 'Write a caption or script, or start the draft from a saved idea. The AI needs a topic.',
+      context: 'Sent to the AI',
+      contextDraft: 'This draft’s caption, script and format, and the fields below',
+      contextIdea: (title: string): string => `Linked idea: ${title} (title and evidence)`,
+      contextBrief: (niche: string): string => `Niche brief: ${niche} (audience, positioning, voice and pillars)`,
+      briefMissing: 'No niche brief is saved in Strategy, so the text will not follow an account voice.',
+      briefNoGo: 'The niche brief is marked No-go, so it is not used.',
       apply: 'Apply to caption',
       applyHint: 'Replaces the caption with the title, description and hashtags. Save the draft to keep it.',
       tooLong: (max: number): string => `The combined caption is longer than ${max} characters.`,
@@ -961,6 +991,7 @@ export const en = {
       uncaught_exception: 'Unexpected error in the app',
       unhandled_rejection: 'Unexpected error in a background task',
       renderer_gone: 'The window stopped working',
+      confirmation_failed: 'A confirmation window did not open, so nothing was approved',
       child_process_gone: 'An app process stopped working',
       ipc_refused: 'A request from an untrusted page was refused',
       ipc_invalid_request: 'An invalid request was refused',

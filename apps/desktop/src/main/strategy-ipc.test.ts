@@ -5,10 +5,11 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { IPC } from '../shared/ipc'
 
-const showMessageBox = vi.fn()
+const confirmInApp = vi.fn()
 const listOpenRouterModels = vi.fn()
 const openRouterRunner = vi.fn()
-vi.mock('electron', () => ({ dialog: { showMessageBox: (...args: unknown[]) => showMessageBox(...args) } }))
+vi.mock('electron', () => ({ dialog: {} }))
+vi.mock('./confirm', () => ({ confirmInApp: (...args: unknown[]) => confirmInApp(...args) }))
 vi.mock('./agents/openrouter', () => ({
   MAX_OUTPUT_TOKENS: 8192,
   listOpenRouterModels: () => listOpenRouterModels(),
@@ -77,7 +78,7 @@ describe('suggestion consent in main', () => {
     for (const model of ['vendor/unlisted', 'vendor/unpriced']) {
       expect(await suggest(crypto.randomUUID(), model)).toEqual({ authors: [expect.objectContaining({ status: 'model_unavailable' })] })
     }
-    expect(showMessageBox).not.toHaveBeenCalled()
+    expect(confirmInApp).not.toHaveBeenCalled()
     expect(openRouterRunner).not.toHaveBeenCalled()
   })
 
@@ -85,33 +86,33 @@ describe('suggestion consent in main', () => {
     listOpenRouterModels.mockResolvedValue({ status: 'provider_error' })
     expect(await suggest(crypto.randomUUID(), 'vendor/model'))
       .toEqual({ authors: [expect.objectContaining({ status: 'configuration_rejected' })] })
-    expect(showMessageBox).not.toHaveBeenCalled()
+    expect(confirmInApp).not.toHaveBeenCalled()
     expect(openRouterRunner).not.toHaveBeenCalled()
   })
 
   it('asks for no consent when no key is saved', async () => {
     configured = false
     expect(await suggest(crypto.randomUUID(), 'vendor/model')).toEqual({ authors: [expect.objectContaining({ status: 'not_configured' })] })
-    expect(showMessageBox).not.toHaveBeenCalled()
+    expect(confirmInApp).not.toHaveBeenCalled()
   })
 
   it('sends nothing when the operator declines, and shows prices and the output cap', async () => {
-    showMessageBox.mockResolvedValue({ response: 0 })
+    confirmInApp.mockResolvedValue(false)
     expect(await suggest(crypto.randomUUID(), 'vendor/model')).toEqual({ authors: [expect.objectContaining({ status: 'declined' })] })
-    const { detail } = showMessageBox.mock.calls[0]?.[1] as { detail: string }
+    const { detail } = confirmInApp.mock.calls[0]?.[1] as { detail: string }
     expect(detail).toContain('vendor/model: input 1, output 2 USD per 1M tokens')
     expect(detail).toContain('8,192')
     expect(openRouterRunner).not.toHaveBeenCalled()
   })
 
   it('refuses a duplicate request id while the first one waits for consent', async () => {
-    let answer: (value: { response: number }) => void = () => {}
-    showMessageBox.mockReturnValue(new Promise((resolve) => { answer = resolve }))
+    let answer: (value: boolean) => void = () => {}
+    confirmInApp.mockReturnValue(new Promise((resolve) => { answer = resolve }))
     const id = crypto.randomUUID()
     const first = suggest(id, 'vendor/model')
-    await vi.waitFor(() => expect(showMessageBox).toHaveBeenCalled())
+    await vi.waitFor(() => expect(confirmInApp).toHaveBeenCalled())
     await expect(suggest(id, 'vendor/model')).rejects.toThrow()
-    answer({ response: 0 })
+    answer(false)
     expect(await first).toEqual({ authors: [expect.objectContaining({ status: 'declined' })] })
   })
 })

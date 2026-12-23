@@ -16,6 +16,8 @@ import {
   type ContentField, type GenerateFieldsResult, type Tone
 } from '../../../../shared/content-fields'
 import { MAX_CAPTION_LENGTH, type DraftFields } from '../../../../shared/studio'
+import type { NicheBrief } from '../../../../shared/niche'
+import type { ResearchReference } from '../../../../shared/research'
 
 /** The provider that ran: the picker can change afterwards. */
 type Outcome = { status: GenerateFieldsResult['status'] | 'error'; provider: CliProvider }
@@ -25,8 +27,8 @@ type Values = Record<ContentField, string>
  * YIN-64: Codex or Claude Code suggests a title, description and hashtags. Applying only fills the caption field;
  * saving a revision is still the write, and approval stays in the editorial review.
  */
-export function AiFields({ workspaceId, fields, disabled, onApply }: {
-  workspaceId: string; fields: DraftFields; disabled: boolean; onApply: (caption: string) => void
+export function AiFields({ workspaceId, fields, idea, disabled, onApply }: {
+  workspaceId: string; fields: DraftFields; idea: ResearchReference | undefined; disabled: boolean; onApply: (caption: string) => void
 }) {
   const { locale, m } = useI18n()
   const t = m.studio.ai
@@ -34,6 +36,7 @@ export function AiFields({ workspaceId, fields, disabled, onApply }: {
   const cliStatus = useCliStatus()
   const clis = { codex: useCliModels('codex', workspaceId), claude: useCliModels('claude', workspaceId) }
   const [defaults, setDefaults] = useState<AiDefaults>()
+  const [nicheBrief, setNicheBrief] = useState<NicheBrief | null>()
   const [defaultsFailed, setDefaultsFailed] = useState(false)
   /** Unset until the operator changes it: it then follows the choice saved in Settings. */
   const [picked, setPicked] = useState<Pick>()
@@ -53,7 +56,13 @@ export function AiFields({ workspaceId, fields, disabled, onApply }: {
     opened.current = true
     setDefaultsFailed(false)
     // The saved choice comes first: a list must not appear with another provider or model selected.
-    try { setDefaults(await window.socialith.readAiDefaults()) } catch { setDefaultsFailed(true); opened.current = false; return }
+    try {
+      const [savedDefaults, brief] = await Promise.all([
+        window.socialith.readAiDefaults(), window.socialith.getNicheBrief(workspaceId)
+      ])
+      setNicheBrief(brief)
+      setDefaults(savedDefaults)
+    } catch { setDefaultsFailed(true); opened.current = false; return }
     for (const provider of CLI_PROVIDERS) void clis[provider].load()
   }
 
@@ -65,7 +74,7 @@ export function AiFields({ workspaceId, fields, disabled, onApply }: {
   const choice = toChoice(pick, sources)
   const brief = [fields.caption, fields.script].map((text) => text.trim()).filter(Boolean).join('\n\n')
   async function generate(targets: ContentField[]) {
-    if (turn.current || !choice || choice.provider === 'openrouter') return
+    if (turn.current || !defaults || nicheBrief === undefined || !choice || choice.provider === 'openrouter' || (!brief && !idea)) return
     const { provider, model, effort } = choice
     const id = crypto.randomUUID()
     turn.current = id
@@ -73,7 +82,7 @@ export function AiFields({ workspaceId, fields, disabled, onApply }: {
     setOutcome(undefined)
     try {
       const result = await window.socialith.generateContentFields(id, workspaceId, {
-        platform: fields.platform, format: fields.format, tone, provider, model, effort: effort ?? null, fields: targets, brief, current: values
+        platform: fields.platform, format: fields.format, tone, provider, model, effort: effort ?? null, fields: targets, brief, ideaId: idea?.id ?? null, current: values
       }, locale)
       if (turn.current !== id) return
       if (result.status !== 'completed') { setOutcome({ status: result.status, provider }); return }
@@ -89,7 +98,7 @@ export function AiFields({ workspaceId, fields, disabled, onApply }: {
   const caption = composeCaption(values)
   const fits = caption.length <= MAX_CAPTION_LENGTH
   const busy = running !== undefined
-  const canGenerate = !disabled && !busy && Boolean(choice && brief)
+  const canGenerate = !disabled && !busy && Boolean(defaults && nicheBrief !== undefined && choice && (brief || idea))
   const textareaClass = cn(controlClass, 'h-auto min-h-24 resize-y px-3 py-2')
 
   return (
@@ -126,7 +135,15 @@ export function AiFields({ workspaceId, fields, disabled, onApply }: {
             </div>
           </div>
         )}
-        {loaded && !brief && <p className="text-caption text-warning">{t.needsBrief}</p>}
+        {defaults && nicheBrief !== undefined && <div className="grid gap-1">
+          <p className="text-label">{t.context}</p>
+          <ul className="list-disc space-y-1 break-words pl-5 text-caption text-text-secondary">
+            <li>{t.contextDraft}</li>
+            {idea && <li>{t.contextIdea(idea.title)}</li>}
+            <li>{!nicheBrief ? t.briefMissing : nicheBrief.decision === 'no_go' ? t.briefNoGo : t.contextBrief(nicheBrief.niche)}</li>
+          </ul>
+        </div>}
+        {loaded && !brief && !idea && <p className="text-caption text-warning">{t.needsTopic}</p>}
         {loaded && (
           <div className="flex flex-wrap gap-2">
             <Button disabled={!canGenerate} loading={running && running.length > 1}

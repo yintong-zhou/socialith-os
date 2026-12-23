@@ -15,7 +15,7 @@ The desktop app can run a local MCP server inside its main process. An MCP clien
 
 ## 2. Turn it on
 
-In **Settings → MCP access**, select a local workspace and start the listener. If the store is empty, create a workspace there first. Select the tools for each client and confirm in the native dialog to copy a new bearer token. Paste it into the local MCP client. The app keeps only its hash in memory. A grant expires after one hour. Revoke a client to invalidate its token immediately, or stop the listener to invalidate all tokens issued by the UI. Deleting the workspace stops its listener. A new app session starts with fresh grants. Reconnecting the database during restore also invalidates the listener's grants.
+In **Settings → MCP access**, select a local workspace and start the listener. If the store is empty, create a workspace there first. Select the tools for each client and confirm in the confirmation window ([ADR 0008](adr/0008-app-styled-confirmation-window.md)) to copy a new bearer token. Paste it into the local MCP client. The app keeps only its hash in memory. A grant expires after one hour. Revoke a client to invalidate its token immediately, or stop the listener to invalidate all tokens issued by the UI. Deleting the workspace stops its listener. A new app session starts with fresh grants. Reconnecting the database during restore also invalidates the listener's grants.
 
 The existing environment startup is available for scripted setup:
 
@@ -159,7 +159,7 @@ An authenticated client sees only its granted tools. Resource discovery and read
 ## 7. Security
 
 - **T7 (loopback exposure):** bound to `127.0.0.1`, with the checks in section 6. Off by default.
-- **T6 (secrets):** a token comes from the caller's environment or is copied by the native app after confirmation. The renderer receives only client IDs, tools, and expiry.
+- **T6 (secrets):** a token comes from the caller's environment or is copied by main after confirmation. The renderer receives only client IDs, tools, and expiry.
 - **T12 (workspace isolation):** one workspace per server, no workspace id in any input. The service checks that every draft and asset belongs to it, and composite foreign keys enforce the same rule in the database (DATABASE §4).
 - **T8 (approval):** no tool approves, schedules, publishes or messages. No tool sets a niche go/no-go decision, and no tool reads or compares another workspace's brief.
 - **T9 (prompt injection):** stored captions, asset names and verified skill instructions are returned as data. The strongest write archives a draft, and nothing is deleted.

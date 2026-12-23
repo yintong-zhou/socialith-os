@@ -1,5 +1,6 @@
-import { dialog, type BrowserWindow } from 'electron'
+import { type BrowserWindow } from 'electron'
 import { z } from 'zod'
+import { confirmInApp } from './confirm'
 import { accountInput } from '../shared/accounts'
 import { IPC } from '../shared/ipc'
 import { studioId, workspaceName } from '../shared/studio'
@@ -46,11 +47,11 @@ export function registerWorkspaces(
       const owner = window()
       if (!owner) return null
       const labels = confirmation[locale]
-      const { response } = await dialog.showMessageBox(owner, {
-        type: 'warning', title: labels.title, message: labels.message(name), detail: labels.detail,
-        buttons: [labels.cancel, labels.confirm], defaultId: 0, cancelId: 0, noLink: true
+      const allowed = await confirmInApp(owner, {
+        title: labels.title, message: labels.message(name), detail: labels.detail,
+        cancel: labels.cancel, confirm: labels.confirm, locale, danger: true
       })
-      if (response !== 1) return null
+      if (!allowed) return null
       await mcp.release(workspaceId)
       deleteWorkspace(store, workspaceId)
       return listWorkspaces(store)

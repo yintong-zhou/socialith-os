@@ -21,7 +21,7 @@ function ComparisonTable({ comparison, onError }: { comparison: Comparison; onEr
             <span className="font-normal text-text-secondary">{labels[row.relevance]}</span></th>
           <td className="p-2">{row.audience}</td><td className="p-2">{row.offer}</td>
           <td className="p-2">{row.evidence}
-            <button type="button" className="mt-1 block break-all text-left text-primary underline" title={row.sourceUrl}
+            <button type="button" className="mt-1 block break-all text-left text-primary underline" data-tooltip={row.sourceUrl} aria-description={row.sourceUrl}
               onClick={() => void window.socialith.openExternal(row.sourceUrl).catch(onError)}>
               {new URL(row.sourceUrl).hostname}
             </button><span className="text-caption text-text-secondary">

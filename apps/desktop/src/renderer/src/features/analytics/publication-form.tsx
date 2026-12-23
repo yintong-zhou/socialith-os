@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { DateTimeInput } from '@/components/ui/date-time-input'
 import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
 import { deviceTimeZone, TimeZoneSelect } from '@/features/editorial/time-zone-select'
@@ -14,6 +15,7 @@ export function PublicationForm({ approved, accounts, initialReviewId, busy, onS
 }) {
   const { locale, m } = useI18n()
   const t = m.publications
+  const timeId = useId()
   const [reviewId, setReviewId] = useState(() => approved.find((item) => item.reviewId === initialReviewId && !item.recorded)?.reviewId ?? '')
   const [accountId, setAccountId] = useState(accounts.length === 1 ? accounts[0]!.id : '')
   const [permalink, setPermalink] = useState('')
@@ -52,10 +54,10 @@ export function PublicationForm({ approved, accounts, initialReviewId, busy, onS
           onChange={(event) => setPermalink(event.target.value)} />
       </label>
       <div className="flex flex-wrap items-end gap-3">
-        <label className="grid min-w-0 gap-1 text-label">
-          {t.publishedAt}
-          <Input type="datetime-local" required value={time} disabled={busy} onChange={(event) => setTime(event.target.value)} />
-        </label>
+        <div className="grid min-w-0 gap-1 text-label">
+          <label htmlFor={timeId}>{t.publishedAt}</label>
+          <DateTimeInput id={timeId} required value={time} disabled={busy} onValueChange={setTime} />
+        </div>
         <TimeZoneSelect value={timeZone} onChange={setTimeZone} disabled={busy} />
       </div>
       <label className="flex items-center gap-2">

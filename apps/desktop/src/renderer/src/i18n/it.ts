@@ -1,6 +1,25 @@
 import type { Messages } from './en'
 
 export const it: Messages = {
+  controls: {
+    openCalendar: 'Apri il calendario',
+    previousMonth: 'Mese precedente',
+    nextMonth: 'Mese successivo',
+    hour: 'Ora',
+    minute: 'Minuti',
+    validation: {
+      required: 'Compila questo campo.',
+      select: 'Scegli un’opzione.',
+      url: 'Inserisci un indirizzo completo, che inizi con https://.',
+      number: 'Inserisci un numero.',
+      dateTime: 'Inserisci data e ora complete.',
+      wholeNumber: 'Inserisci un numero intero.',
+      min: (min: string) => `Inserisci un valore di almeno ${min}.`,
+      max: (max: string) => `Inserisci un valore di al massimo ${max}.`,
+      tooShort: (length: number) => `Inserisci almeno ${length} caratteri.`,
+      invalid: 'Controlla il valore di questo campo.'
+    }
+  },
   nav: {
     label: 'Navigazione principale',
     modules: 'Moduli',
@@ -65,18 +84,23 @@ export const it: Messages = {
       viewAsChart: 'Vedi come grafico',
       caption: 'Totali settimanali · dati di esempio sintetici'
     },
-    ai: {
+    actions: {
       title: 'Prossime azioni',
-      intro: 'I suggerimenti attendono la tua revisione. Nulla viene pubblicato senza approvazione.',
-      reviewDrafts: 'Rivedi 3 bozze',
-      reviewDraftsSource: 'Content Studio · dal brief Winter launch',
-      exploreTrends: 'Esplora 2 trend',
-      exploreTrendsSource: 'Ricerca · rilevati il 16 dic',
-      approveReplies: 'Approva 5 risposte suggerite',
-      approveRepliesSource: 'Community · commenti Instagram',
-      review: 'Rivedi',
-      explore: 'Esplora',
-      viewAll: 'Vedi tutti i suggerimenti'
+      intro: 'Cosa richiede la tua attenzione in questo workspace. Nulla viene pubblicato senza la tua approvazione.',
+      none: 'Al momento non c’è nulla da fare.',
+      noWorkspace: 'Crea un workspace per vedere cosa richiede la tua attenzione.',
+      reviews: (count: number): string => count === 1 ? '1 bozza attende la revisione' : `${count} bozze attendono la revisione`,
+      posts: (count: number): string => count === 1 ? '1 post approvato da pubblicare a mano' : `${count} post approvati da pubblicare a mano`,
+      metrics: (count: number): string => count === 1 ? '1 lettura delle metriche è aperta' : `${count} letture delle metriche sono aperte`,
+      metricsLater: (count: number): string => count === 1 ? '1 lettura delle metriche si apre più tardi oggi' : `${count} letture delle metriche si aprono più tardi oggi`,
+      planned: (date: string): string => `In programma: ${date}`,
+      overdue: (date: string): string => `Era in programma: ${date}`,
+      noTime: 'Nessun orario previsto',
+      closes: (window: string, date: string): string => `${window} dopo la pubblicazione · da leggere entro: ${date}`,
+      opens: (window: string, date: string): string => `${window} dopo la pubblicazione · si apre: ${date}`,
+      openReview: 'Rivedi',
+      openCalendar: 'Apri calendario',
+      openMetrics: 'Apri metriche'
     },
     upcoming: {
       title: 'Contenuti in arrivo',
@@ -341,7 +365,7 @@ export const it: Messages = {
     platforms: { instagram: 'Instagram' },
     ai: {
       heading: 'Genera con l’AI',
-      hint: 'Codex o Claude Code scrive titolo, descrizione e hashtag a partire da didascalia e script di questa bozza, usando il tuo piano. I suggerimenti non vengono salvati, approvati o pubblicati finché non li applichi e salvi la bozza. Non garantiscono copertura.',
+      hint: 'Codex o Claude Code scrive titolo, descrizione e hashtag, usando il tuo piano. Riceve ciò che è elencato qui. I suggerimenti non vengono salvati, approvati o pubblicati finché non li applichi e salvi la bozza. Non garantiscono copertura.',
       model: 'Modello',
       reloadModels: 'Carica modelli',
       effort: 'Livello di ragionamento',
@@ -355,7 +379,13 @@ export const it: Messages = {
       generating: 'Generazione…',
       regenerate: (field: string): string => `Rigenera ${field.toLowerCase()}`,
       cancel: 'Annulla',
-      needsBrief: 'Scrivi prima una didascalia o uno script. L’AI li usa come brief.',
+      needsTopic: 'Scrivi una didascalia o uno script, oppure crea la bozza da un’idea salvata. L’AI ha bisogno di un argomento.',
+      context: 'Inviato all’AI',
+      contextDraft: 'Didascalia, script e formato di questa bozza, e i campi qui sotto',
+      contextIdea: (title: string): string => `Idea collegata: ${title} (titolo ed evidenze)`,
+      contextBrief: (niche: string): string => `Brief di nicchia: ${niche} (pubblico, posizionamento, voce e pilastri)`,
+      briefMissing: 'Nessun brief di nicchia salvato in Strategia, quindi il testo non seguirà la voce dell’account.',
+      briefNoGo: 'Il brief di nicchia è segnato No-go, quindi non viene usato.',
       apply: 'Applica alla didascalia',
       applyHint: 'Sostituisce la didascalia con titolo, descrizione e hashtag. Salva la bozza per conservarla.',
       tooLong: (max: number): string => `La didascalia combinata supera ${max} caratteri.`,
@@ -963,6 +993,7 @@ export const it: Messages = {
       uncaught_exception: 'Errore imprevisto nell’app',
       unhandled_rejection: 'Errore imprevisto in un’attività in background',
       renderer_gone: 'La finestra ha smesso di funzionare',
+      confirmation_failed: 'Una finestra di conferma non si è aperta, quindi nulla è stato approvato',
       child_process_gone: 'Un processo dell’app ha smesso di funzionare',
       ipc_refused: 'Rifiutata una richiesta da una pagina non attendibile',
       ipc_invalid_request: 'Rifiutata una richiesta non valida',

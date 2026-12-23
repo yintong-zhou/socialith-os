@@ -1,5 +1,5 @@
 import { curveLinear } from 'd3-shape'
-import { Table2 } from 'lucide-react'
+import { Info, Table2 } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useState } from 'react'
 import { Grid } from '@/components/charts/grid'
@@ -7,10 +7,17 @@ import { Line, LineChart } from '@/components/charts/line-chart'
 import { ChartTooltip } from '@/components/charts/tooltip'
 import { XAxis } from '@/components/charts/x-axis'
 import { YAxis } from '@/components/charts/y-axis'
+import { Badge } from '@/components/ui/badge'
 import { Card } from '@/components/ui/card'
 import { intlLocale, useI18n } from '@/i18n'
 import { fade } from '@/lib/motion'
 import { samplePerformance } from '@/sample-data'
+
+/** Marks a section of the Overview whose figures are still synthetic. */
+export function SampleBadge() {
+  const { m } = useI18n()
+  return <Badge><Info aria-hidden />{m.overview.sampleData}</Badge>
+}
 
 // Brand guide §4.2 / §10: series 1 --primary with circles, series 2 --success with squares.
 // Two labeled scales are an explicit brand-guide choice (sample 04: "label both with units").
@@ -32,7 +39,10 @@ export function PerformanceChart({ className }: { className?: string }) {
   return (
     <Card className={className}>
       <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2">
-        <h2 className="text-card-title">{c.title}</h2>
+        <div className="flex flex-wrap items-center gap-3">
+          <h2 className="text-card-title">{c.title}</h2>
+          <SampleBadge />
+        </div>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-label text-text-secondary">
           <span className="inline-flex items-center gap-2">
             <span aria-hidden className="size-2.5 rounded-full bg-primary" />

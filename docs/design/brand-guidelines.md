@@ -226,6 +226,12 @@ All pairs meet AA. Re-test any new pair, in both themes and in every state, befo
 | Badge            | Subtle semantic background, 14px icon, explicit status label, 6px radius   |
 | KPI card         | Label (13/20, secondary), value (KPI style, tabular), delta chip + comparison caption |
 | Chart            | Subtle grid, labeled axes and units, markers, tooltip, accessible table alternative |
+| Scrollbar        | 12px lane, rounded 6px thumb in `--border-control` (`--text-muted` on hover), transparent track, no arrows (select lists: thin system bar in the same colors, with small arrows) |
+| Checkbox         | 16px, 4px radius, functional border; checked: `--primary` fill, `--on-primary` mark |
+| Date and time    | Native typing; app calendar popover (`DateTimeInput`), never the system picker |
+| Tooltip          | `data-tooltip` (or `title` on `Button`), never a native `title`; 400ms on hover, immediate on keyboard focus |
+| Validation       | App bubble under the first failing field: `--danger` border and icon, message in the app language |
+| Confirmation     | Modal window owned by main (ADR 0008): icon, title, question, full detail, Cancel focused first; danger button only for destructive actions |
 | Dialog / drawer  | Title, context, confirm/cancel, focus management, 16px radius, overlay shadow |
 | Toast            | `--surface-raised`, overlay shadow, icon + what happened, when, where + Undo |
 
@@ -265,17 +271,17 @@ All pairs meet AA. Re-test any new pair, in both themes and in every state, befo
 - Desktop dark mode; English interface; the canvas mockup is visual inspiration, not a pixel-perfect specification. It also has a light-theme toggle.
 - Sidebar (240px): brand lockup, workspace switcher, Overview, "Modules" label, seven operational modules, Settings pinned to the bottom.
 - Topbar (64px): `Workspace / Overview` breadcrumb, global search with `⌘K` hint, notifications, avatar.
-- Header: `Overview` + "Sample data" badge, `Your social operations, at a glance.`, date filter (`Last 30 days`), `Create content` CTA.
+- Header: `Overview`, `Your social operations, at a glance.`, date filter (`Last 30 days`), `Create content` CTA.
 - KPIs: Total reach 128.4K (+12.8%); Engagement rate 4.82% (+0.6 pp); Published posts 48 (+8); New followers 2,340 (+9.1%). Each with "vs previous 30 days".
 - Performance chart (8 columns): Iris reach with circle markers, teal engagement with square markers; both scales labeled with units (`Reach (K)` left, `Engagement rate (%)` right); `View as table` link; caption "Weekly totals · synthetic sample data".
-- Next actions (4 columns): intro "Suggestions wait for your review. Nothing is published without approval." Items:
-  - Review 3 drafts — Content Studio · from the Winter launch brief — `Review`.
-  - Explore 2 trends — Research · detected Dec 16 — `Explore`.
-  - Approve 5 suggested replies — Community · Instagram comments — `Review`.
-  - Footer link: `View all suggestions`.
+- Next actions (4 columns): real data of the active workspace, never sample rows (YIN-71). Intro "What this workspace needs from you now. Nothing is published without your approval." At most one row per kind, with a count and the most urgent item:
+  - Metric readings that are open, or the next one that opens today — `Open metrics`.
+  - Approved posts planned for today or overdue — `Open calendar`.
+  - Drafts waiting for review — `Review`.
+  - Loading, error, no workspace and "Nothing is due right now." are separate states.
 - Upcoming content (12 columns): columns Platform, Title, Schedule, Status; `Open calendar` link.
 - Status examples: Scheduled, In review, Draft. Follow semantic status tokens, not incidental mockup colors.
-- All sample metrics and content are synthetic; do not imply implemented features or live data.
+- All sample metrics and content are synthetic; do not imply implemented features or live data. KPIs, the chart and Upcoming content each carry a "Sample data" badge.
 
 ## 11. Voice, Trust & Accessibility
 
