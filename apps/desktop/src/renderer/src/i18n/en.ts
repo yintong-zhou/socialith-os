@@ -1020,16 +1020,6 @@ export const en = {
       decidedAt: (date: string): string => `Decided on ${date}`,
       decisionSaved: 'Decision saved.',
       decisionError: 'The decision could not be saved.'
-    },
-    claude: {
-      heading: 'Work on it with Claude Code',
-      body: 'Besides generating here, you can work on the brief from your own Claude Code terminal. Connect Claude Code or another MCP client through MCP access in Settings, grant get_niche_brief and update_niche_brief, then paste the prompt below. Claude Code can edit the brief’s content only, never the decision.',
-      prompt: 'Suggested prompt',
-      promptText: 'Use the SocialithOS MCP tools for this workspace. Read the niche brief with get_niche_brief. Improve the audience, positioning, voice, the 3 to 6 content pillars and the 3 to 5 recurring formats (name, description, cadence). Ground your changes in the linked competitor research and keep what already works. Do not invent metrics, follower counts or growth promises. Show me the proposed brief and wait for my OK before saving it with update_niche_brief. Do not try to set the go/no-go decision: only I can.',
-      copy: 'Copy prompt',
-      copied: 'Prompt copied.',
-      copyFailed: 'Copy failed. Select the text and copy it manually.',
-      openAgent: 'Open Settings'
     }
   },
   aiDefaults: {
