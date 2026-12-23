@@ -137,6 +137,25 @@ export function setPublicationAccount(
   return listPublications(store, workspaceId)
 }
 
+/** Adds the next revision. The caller has checked the publication and the window in the same transaction. */
+export function insertSnapshot(
+  tx: Pick<Database, 'select' | 'insert'>,
+  snapshot: Pick<typeof metricSnapshots.$inferInsert, 'workspaceId' | 'publicationId' | 'window' | 'readAt' | 'source' | 'note'>,
+  metrics: MetricValues
+): void {
+  const { workspaceId, publicationId, window } = snapshot
+  const last = tx.select({ revision: metricSnapshots.revision }).from(metricSnapshots)
+    .where(and(eq(metricSnapshots.publicationId, publicationId), eq(metricSnapshots.workspaceId, workspaceId), eq(metricSnapshots.window, window)))
+    .orderBy(desc(metricSnapshots.revision)).get()
+  const { id } = tx.insert(metricSnapshots).values({ ...snapshot, revision: (last?.revision ?? 0) + 1 }).returning({ id: metricSnapshots.id }).get()
+  tx.insert(metricValues).values(METRICS.map((metric) => {
+    const item = metrics[metric]
+    return item.quality === 'missing'
+      ? { snapshotId: id, workspaceId, metric, quality: item.quality, reason: item.reason }
+      : { snapshotId: id, workspaceId, metric, quality: item.quality, value: item.value }
+  })).run()
+}
+
 /** Adds the next revision of a snapshot. `input` has passed `snapshotInput`: a null `readAt` carries only missed values. */
 export function saveMetricSnapshot(store: Store, workspaceId: string, input: SnapshotInput, now = Date.now()): PublicationLibrary {
   const { publicationId, window, note } = input
@@ -148,18 +167,7 @@ export function saveMetricSnapshot(store: Store, workspaceId: string, input: Sna
     if (readAt === null ? now <= to : readAt < from || readAt > to || readAt > now) {
       throw new StudioFailure(readAt === null ? 'snapshotStillOpen' : 'snapshotOutsideWindow')
     }
-    const last = tx.select({ revision: metricSnapshots.revision }).from(metricSnapshots)
-      .where(and(eq(metricSnapshots.publicationId, publicationId), eq(metricSnapshots.workspaceId, workspaceId), eq(metricSnapshots.window, window)))
-      .orderBy(desc(metricSnapshots.revision)).get()
-    const { id } = tx.insert(metricSnapshots).values({
-      workspaceId, publicationId, window, revision: (last?.revision ?? 0) + 1, readAt, source: 'manual', note
-    }).returning({ id: metricSnapshots.id }).get()
-    tx.insert(metricValues).values(METRICS.map((metric) => {
-      const item = input.metrics[metric]
-      return item.quality === 'missing'
-        ? { snapshotId: id, workspaceId, metric, quality: item.quality, reason: item.reason }
-        : { snapshotId: id, workspaceId, metric, quality: item.quality, value: item.value }
-    })).run()
+    insertSnapshot(tx, { workspaceId, publicationId, window, readAt, source: 'manual', note }, input.metrics)
   }, { behavior: 'immediate' })
   return listPublications(store, workspaceId)
 }

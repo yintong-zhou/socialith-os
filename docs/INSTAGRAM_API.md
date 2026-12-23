@@ -1,11 +1,11 @@
 # SocialithOS: Instagram API Access
 
-- **Status:** Documented from Meta's official docs on 2026-12-18. The test account flow in section 5 has not run yet. YIN-32 stays open until it does.
+- **Status:** Documented from Meta's official docs on 2026-12-18. The media insights part of section 2.7 was read on 2026-12-23. The test account flow in section 5 has not run yet. YIN-32 stays open until it does.
 - **Date:** 2026-12-18
 - **Inputs:** [PRD.md](PRD.md) (publishing workflow, Meta constraints), [SECURITY.md](SECURITY.md) (T6, T16, B6), [ARCHITECTURE.md](ARCHITECTURE.md) (B6).
 - **Unblocks:** YIN-33 (publishing adapter), YIN-35 (insights).
 
-Each finding carries a status. **Documented** means a Meta page states it; the page is linked and was read on 2026-12-18. **Inferred** is our reading of documented facts. **Needs a real account** means only the runbook in section 5 can settle it. Meta's Instagram pages show no "last updated" date, and their examples use Graph API v27.0.
+Each finding carries a status. **Documented** means a Meta page states it; the page is linked and was read on 2026-12-18, unless the row or section gives another date. **Inferred** is our reading of documented facts. **Needs a real account** means only the runbook in section 5 can settle it. Meta's Instagram pages show no "last updated" date, and their examples use Graph API v27.0.
 
 ## 1. Proposed path
 
@@ -95,6 +95,22 @@ The equivalent Facebook Login permissions are `instagram_basic`, `instagram_cont
 | Media metrics are kept up to 2 years and account metrics up to 90 days. Story metrics exist for only 24 hours, so YIN-35 must snapshot stories within a day. Data can lag 48 hours. | Documented |
 | The call budget per app and account is 4,800 × the account's impressions per 24 hours, reported in `X-Business-Use-Case-Usage`. Low-reach pilot accounts may get small budgets. | Documented, with the budget size inferred. [Rate limiting](https://developers.facebook.com/docs/graph-api/overview/rate-limiting) |
 
+**Media insights in detail** (read on 2026-12-23 for YIN-35)
+
+| Finding | Status |
+| --- | --- |
+| `GET /{media-id}/insights?metric=a,b` returns `data`, one object per metric: `name`, `period` (always `lifetime`) and `values: [{ "value": 13 }]`. | Documented. [Media insights](https://developers.facebook.com/documentation/instagram-platform/reference/instagram-media/insights) |
+| `reach`, `likes`, `comments`, `saved` and `shares` exist for feed posts and Reels. `follows` exists for feed posts and stories, not for Reels. Items inside a carousel have no insights; the carousel itself does. | Documented for `FEED` and `REELS`. That a carousel counts as `FEED` is inferred. [Media insights](https://developers.facebook.com/documentation/instagram-platform/reference/instagram-media/insights) |
+| Asking for one unsupported metric fails the whole request. | **Not documented.** A [developer report](https://developers.facebook.com/community/threads/787474676914367) shows error 100 "does not support the impressions metric for this media product type" and no data. We ask only for the metrics listed for the type. |
+| `media_product_type`, the field that tells a Reel from a feed post, is "Available for Instagram API with Facebook Login only". A Reel returns `media_type` `VIDEO`. | Documented. [IG Media](https://developers.facebook.com/documentation/instagram-platform/reference/instagram-media), [Content publishing](https://developers.facebook.com/documentation/instagram-platform/content-publishing) |
+| Every recent `VIDEO` is a Reel, so its `follows` value is recorded as not offered. | Inferred |
+| `GET /{user-id}/media` lists up to 10,000 recent media without stories. `shortcode` and `media_type` are fields of each media. A page without `paging.next` is the last one. There is no lookup by shortcode. | Documented, except that no lookup was found. [IG User media](https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/media), [Paging](https://developers.facebook.com/docs/graph-api/results). The largest `limit` and the order of the list are not documented. |
+| Meta's sample wraps the `/me` answer in `data: [...]`. The `/me` reference shows no sample, and other nodes are returned flat. | Documented sample, **needs a real account**. The client accepts both. [Get started](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-instagram-login/get-started) |
+| The token is a required query parameter. An `Authorization` header is documented only for uploads to `rupload.facebook.com`. | Documented. [Media insights](https://developers.facebook.com/documentation/instagram-platform/reference/instagram-media/insights) |
+| Errors are `{ "error": { "message", "type", "code", "error_subcode", "fbtrace_id" } }`. 190 and 102 concern the token; 3, 10 and 200 to 299 permissions; 4, 17, 341 and 80002 (Instagram) rate limits. | Documented. [Error handling](https://developers.facebook.com/docs/graph-api/guides/error-handling), [Rate limiting](https://developers.facebook.com/docs/graph-api/overview/rate-limiting) |
+
+**What the app does with this** (`apps/desktop/src/main/services/instagram-insights.ts`, YIN-35): it reads the open snapshot of posts already recorded in a workspace, matched by shortcode, and stores nothing about other media (section 2.8). It is tested with synthetic fixtures only. **Live ingestion is not verified**, and nothing in the app calls it yet: the token store and the account connection belong to YIN-62.
+
 ### 2.8 Policy constraints
 
 | Finding | Status |
@@ -144,6 +160,7 @@ The owner runs this on their own machine. **The token never goes into a chat, a 
      catch { ($_.ErrorDetails.Message | ConvertFrom-Json).error | Select-Object code, error_subcode, type, message }
    }
    $me = Invoke-IgRead 'me' 'fields=user_id,username'
+   if ($me.data) { $me = $me.data[0] } # Meta's sample wraps the answer; note which shape you get.
    $me
    Invoke-IgRead "$($me.user_id)/content_publishing_limit" 'fields=config,quota_usage' | ConvertTo-Json -Depth 5
    ```
@@ -155,7 +172,17 @@ The owner runs this on their own machine. **The token never goes into a chat, a 
    Invoke-IgRead "$($me.user_id)/insights" 'metric=reach&period=day' | ConvertTo-Json -Depth 6
    ```
 
-   A successful response confirms `instagram_business_manage_insights`, even when `data` is empty. Missing data is not zero. Then run `Remove-Item Env:IG_TOKEN`.
+   A successful response confirms `instagram_business_manage_insights`, even when `data` is empty. Missing data is not zero.
+
+   To check the app's own client against one of your posts, run its smoke test from the repository root. It only reads, and it prints no token, username or metric:
+
+   ```powershell
+   $env:SOCIALITH_TEST_INSTAGRAM_TOKEN = $env:IG_TOKEN
+   $env:SOCIALITH_TEST_INSTAGRAM_SHORTCODE = '<code from the post address>'
+   pnpm --filter @socialith/desktop exec vitest run src/main/services/instagram-insights.smoke.test.ts
+   ```
+
+   Then run `Remove-Item Env:IG_TOKEN, Env:SOCIALITH_TEST_INSTAGRAM_TOKEN`.
 6. **Refresh, at least 24 hours later.** Set `$env:IG_TOKEN` again as in step 4. The call returns a new token, so print only its lifetime:
 
    ```powershell
