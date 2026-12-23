@@ -6,6 +6,8 @@ export const MCP_TOOLS = [
   'list_drafts',
   'get_draft',
   'get_niche_brief',
+  'list_publications',
+  'get_performance',
   'get_skill_instructions',
   'lint_caption',
   'score_hooks',

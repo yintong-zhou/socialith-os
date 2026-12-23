@@ -8,8 +8,15 @@ export type PerformanceMetric = typeof PERFORMANCE_METRICS[number]
 export type ReadingSource = Exclude<MetricSource, 'synthetic'>
 
 /** One source only: manual and API readings are never compared. `estimated` when at least one of the `n` values is. */
-export type MetricSeries = { source: ReadingSource; median: number; n: number; estimated: boolean }
-export type MetricSummary = { series: MetricSeries[]; missing: number }
+export type MetricSeries = {
+  source: ReadingSource; median: number; n: number; estimated: boolean
+  /** The newest reading among the `n` values. */
+  readAt: number | null
+}
+/** Why a value is missing: the window closed without a snapshot, the snapshot lacks the value, or a rate of a reach of 0. */
+export type MissingCauses = { noSnapshot: number; noValue: number; reachZero: number }
+/** `missing` is the sum of its causes. */
+export type MetricSummary = { series: MetricSeries[]; missing: number; causes: MissingCauses }
 export type PostGroup = {
   posts: number
   /** Posts without a 7-day snapshot that can still get one. For each metric, the values, `missing` and `pending` add up to `posts`. */
@@ -30,6 +37,9 @@ export type Performance = {
 }
 
 const DAY = 24 * 60 * 60 * 1000
+
+const newest = (readings: { readAt: number | null }[]): number | null =>
+  readings.reduce<number | null>((latest, { readAt }) => readAt !== null && readAt > (latest ?? 0) ? readAt : latest, null)
 
 function median(values: number[]): number {
   const sorted = values.toSorted((a, b) => a - b)
@@ -53,14 +63,19 @@ function summarize(posts: Publication[], now: number, sameAccount: boolean): Pos
     if (!sameAccount && metric !== 'engagement') continue
     const series = (['manual', 'api'] as const).flatMap((source): MetricSeries[] => {
       const present = readings.filter((reading) => reading.source === source)
-        .flatMap(({ values: { [metric]: item } }) => 'missing' in item ? [] : [item])
+        .flatMap(({ readAt, values: { [metric]: item } }) => 'missing' in item ? [] : [{ ...item, readAt }])
       if (!present.length) return []
-      return [{ source, n: present.length, median: median(present.map(({ value }) => value)), estimated: present.some(({ quality }) => quality === 'estimated') }]
+      return [{
+        source, n: present.length, median: median(present.map(({ value }) => value)),
+        estimated: present.some(({ quality }) => quality === 'estimated'), readAt: newest(present)
+      }]
     })
-    metrics[metric] = { series, missing: unread.length - pending + readings.filter(({ values }) => 'missing' in values[metric]).length }
+    const because = (cause: 'component' | 'reachZero') =>
+      readings.filter(({ values: { [metric]: item } }) => 'missing' in item && item.missing === cause).length
+    const causes = { noSnapshot: unread.length - pending, noValue: because('component'), reachZero: because('reachZero') }
+    metrics[metric] = { series, missing: causes.noSnapshot + causes.noValue + causes.reachZero, causes }
   }
-  const readAt = readings.reduce<number | null>((newest, reading) => reading.readAt !== null && reading.readAt > (newest ?? 0) ? reading.readAt : newest, null)
-  return { posts: posts.length, pending, readAt, metrics }
+  return { posts: posts.length, pending, readAt: newest(readings), metrics }
 }
 
 /**

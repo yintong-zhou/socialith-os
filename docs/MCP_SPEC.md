@@ -1,9 +1,9 @@
 # SocialithOS: MCP Server
 
-- **Status:** Workspace and draft tools, per-client grants, and audit history. Off by default.
-- **Date:** 2026-12-18
-- **Inputs:** [ADR 0002](adr/0002-mcp-transport.md) (transport and SDK), [SECURITY.md](SECURITY.md) (T6, T7, T8, T9, T12), [DATABASE.md](DATABASE.md) (draft tables), [ARCHITECTURE.md](ARCHITECTURE.md) (boundary B4).
-- **Code:** `apps/desktop/src/main/mcp/` (`server.ts` tools and resources, `http.ts` configuration and listener), `apps/desktop/src/main/services/drafts.ts`, startup in `apps/desktop/src/main/index.ts`.
+- **Status:** Workspace, draft and read-only analytics tools, per-client grants, and audit history. Off by default.
+- **Date:** 2026-12-23
+- **Inputs:** [ADR 0002](adr/0002-mcp-transport.md) (transport and SDK), [SECURITY.md](SECURITY.md) (T6, T7, T8, T9, T12, T14), [EXPERIMENTS.md](EXPERIMENTS.md) (metric rules), [DATABASE.md](DATABASE.md) (draft tables), [ARCHITECTURE.md](ARCHITECTURE.md) (boundary B4).
+- **Code:** `apps/desktop/src/main/mcp/` (`server.ts` tools and resources, `http.ts` configuration and listener), `apps/desktop/src/main/services/drafts.ts`, `apps/desktop/src/main/services/analytics.ts`, startup in `apps/desktop/src/main/index.ts`.
 
 ## 1. What it is
 
@@ -111,6 +111,8 @@ The app must be running before the client connects.
 | `update_draft` | `draftId`, `caption?`, `assetIds?` | The draft with its new version. | `false` | `false` | `false` |
 | `archive_draft` | `draftId` | The archived draft. | `false` | `true` | `true` |
 | `get_niche_brief` | none | `{ brief }`: the workspace's niche brief, or `null`, with its linked comparison ID, assessment, decision and timestamps. | `true` | n/a | n/a |
+| `list_publications` | `limit?`, `offset?` | `{ total, publications }`: the recorded posts, newest first, each with its current 24 h, 72 h and 7-day snapshot or the state of the window. | `true` | n/a | n/a |
+| `get_performance` | `days?`, `accountId?` | Medians of the 7-day snapshots with their counts, in total and by account, or by format for one account. | `true` | n/a | n/a |
 | `update_niche_brief` | `niche`, `audience`, `positioning`, `voice`, `pillars`, `formats` | `{ brief }` as saved. | `false` | `false` | `false` |
 
 `openWorldHint` is `false` on every tool: no tool reaches outside the app. All annotations are set explicitly, because the MCP specification defaults `destructiveHint` and `openWorldHint` to `true`.
@@ -132,6 +134,18 @@ Rules:
 - `update_draft` adds a new version. Provide a caption, asset IDs or both. A field left out is copied from the latest version. An empty asset array clears the attachments. An archived draft is refused.
 - `archive_draft` sets `archived_at`. Nothing is deleted. Archiving an archived draft changes nothing. It is marked destructive so that clients ask the user first.
 - `update_niche_brief` replaces the brief's content: `niche` (1 to 200 characters), `audience`, `positioning`, `voice`, 3 to 6 `pillars` and 3 to 5 `formats` of `name`, `description` and `cadence`. It keeps the linked comparison. Changed content removes the stored AI assessment, which described the old content, and resets an operator go/no-go decision to `undecided`. The input cannot carry a decision, note, assessment, provenance or comparison: those are operator actions in the Strategy page. The largest brief is exactly the 32-element limit. The assessment returned by `get_niche_brief` is an AI hypothesis, not evidence.
+- `list_publications`: `limit` is 1 to 100, 20 by default. `total` counts every recorded post, and `offset`, 0 by default, skips the newest ones to read the rest.
+  - Each post has `id`, `draftId`, `revision`, `caption`, `format`, `permalink`, `publishedAt`, `timeZone`, `boosted`, `account` (`id` and `handle`, or `null`) and `snapshots` with `h24`, `h72` and `d7`.
+  - A snapshot with `state: "recorded"` has `source`, `readAt`, `note` and six `metrics`. Only the newest revision is returned. Each metric has `quality` and `value`, or `quality: "missing"` and a `reason`. A missing value is never `0`. `readAt` is `null` when the operator recorded a missed snapshot. A number in a `note` is a late or replaced reading, never the snapshot value.
+  - A window without a snapshot has only a `state`: `notOpenYet`, `open` or `closedWithoutReading`. The windows are in [EXPERIMENTS.md](EXPERIMENTS.md#22-snapshots).
+- `get_performance` uses the same calculation as the Overview (`apps/desktop/src/shared/performance.ts`). `days` is 1 to 365, 30 by default. It covers posts that reached 7 days in that period, and posts that have not reached them yet. An `accountId` that is not in the bound workspace is refused.
+  - `groupedBy` is `account`, or `format` when `accountId` is set. The `key` of a group is the account ID or the format, or `null` for posts that have none. Account groups also have a `handle`.
+  - `total` and each group have `posts`, `pending` (the 7-day snapshot can still be read), `lastReadAt` (the newest reading of the group) and five `metrics`: `engagement`, `reach`, `engagementRate`, `saveRate` and `shareRate`. The rates are percentages of reach.
+  - A metric has `missing` and one entry in `series` for each source that has values, with `median`, `n`, `quality` and `lastReadAt`, the newest of those `n` readings. Manual and API readings are never merged. The `n` values, `missing` and `pending` add up to `posts`.
+  - `missingBecause` splits `missing` into `noSnapshot` (the window closed without a reading), `noValue` (the reading lacks a value; `list_publications` has the reason) and `reachZero` (a rate cannot be calculated when reach is 0).
+  - A metric with `combinable: false` depends on reach, and the posts can come from different accounts. It is not missing: read it for one account.
+  - `excluded` counts the `boosted` and `synthetic` posts left out. `unassigned` counts all posts of the period without an account.
+- Reach counts unique accounts, so it must never be added up. Comparisons between posts are not randomized and show no cause.
 
 ## 5. Resources
 
@@ -152,7 +166,7 @@ Every HTTP request is checked in this order. The first failure ends the request:
 | `Authorization: Bearer <token>` matches an active credential, compared in constant time | `401` |
 | The body is at most 1 MiB | `413` |
 
-Inside a tool or resource, a service error with a safe message reaches the client as is: an unknown draft, an archived draft, or an asset outside the workspace. Any other error becomes `Request failed`, with no stack trace, path or SQL.
+Inside a tool or resource, a service error with a safe message reaches the client as is: an unknown draft, an archived draft, or an asset or account outside the workspace. Any other error becomes `Request failed`, with no stack trace, path or SQL.
 
 An authenticated client sees only its granted tools. Resource discovery and reads use the equivalent tool grants. For example, reading `socialith://drafts/{draftId}` needs `get_draft`. Listing draft resource IDs needs both `list_drafts` and `get_draft`. A direct attempt to call an unavailable tool or read an unavailable resource is denied and audited.
 
@@ -160,16 +174,16 @@ An authenticated client sees only its granted tools. Resource discovery and read
 
 - **T7 (loopback exposure):** bound to `127.0.0.1`, with the checks in section 6. Off by default.
 - **T6 (secrets):** a token comes from the caller's environment or is copied by main after confirmation. The renderer receives only client IDs, tools, and expiry.
-- **T12 (workspace isolation):** one workspace per server, no workspace id in any input. The service checks that every draft and asset belongs to it, and composite foreign keys enforce the same rule in the database (DATABASE §4).
+- **T12 (workspace isolation):** one workspace per server, no workspace id in any input. The service checks that every draft, asset and account ID belongs to it, and composite foreign keys enforce the same rule in the database (DATABASE §4).
 - **T8 (approval):** no tool approves, schedules, publishes or messages. No tool sets a niche go/no-go decision, and no tool reads or compares another workspace's brief.
-- **T9 (prompt injection):** stored captions, asset names and verified skill instructions are returned as data. The strongest write archives a draft, and nothing is deleted.
+- **T9 (prompt injection):** stored captions, metric notes, asset names and verified skill instructions are returned as data. The strongest write archives a draft, and nothing is deleted.
 - **T20 (audit):** SQLite stores append-only outcomes for tool calls, resource reads, and client grant changes. The workspace's Settings page shows the 50 newest events. Mutations and their success records share one transaction. Records contain operation names and IDs, with unknown names replaced by a fixed label. The app excludes bearer tokens, prompts, tool arguments, resource URLs, results and error text.
 
 ## 8. Not exposed
 
 | Capability | Why | Owner |
 | --- | --- | --- |
-| Analytics and metrics | There is no metric source yet. An agent must never write metrics (SECURITY §2, metric honesty). | YIN-35 |
+| Writing, correcting or deleting metrics | Never. An agent only reads them (SECURITY §2, metric honesty). | — |
 | Approve, schedule, publish, message | Human actions only (T8). Approval is bound to the version hash. | YIN-31, YIN-33 |
 | Asset file bytes as resources | Comes with file-type validation (T19). | YIN-30, YIN-48 |
 | Optimistic concurrency on `update_draft` | Two agents editing one draft each add a version. Add a version check if that becomes a real case. | — |
