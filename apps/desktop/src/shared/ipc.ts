@@ -14,7 +14,7 @@ import type { EditorialDecision, EditorialDetail, EditorialDraftRef, EditorialEn
 import type { PublicationInput, PublicationLibrary, SnapshotInput } from './publications'
 import type { PlanSlot, PlanSlotInput, ProposeWeekRequest, ProposeWeekResult } from './plan'
 import type { LocalProfile } from './profile'
-import type { AddIdeaResult, IdeaInput, IdeaStatus, ResearchIdea } from './research'
+import type { AddIdeaResult, IdeaInput, IdeaStatus, ProposeIdeasResult, ResearchIdea } from './research'
 import type { DraftFields, MediaPreview, StudioAsset, StudioDraft, StudioLibrary, StudioResult, StudioTemplate, StudioVersion, StudioWorkspace, TemplateInput } from './studio'
 import type { StudioRenderInput } from './studio-render'
 
@@ -70,6 +70,7 @@ export const IPC = {
   listResearchIdeas: 'research:list-ideas',
   listComparisons: 'research:list-comparisons',
   researchCompetitors: 'research:find-competitors',
+  proposeIdeas: 'research:propose-ideas',
   addResearchIdea: 'research:add-idea',
   setResearchIdeaStatus: 'research:set-idea-status',
   listBrandChecks: 'brand:list-checks',
@@ -181,6 +182,8 @@ export type SocialithApi = {
   listResearchIdeas: (workspaceId: string) => Promise<ResearchIdea[]>
   listComparisons: (workspaceId: string) => Promise<Comparison[]>
   researchCompetitors: (turnId: string, workspaceId: string, niche: string, locale: 'en' | 'it') => Promise<ComparisonResult>
+  /** Main reads the brief and the existing ideas itself. Nothing is saved. */
+  proposeIdeas: (turnId: string, workspaceId: string, locale: 'en' | 'it') => Promise<ProposeIdeasResult>
   addResearchIdea: (workspaceId: string, idea: IdeaInput) => Promise<AddIdeaResult>
   setResearchIdeaStatus: (workspaceId: string, ideaId: string, status: IdeaStatus) => Promise<ResearchIdea>
   /** Brand research belongs to the local profile: these three calls take no workspace. */

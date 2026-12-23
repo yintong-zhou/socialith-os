@@ -16,7 +16,10 @@ export const candidate = competitorRow.extend({
   name: z.string().trim().min(1).max(160), audience: description, evidence: description, offer: description,
   sourceUrl: externalUrl.refine((value) => z.regexes.domain.test(new URL(value).hostname))
 })
-type Sessions = Pick<ReturnType<typeof createAgentSessions>, 'start'>
+export type Sessions = Pick<ReturnType<typeof createAgentSessions>, 'start'>
+/** The operator's provider, model and effort for Research. Empty means the Codex default. */
+export type ResearchChoice = { provider?: CliProvider; model?: string; effort?: string }
+export const byName = (row: { name: string }) => normalizeResearchText(row.name)
 
 export function listComparisons(store: Store, workspaceId: string) {
   getWorkspace(store, workspaceId)
@@ -24,12 +27,31 @@ export function listComparisons(store: Store, workspaceId: string) {
     .orderBy(desc(comparisons.createdAt), desc(comparisons.id)).all()
 }
 
-/** The first `max` valid rows of the list `key`, one per `identity` (the name, unless told otherwise). Null for a malformed answer or a list without a single valid row. */
-export function readRows<Row extends { name: string; sourceUrl: string }>(
-  answer: string, key: string, schema: z.ZodType<Row>, max: number, searchPages: ReadonlySet<string>,
-  identity: (row: Row) => string = (row) => normalizeResearchText(row.name)
+/** One structured turn with web search and no tools. `searchPages` is null when no search ran: `readRows` then refuses the answer. */
+export async function searchTurn(
+  sessions: Sessions, turnId: string, request: { workspaceId?: string; prompt: string; locale: 'en' | 'it' }, output: z.ZodType, choice: ResearchChoice
+) {
+  let answer = ''
+  let searchPages: Set<string> | null = null
+  const status = await sessions.start(turnId, { ...request, tools: [] }, () => {}, { ...choice, structured: {
+    outputSchema: z.toJSONSchema(output),
+    webSearch: true,
+    onSearch: (pageUrl) => {
+      searchPages ??= new Set()
+      const page = externalUrl.safeParse(pageUrl)
+      if (page.success) searchPages.add(page.data)
+    },
+    onAnswer: (text) => { answer = text }
+  } })
+  // Assigned in a callback, which the compiler does not follow.
+  return { status, answer, searchPages: searchPages as ReadonlySet<string> | null }
+}
+
+/** The first `max` valid rows of the list `key`, one per `identity`. Null without a search, for a malformed answer or for a list without a single valid row. */
+export function readRows<Row extends { sourceUrl: string }>(
+  answer: string, key: string, schema: z.ZodType<Row>, max: number, searchPages: ReadonlySet<string> | null, identity: (row: Row) => string
 ): (Row & { sourceInSearchTrace: boolean })[] | null {
-  if (!answer || answer.length > 200_000) return null
+  if (!searchPages || !answer || answer.length > 200_000) return null
   let value: unknown
   try { value = JSON.parse(answer) } catch { return null }
   const list = z.object({ [key]: z.array(z.unknown()) }).safeParse(value).data?.[key]
@@ -61,8 +83,7 @@ function promptFor(niche: string, locale: 'en' | 'it', provider: CliProvider) {
 
 export async function researchCompetitors(
   store: Store, sessions: Sessions, turnId: string, workspaceId: string, input: string, locale: 'en' | 'it',
-  /** The operator's provider, model and effort for Research. Empty means the Codex default. */
-  choice: { provider?: CliProvider; model?: string; effort?: string } = {}
+  choice: ResearchChoice = {}
 ): Promise<ComparisonResult> {
   const niche = competitorNiche.parse(input)
   getWorkspace(store, workspaceId)
@@ -75,22 +96,9 @@ export async function researchCompetitors(
   }
 
   const { provider = 'codex' } = choice
-  let searched = false
-  let answer = ''
-  const searchPages = new Set<string>()
-  const status = await sessions.start(turnId, { workspaceId, prompt: promptFor(niche, locale, provider), tools: [], locale },
-    () => {}, { ...choice, structured: {
-      outputSchema: z.toJSONSchema(competitorOutput),
-      webSearch: true,
-      onSearch: (pageUrl) => {
-        searched = true
-        const page = externalUrl.safeParse(pageUrl)
-        if (page.success) searchPages.add(page.data)
-      },
-      onAnswer: (text) => { answer = text }
-    } })
+  const { status, answer, searchPages } = await searchTurn(sessions, turnId, { workspaceId, prompt: promptFor(niche, locale, provider), locale }, competitorOutput, choice)
   if (status !== 'completed') return { status }
-  const competitors = searched ? readRows(answer, 'competitors', candidate, MAX_COMPETITORS, searchPages) : null
+  const competitors = readRows(answer, 'competitors', candidate, MAX_COMPETITORS, searchPages, byName)
   if (!competitors) {
     logProviderOutcome(provider, 'invalid_result')
     return { status: 'invalid_result' }

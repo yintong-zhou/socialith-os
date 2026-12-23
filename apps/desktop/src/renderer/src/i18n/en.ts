@@ -239,7 +239,29 @@ export const en = {
     operationFailed: 'The request could not be completed.',
     loading: 'Loading…',
     retry: 'Try again',
-    newWorkspace: 'New workspace'
+    newWorkspace: 'New workspace',
+    proposals: {
+      heading: 'AI idea proposals', run: 'Propose ideas',
+      hint: 'The AI starts from the niche brief and looks for sources on the web: Codex in its index, Claude Code live. Nothing is saved until you save an idea.',
+      sentBrief: (niche: string): string => `Niche brief: ${niche} (audience, positioning and pillars)`,
+      sentIdeas: (count: number): string => count === 0 ? 'No titles: this workspace has no ideas yet'
+        : `Titles of the existing ideas, archived ones too: ${count}, so they are not proposed again. If they do not all fit, the oldest are left out`,
+      results: (count: number): string => `Ideas proposed by AI, to verify (${count})`,
+      resultsHint: 'Open the source before you save. Proposals are not based on Instagram data, and they are lost if you leave this page. Save or discard all of them to ask for more.',
+      kinds: { teach: 'Teach', opinion: 'Opinion', proof: 'Proof', story: 'Story', offer: 'Offer' },
+      ownFacts: 'Needs your own facts: the AI cannot know them.',
+      edit: 'Edit', doneEditing: 'Close editing', discard: 'Discard', discardAll: 'Discard all',
+      saved: (count: number): string => count === 1 ? '1 idea saved to the backlog.' : `${count} ideas saved to the backlog.`,
+      linkFailed: 'The page could not be opened. Try again.',
+      outcomes: {
+        no_brief: 'Proposals start from the niche brief. Save a brief for this workspace first.',
+        no_go: 'The niche brief is marked No-go, so ideas cannot be proposed. Change the decision in Strategy or add ideas by hand.',
+        no_results: 'No new idea with a source. Try again later or review the brief.',
+        invalid_result: 'The model did not return usable ideas from a web search. Try again.',
+        timed_out: 'The search took longer than five minutes. Try again.',
+        error: 'The request could not be completed.'
+      }
+    }
   },
   profile: {
     title: 'Profile',
@@ -998,16 +1020,6 @@ export const en = {
       decidedAt: (date: string): string => `Decided on ${date}`,
       decisionSaved: 'Decision saved.',
       decisionError: 'The decision could not be saved.'
-    },
-    claude: {
-      heading: 'Work on it with Claude Code',
-      body: 'Besides generating here, you can work on the brief from your own Claude Code terminal. Connect Claude Code or another MCP client through MCP access in Settings, grant get_niche_brief and update_niche_brief, then paste the prompt below. Claude Code can edit the brief’s content only, never the decision.',
-      prompt: 'Suggested prompt',
-      promptText: 'Use the SocialithOS MCP tools for this workspace. Read the niche brief with get_niche_brief. Improve the audience, positioning, voice, the 3 to 6 content pillars and the 3 to 5 recurring formats (name, description, cadence). Ground your changes in the linked competitor research and keep what already works. Do not invent metrics, follower counts or growth promises. Show me the proposed brief and wait for my OK before saving it with update_niche_brief. Do not try to set the go/no-go decision: only I can.',
-      copy: 'Copy prompt',
-      copied: 'Prompt copied.',
-      copyFailed: 'Copy failed. Select the text and copy it manually.',
-      openAgent: 'Open Settings'
     }
   },
   aiDefaults: {

@@ -241,7 +241,29 @@ export const it: Messages = {
     operationFailed: 'Impossibile completare la richiesta.',
     loading: 'Caricamento…',
     retry: 'Riprova',
-    newWorkspace: 'Nuovo workspace'
+    newWorkspace: 'Nuovo workspace',
+    proposals: {
+      heading: 'Proposte di idee con AI', run: 'Proponi idee',
+      hint: 'L’AI parte dal brief di nicchia e cerca fonti sul web: Codex nel suo indice, Claude Code in tempo reale. Nulla viene salvato finché non salvi un’idea.',
+      sentBrief: (niche: string): string => `Brief di nicchia: ${niche} (pubblico, posizionamento e pilastri)`,
+      sentIdeas: (count: number): string => count === 0 ? 'Nessun titolo: questo workspace non ha ancora idee'
+        : `Titoli delle idee già presenti, anche archiviate: ${count}, per non riproporle. Se non ci stanno tutti, i più vecchi restano fuori`,
+      results: (count: number): string => `Idee proposte dall’AI da verificare (${count})`,
+      resultsHint: 'Apri la fonte prima di salvare. Le proposte non si basano su dati di Instagram e si perdono se lasci questa pagina. Salva o scarta tutte le proposte per chiederne altre.',
+      kinds: { teach: 'Insegnamento', opinion: 'Opinione', proof: 'Prova', story: 'Storia', offer: 'Offerta' },
+      ownFacts: 'Richiede fatti tuoi: l’AI non può conoscerli.',
+      edit: 'Modifica', doneEditing: 'Chiudi modifica', discard: 'Scarta', discardAll: 'Scarta tutte',
+      saved: (count: number): string => count === 1 ? '1 idea salvata nel backlog.' : `${count} idee salvate nel backlog.`,
+      linkFailed: 'Non è stato possibile aprire la pagina. Riprova.',
+      outcomes: {
+        no_brief: 'Le proposte partono dal brief di nicchia. Salva prima un brief per questo workspace.',
+        no_go: 'Il brief di nicchia è segnato No-go, quindi non si possono proporre idee. Cambia la decisione in Strategia o aggiungi le idee a mano.',
+        no_results: 'Nessuna idea nuova con una fonte. Riprova più tardi o rivedi il brief.',
+        invalid_result: 'Il modello non ha restituito idee utilizzabili dalla ricerca web. Riprova.',
+        timed_out: 'La ricerca ha superato i cinque minuti. Riprova.',
+        error: 'Impossibile completare la richiesta.'
+      }
+    }
   },
   profile: {
     title: 'Profilo',
@@ -1000,16 +1022,6 @@ export const it: Messages = {
       decidedAt: (date: string): string => `Deciso il ${date}`,
       decisionSaved: 'Decisione salvata.',
       decisionError: 'Impossibile salvare la decisione.'
-    },
-    claude: {
-      heading: 'Lavoraci con Claude Code',
-      body: 'Oltre a generare qui, puoi lavorare sul brief dal tuo terminale Claude Code. Collega Claude Code o un altro client MCP tramite l’accesso MCP in Impostazioni, concedi get_niche_brief e update_niche_brief, poi incolla il prompt qui sotto. Claude Code può modificare solo il contenuto del brief, mai la decisione.',
-      prompt: 'Prompt suggerito',
-      promptText: 'Usa gli strumenti MCP di SocialithOS per questo workspace. Leggi il brief di nicchia con get_niche_brief. Migliora pubblico, posizionamento, tono di voce, i 3-6 pilastri dei contenuti e i 3-5 format ricorrenti (nome, descrizione, frequenza). Basa le modifiche sulla ricerca competitor collegata e mantieni ciò che già funziona. Non inventare metriche, numeri di follower o promesse di crescita. Mostrami il brief proposto e aspetta il mio OK prima di salvarlo con update_niche_brief. Non provare a impostare la decisione go/no-go: spetta solo a me.',
-      copy: 'Copia prompt',
-      copied: 'Prompt copiato.',
-      copyFailed: 'Copia non riuscita. Seleziona il testo e copialo a mano.',
-      openAgent: 'Apri Impostazioni'
     }
   },
   aiDefaults: {

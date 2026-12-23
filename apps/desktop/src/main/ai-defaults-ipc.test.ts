@@ -121,6 +121,22 @@ it('researches a brand with the Research choice while no workspace exists', asyn
   expect(runClaude).toHaveBeenCalledTimes(1)
 })
 
+it('proposes ideas with the Research choice, and only for a workspace with a brief', async () => {
+  const propose = (...args: unknown[]) => call(IPC.proposeIdeas, crypto.randomUUID(), ...args)
+  await call(IPC.saveAiDefaults, { sections: { research: { provider: 'claude', model: 'claude-synthetic', effort: null } } })
+  expect(await propose(workspaceId, 'en')).toEqual({ status: 'no_brief' })
+  expect(runClaude).not.toHaveBeenCalled()
+  saveNicheBrief(store, workspaceId, {
+    niche: 'Harbours', audience: 'Hobbyists', positioning: 'Practical', voice: 'Calm', pillars: ['Light', 'Gear', 'Places'],
+    formats: ['Quick lesson', 'Field notes', 'Before and after'].map((name) => ({ name, description: 'Synthetic', cadence: 'weekly' }))
+  })
+  expect(await propose(workspaceId, 'en')).toEqual({ status: 'rate_limited' })
+  expect(runClaude.mock.lastCall![1]).toMatchObject({ workspaceId, model: 'claude-synthetic', mcpTools: [] })
+  expect(runClaude.mock.lastCall![2].structured).toMatchObject({ webSearch: true })
+  expect(runTurn).not.toHaveBeenCalled()
+  await expect(propose(workspaceId, 'fr')).rejects.toThrow('Invalid request')
+})
+
 it('runs a week proposal on the chosen CLI, cancels it and refuses a metered provider', async () => {
   saveNicheBrief(store, workspaceId, {
     niche: 'Harbours', audience: 'Hobbyists', positioning: 'Practical', voice: 'Calm', pillars: ['Light', 'Gear', 'Places'],

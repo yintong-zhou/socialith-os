@@ -197,7 +197,7 @@ function AppShell({ profile, onProfileChange, theme, onToggleTheme }: AppShellPr
                   </header>
                   {researchScope === 'profile' ? <BrandPanel onOpenAgent={() => navigate('settings', 'ai')} />
                     : workspace ? <ResearchPage key={workspaceId} workspaceId={workspaceId} onAddWorkspace={() => setAddingResearchWorkspace(true)}
-                      onOpenAgent={() => navigate('settings', 'ai')}
+                      onOpenAgent={() => navigate('settings', 'ai')} onOpenStrategy={() => navigate('strategy')}
                       workspaceForm={addingResearchWorkspace && <WorkspaceForm onCreate={createWorkspace} onCancel={() => setAddingResearchWorkspace(false)} />}
                       onCreateDraft={(idea) => { setDraftStart({ workspaceId, start: { idea } }); setActive('contentStudio') }} />
                       : workspaces ? <WorkspaceForm onCreate={createWorkspace} /> : workspaceLoading}

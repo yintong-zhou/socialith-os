@@ -1,4 +1,4 @@
-import { Copy, Plus, X } from 'lucide-react'
+import { Plus, X } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -18,28 +18,7 @@ import { AssessmentView, DecisionBadge } from './niche-ui'
 const MAX_NICHE = 200
 const textareaClass = cn(controlClass, 'h-auto min-h-20 resize-y px-3 py-2')
 
-function ClaudeCard({ onOpenAgent }: { onOpenAgent: () => void }) {
-  const { m } = useI18n()
-  const t = m.strategy.claude
-  const [copy, setCopy] = useState<'copied' | 'copyFailed'>()
-  return (
-    <Card className="grid gap-3">
-      <h2 className="text-section-title">{t.heading}</h2>
-      <p className="text-sm text-text-secondary">{t.body}</p>
-      <label className="grid gap-1 text-label">{t.prompt}
-        <textarea readOnly className={cn(textareaClass, 'min-h-28')} value={t.promptText} />
-      </label>
-      <div className="flex flex-wrap items-center gap-2">
-        <Button variant="secondary" onClick={() => void navigator.clipboard.writeText(t.promptText)
-          .then(() => setCopy('copied'), () => setCopy('copyFailed'))}><Copy aria-hidden />{t.copy}</Button>
-        <Button variant="ghost" onClick={onOpenAgent}>{t.openAgent}</Button>
-        <span aria-live="polite" className={cn('text-caption', copy === 'copyFailed' ? 'text-danger' : 'text-text-secondary')}>{copy && t[copy]}</span>
-      </div>
-    </Card>
-  )
-}
-
-/** Strategy page (YIN-51): the workspace's niche brief, AI suggestions, the pilot comparison and the Claude Code path. */
+/** Strategy page (YIN-51): the workspace's niche brief, AI suggestions and the pilot comparison. */
 export function StrategyPage({ workspace, workspaces, onOpenSettings }: {
   workspace: StudioWorkspace; workspaces: StudioWorkspace[]; onOpenSettings: (section: SettingsSectionId) => void
 }) {
@@ -229,7 +208,6 @@ export function StrategyPage({ workspace, workspaces, onOpenSettings }: {
         onUseAssessment={(assessment) => { setPending(assessment); setMessage('applied') }} />
       <CompareNiches workspaces={workspaces} workspaceId={workspaceId} refresh={refresh}
         onDecided={(id, saved) => { if (id === workspaceId) setBrief(saved) }} />
-      <ClaudeCard onOpenAgent={() => onOpenSettings('mcp')} />
     </section>
   )
 }

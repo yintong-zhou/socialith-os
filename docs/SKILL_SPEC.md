@@ -122,6 +122,8 @@ Approved by the owner on 2026-12-20. Python subprocesses were rejected: every us
 | `ig-human/detect.py` | `apps/desktop/src/shared/writing-checks.ts`: the Content Studio writing checks on the caption and the script, and the `check_writing` MCP tool. Framed as writing checks, never as an AI detector. | Done |
 | `ig-viral/swipe.py` | | Not planned until research capture needs it |
 
+Prompts can also follow a skill's editorial rules, rewritten in our own words. Idea proposals ([AGENT_RUNTIME.md](AGENT_RUNTIME.md#idea-proposals), YIN-74) take from `ig-plan` the mix of proof, teach, opinion, story and offer, and the rule to propose an angle instead of a topic. No skill file is loaded into the prompt, `ig-viral` step 2 stays barred and `hooks.json` is not used.
+
 Porting notes: Python counts code points and treats `\b`, `\w` and `\d` as Unicode, while JavaScript does not. The ports count with `Array.from` and use Unicode property classes, and the tests cover accented words and emoji. Review `hooks.json` line by line before a port ships it as data. `hookscore.py` does not read `hooks.json`; only `swipe.py` compiles its patterns, so that review waits until a hook formula classifier is scoped.
 
 The hook score keeps two upstream quirks for parity, as the owner confirmed on 2026-12-20, and its tests pin them. Weak openers match by prefix, so "Someone" counts as "so" and "Your" as "yo". The proper-noun test for the payload word can never match, so a name is never the payload. Fixing either one is a deliberate deviation from upstream and must update the tests and this note.
