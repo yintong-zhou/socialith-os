@@ -169,8 +169,9 @@ function AppShell({ profile, onProfileChange, theme, onToggleTheme }: AppShellPr
           <AnimatePresence mode="wait" initial={false} onExitComplete={() => main.current?.scrollTo(0, 0)}>
             <motion.div key={active} {...fade}>
               {active === 'overview' ? (
-                <OverviewPage workspaceId={workspaceId} workspacesLoading={!workspaces && workspaceLoading} refresh={calendarRefresh}
-                  onNavigate={navigate} onReview={setReviewDraftId} onOpenCalendar={(at) => { setCalendarAt(at); setActive('publishing') }} />
+                <OverviewPage workspace={workspace} workspacesLoading={!workspaces && workspaceLoading} refresh={calendarRefresh}
+                  onNavigate={navigate} onOpenAccounts={() => navigate('settings', 'workspaces')} onReview={setReviewDraftId}
+                  onOpenCalendar={(at) => { setCalendarAt(at); setActive('publishing') }} />
               ) : active === 'settings' ? (
                 <SettingsPage section={settingsSection} onSectionChange={setSettingsSection}
                   profile={profile} onProfileChange={onProfileChange} workspaces={workspaces} workspacesLoading={workspaceLoading}
