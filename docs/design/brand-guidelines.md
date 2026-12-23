@@ -174,7 +174,7 @@ All pairs meet AA. Re-test any new pair, in both themes and in every state, befo
 
 - Spacing scale (px): 4, 8, 12, 16, 20, 24, 32, 40, 48, 64.
 - Desktop reference: 1440 x 1000px; sidebar 240px; topbar 64px; content padding 32px; gap 20px.
-- Dashboard: 12-column grid; four KPI cards (3 columns each), chart (8), AI queue (4), calendar (12).
+- Dashboard: 12-column grid; performance table (8), next actions (4), calendar (12).
 - Radius: inputs/badges 6px; buttons 8px; cards 12px; dialogs 16px.
 - Use 1px borders; reserve shadows for overlays.
 - Elevation: level 0 `--bg`; level 1 `--surface` + `--border`; overlay `--surface-raised` + `--border` + overlay shadow.
@@ -271,9 +271,12 @@ All pairs meet AA. Re-test any new pair, in both themes and in every state, befo
 - Desktop dark mode; English interface; the canvas mockup is visual inspiration, not a pixel-perfect specification. It also has a light-theme toggle.
 - Sidebar (240px): brand lockup, workspace switcher, Overview, "Modules" label, seven operational modules, Settings pinned to the bottom.
 - Topbar (64px): `Workspace / Overview` breadcrumb, global search with `⌘K` hint, notifications, avatar.
-- Header: `Overview`, `Your social operations, at a glance.`, date filter (`Last 30 days`), `Create content` CTA.
-- KPIs: Total reach 128.4K (+12.8%); Engagement rate 4.82% (+0.6 pp); Published posts 48 (+8); New followers 2,340 (+9.1%). Each with "vs previous 30 days".
-- Performance chart (8 columns): Iris reach with circle markers, teal engagement with square markers; both scales labeled with units (`Reach (K)` left, `Engagement rate (%)` right); `View as table` link; caption "Weekly totals · synthetic sample data".
+- Header: `Overview`, `Your social operations, at a glance.`, `Create content` CTA.
+- Performance (8 columns): real data of the active workspace, never sample figures (YIN-36). A table of medians per post at 7 days, with metrics as rows; rules in [EXPERIMENTS](../EXPERIMENTS.md), sections 2 and 5.
+  - Filters: account (`All accounts` or one) and period (posts that reached 7 days in the last 7, 30 or 90 days, plus those still to read).
+  - Columns: every account side by side, or the formats of the selected account. Reach and its rates are never combined across accounts.
+  - Each value carries its count, the missing count and `estimated` where it applies; each column shows its last reading. A source badge says `Entered by hand`.
+  - Loading, error, no workspace, no account (`Manage accounts`), no posts recorded and no posts in the period are separate states.
 - Next actions (4 columns): real data of the active workspace, never sample rows (YIN-71). Intro "What this workspace needs from you now. Nothing is published without your approval." At most one row per kind, with a count and the most urgent item:
   - Metric readings that are open, or the next one that opens today — `Open metrics`.
   - Approved posts planned for today or overdue — `Open calendar`.
@@ -281,7 +284,7 @@ All pairs meet AA. Re-test any new pair, in both themes and in every state, befo
   - Loading, error, no workspace and "Nothing is due right now." are separate states.
 - Upcoming content (12 columns): columns Platform, Title, Schedule, Status; `Open calendar` link.
 - Status examples: Scheduled, In review, Draft. Follow semantic status tokens, not incidental mockup colors.
-- All sample metrics and content are synthetic; do not imply implemented features or live data. KPIs, the chart and Upcoming content each carry a "Sample data" badge.
+- Upcoming content is still synthetic and carries a "Sample data" badge; do not imply implemented features or live data.
 
 ## 11. Voice, Trust & Accessibility
 

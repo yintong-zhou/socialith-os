@@ -1,9 +1,6 @@
 import { animate, createScope, stagger, utils } from 'animejs'
 import {
-  ArrowDownRight,
   ArrowRight,
-  ArrowUpRight,
-  Calendar,
   ChartLine,
   PencilLine,
   Plus,
@@ -13,27 +10,25 @@ import {
 import { StatusBadge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { NativeSelect } from '@/components/ui/native-select'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { intlLocale, useI18n } from '@/i18n'
 import { animeEase, reducedMotionQuery } from '@/lib/motion'
-import { cn } from '@/lib/utils'
 import type { ModuleId } from '@/modules'
-import { sampleKpis, sampleUpcoming } from '@/sample-data'
+import { sampleUpcoming } from '@/sample-data'
 import { nextActions, type NextAction } from '../../../../shared/next-actions'
-import type { StudioResult } from '../../../../shared/studio'
-import { PerformanceChart, SampleBadge } from './performance-chart'
+import type { StudioResult, StudioWorkspace } from '../../../../shared/studio'
+import { PerformanceTable, SampleBadge } from './performance-chart'
 
 type Navigate = (module: ModuleId) => void
 type OpenAction = { onNavigate: Navigate; onReview: (draftId: string) => void; onOpenCalendar: (at: number) => void }
 
-export function OverviewPage({ workspaceId, workspacesLoading, refresh, onNavigate, onReview, onOpenCalendar }: {
-  /** Empty without a workspace. */
-  workspaceId: string
+export function OverviewPage({ workspace, workspacesLoading, refresh, onNavigate, onOpenAccounts, onReview, onOpenCalendar }: {
+  workspace?: StudioWorkspace
   /** Shown in place of the next actions while the workspaces are not known yet. */
   workspacesLoading: ReactNode
   refresh: number
   onNavigate: Navigate
+  onOpenAccounts: () => void
   onReview: (draftId: string) => void
   /** Opens the calendar on the month of `at`: an overdue post can be in an earlier one. */
   onOpenCalendar: (at: number) => void
@@ -59,27 +54,30 @@ export function OverviewPage({ workspaceId, workspacesLoading, refresh, onNaviga
           <h1 className="text-page-title">{o.title}</h1>
           <p className="mt-1 text-text-secondary">{o.subtitle}</p>
         </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <NativeSelect aria-label={o.period} defaultValue="last30" icon={<Calendar />}>
-            <option value="last7">{o.periods.last7}</option>
-            <option value="last30">{o.periods.last30}</option>
-            <option value="last90">{o.periods.last90}</option>
-          </NativeSelect>
-          <Button onClick={() => onNavigate('contentStudio')}>
-            <Plus aria-hidden />
-            {o.createContent}
-          </Button>
-        </div>
+        <Button onClick={() => onNavigate('contentStudio')}>
+          <Plus aria-hidden />
+          {o.createContent}
+        </Button>
       </div>
 
-      <KpiRow />
-
       <div data-enter className="grid grid-cols-1 gap-5 xl:grid-cols-12">
-        <PerformanceChart className="xl:col-span-8" />
+        <Card className="xl:col-span-8">
+          <h2 className="text-card-title">{o.performance.title}</h2>
+          <p className="mt-2 mb-4 text-text-secondary">{o.performance.intro}</p>
+          {!workspace ? !workspacesLoading && <p>{o.performance.noWorkspace}</p> : workspace.accounts.length ? (
+            <PerformanceTable key={workspace.id} workspaceId={workspace.id} accounts={workspace.accounts} refresh={refresh}
+              onOpenAnalytics={() => onNavigate('analytics')} />
+          ) : (
+            <div className="space-y-3">
+              <p>{o.performance.noAccounts}</p>
+              <Button variant="secondary" onClick={onOpenAccounts}>{m.publications.manageAccounts}</Button>
+            </div>
+          )}
+        </Card>
         <Card className="xl:col-span-4">
           <h2 className="text-card-title">{o.actions.title}</h2>
           <p className="mt-2 mb-4 text-text-secondary">{o.actions.intro}</p>
-          {workspaceId ? <NextActions key={workspaceId} workspaceId={workspaceId} refresh={refresh}
+          {workspace ? <NextActions key={workspace.id} workspaceId={workspace.id} refresh={refresh}
             onNavigate={onNavigate} onReview={onReview} onOpenCalendar={onOpenCalendar} />
             : workspacesLoading || <p>{o.actions.noWorkspace}</p>}
         </Card>
@@ -88,93 +86,6 @@ export function OverviewPage({ workspaceId, workspacesLoading, refresh, onNaviga
       <UpcomingContent onNavigate={onNavigate} />
     </div>
   )
-}
-
-function KpiRow() {
-  const { m, locale } = useI18n()
-  const lang = intlLocale[locale]
-  const k = sampleKpis
-  const signedPercent = new Intl.NumberFormat(lang, { style: 'percent', maximumFractionDigits: 1, signDisplay: 'always' })
-  const signed = new Intl.NumberFormat(lang, { maximumFractionDigits: 1, signDisplay: 'always' })
-
-  const compact = new Intl.NumberFormat(lang, { notation: 'compact', maximumFractionDigits: 1 })
-  const percent = new Intl.NumberFormat(lang, { style: 'percent', minimumFractionDigits: 2, maximumFractionDigits: 2 })
-  const whole = new Intl.NumberFormat(lang)
-
-  const cards = [
-    {
-      label: m.overview.kpi.reach,
-      value: k.reach.value,
-      format: (n: number) => compact.format(n),
-      trend: k.reach.deltaRatio,
-      delta: signedPercent.format(k.reach.deltaRatio)
-    },
-    {
-      label: m.overview.kpi.engagementRate,
-      value: k.engagementRate.value,
-      format: (n: number) => percent.format(n / 100),
-      trend: k.engagementRate.deltaPoints,
-      delta: `${signed.format(k.engagementRate.deltaPoints)} pp`
-    },
-    {
-      label: m.overview.kpi.publishedPosts,
-      value: k.publishedPosts.value,
-      format: (n: number) => whole.format(Math.round(n)),
-      trend: k.publishedPosts.delta,
-      delta: signed.format(k.publishedPosts.delta)
-    },
-    {
-      label: m.overview.kpi.newFollowers,
-      value: k.newFollowers.value,
-      format: (n: number) => whole.format(Math.round(n)),
-      trend: k.newFollowers.deltaRatio,
-      delta: signedPercent.format(k.newFollowers.deltaRatio)
-    }
-  ]
-
-  return (
-    <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
-      <div data-enter className="col-span-full -mb-2 flex"><SampleBadge /></div>
-      {cards.map((card) => (
-        <Card key={card.label} data-enter>
-          <h2 className="text-label text-text-secondary">{card.label}</h2>
-          <p className="mt-2 text-kpi tabular-nums">
-            <CountUp value={card.value} format={card.format} />
-          </p>
-          <p className="mt-3 flex flex-col items-start gap-2 text-caption text-text-muted">
-            <span
-              className={cn(
-                'inline-flex items-center gap-1 rounded-input px-1.5 py-0.5 font-medium tabular-nums',
-                card.trend > 0 && 'bg-success/8 text-success dark:bg-success/12',
-                card.trend < 0 && 'bg-danger/8 text-danger dark:bg-danger/12',
-                card.trend === 0 && 'bg-surface-raised text-text-secondary'
-              )}
-            >
-              {card.trend > 0 && <ArrowUpRight aria-hidden className="size-3.5" />}
-              {card.trend < 0 && <ArrowDownRight aria-hidden className="size-3.5" />}
-              {card.delta}
-            </span>
-            {m.overview.vsPrevious}
-          </p>
-        </Card>
-      ))}
-    </div>
-  )
-}
-
-/** Tweens a figure from 0 once. Reduced motion shows the final value at once. */
-function CountUp({ value, format }: { value: number; format: (n: number) => string }) {
-  const reduce = matchMedia(reducedMotionQuery).matches
-  const [shown, setShown] = useState(0)
-
-  useEffect(() => {
-    if (reduce) return
-    const counter = { n: 0 }
-    const tween = animate(counter, { n: value, duration: 600, ease: animeEase, onUpdate: () => setShown(counter.n) })
-    return () => { tween.revert() }
-  }, [value, reduce])
-
-  return format(reduce ? value : shown)
 }
 
 /** Mounted once per workspace (keyed), so the items of another workspace never show. */
