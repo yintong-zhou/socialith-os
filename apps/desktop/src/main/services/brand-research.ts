@@ -1,23 +1,18 @@
 import { desc, eq } from 'drizzle-orm'
-import { z } from 'zod'
 import {
   brandCompetitorRow, brandInput, brandOutput, brandReview, MAX_BRAND_ROWS, similarNameRow, uncheckedLookups,
   type BrandCheck, type BrandInput, type BrandResearchResult, type BrandReview
 } from '../../shared/brand'
 import type { CliProvider } from '../../shared/ai-provider'
-import { normalizeResearchText } from '../../shared/research'
-import type { createAgentSessions } from '../agents/sessions'
-import { externalUrl } from '../ipc'
 import { brandChecks as checks } from '../storage/schema'
 import type { Store } from '../storage/store'
 import { logProviderOutcome } from './app-log'
-import { candidate, readRows } from './competitor-research'
+import { byName, candidate, readRows, searchTurn, type ResearchChoice, type Sessions } from './competitor-research'
 import { ServiceError } from './drafts'
 
 const product = candidate.extend({ kind: brandCompetitorRow.shape.kind })
 const { name, offer: usedFor, evidence, sourceUrl } = candidate.shape
 const similarName = similarNameRow.extend({ name, usedFor, evidence, sourceUrl })
-type Sessions = Pick<ReturnType<typeof createAgentSessions>, 'start'>
 
 export function listBrandChecks(store: Store): BrandCheck[] {
   return store.db.select().from(checks).orderBy(desc(checks.createdAt), desc(checks.id)).all()
@@ -45,8 +40,7 @@ function promptFor(input: BrandInput, locale: 'en' | 'it', provider: CliProvider
 /** Belongs to the local profile: the turn has no workspace and therefore no MCP tools. */
 export async function researchBrand(
   store: Store, sessions: Sessions, turnId: string, input: BrandInput, locale: 'en' | 'it',
-  /** The operator's provider, model and effort for Research. Empty means the Codex default. */
-  choice: { provider?: CliProvider; model?: string; effort?: string } = {}
+  choice: ResearchChoice = {}
 ): Promise<BrandResearchResult> {
   const brand = brandInput.parse(input)
   const previous = store.db.select().from(checks).where(eq(checks.id, turnId)).get()
@@ -56,25 +50,12 @@ export async function researchBrand(
   }
 
   const { provider = 'codex' } = choice
-  let searched = false
-  let answer = ''
-  const searchPages = new Set<string>()
-  const status = await sessions.start(turnId, { prompt: promptFor(brand, locale, provider), tools: [], locale },
-    () => {}, { ...choice, structured: {
-      outputSchema: z.toJSONSchema(brandOutput),
-      webSearch: true,
-      onSearch: (pageUrl) => {
-        searched = true
-        const page = externalUrl.safeParse(pageUrl)
-        if (page.success) searchPages.add(page.data)
-      },
-      onAnswer: (text) => { answer = text }
-    } })
+  const { status, answer, searchPages } = await searchTurn(sessions, turnId, { prompt: promptFor(brand, locale, provider), locale }, brandOutput, choice)
   if (status !== 'completed') return { status }
-  const competitors = searched ? readRows(answer, 'competitors', product, MAX_BRAND_ROWS, searchPages) : null
+  const competitors = readRows(answer, 'competitors', product, MAX_BRAND_ROWS, searchPages, byName)
   // Two products can share a name, and each one is a conflict of its own: only the same name on the same page is a duplicate.
-  const similarNames = searched ? readRows(answer, 'similarNames', similarName, MAX_BRAND_ROWS, searchPages,
-    (row) => normalizeResearchText(row.name) + ' ' + row.sourceUrl) : null
+  const similarNames = readRows(answer, 'similarNames', similarName, MAX_BRAND_ROWS, searchPages,
+    (row) => byName(row) + ' ' + row.sourceUrl)
   if (!competitors || !similarNames) {
     logProviderOutcome(provider, 'invalid_result')
     return { status: 'invalid_result' }

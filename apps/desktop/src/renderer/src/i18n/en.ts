@@ -239,7 +239,29 @@ export const en = {
     operationFailed: 'The request could not be completed.',
     loading: 'Loading…',
     retry: 'Try again',
-    newWorkspace: 'New workspace'
+    newWorkspace: 'New workspace',
+    proposals: {
+      heading: 'AI idea proposals', run: 'Propose ideas',
+      hint: 'The AI starts from the niche brief and looks for sources on the web: Codex in its index, Claude Code live. Nothing is saved until you save an idea.',
+      sentBrief: (niche: string): string => `Niche brief: ${niche} (audience, positioning and pillars)`,
+      sentIdeas: (count: number): string => count === 0 ? 'No titles: this workspace has no ideas yet'
+        : `Titles of the existing ideas, archived ones too: ${count}, so they are not proposed again. If they do not all fit, the oldest are left out`,
+      results: (count: number): string => `Ideas proposed by AI, to verify (${count})`,
+      resultsHint: 'Open the source before you save. Proposals are not based on Instagram data, and they are lost if you leave this page. Save or discard all of them to ask for more.',
+      kinds: { teach: 'Teach', opinion: 'Opinion', proof: 'Proof', story: 'Story', offer: 'Offer' },
+      ownFacts: 'Needs your own facts: the AI cannot know them.',
+      edit: 'Edit', doneEditing: 'Close editing', discard: 'Discard', discardAll: 'Discard all',
+      saved: (count: number): string => count === 1 ? '1 idea saved to the backlog.' : `${count} ideas saved to the backlog.`,
+      linkFailed: 'The page could not be opened. Try again.',
+      outcomes: {
+        no_brief: 'Proposals start from the niche brief. Save a brief for this workspace first.',
+        no_go: 'The niche brief is marked No-go, so ideas cannot be proposed. Change the decision in Strategy or add ideas by hand.',
+        no_results: 'No new idea with a source. Try again later or review the brief.',
+        invalid_result: 'The model did not return usable ideas from a web search. Try again.',
+        timed_out: 'The search took longer than five minutes. Try again.',
+        error: 'The request could not be completed.'
+      }
+    }
   },
   profile: {
     title: 'Profile',

@@ -7,6 +7,7 @@ import { NativeSelect } from '@/components/ui/native-select'
 import { useI18n } from '@/i18n'
 import { filterResearchIdeas, IDEA_STATUSES, ideaStatus, normalizeResearchText, type IdeaStatus, type ResearchIdea } from '../../../../shared/research'
 import { IdeaForm } from './idea-form'
+import { IdeaProposals } from './idea-proposals'
 import { CompetitorPanel } from './competitor-panel'
 
 function IdeaCard({ idea, focused, onStatus, onSource, onCreateDraft, disabled }: {
@@ -43,8 +44,8 @@ function IdeaCard({ idea, focused, onStatus, onSource, onCreateDraft, disabled }
   )
 }
 
-export function ResearchPage({ workspaceId, onAddWorkspace, workspaceForm, onCreateDraft, onOpenAgent }: {
-  onOpenAgent: () => void
+export function ResearchPage({ workspaceId, onAddWorkspace, workspaceForm, onCreateDraft, onOpenAgent, onOpenStrategy }: {
+  onOpenAgent: () => void; onOpenStrategy: () => void
   workspaceId: string; onAddWorkspace: () => void; workspaceForm?: ReactNode; onCreateDraft: (idea: ResearchIdea) => void
 }) {
   const { m: { research } } = useI18n()
@@ -105,6 +106,7 @@ export function ResearchPage({ workspaceId, onAddWorkspace, workspaceForm, onCre
       </div>
       {workspaceForm}
       <CompetitorPanel workspaceId={workspaceId} onOpenAgent={onOpenAgent} />
+      {ideas && <IdeaProposals workspaceId={workspaceId} ideaCount={ideas.length} onSaved={upsert} onOpenAgent={onOpenAgent} onOpenStrategy={onOpenStrategy} />}
       {editing && <IdeaForm workspaceId={workspaceId} onClose={() => setEditing(false)}
         onSaved={(idea) => { upsert(idea); clearFilters(); setEditing(false); setSaved(true); setFocused(idea.id) }}
         onOpen={(idea) => { upsert(idea); clearFilters(); setFocused(idea.id) }} />}

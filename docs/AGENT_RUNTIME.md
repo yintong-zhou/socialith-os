@@ -30,7 +30,7 @@ The main-process entry point is [runClaudeTurn](../apps/desktop/src/main/agents/
 
 | Section | Providers | Where the choice applies |
 | --- | --- | --- |
-| Research | Codex, Claude Code | Main applies it to **Find competitors** and to [brand research](#brand-research). The page shows the model in use and links to Settings. |
+| Research | Codex, Claude Code | Main applies it to **Find competitors**, to [idea proposals](#idea-proposals) and to [brand research](#brand-research). The page shows the model in use and links to Settings. |
 | Content Studio | Codex, Claude Code | The picker starts from it, in Content Studio and in **Propose week** ([Week proposal](#week-proposal)). |
 | Strategy | Codex, Claude Code, OpenRouter | It sets the starting provider and model of the single author. Panel mode stays Codex and OpenRouter: there it sets the author on the same provider; the other author starts from its own provider default. The critic always starts from the provider defaults. |
 | Log troubleshooting | Codex, Claude Code, OpenRouter | The advice panel in **Settings › Logs** starts from it. |
@@ -46,6 +46,16 @@ The conversation component is not mounted, so it has no section: its turns keep 
 The Research page also uses the configured Codex executable and dedicated profile. **Find competitors** sends the entered niche and UI language in an ephemeral turn with no workspace tools. This turn enables Codex's [cached web search](https://learn.chatgpt.com/docs/config-file/config-basic) over its pre-indexed results. Browser and shell tools stay disabled. Research and chat share the session slot and cancellation mechanism. The research deadline is five minutes. The turn uses the [Research model, else the Codex default](#default-models). With a Claude Code model, the run uses Claude Code's live web search instead of the cached index.
 
 The app requires a completed search event and validates the [structured answer](https://learn.chatgpt.com/docs/app-server) before saving up to 20 candidates to the selected workspace. A source URL that also appeared in an indexed open-page or find-in-page action, or in Claude Code's search results, is labeled in the table. The other links are labeled as suggestions from the AI. The operator checks whether the pages support the claims. Empty, failed and cancelled searches do not create a comparison.
+
+## Idea proposals
+
+**Propose ideas** in Research ([YIN-74](https://linear.app/yintong/issue/YIN-74)) suggests up to 10 content ideas for the active workspace, in the same kind of turn as competitor research: Research model, web search, no workspace tools, shared session slot, five-minute deadline. The code is [propose-ideas.ts](../apps/desktop/src/main/services/propose-ideas.ts).
+
+- **What is sent.** The renderer passes only the workspace and the language. Main reads the brief's niche, audience, positioning and pillars, and the titles of all existing ideas, archived ones too, newest first. Titles that do not fit the turn limit are left out from the oldest. The panel lists all this before the run. A missing or No-go brief blocks it.
+- **What is accepted.** Each idea needs a one-line title, a pillar copied exactly from the brief, a known kind, evidence and an HTTPS source. Other rows are dropped, and so are titles already in the backlog, including the ones that were not sent. An answer without a search is rejected. Source labels work as in the competitor table, and the operator checks the pages.
+- **Kinds.** Teach, opinion, proof, story and offer. The panel marks the last three as needing the operator's own facts, which the AI is told not to invent.
+- **Nothing is saved by AI.** Proposals live in the panel's memory. The operator edits, saves or discards each one, and saving goes through the same call as an idea added by hand. Kind and pillar are not saved. `evidence` is asked to hold only what the source says, because [content generation](#content-fields) and later prompts read it.
+- **Known limit.** The search finds topics and sources, not how posts perform on Instagram. The panel says so.
 
 ## Brand research
 

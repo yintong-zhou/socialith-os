@@ -13,6 +13,7 @@ import { aiDefaultsPatch, providerDefault, sectionChoice } from '../shared/ai-de
 import { cliTurnOptions, createAiDefaults } from './services/ai-defaults'
 import { researchBrand } from './services/brand-research'
 import { researchCompetitors } from './services/competitor-research'
+import { proposeIdeas } from './services/propose-ideas'
 import { generateFieldsRequest } from '../shared/content-fields'
 import { generateContentFields, listGenerationModels } from './services/content-fields'
 import { proposeWeekRequest } from '../shared/plan'
@@ -319,6 +320,10 @@ export function registerAgent(
   ipc.handle(IPC.researchBrand, (event, ...input) => createHandler(origins, z.tuple([z.uuid(), brandInput, z.enum(['en', 'it'])]),
     (turnId, brand, language) => whileOpen(event.sender, turnId, () =>
       researchBrand(store, sessions, turnId, brand, language, cliTurnOptions(sectionChoice(defaults.read(), 'research')))))(event, ...input))
+
+  ipc.handle(IPC.proposeIdeas, (event, ...input) => createHandler(origins, z.tuple([z.uuid(), z.uuid(), z.enum(['en', 'it'])]),
+    (turnId, workspaceId, language) => whileOpen(event.sender, turnId, () =>
+      proposeIdeas(store, sessions, turnId, workspaceId, language, cliTurnOptions(sectionChoice(defaults.read(), 'research')))))(event, ...input))
 
   ipc.handle(IPC.readAiDefaults, createHandler(origins, z.tuple([]), () => defaults.read()))
   ipc.handle(IPC.saveAiDefaults, createHandler(origins, z.tuple([aiDefaultsPatch]), (patch) => defaults.save(patch)))

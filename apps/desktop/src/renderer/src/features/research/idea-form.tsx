@@ -4,7 +4,7 @@ import { Card } from '@/components/ui/card'
 import { controlClass, Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
 import { useI18n } from '@/i18n'
-import { IDEA_STATUSES, ideaStatus, type IdeaInput, type ResearchIdea } from '../../../../shared/research'
+import { IDEA_LIMITS, IDEA_STATUSES, ideaStatus, type IdeaInput, type ResearchIdea } from '../../../../shared/research'
 
 const emptyIdea: IdeaInput = { title: '', sourceUrl: '', niche: '', evidence: '', status: 'saved' }
 
@@ -49,7 +49,7 @@ export function IdeaForm({ workspaceId, onSaved, onOpen, onClose }: {
         <div className="grid gap-3 md:grid-cols-2">
           <label className="grid min-w-0 gap-1 text-label">
             {research.title}
-            <Input required maxLength={160} value={fields.title} onChange={(event) => change('title', event.target.value)} disabled={busy} />
+            <Input required maxLength={IDEA_LIMITS.title} value={fields.title} onChange={(event) => change('title', event.target.value)} disabled={busy} />
           </label>
           <label className="grid min-w-0 gap-1 text-label">
             {research.source}
@@ -58,7 +58,7 @@ export function IdeaForm({ workspaceId, onSaved, onOpen, onClose }: {
           </label>
           <label className="grid min-w-0 gap-1 text-label">
             {research.niche}
-            <Input required maxLength={80} value={fields.niche} onChange={(event) => change('niche', event.target.value)} disabled={busy} />
+            <Input required maxLength={IDEA_LIMITS.niche} value={fields.niche} onChange={(event) => change('niche', event.target.value)} disabled={busy} />
           </label>
           <label className="grid min-w-0 gap-1 text-label">
             {research.status}
