@@ -17,15 +17,16 @@ const post = (d7: MetricSnapshot[], extra: Partial<Publication> = {}): Publicati
   id: 'post', reviewId: 'review', draftId: 'draft', revision: 1, caption: '', format: 'reel', permalink: 'https://www.instagram.com/p/C0deAb123/',
   publishedAt: now - 10 * DAY, timeZone: 'UTC', boosted: false, accountId: 'a', snapshots: { h24: [], h72: [], d7 }, ...extra
 })
+const complete = { missing: 0, causes: { noSnapshot: 0, noValue: 0, reachZero: 0 } }
 const run = (posts: Publication[], selected: string | null = 'a', days = 30, at = now) => performance(posts, ['a', 'b'], selected, days, at)
 
 it('takes the median of the posts, sorted as numbers', () => {
   expect(run([post([reading(100, 10)]), post([reading(100, 9)]), post([reading(100, 100)])]).total.metrics.engagement)
-    .toEqual({ series: [{ source: 'manual', median: 10, n: 3, estimated: false }], missing: 0 })
+    .toEqual({ series: [{ source: 'manual', median: 10, n: 3, estimated: false, readAt: now - DAY }], ...complete })
   const { metrics } = run([post([reading(100, 10)]), post([reading(300, 15)])]).total
   expect(metrics.engagement?.series[0]?.median).toBe(12.5)
   // The median of 10% and 5%, not 25 / 400.
-  expect(metrics.engagementRate?.series).toEqual([{ source: 'manual', median: 7.5, n: 2, estimated: true }])
+  expect(metrics.engagementRate?.series).toEqual([{ source: 'manual', median: 7.5, n: 2, estimated: true, readAt: now - DAY }])
 })
 
 it('reconciles with the source: values, missing and pending add up to the posts in every group', () => {
@@ -50,7 +51,8 @@ it('reconciles with the source: values, missing and pending add up to the posts 
   const { metrics, pending } = run(posts).total
   expect(pending).toBe(1)
   expect(metrics.reach).toMatchObject({ series: [{ n: 2 }, { n: 1 }], missing: 3 })
-  expect(metrics.engagementRate).toMatchObject({ series: [{ n: 1 }, { n: 1 }], missing: 4 })
+  expect(metrics.engagementRate).toMatchObject({ series: [{ n: 1 }, { n: 1 }], missing: 4, causes: { noSnapshot: 1, noValue: 2, reachZero: 1 } })
+  expect(metrics.reach?.causes).toEqual({ noSnapshot: 1, noValue: 2, reachZero: 0 })
 })
 
 it('is pending until the 7-day window closes, then missing', () => {
@@ -64,12 +66,12 @@ it('counts a boosted post with synthetic numbers once', () => {
 })
 
 it('uses only the newest revision', () => {
-  expect(run([post([reading(100, null), reading(100, 40)])]).total.metrics.engagement).toEqual({ series: [], missing: 1 })
+  expect(run([post([reading(100, null), reading(100, 40)])]).total.metrics.engagement).toEqual({ series: [], missing: 1, causes: { noSnapshot: 0, noValue: 1, reachZero: 0 } })
 })
 
 it('keeps manual and API readings apart', () => {
   expect(run([post([reading(100, 10)]), post([reading(100, 30, { source: 'api' })])]).total.metrics.engagement?.series).toEqual([
-    { source: 'manual', median: 10, n: 1, estimated: false }, { source: 'api', median: 30, n: 1, estimated: false }
+    { source: 'manual', median: 10, n: 1, estimated: false, readAt: now - DAY }, { source: 'api', median: 30, n: 1, estimated: false, readAt: now - DAY }
   ])
 })
 
@@ -77,7 +79,7 @@ it('combines only the engagement count across accounts', () => {
   const { total, groups } = run([
     post([reading(100, 10)]), post([reading(100, 20)]), post([reading(900, 60)], { accountId: 'b' }), post([reading(5, 5)], { accountId: 'removed' })
   ], null)
-  expect(total.metrics).toEqual({ engagement: { series: [{ source: 'manual', median: 15, n: 4, estimated: false }], missing: 0 } })
+  expect(total.metrics).toEqual({ engagement: { series: [{ source: 'manual', median: 15, n: 4, estimated: false, readAt: now - DAY }], ...complete } })
   expect(groups.map(({ key, posts, metrics }) => [key, posts, metrics.reach?.series[0]?.median])).toEqual([['a', 2, 100], ['b', 1, 900], [null, 1, undefined]])
 })
 
@@ -102,4 +104,7 @@ it('filters by the day a post reached 7 days and keeps the ones that have not ye
 it('takes freshness from the newest reading, not from a missed one', () => {
   expect(run([post([reading(1, 1)]), post([reading(1, 1, { readAt: now - 2 * DAY })]), post([reading(null, null, { readAt: null })])]).total.readAt).toBe(now - DAY)
   expect(run([post([])]).total.readAt).toBeNull()
+  // A median has the time of its own values: the newer reading has no reach.
+  const { metrics } = run([post([reading(100, 1, { readAt: now - 5 * DAY })]), post([reading(null, 1)])]).total
+  expect([metrics.reach?.series[0]?.readAt, metrics.engagement?.series[0]?.readAt]).toEqual([now - 5 * DAY, now - DAY])
 })

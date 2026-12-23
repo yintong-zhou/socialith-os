@@ -13,11 +13,18 @@ import {
 import { createMcpHandler } from '@modelcontextprotocol/server'
 import { describe, expect, it, vi, type TestContext } from 'vitest'
 import { MCP_TOOLS, type McpTool } from '../../shared/mcp'
-import { draftSchema } from '../services/drafts'
+import { PERFORMANCE_METRICS, performance, type PostGroup } from '../../shared/performance'
+import { SNAPSHOT_WINDOWS, snapshotRange, type MetricSource, type MetricValue, type MetricValues, type SnapshotWindow } from '../../shared/publications'
+import type { ContentFormat } from '../../shared/studio'
+import { performanceOutput, publicationsOutput, publicationsView } from '../services/analytics'
+import { createDraft, draftSchema } from '../services/drafts'
 import { setNicheDecision } from '../services/niche-validation'
+import { listPublications } from '../services/publications'
 import { bundledSkillsRoot, skillRegistrySchema } from '../skills/registry'
 import { importAsset } from '../storage/assets'
-import { agentAuditEvents, contents, uuidv7, workspaces } from '../storage/schema'
+import {
+  agentAuditEvents, contents, editorialReviews, metricSnapshots, metricValues, publicationAccounts, publications, socialAccounts, uuidv7, workspaces
+} from '../storage/schema'
 import { openStore, reconnect, type Store } from '../storage/store'
 import { readMcpConfig, startMcpServer } from './http'
 import { createMcpServer } from './server'
@@ -101,6 +108,40 @@ function expectToolError(result: CallToolResult, message: string | RegExp) {
   })
 }
 
+const HOUR = 3_600_000
+const missing = { quality: 'missing', reason: 'notShownYet' } as const
+const counted = (value: number): MetricValue => ({ quality: 'actual', value })
+/** Engagement equals `likes`: the other parts are zero. */
+const metrics = (reach: MetricValue, likes: MetricValue): MetricValues => ({
+  reach, likes, comments: counted(0), saves: counted(0), shares: counted(0), follows: { quality: 'missing', reason: 'notOffered' }
+})
+type SeedSnapshot = { window: SnapshotWindow; metrics: MetricValues; source?: MetricSource; revision?: number; note?: string; missed?: boolean }
+type SeedPost = { hours: number; accountId?: string; caption?: string; format?: ContentFormat; boosted?: boolean; snapshots?: SeedSnapshot[] }
+
+/** Direct rows: the services write only manual readings of posts approved in the app. */
+function seedPost(store: Store, workspaceId: string, { hours, accountId, caption = 'Synthetic caption', format, boosted = false, snapshots = [] }: SeedPost) {
+  const publishedAt = Date.now() - hours * HOUR
+  const draft = createDraft(store, workspaceId, { caption, format: format ?? null })
+  const review = store.db.insert(editorialReviews).values({
+    workspaceId, contentId: draft.id, versionId: draft.version.id, attempt: 1, fingerprint: 'synthetic', decision: 'approved', decidedAt: publishedAt
+  }).returning().get()
+  const shortcode = uuidv7()
+  const post = store.db.insert(publications).values({
+    workspaceId, reviewId: review.id, mode: 'manual', shortcode, permalink: `https://www.instagram.com/p/${shortcode}/`, publishedAt, timeZone: 'Europe/Rome', boosted
+  }).returning().get()
+  if (accountId) store.db.insert(publicationAccounts).values({ publicationId: post.id, workspaceId, accountId }).run()
+  for (const { window, metrics, source = 'manual', revision = 1, note = '', missed = false } of snapshots) {
+    const readAt = missed ? null : publishedAt + { h24: 24, h72: 72, d7: 168 }[window] * HOUR
+    const snapshot = store.db.insert(metricSnapshots).values({ workspaceId, publicationId: post.id, window, revision, readAt, source, note }).returning().get()
+    store.db.insert(metricValues).values(Object.entries(metrics).map(([metric, item]) =>
+      ({ snapshotId: snapshot.id, workspaceId, metric: metric as keyof MetricValues, ...item }))).run()
+  }
+  return { ...post, draftId: draft.id }
+}
+
+const seedAccount = (store: Store, workspaceId: string, handle: string) =>
+  store.db.insert(socialAccounts).values({ workspaceId, platform: 'instagram', handle, focus: '' }).returning().get()
+
 describe('MCP protocol', () => {
   it.for(protocols)('discovers typed tools and resources in the $era era', async ({ mode, era, version }, context) => {
     const { store, workspace } = fixture(context)
@@ -110,8 +151,8 @@ describe('MCP protocol', () => {
 
     const { tools } = await client.listTools()
     expect(tools.map(({ name }) => name).sort()).toEqual([
-      'archive_draft', 'check_writing', 'create_draft', 'get_draft', 'get_niche_brief', 'get_skill_instructions', 'get_workspace', 'humanize_text', 'lint_caption',
-      'list_assets', 'list_drafts', 'score_hooks', 'time_script', 'update_draft', 'update_niche_brief'
+      'archive_draft', 'check_writing', 'create_draft', 'get_draft', 'get_niche_brief', 'get_performance', 'get_skill_instructions', 'get_workspace', 'humanize_text', 'lint_caption',
+      'list_assets', 'list_drafts', 'list_publications', 'score_hooks', 'time_script', 'update_draft', 'update_niche_brief'
     ])
     for (const { name, inputSchema, outputSchema, annotations } of tools) {
       expect(inputSchema).toMatchObject({ type: 'object', additionalProperties: false })
@@ -333,6 +374,163 @@ describe('MCP protocol', () => {
       .toEqual([...Array(3).fill('succeeded'), ...Array(5).fill('failed')])
   })
 
+  it('lists recorded posts with a real zero, a missing value and a window without a snapshot kept apart', async (context) => {
+    const { store, workspace } = fixture(context)
+    const account = seedAccount(store, workspace.id, 'synthetic.one')
+    const lost = { quality: 'missing', reason: 'snapshotMissed' } as const
+    const skipped: MetricValues = { reach: lost, likes: lost, comments: lost, saves: lost, shares: lost, follows: lost }
+    const old = seedPost(store, workspace.id, { hours: 240, accountId: account.id, format: 'reel', caption: 'Oldest', boosted: true, snapshots: [
+      { window: 'h72', metrics: skipped, missed: true },
+      { window: 'd7', metrics: metrics(missing, counted(5)), note: 'Wrong number' },
+      { window: 'd7', metrics: metrics(missing, counted(0)), note: 'Corrected', revision: 2 }
+    ] })
+    seedPost(store, workspace.id, { hours: 24 })
+    seedPost(store, workspace.id, { hours: 1, caption: 'Newest' })
+    const client = await connectInProcess(context, store, workspace.id)
+
+    const { total, publications: posts } = publicationsOutput.parse(await call(client, 'list_publications'))
+    expect(total).toBe(3)
+    expect(posts.map(({ snapshots }) => SNAPSHOT_WINDOWS.map((window) => snapshots[window].state))).toEqual([
+      ['notOpenYet', 'notOpenYet', 'notOpenYet'], ['open', 'notOpenYet', 'notOpenYet'], ['closedWithoutReading', 'recorded', 'recorded']
+    ])
+    expect(posts[0]).toMatchObject({ caption: 'Newest', format: null, account: null })
+    expect(posts[2]).toEqual({
+      id: old.id, draftId: old.draftId, revision: 1, caption: 'Oldest', format: 'reel', permalink: old.permalink,
+      publishedAt: new Date(old.publishedAt).toISOString(), timeZone: 'Europe/Rome', boosted: true, account: { id: account.id, handle: 'synthetic.one' },
+      snapshots: {
+        h24: { state: 'closedWithoutReading' }, h72: { state: 'recorded', source: 'manual', readAt: null, note: '', metrics: skipped },
+        // Only the newest revision, with the zero as a value and the missing reach with its reason.
+        d7: {
+          state: 'recorded', source: 'manual', readAt: new Date(old.publishedAt + 168 * HOUR).toISOString(), note: 'Corrected',
+          metrics: {
+            reach: { quality: 'missing', reason: 'notShownYet' }, likes: { quality: 'actual', value: 0 }, comments: { quality: 'actual', value: 0 },
+            saves: { quality: 'actual', value: 0 }, shares: { quality: 'actual', value: 0 }, follows: { quality: 'missing', reason: 'notOffered' }
+          }
+        }
+      }
+    })
+
+    expect(await call(client, 'list_publications', { limit: 1 })).toEqual({ total: 3, publications: [posts[0]] })
+    expect(await call(client, 'list_publications', { limit: 1, offset: 2 })).toEqual({ total: 3, publications: [posts[2]] })
+    expect(await call(client, 'list_publications', { offset: 3 })).toEqual({ total: 3, publications: [] })
+    for (const input of [{ limit: 0 }, { limit: 101 }, { limit: 1.5 }, { offset: -1 }, { offset: 0.5 }]) {
+      expectToolError(await client.callTool({ name: 'list_publications', arguments: input }), /input validation error/i)
+    }
+  })
+
+  it('opens and closes each window on the edges the app uses', (context) => {
+    const { store, workspace } = fixture(context)
+    const { publishedAt } = seedPost(store, workspace.id, { hours: 0 })
+    for (const window of SNAPSHOT_WINDOWS) {
+      const { from, to } = snapshotRange(window, publishedAt)
+      expect([from - 1, from, to, to + 1].map((now) => publicationsView(store, workspace.id, { limit: 1, offset: 0 }, now).publications[0]!.snapshots[window].state))
+        .toEqual(['notOpenYet', 'open', 'open', 'closedWithoutReading'])
+    }
+  })
+
+  it('returns the medians of the Overview, with sources apart and reach never combined across accounts', async (context) => {
+    const { store, workspace } = fixture(context)
+    const [a, b] = [seedAccount(store, workspace.id, 'synthetic.a'), seedAccount(store, workspace.id, 'synthetic.b')]
+    const reach = (value: number): MetricValue => ({ quality: 'estimated', value })
+    const post = (accountId: string | undefined, snapshot: Omit<SeedSnapshot, 'window'> | null, extra: Partial<SeedPost> = {}) =>
+      seedPost(store, workspace.id, { hours: 240, format: 'reel', ...(accountId && { accountId }), snapshots: snapshot ? [{ window: 'd7', ...snapshot }] : [], ...extra })
+    const newest = post(a.id, { metrics: metrics(reach(100), counted(10)) })
+    post(a.id, { metrics: metrics(reach(200), counted(15)) }, { hours: 260 })
+    const api = post(a.id, { metrics: metrics(reach(100), counted(40)), source: 'api' }, { hours: 260, format: 'image' })
+    post(a.id, { metrics: metrics(missing, missing) }, { hours: 260 })
+    post(a.id, null)
+    post(a.id, null, { hours: 1 })
+    post(a.id, { metrics: metrics(reach(900), counted(900)) }, { boosted: true })
+    post(a.id, { metrics: metrics(reach(900), counted(900)), source: 'synthetic' })
+    post(b.id, { metrics: metrics(reach(0), counted(0)) })
+    post(undefined, { metrics: metrics(reach(70), counted(7)) })
+    post(a.id, { metrics: metrics(reach(1), counted(1)) }, { hours: 60 * 24 })
+    const client = await connectInProcess(context, store, workspace.id)
+    const read = async (args: Record<string, unknown>) => performanceOutput.parse(await call(client, 'get_performance', args))
+
+    const one = await read({ accountId: a.id })
+    expect(one).toMatchObject({ days: 30, accountId: a.id, groupedBy: 'format', excluded: { boosted: 1, synthetic: 1 }, unassigned: 1 })
+    const readAt = ({ publishedAt }: { publishedAt: number }) => new Date(publishedAt + 168 * HOUR).toISOString()
+    const missingBecause = { noSnapshot: 1, noValue: 1, reachZero: 0 }
+    expect(one.total).toEqual({
+      posts: 6, pending: 1, lastReadAt: readAt(newest),
+      metrics: {
+        engagement: { combinable: true, missing: 2, missingBecause, series: [{ source: 'manual', median: 12.5, n: 2, quality: 'actual', lastReadAt: readAt(newest) }, { source: 'api', median: 40, n: 1, quality: 'actual', lastReadAt: readAt(api) }] },
+        reach: { combinable: true, missing: 2, missingBecause, series: [{ source: 'manual', median: 150, n: 2, quality: 'estimated', lastReadAt: readAt(newest) }, { source: 'api', median: 100, n: 1, quality: 'estimated', lastReadAt: readAt(api) }] },
+        engagementRate: { combinable: true, missing: 2, missingBecause, series: [{ source: 'manual', median: 8.75, n: 2, quality: 'estimated', lastReadAt: readAt(newest) }, { source: 'api', median: 40, n: 1, quality: 'estimated', lastReadAt: readAt(api) }] },
+        saveRate: { combinable: true, missing: 2, missingBecause, series: [{ source: 'manual', median: 0, n: 2, quality: 'estimated', lastReadAt: readAt(newest) }, { source: 'api', median: 0, n: 1, quality: 'estimated', lastReadAt: readAt(api) }] },
+        shareRate: { combinable: true, missing: 2, missingBecause, series: [{ source: 'manual', median: 0, n: 2, quality: 'estimated', lastReadAt: readAt(newest) }, { source: 'api', median: 0, n: 1, quality: 'estimated', lastReadAt: readAt(api) }] }
+      }
+    })
+
+    // Reach 0 is a value, and its rates are missing for that reason.
+    expect((await read({ accountId: b.id })).total.metrics).toMatchObject({
+      reach: { missing: 0, series: [{ median: 0, n: 1 }] },
+      engagementRate: { missing: 1, missingBecause: { noSnapshot: 0, noValue: 0, reachZero: 1 }, series: [] }
+    })
+
+    const all = await read({})
+    expect(all).toMatchObject({ accountId: null, groupedBy: 'account' })
+    expect(all.groups.map(({ key, handle }) => [key, handle])).toEqual([[a.id, 'synthetic.a'], [b.id, 'synthetic.b'], [null, undefined]])
+    // The posts of all accounts, and the ones without an account, have no combined reach.
+    for (const group of [all.total, all.groups[2]!]) {
+      expect(PERFORMANCE_METRICS.filter((metric) => !group.metrics[metric].combinable)).toEqual(['reach', 'engagementRate', 'saveRate', 'shareRate'])
+    }
+
+    const library = listPublications(store, workspace.id).publications
+    const same = (group: typeof all.total, expected: PostGroup) => {
+      expect([group.posts, group.pending, group.lastReadAt && Date.parse(group.lastReadAt)]).toEqual([expected.posts, expected.pending, expected.readAt])
+      for (const metric of PERFORMANCE_METRICS) {
+        const [actual, summary] = [group.metrics[metric], expected.metrics[metric]]
+        expect(actual.combinable).toBe(summary !== undefined)
+        if (!actual.combinable || !summary) continue
+        expect([actual.missing, actual.missingBecause]).toEqual([summary.missing, summary.causes])
+        expect(actual.series.map(({ quality, lastReadAt, ...series }) => ({ ...series, estimated: quality === 'estimated', readAt: lastReadAt && Date.parse(lastReadAt) })))
+          .toEqual(summary.series)
+      }
+    }
+    for (const accountId of [undefined, a.id, b.id]) {
+      for (const days of [1, 30, 365]) {
+        const actual = await read({ days, ...(accountId && { accountId }) })
+        const expected = performance(library, [a.id, b.id], accountId ?? null, days, Date.now())
+        same(actual.total, expected.total)
+        expect(actual.groups.map(({ key }) => key)).toEqual(expected.groups.map(({ key }) => key))
+        actual.groups.forEach((group, index) => same(group, expected.groups[index]!))
+        expect({ ...actual.excluded, unassigned: actual.unassigned })
+          .toEqual({ boosted: expected.boosted, synthetic: expected.synthetic, unassigned: expected.unassigned })
+      }
+    }
+    for (const days of [0, 366]) {
+      expectToolError(await client.callTool({ name: 'get_performance', arguments: { days } }), /input validation error/i)
+    }
+  })
+
+  it('keeps the posts and accounts of another workspace out of the analytics tools and writes no metric', async (context) => {
+    const { store, workspace, otherWorkspace } = fixture(context)
+    const local = seedAccount(store, workspace.id, 'synthetic.local')
+    const foreign = seedAccount(store, otherWorkspace.id, 'synthetic.foreign')
+    const snapshots: SeedSnapshot[] = [{ window: 'd7', metrics: metrics(counted(100), counted(10)) }]
+    const post = seedPost(store, workspace.id, { hours: 240, accountId: local.id, snapshots })
+    seedPost(store, otherWorkspace.id, { hours: 240, accountId: foreign.id, caption: 'Other workspace caption', snapshots })
+    const rows = () => [publications, publicationAccounts, metricSnapshots, metricValues].map((table) => store.db.select().from(table).all())
+    const before = rows()
+    const client = await connectInProcess(context, store, workspace.id)
+
+    const list = publicationsOutput.parse(await call(client, 'list_publications'))
+    expect([list.total, list.publications.map(({ id }) => id)]).toEqual([1, [post.id]])
+    const result = performanceOutput.parse(await call(client, 'get_performance'))
+    expect([result.total.posts, result.groups.map(({ key }) => key)]).toEqual([1, [local.id]])
+    for (const secret of [foreign.id, foreign.handle, 'Other workspace caption']) expect(JSON.stringify([list, result])).not.toContain(secret)
+
+    for (const accountId of [foreign.id, uuidv7()]) {
+      expectToolError(await client.callTool({ name: 'get_performance', arguments: { accountId } }), 'Account not found')
+    }
+    for (const name of ['list_publications', 'get_performance']) {
+      expectToolError(await client.callTool({ name, arguments: { workspaceId: otherWorkspace.id } }), /input validation error/i)
+    }
+    expect(rows()).toEqual(before)
+  })
+
   it('sanitizes unexpected storage failures in tool and resource responses', async (context) => {
     const { store, workspace } = fixture(context)
     const client = await connectInProcess(context, store, workspace.id)
@@ -460,6 +658,22 @@ describe('MCP grants and audit', () => {
     listener.revoke(grant.client.id)
     expect(await postStatus(listener.port, '/mcp', { authorization: 'Bearer ' + grant.token })).toBe(401)
   })
+
+  it.for([['list_publications', 'get_performance'], ['get_performance', 'list_publications']] as const)(
+    'grants %s without %s and audits the allowed and the denied call', async ([granted, other], context) => {
+      const listener = await listen(context, [])
+      const { client: grant, token: bearer } = listener.grant([granted])
+      const client = await connectBearer(context, listener.port, bearer)
+
+      expect((await client.listTools()).tools.map(({ name }) => name)).toEqual([granted])
+      await call(client, granted)
+      expectToolError(await client.callTool({ name: other }), 'Action not permitted')
+      expect(listener.store.db.select().from(agentAuditEvents).all()).toMatchObject([
+        { operation: 'grant_client' },
+        { actorId: grant.id, workspaceId: listener.workspace.id, operation: granted, outcome: 'succeeded' },
+        { actorId: grant.id, workspaceId: listener.workspace.id, operation: other, outcome: 'denied' }
+      ])
+    })
 
   it.for(protocols)('defaults to no access and hides ungranted tools and resources in the $era era', async ({ mode }, context) => {
     const listener = await listen(context, [])

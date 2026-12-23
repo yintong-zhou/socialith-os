@@ -295,6 +295,8 @@ export const en = {
       archive_draft: 'Archive drafts',
       get_niche_brief: 'Read niche brief',
       update_niche_brief: 'Edit niche brief content',
+      list_publications: 'Read posts and their metrics',
+      get_performance: 'Read performance medians',
       grant_client: 'Grant client access',
       revoke_client: 'Revoke client access',
       unknown_tool: 'Unrecognized tool',

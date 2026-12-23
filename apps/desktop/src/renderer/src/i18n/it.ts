@@ -297,6 +297,8 @@ export const it: Messages = {
       archive_draft: 'Archivia bozze',
       get_niche_brief: 'Leggi brief di nicchia',
       update_niche_brief: 'Modifica contenuto del brief di nicchia',
+      list_publications: 'Leggi post e relative metriche',
+      get_performance: 'Leggi mediane delle performance',
       grant_client: 'Concedi accesso al client',
       revoke_client: 'Revoca accesso al client',
       unknown_tool: 'Strumento sconosciuto',

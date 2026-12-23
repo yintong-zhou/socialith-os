@@ -26,7 +26,7 @@ const confirmation = {
   }
 }
 
-/** Workspaces and their social accounts, for the operator only: nothing here is reachable through MCP. Every change returns the new list. */
+/** Workspaces and their social accounts, for the operator only. MCP reads the name of its workspace and the handles of its accounts, and changes neither. Every change returns the new list. */
 export function registerWorkspaces(
   ipc: IpcHandlers, origins: readonly string[], store: Store,
   mcp: Pick<ReturnType<typeof createMcpSettings>, 'release'>, window: () => BrowserWindow | null

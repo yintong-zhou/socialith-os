@@ -7,7 +7,7 @@ import { listPublications, recordPublication, removePublication, saveMetricSnaps
 import type { Store } from './storage/store'
 import { studioResult } from './studio-ipc'
 
-/** Operator records only (YIN-49). Nothing here publishes, reads a remote address or is reachable through MCP. */
+/** Operator records only (YIN-49). Nothing here publishes or reads a remote address. MCP can read the posts (services/analytics.ts), never change them. */
 export function registerPublications(ipc: IpcHandlers, origins: readonly string[], store: Store): void {
   const bind = <Args extends z.ZodTuple, Output>(channel: string, args: Args, run: (...args: z.output<Args>) => Output): void =>
     ipc.handle(channel, createHandler(origins, args, (...input) => studioResult(() => run(...input), 'workspaceMissing')))
