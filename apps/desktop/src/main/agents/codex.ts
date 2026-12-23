@@ -24,7 +24,8 @@ type Settings = z.input<typeof settingsSchema>
 export const MAX_PROMPT_LENGTH = 16_384
 
 const inputSchema = z.object({
-  workspaceId: z.string().uuid(),
+  /** Omitted for a turn of the local profile, which never gets MCP tools. */
+  workspaceId: z.string().uuid().optional(),
   prompt: z.string().trim().min(1).max(MAX_PROMPT_LENGTH).optional(),
   /** Operator-approved MCP tools for this turn. Empty means no MCP listener. */
   mcpTools: z.array(mcpTool).default([]),
@@ -78,7 +79,7 @@ export function readCodexLogin(executable: string, env: NodeJS.ProcessEnv, keyri
   })
 }
 
-/** Main-process entry point. The caller supplies the authorized workspace and requests each turn. */
+/** Main-process entry point. The caller supplies the authorized workspace, if the turn has one, and requests each turn. */
 export async function runWorkspaceCodexTurn(
   store: Store,
   settings: Settings,
@@ -87,8 +88,8 @@ export async function runWorkspaceCodexTurn(
 ): Promise<CodexTurnStatus> {
   const { executable, codexHome } = settingsSchema.parse(settings)
   const { workspaceId, prompt, mcpTools, model, effort, timeoutMs } = inputSchema.parse(input)
-  const workspace = getWorkspace(store, workspaceId)
-  if (structured && mcpTools.length) return 'configuration_rejected'
+  const workspace = workspaceId === undefined ? null : getWorkspace(store, workspaceId)
+  if (mcpTools.length && (structured || !workspace)) return 'configuration_rejected'
   if (signal?.aborted) return 'cancelled'
 
   await mkdir(codexHome, { recursive: true })
@@ -98,7 +99,7 @@ export async function runWorkspaceCodexTurn(
   try {
     const args = [...serverArgs, '-c', structured?.webSearch ? 'web_search="cached"' : 'web_search="disabled"']
     const env: NodeJS.ProcessEnv = { ...platformEnv(), CODEX_HOME: codexHome }
-    if (mcpTools.length > 0) {
+    if (workspace && mcpTools.length > 0) {
       mcp = await startMcpServer({ store, workspaceId: workspace.id, port: 0 })
       mcpUrl = 'http://127.0.0.1:' + mcp.port + '/mcp'
       // A per-turn client grant gives this turn its own audited actor ID.

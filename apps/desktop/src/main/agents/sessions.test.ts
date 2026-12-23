@@ -41,6 +41,16 @@ describe('createAgentSessions', () => {
     expect(runTurn).not.toHaveBeenCalled()
   })
 
+  it('runs a turn without a workspace, but never with tools', async () => {
+    const { sessions, runTurn, confirmTools } = setup()
+    const local = { prompt: 'Research a name', tools: [], locale: 'en' as const }
+    await expect(sessions.start('turn-1', { ...local, tools: ['get_workspace'] }, vi.fn())).resolves.toBe('configuration_rejected')
+    expect(confirmTools).not.toHaveBeenCalled()
+    expect(runTurn).not.toHaveBeenCalled()
+    await expect(sessions.start('turn-2', local, vi.fn())).resolves.toBe('completed')
+    expect(runTurn.mock.calls[0]![1].workspaceId).toBeUndefined()
+  })
+
   it('passes confirmed tools to the turn', async () => {
     const { sessions, runTurn } = setup()
     await sessions.start('turn-1', { ...request, tools: ['create_draft'] }, vi.fn())

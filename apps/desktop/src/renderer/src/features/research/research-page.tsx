@@ -47,8 +47,7 @@ export function ResearchPage({ workspaceId, onAddWorkspace, workspaceForm, onCre
   onOpenAgent: () => void
   workspaceId: string; onAddWorkspace: () => void; workspaceForm?: ReactNode; onCreateDraft: (idea: ResearchIdea) => void
 }) {
-  const { m } = useI18n()
-  const { research } = m
+  const { m: { research } } = useI18n()
   const [ideas, setIdeas] = useState<ResearchIdea[]>()
   const [attempt, setAttempt] = useState(0)
   const [editing, setEditing] = useState(false)
@@ -98,15 +97,12 @@ export function ResearchPage({ workspaceId, onAddWorkspace, workspaceForm, onCre
 
   return (
     <section className="space-y-5">
-      <header className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-page-title">{m.nav.research}</h1>
-        <div className="flex flex-wrap gap-2">
-          {!workspaceForm && <Button variant="secondary" onClick={onAddWorkspace}>{research.newWorkspace}</Button>}
-          {ideas && !editing && <Button onClick={() => { setEditing(true); setSaved(false); setFocused(undefined) }}>
-            <Plus aria-hidden />{research.addIdea}
-          </Button>}
-        </div>
-      </header>
+      <div className="flex flex-wrap justify-end gap-2">
+        {!workspaceForm && <Button variant="secondary" onClick={onAddWorkspace}>{research.newWorkspace}</Button>}
+        {ideas && !editing && <Button onClick={() => { setEditing(true); setSaved(false); setFocused(undefined) }}>
+          <Plus aria-hidden />{research.addIdea}
+        </Button>}
+      </div>
       {workspaceForm}
       <CompetitorPanel workspaceId={workspaceId} onOpenAgent={onOpenAgent} />
       {editing && <IdeaForm workspaceId={workspaceId} onClose={() => setEditing(false)}

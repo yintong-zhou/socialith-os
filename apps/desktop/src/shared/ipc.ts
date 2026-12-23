@@ -3,6 +3,7 @@ import type { AppLockStatus, RemovePasswordResult, SetPasswordResult, SignOutRes
 import type { AgentSettings, AgentText, AgentTurnRequest, AgentTurnStatus, ClaudeEvent, ClaudeSessionRequest, ClaudeSettings, ClaudeStartStatus } from './agent'
 import type { AiDefaults, AiDefaultsPatch } from './ai-defaults'
 import type { CliProvider, OpenRouterModelsResult, OpenRouterStatus, SecretSaveResult } from './ai-provider'
+import type { BrandCheck, BrandInput, BrandResearchResult, BrandReview } from './brand'
 import type { Comparison, ComparisonResult } from './competitors'
 import type { NicheBrief, NicheBriefInput, NicheDecision, NicheSide, NicheSuggestionRequest, NicheSuggestionResult } from './niche'
 import type { GenerateFieldsRequest, GenerateFieldsResult, ModelListResult } from './content-fields'
@@ -71,6 +72,9 @@ export const IPC = {
   researchCompetitors: 'research:find-competitors',
   addResearchIdea: 'research:add-idea',
   setResearchIdeaStatus: 'research:set-idea-status',
+  listBrandChecks: 'brand:list-checks',
+  researchBrand: 'brand:research',
+  saveBrandReview: 'brand:save-review',
   getNicheBrief: 'strategy:get-brief',
   saveNicheBrief: 'strategy:save-brief',
   setNicheDecision: 'strategy:set-decision',
@@ -179,6 +183,11 @@ export type SocialithApi = {
   researchCompetitors: (turnId: string, workspaceId: string, niche: string, locale: 'en' | 'it') => Promise<ComparisonResult>
   addResearchIdea: (workspaceId: string, idea: IdeaInput) => Promise<AddIdeaResult>
   setResearchIdeaStatus: (workspaceId: string, ideaId: string, status: IdeaStatus) => Promise<ResearchIdea>
+  /** Brand research belongs to the local profile: these three calls take no workspace. */
+  listBrandChecks: () => Promise<BrandCheck[]>
+  researchBrand: (turnId: string, input: BrandInput, locale: 'en' | 'it') => Promise<BrandResearchResult>
+  /** Operator only: no AI or MCP path sets the lookups or the decision. */
+  saveBrandReview: (checkId: string, review: BrandReview) => Promise<BrandCheck>
   getNicheBrief: (workspaceId: string) => Promise<NicheBrief | null>
   /** Changing the content or the linked comparison resets a go/no-go decision. */
   saveNicheBrief: (workspaceId: string, input: NicheBriefInput) => Promise<NicheBrief>
