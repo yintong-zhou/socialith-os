@@ -45,7 +45,7 @@ export function Sidebar({ active, onNavigate, workspaceId, workspaces, onWorkspa
   }
 
   return (
-    <aside className="flex h-full w-[72px] flex-col gap-4 border-r bg-surface px-3 py-5 xl:w-60">
+    <aside className="flex h-full w-14 flex-col gap-4 border-r bg-surface px-2 py-5 md:w-[72px] md:px-3 xl:w-60">
       <div className="flex h-8 items-center px-1 max-xl:justify-center">
         <Logo className="hidden h-7 w-auto xl:block" />
         <Logo symbolOnly className="size-7 xl:hidden" />

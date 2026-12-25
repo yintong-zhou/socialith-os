@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { NativeSelect } from '@/components/ui/native-select'
 import { intlLocale, useI18n } from '@/i18n'
+import { cn } from '@/lib/utils'
 import type { SocialAccount } from '../../../../shared/accounts'
 import {
   deriveMetrics, METRICS, SNAPSHOT_WINDOWS, snapshotRange,
@@ -15,7 +16,7 @@ const derivedKeys = ['engagement', 'engagementRate', 'saveRate', 'shareRate', 'f
 
 function Missing({ reason }: { reason: string }) {
   const { m: { publications: t } } = useI18n()
-  return <span className="text-caption text-text-muted">{t.missing}<span className="block">{reason}</span></span>
+  return <span className="text-caption wrap-anywhere text-text-muted">{t.missing}<span className="block">{reason}</span></span>
 }
 
 function ValueCell({ item }: { item: MetricValue }) {
@@ -37,6 +38,8 @@ function DerivedCell({ item, percent }: { item: Derived; percent: boolean }) {
   </>
 }
 
+const rowClass = 'h-10 border-b @max-lg:grid @max-lg:h-auto @max-lg:grid-cols-3 @max-lg:gap-x-3 @max-lg:py-2'
+
 function MetricsTable({ publication, now, disabled, onEdit }: {
   publication: Publication; now: number; disabled: boolean; onEdit: (window: SnapshotWindow) => void
 }) {
@@ -47,21 +50,22 @@ function MetricsTable({ publication, now, disabled, onEdit }: {
   const recorded = current.some(({ snapshot }) => snapshot)
   const derived = current.map(({ snapshot }) => snapshot && deriveMetrics(snapshot.metrics))
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full min-w-[36rem] table-fixed text-left tabular-nums">
+    <div>
+      {/* In a narrow card the metric name takes its own line, so the three windows stay side by side. */}
+      <table className="w-full table-fixed text-left tabular-nums @max-lg:block">
         <caption className="sr-only">{t.tableCaption}</caption>
-        <thead>
-          <tr className="border-b align-top">
-            <th scope="col" className="py-2 text-caption font-normal text-text-muted">{t.metric}</th>
+        <thead className="@max-lg:block">
+          <tr className="border-b align-top @max-lg:grid @max-lg:grid-cols-3 @max-lg:gap-x-3">
+            <th scope="col" className="py-2 text-caption @max-lg:sr-only font-normal text-text-muted">{t.metric}</th>
             {current.map(({ window, snapshot }) => {
               const { from, to } = snapshotRange(window, publishedAt)
               const state = snapshot ? (snapshot.readAt === null ? t.missedState : t.readOn(date.format(snapshot.readAt)))
                 : now < from ? t.opens(date.format(from)) : now <= to ? t.closes(date.format(to)) : t.closed(date.format(to))
               return (
-                <th key={window} scope="col" className="py-2 pl-3 text-right font-normal">
+                <th key={window} scope="col" className="py-2 pl-3 text-right font-normal @max-lg:pl-0 @max-lg:text-left">
                   <span className="block text-label">{t.windows[window]}</span>
                   <span className="block text-caption text-text-muted">{state}</span>
-                  {now >= from && <Button variant={snapshot || now > to ? 'ghost' : 'primary'} className="mt-1 h-8 px-2" disabled={disabled}
+                  {now >= from && <Button variant={snapshot || now > to ? 'ghost' : 'primary'} className="mt-1 min-h-8 px-2 @max-lg:-ml-2 @max-lg:text-left" disabled={disabled}
                     aria-label={`${snapshot ? t.correct : t.enter} · ${t.windows[window]}`} onClick={() => onEdit(window)}>
                     {snapshot ? t.correct : t.enter}
                   </Button>}
@@ -70,17 +74,17 @@ function MetricsTable({ publication, now, disabled, onEdit }: {
             })}
           </tr>
         </thead>
-        {recorded && <tbody>
+        {recorded && <tbody className="@max-lg:block">
           {METRICS.map((metric) => (
-            <tr key={metric} className="h-10 border-b">
-              <th scope="row" className="font-normal text-text-secondary">{t.metrics[metric]}</th>
-              {current.map(({ window, snapshot }) => <td key={window} className="pl-3 text-right">{snapshot && <ValueCell item={snapshot.metrics[metric]} />}</td>)}
+            <tr key={metric} className={rowClass}>
+              <th scope="row" className="font-normal text-text-secondary @max-lg:col-span-full">{t.metrics[metric]}</th>
+              {current.map(({ window, snapshot }) => <td key={window} className="pl-3 text-right @max-lg:pl-0 @max-lg:text-left">{snapshot && <ValueCell item={snapshot.metrics[metric]} />}</td>)}
             </tr>
           ))}
           {derivedKeys.map((key) => (
-            <tr key={key} className="h-10 border-b last:border-0">
-              <th scope="row" className="font-normal text-text-secondary">{t.derived[key]}</th>
-              {derived.map((values, index) => <td key={SNAPSHOT_WINDOWS[index]} className="pl-3 text-right">
+            <tr key={key} className={cn(rowClass, 'last:border-0')}>
+              <th scope="row" className="font-normal text-text-secondary @max-lg:col-span-full">{t.derived[key]}</th>
+              {derived.map((values, index) => <td key={SNAPSHOT_WINDOWS[index]} className="pl-3 text-right @max-lg:pl-0 @max-lg:text-left">
                 {values && <DerivedCell item={values[key]} percent={key !== 'engagement'} />}
               </td>)}
             </tr>

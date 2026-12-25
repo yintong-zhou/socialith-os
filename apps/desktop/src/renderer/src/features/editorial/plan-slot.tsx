@@ -7,7 +7,7 @@ import type { PlanSlot } from '../../../../shared/plan'
 export function SlotBadge({ slot }: { slot: PlanSlot }) {
   const { m } = useI18n()
   if (slot.draftId) return <StatusBadge status="draft" label={m.status.draft} />
-  return <Badge><CalendarPlus aria-hidden />{m.plan.empty}</Badge>
+  return <Badge data-tooltip={m.plan.empty}><CalendarPlus aria-hidden /><span>{m.plan.empty}</span></Badge>
 }
 
 export function SlotSummary({ slot }: { slot: Pick<PlanSlot, 'pillar' | 'recurringFormat' | 'postType'> }) {

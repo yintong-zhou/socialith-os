@@ -51,7 +51,7 @@ export function DraftForm({ workspaceId, fields, imageIds, idea, slot, onChange,
           </NativeSelect>
         </label>
       )}
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-4 @xs:grid-cols-2">
         <label className="grid gap-1 text-label">
           {studio.platform}
           <NativeSelect value={fields.platform} disabled={disabled || readOnly} onChange={(event) => {

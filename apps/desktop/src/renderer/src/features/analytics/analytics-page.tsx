@@ -116,9 +116,9 @@ export function AnalyticsPage({ workspace: { id: workspaceId, accounts }, initia
       ))}
       {library && library.publications.length > 0 && shown.length === 0 && <p className="text-text-secondary">{t.noneForAccount}</p>}
       {shown.length > 0 && (
-        <ul className="grid grid-cols-1 gap-4">
+        <ul className="grid grid-cols-1 items-start gap-4 @6xl:grid-cols-2">
           {shown.map((publication) => (
-            <li key={publication.id}>
+            <li key={publication.id} className="min-w-0 only:col-span-full">
               <PublicationCard publication={publication} accounts={accounts} now={now} busy={busy} error={target === publication.id ? message : undefined}
                 onSnapshot={(input) => run(publication.id, () => socialith.saveMetricSnapshot(workspaceId, input))}
                 onAccount={(accountId) => void run(publication.id, () => socialith.setPublicationAccount(workspaceId, publication.id, accountId))}

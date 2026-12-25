@@ -28,18 +28,18 @@ export function BeatSheet({ script }: { script: string }) {
     { minimumIntegerDigits: 2, minimumFractionDigits: 1, maximumFractionDigits: 1 })}`
 
   return (
-    <section aria-label={t.title} className="grid gap-2 rounded-input border border-border p-3">
-      <div className="flex items-center justify-between gap-2">
+    <section aria-label={t.title} className="grid grid-cols-1 gap-2 rounded-input border border-border p-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
         <span className="text-label">{t.title}</span>
         <span className="text-caption tabular-nums">{t.summary(sheet.totalWords, format(sheet.totalSeconds), sheet.wpm)}</span>
       </div>
       <ol className="grid gap-1 text-caption">
         {sheet.beats.map((beat) => (
-          <li key={beat.n} className="grid grid-cols-[3.5rem_3rem_minmax(0,1fr)] gap-x-2 sm:grid-cols-[3.5rem_3rem_4.5rem_minmax(0,1fr)]">
+          <li key={beat.n} className="grid grid-cols-[3.5rem_3rem_minmax(0,1fr)] gap-x-2 @md:grid-cols-[3.5rem_3rem_4.5rem_minmax(0,1fr)]">
             <span className="tabular-nums text-text-muted">{timecode(beat.start)}</span>
             <span className={beat.flags.length ? 'tabular-nums text-warning' : 'tabular-nums'}>{t.seconds(format(beat.duration))}</span>
             <span className="text-text-muted">{beat.label ? t.labels[beat.label] : ''}</span>
-            <span className="max-sm:col-span-full">
+            <span className="@max-md:col-span-full">
               {beat.text}
               {beat.flags.map((flag) => <span key={flag} className="ml-1.5 text-warning">({t.flags[flag]})</span>)}
             </span>

@@ -46,7 +46,7 @@ function AccountForm({ account, busy, onSubmit, onCancel }: {
       setInvalid(!parsed.success)
       if (parsed.success) onSubmit(parsed.data)
     }}>
-      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+      <div className="grid gap-3 @md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
         <label className="grid content-start gap-1 text-label">
           {t.handle}
           <Input autoFocus required maxLength={40} placeholder="@name" autoComplete="off" spellCheck={false} value={handle} disabled={busy}

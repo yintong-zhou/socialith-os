@@ -18,7 +18,7 @@ export function HookChecks({ script }: { script: string }) {
       : t.weakest[weakest]
 
   return (
-    <section aria-label={t.title} className="grid gap-2 rounded-input border border-border p-3">
+    <section aria-label={t.title} className="grid grid-cols-1 gap-2 rounded-input border border-border p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-label">{t.title}</span>
         <span className="flex items-center gap-2">

@@ -5,6 +5,7 @@ import { StatusBadge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { intlLocale, useI18n } from '@/i18n'
+import { cn } from '@/lib/utils'
 import { wallTime, wallTimeFormatter, type EditorialEntry } from '../../../../shared/editorial'
 import { calendarItems, unplannedEntries, type CalendarItem } from '../../../../shared/editorial-grid'
 import { openSlots, type PlanSlot } from '../../../../shared/plan'
@@ -47,7 +48,7 @@ function Agenda({ rows, title, empty, timeZone, busy, onOpen, onExport, onRecord
           {rows.map(({ at, entry, slot }) => {
             const draftId = slot ? slot.draftId : entry.draftId
             return (
-              <li key={slot ? slot.id : entry.draftId} className="grid items-center gap-2 py-3 sm:grid-cols-[7rem_minmax(0,1fr)]">
+              <li key={slot ? slot.id : entry.draftId} className="grid items-center gap-2 py-3 @md:grid-cols-[7rem_minmax(0,1fr)]">
                 <div className="min-w-0">
                   {at !== null ? (
                     <time dateTime={new Date(at).toISOString()}>
@@ -69,7 +70,7 @@ function Agenda({ rows, title, empty, timeZone, busy, onOpen, onExport, onRecord
                     {slot && onOpenSlot && <Button variant="secondary" disabled={busy} onClick={() => onOpenSlot(slot)}>{m.plan.details}</Button>}
                     {onExport && onRecord && entry?.status === 'approved' && entry.review && <>
                       <Button variant="secondary" disabled={busy} onClick={() => onRecord(entry.review!.id)}>{m.editorial.recordPublished}</Button>
-                      <Button disabled={busy} onClick={() => onExport(entry)} className="h-auto min-h-10 whitespace-normal py-2">
+                      <Button disabled={busy} onClick={() => onExport(entry)}>
                         <Download aria-hidden />{m.editorial.preparePost}
                       </Button>
                     </>}
@@ -215,7 +216,7 @@ export function EditorialCalendar({ workspace, refresh, initialAt, onReview, pla
         <Button variant="icon" title={editorial.nextMonth} aria-label={editorial.nextMonth}
           onClick={() => setMonth(shiftMonth(month, 1))}><ChevronRight aria-hidden /></Button>
         <Button variant="ghost" onClick={() => setMonth(currentMonth(timeZone))}>{editorial.currentMonth}</Button>
-        <div role="group" aria-label={editorial.view} className="ml-auto flex gap-1">
+        <div role="group" aria-label={editorial.view} className="ml-auto flex gap-1 @max-2xl:hidden">
           {([['month', CalendarDays, editorial.monthView], ['list', List, editorial.listView]] as const).map(([value, Icon, label]) => (
             <Button key={value} variant={view === value ? 'secondary' : 'ghost'} aria-pressed={view === value}
               onClick={() => setView(value)}><Icon aria-hidden />{label}</Button>
@@ -225,10 +226,14 @@ export function EditorialCalendar({ workspace, refresh, initialAt, onReview, pla
       {error && <p role="alert" className="text-danger">{studio.errors[error]}</p>}
       {notice && <p role="status" className="text-success">{notice}</p>}
       {calendar ? <>
-        {view === 'month'
-          ? <MonthGrid items={items} month={month} timeZone={timeZone} label={`${editorial.planned}, ${monthLabel}`} onOpen={onReview}
-              onOpenSlot={(slot) => { if (planning) setOpened(slot); else if (slot.draftId) onReview(slot.draftId) }} />
-          : <Agenda rows={planned} title={editorial.planned} empty={editorial.noPlanned} {...agenda} />}
+        {/* Seven columns do not fit a narrow page: the list takes over there and the chosen view comes back with the space. */}
+        {view === 'month' && <div className="@max-2xl:hidden">
+          <MonthGrid items={items} month={month} timeZone={timeZone} label={`${editorial.planned}, ${monthLabel}`} onOpen={onReview}
+            onOpenSlot={(slot) => { if (planning) setOpened(slot); else if (slot.draftId) onReview(slot.draftId) }} />
+        </div>}
+        <div className={cn(view === 'month' && '@2xl:hidden')}>
+          <Agenda rows={planned} title={editorial.planned} empty={editorial.noPlanned} {...agenda} />
+        </div>
         {(publishing || unplanned.length > 0) && <Agenda rows={unplanned} title={editorial.unscheduled} empty={editorial.noUnscheduled} {...agenda} />}
       </> : !error && <p role="status">{studio.loading}</p>}
       {planning && opened !== undefined && <SlotDialog key={opened?.id ?? 'new'} workspaceId={workspace.id} slot={opened} timeZone={timeZone}

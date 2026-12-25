@@ -32,7 +32,7 @@ export function PlainWriting({ label, text, max, onApply }: PlainWritingProps) {
 
   return (
     <section aria-label={`${t.title}: ${label}`} className="grid gap-2 rounded-input border border-border p-3">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
         <span className="text-label">{t.title}</span>
         <span className="text-caption tabular-nums">{changed || result.structures.length ? t.summary(total, result.structures.length) : t.clean}</span>
       </div>

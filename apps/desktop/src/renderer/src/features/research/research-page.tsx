@@ -23,7 +23,7 @@ function IdeaCard({ idea, focused, onStatus, onSource, onCreateDraft, disabled }
   const heading = useRef<HTMLHeadingElement>(null)
   useEffect(() => { if (focused) heading.current?.focus() }, [focused])
   return (
-    <Card className="space-y-3">
+    <Card className="flex h-full flex-col gap-3">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h2 ref={heading} tabIndex={-1} className="break-words text-section-title">{idea.title}</h2>
@@ -35,7 +35,7 @@ function IdeaCard({ idea, focused, onStatus, onSource, onCreateDraft, disabled }
         </NativeSelect>
       </div>
       <p className="whitespace-pre-wrap break-words">{idea.evidence}</p>
-      <div className="flex flex-wrap gap-2">
+      <div className="mt-auto flex flex-wrap gap-2">
         <Button onClick={onCreateDraft}>{research.createDraft}</Button>
         <Button variant="secondary" title={idea.sourceUrl} onClick={onSource}>
           <ExternalLink aria-hidden />{research.openSource}
@@ -120,7 +120,7 @@ export function ResearchPage({ workspaceId, onAddWorkspace, workspaceForm, onCre
       </Button> : <p role="status">{research.loading}</p>)}
       {ideas?.length === 0 && <Card><p className="text-text-secondary">{research.empty}</p></Card>}
       {Boolean(ideas?.length) && <>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_1fr_1fr]">
+        <div className="grid gap-3 @md:grid-cols-2 @3xl:grid-cols-[minmax(0,2fr)_1fr_1fr]">
           <label className="grid gap-1 text-label">
             {research.search}
             <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} />
@@ -140,8 +140,8 @@ export function ResearchPage({ workspaceId, onAddWorkspace, workspaceForm, onCre
             </NativeSelect>
           </label>
         </div>
-        {visible.length ? <ul className="grid gap-3">
-          {visible.map((idea) => <li key={idea.id}>
+        {visible.length ? <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,22rem),1fr))] gap-3">
+          {visible.map((idea) => <li key={idea.id} className="min-w-0">
             <IdeaCard idea={idea} focused={focused === idea.id} disabled={Boolean(updating)} onCreateDraft={() => onCreateDraft(idea)}
               onStatus={(next) => void changeStatus(idea.id, next)} onSource={() => {
                 setError(false)

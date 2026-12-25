@@ -102,7 +102,7 @@ export function DefaultModels({ workspaceId }: { workspaceId: string }) {
         </Button>}
         reset={<Button variant="ghost" disabled={!openRouter} onClick={() => void save({ openRouter: null })}>{t.resetOpenRouter}</Button>}>
         {defaults && openRouterModels && <>
-          <label className="grid min-w-0 gap-1 text-label sm:col-span-full">{ai.model}
+          <label className="grid min-w-0 gap-1 text-label @md:col-span-full">{ai.model}
             <NativeSelect className="w-full" value={openRouter?.model ?? ''} {...problemProps(openRouterProblem === 'model', `${id}-openrouter`)} onChange={({ target: { value } }) =>
               void save({ openRouter: value ? { model: value } : null })}>
               <option value="">{t.openRouterDefault}</option>
@@ -129,7 +129,7 @@ function ProviderDefault({ name, saved, error, hint, load, reset, children }: {
     <div role="group" aria-label={name} className="grid min-w-0 grid-cols-1 gap-3 border-t pt-4">
       <h3 className="text-sm font-semibold">{name}</h3>
       {saved && <p className="text-sm break-words text-text-secondary">{m.aiDefaults.current}: <span className="text-text">{saved}</span></p>}
-      <div className="grid grid-cols-1 gap-3 empty:hidden sm:grid-cols-2">{children}</div>
+      <div className="grid grid-cols-1 gap-3 empty:hidden @md:grid-cols-2">{children}</div>
       <div className="flex flex-wrap gap-2">{load}{reset}</div>
       {hint && <p className="text-caption text-text-secondary">{hint}</p>}
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}

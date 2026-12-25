@@ -62,8 +62,8 @@ export function OverviewPage({ workspace, workspacesLoading, refresh, onNavigate
         </Button>
       </div>
 
-      <div data-enter className="grid grid-cols-1 gap-5 xl:grid-cols-12">
-        <Card className="xl:col-span-8">
+      <div data-enter className="grid grid-cols-1 gap-5 @5xl:grid-cols-12">
+        <Card className="@5xl:col-span-8">
           <h2 className="text-card-title">{o.performance.title}</h2>
           <p className="mt-2 mb-4 text-text-secondary">{o.performance.intro}</p>
           {!workspace ? !workspacesLoading && <p>{o.performance.noWorkspace}</p> : workspace.accounts.length ? (
@@ -76,7 +76,7 @@ export function OverviewPage({ workspace, workspacesLoading, refresh, onNavigate
             </div>
           )}
         </Card>
-        <Card className="xl:col-span-4">
+        <Card className="@5xl:col-span-4">
           <h2 className="text-card-title">{o.actions.title}</h2>
           <p className="mt-2 mb-4 text-text-secondary">{o.actions.intro}</p>
           {workspace ? <NextActions key={workspace.id} workspaceId={workspace.id} refresh={refresh}
@@ -186,7 +186,7 @@ function ActionRow({ action, onNavigate, onReview, onOpenCalendar }: { action: N
             <span>{time}</span>
           </p>
         </div>
-        <Button variant="secondary" onClick={open} className="h-auto min-h-10 max-w-full py-2 whitespace-normal">{button}</Button>
+        <Button variant="secondary" onClick={open}>{button}</Button>
       </div>
     </li>
   )
@@ -208,9 +208,10 @@ function UpcomingContent({ onOpenPlan }: { onOpenPlan: () => void }) {
         </div>
         <TextLink onClick={onOpenPlan}>{u.openCalendar}</TextLink>
       </div>
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[640px] text-left">
-          <thead className="text-caption text-text-muted">
+      {/* In a narrow card each post becomes two lines: title and status, then platform and time. */}
+      <div>
+        <table className="w-full text-left @max-xl:block">
+          <thead className="text-caption text-text-muted @max-xl:sr-only">
             <tr className="h-10 border-y">
               <th scope="col" className="px-5 font-normal">{u.platform}</th>
               <th scope="col" className="px-5 font-normal">{u.contentTitle}</th>
@@ -218,19 +219,19 @@ function UpcomingContent({ onOpenPlan }: { onOpenPlan: () => void }) {
               <th scope="col" className="px-5 font-normal">{u.status}</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody className="@max-xl:block @max-xl:border-t">
             {sampleUpcoming.map((post) => {
               const date = new Date(post.scheduledAt)
               return (
-                <tr key={post.id} className="h-12 border-b last:border-0">
-                  <td className="px-5 text-text-secondary">{post.platform}</td>
-                  <td className="px-5 font-medium">{post.title}</td>
-                  <td className="px-5 text-text-secondary tabular-nums">
+                <tr key={post.id} className="h-12 border-b last:border-0 @max-xl:grid @max-xl:h-auto @max-xl:grid-cols-[auto_minmax(0,1fr)_auto] @max-xl:items-center @max-xl:gap-x-2 @max-xl:gap-y-1 @max-xl:px-5 @max-xl:py-3">
+                  <td className="px-5 text-text-secondary @max-xl:row-start-2 @max-xl:p-0">{post.platform}</td>
+                  <td className="px-5 font-medium @max-xl:col-span-2 @max-xl:row-start-1 @max-xl:p-0 @max-2xs:col-span-full">{post.title}</td>
+                  <td className="px-5 text-text-secondary tabular-nums @max-xl:col-span-2 @max-xl:row-start-2 @max-xl:p-0">
                     <time dateTime={post.scheduledAt}>
                       {day.format(date)} · {time.format(date)}
                     </time>
                   </td>
-                  <td className="px-5">
+                  <td className="px-5 @max-xl:row-start-1 @max-xl:p-0 @max-2xs:col-span-full @max-2xs:row-start-3">
                     <StatusBadge status={post.status} label={m.status[post.status]} />
                   </td>
                 </tr>

@@ -44,9 +44,9 @@ export function SettingsPage({ section, onSectionChange, ...props }: Omit<Sectio
   const current = settingsSections.find(({ id }) => id === section) ?? settingsSections[0]
 
   return (
-    <div className="mx-auto grid max-w-5xl grid-cols-1 gap-6 lg:grid-cols-[13rem_minmax(0,1fr)]">
+    <div className="mx-auto grid max-w-5xl grid-cols-1 gap-6 @3xl:grid-cols-[13rem_minmax(0,1fr)]">
       <nav aria-label={m.settings.label}>
-        <ul className="flex flex-wrap gap-1 lg:flex-col">
+        <ul className="flex flex-wrap gap-1 @3xl:flex-col">
           {settingsSections.map(({ id, icon: Icon }) => (
             <li key={id} className="shrink-0">
               <button type="button" aria-current={id === current.id ? 'page' : undefined} onClick={() => onSectionChange(id)}

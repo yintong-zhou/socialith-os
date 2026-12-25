@@ -72,5 +72,5 @@ export const problemProps = (invalid: boolean, problemId: string) => invalid ? {
 
 export function ChoiceProblem({ id, problem }: { id: string; problem: 'model' | 'effort' | null }) {
   const { m } = useI18n()
-  return problem && <p id={id} role="status" className="text-sm text-warning sm:col-span-full">{m.aiDefaults.problems[problem]}</p>
+  return problem && <p id={id} role="status" className="text-sm text-warning @md:col-span-full">{m.aiDefaults.problems[problem]}</p>
 }

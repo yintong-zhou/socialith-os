@@ -67,7 +67,7 @@ export function LogsPage({ workspaceId, onOpenAi }: { workspaceId: string; onOpe
   }
 
   return <div className="grid min-w-0 grid-cols-1 gap-5">
-    <Card className="grid min-w-0 gap-4">
+    <Card className="grid min-w-0 grid-cols-1 gap-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="grid min-w-0 flex-1 basis-56 gap-1">
           <h2 className="text-section-title">{t.heading}</h2>
@@ -82,7 +82,7 @@ export function LogsPage({ workspaceId, onOpenAi }: { workspaceId: string; onOpe
       {log?.unreadable && <p role="alert" className="text-sm text-warning">{log.entries.length ? t.partlyUnreadable : t.unreadable}</p>}
       {log && !log.unreadable && log.entries.length === 0 && <p role="status" className="text-sm text-text-secondary">{t.empty}</p>}
       {rows.length > 0 && <>
-        <div role="search" className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
+        <div role="search" className="grid gap-3 @md:grid-cols-[minmax(0,1fr)_auto_auto]">
           <label className="grid gap-1 text-label">{t.search}
             <Input type="search" maxLength={200} value={filter.query} onChange={(event) => setFilter({ ...filter, query: event.target.value })} />
           </label>
@@ -111,27 +111,27 @@ export function LogsPage({ workspaceId, onOpenAi }: { workspaceId: string; onOpe
             <Button variant="secondary" onClick={() => setFilter(noFilter)}>{t.clearFilters}</Button>
           </div>
           : <div className="max-h-[30rem] overflow-auto overscroll-contain rounded-input border">
-            <table className="w-full min-w-[34rem] text-left text-sm">
+            <table className="w-full text-left text-sm @max-xl:block">
               <caption className="sr-only">{t.table}</caption>
-              <thead className="sticky top-0 bg-surface-raised">
+              <thead className="sticky top-0 bg-surface-raised @max-xl:sr-only">
                 <tr>
                   <th scope="col" className="p-2"><span className="sr-only">{t.select}</span></th>
                   {[t.time, t.level, t.source, t.event].map((title) => <th key={title} scope="col" className="p-2 text-label">{title}</th>)}
                 </tr>
               </thead>
-              <tbody>{visible.map(({ entry, time, level, source, event, code }) => {
+              <tbody className="@max-xl:block">{visible.map(({ entry, time, level, source, event, code }) => {
                 const { icon: Icon, variant } = levels[entry.level]
                 const checked = selected.has(entry.id)
                 return (
-                  <tr key={entry.id} className="border-t align-top">
-                    <td className="p-2">
+                  <tr key={entry.id} className="border-t align-top first:border-t-0 @max-xl:grid @max-xl:grid-cols-[auto_auto_minmax(0,1fr)] @max-xl:items-center @max-xl:gap-x-2 @max-xl:gap-y-1 @max-xl:px-2 @max-xl:py-3">
+                    <td className="p-2 @max-xl:p-0">
                       <input type="checkbox" className="mt-0.5 block size-4 accent-primary" aria-label={t.selectEntry(event, time)} checked={checked}
                         disabled={full && !checked} onChange={(change) => toggle(entry.id, change.target.checked)} />
                     </td>
-                    <td className="p-2 whitespace-nowrap tabular-nums text-text-secondary">{time}</td>
-                    <td className="p-2"><Badge variant={variant}><Icon aria-hidden />{level}</Badge></td>
-                    <td className="p-2 whitespace-nowrap">{source}</td>
-                    <td className="p-2">{event}<span className="block font-mono text-caption break-words text-text-secondary">{code}</span></td>
+                    <td className="p-2 whitespace-nowrap tabular-nums text-text-secondary @max-xl:col-span-2 @max-xl:col-start-2 @max-xl:row-start-3 @max-xl:p-0 @max-xl:text-caption">{time}</td>
+                    <td className="p-2 @max-xl:p-0"><Badge variant={variant}><Icon aria-hidden />{level}</Badge></td>
+                    <td className="p-2 whitespace-nowrap @max-xl:p-0">{source}</td>
+                    <td className="p-2 @max-xl:col-span-2 @max-xl:col-start-2 @max-xl:p-0">{event}<span className="block font-mono text-caption break-words text-text-secondary">{code}</span></td>
                   </tr>
                 )
               })}</tbody>

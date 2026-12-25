@@ -5,7 +5,7 @@ import { cn } from '@/lib/utils'
 
 // Brand guide §8 and §8.1. Disabled styling wins over every variant.
 const buttonVariants = cva(
-  'inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-button text-label whitespace-nowrap transition-colors duration-(--duration-fast) ease-brand disabled:pointer-events-none disabled:border-transparent disabled:bg-surface-raised disabled:text-border-control [&_svg]:size-4 [&_svg]:shrink-0',
+  'inline-flex min-h-10 max-w-full shrink-0 items-center justify-center gap-2 rounded-button py-1 text-label transition-colors duration-(--duration-fast) ease-brand disabled:pointer-events-none disabled:border-transparent disabled:bg-surface-raised disabled:text-border-control [&_svg]:size-4 [&_svg]:shrink-0',
   {
     variants: {
       variant: {
@@ -16,7 +16,7 @@ const buttonVariants = cva(
         ghost: 'px-4 text-text-secondary hover:bg-surface-raised hover:text-text',
         danger:
           'border border-danger/40 bg-danger/10 px-4 text-danger hover:bg-danger/20',
-        icon: 'size-10 text-text-secondary hover:bg-surface-raised hover:text-text [&_svg]:size-5'
+        icon: 'size-10 min-h-0 p-0 text-text-secondary hover:bg-surface-raised hover:text-text [&_svg]:size-5'
       }
     },
     defaultVariants: { variant: 'primary' }

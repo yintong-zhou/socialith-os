@@ -91,7 +91,7 @@ export function PerformanceTable({ workspaceId, accounts, refresh, onOpenAnalyti
             <caption className="sr-only">{p.caption}</caption>
             <thead>
               <tr className="border-b align-top">
-                <th scope="col" className="py-2 text-caption font-normal text-text-muted">{t.metric}</th>
+                <th scope="col" className="sticky left-0 bg-surface py-2 pr-2 text-caption font-normal text-text-muted">{t.metric}</th>
                 {columns.map(({ id, label, readAt }) => (
                   <th key={id} scope="col" className="min-w-28 py-2 pl-3 text-right font-normal">
                     <span className="block text-label">{label}</span>
@@ -102,7 +102,7 @@ export function PerformanceTable({ workspaceId, accounts, refresh, onOpenAnalyti
             </thead>
             <tbody>
               <tr className="border-b align-top">
-                <th scope="row" className="py-2 font-normal text-text-secondary">{p.posts}</th>
+                <th scope="row" className="sticky left-0 bg-surface py-2 pr-2 font-normal text-text-secondary">{p.posts}</th>
                 {columns.map(({ id, posts, pending }) => (
                   <td key={id} className="py-2 pl-3 text-right">
                     {posts}
@@ -112,7 +112,7 @@ export function PerformanceTable({ workspaceId, accounts, refresh, onOpenAnalyti
               </tr>
               {PERFORMANCE_METRICS.map((metric) => (
                 <tr key={metric} className="border-b align-top last:border-0">
-                  <th scope="row" className="py-2 font-normal text-text-secondary">{metric === 'reach' ? t.metrics.reach : t.derived[metric]}</th>
+                  <th scope="row" className="sticky left-0 bg-surface py-2 pr-2 font-normal text-text-secondary">{metric === 'reach' ? t.metrics.reach : t.derived[metric]}</th>
                   {columns.map(({ id, ...group }) => (
                     <td key={id} className="py-2 pl-3 text-right"><MetricCell group={group} metric={metric} showSource={sources.length > 1} /></td>
                   ))}

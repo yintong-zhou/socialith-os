@@ -28,7 +28,7 @@ export function WritingChecks({ label, text }: { label: string; text: string }) 
 
   return (
     <section aria-label={`${t.title}: ${label}`} className="grid gap-2 rounded-input border border-border p-3">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
         <span className="text-label">{t.title}</span>
         {judged
           ? <span className="flex items-center gap-2">
@@ -39,11 +39,11 @@ export function WritingChecks({ label, text }: { label: string; text: string }) 
       </div>
       <ul className="grid gap-1 text-caption">
         {result.checks.map((check) => (
-          <li key={check.id} className="grid grid-cols-[minmax(0,1fr)_2.5rem] gap-x-2 sm:grid-cols-[8rem_2.5rem_minmax(0,1fr)]">
+          <li key={check.id} className="grid grid-cols-[minmax(0,1fr)_2.5rem] gap-x-2 @md:grid-cols-[8rem_2.5rem_minmax(0,1fr)]">
             <span>{t.names[check.id]}</span>
             {/* A check that could not measure has no score, even though the heuristic counts it as 50. */}
             <span className="text-right tabular-nums">{'tooShort' in check && check.tooShort ? '—' : format(check.score)}</span>
-            <span className="text-text-muted max-sm:col-span-full">{detail(check, t, format)}</span>
+            <span className="text-text-muted @max-md:col-span-full">{detail(check, t, format)}</span>
           </li>
         ))}
       </ul>
