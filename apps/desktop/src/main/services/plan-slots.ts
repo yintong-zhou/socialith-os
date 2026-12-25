@@ -23,7 +23,7 @@ export function listPlanSlots(store: Store, workspaceId: string): PlanSlot[] {
       ({ id, planned: { at: plannedAt, timeZone }, pillar, recurringFormat, postType, angle, idea, draftId }))
 }
 
-function requireSlot(db: Reader, workspaceId: string, slotId: string): typeof planSlots.$inferSelect {
+export function requireSlot(db: Reader, workspaceId: string, slotId: string): typeof planSlots.$inferSelect {
   const slot = db.select().from(planSlots).where(scoped(workspaceId, slotId)).get()
   if (!slot) throw new StudioFailure('slotMissing')
   return slot

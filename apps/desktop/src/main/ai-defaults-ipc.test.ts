@@ -142,7 +142,7 @@ it('runs a week proposal on the chosen CLI, cancels it and refuses a metered pro
     niche: 'Harbours', audience: 'Hobbyists', positioning: 'Practical', voice: 'Calm', pillars: ['Light', 'Gear', 'Places'],
     formats: ['Quick lesson', 'Field notes', 'Before and after'].map((name) => ({ name, description: 'Synthetic', cadence: 'weekly' }))
   })
-  const week = { start: upcomingWeeks(new Date().toISOString().slice(0, 10), 1, 2)[1], timeZone: 'UTC', provider: 'claude', model: 'claude-synthetic', effort: null }
+  const week = { start: upcomingWeeks(new Date().toISOString().slice(0, 10), 1, 2)[1], period: 'week', timeZone: 'UTC', provider: 'claude', model: 'claude-synthetic', effort: null }
   runClaude.mockImplementation((_settings, _input, { signal }) =>
     new Promise((resolve) => signal.addEventListener('abort', () => resolve('cancelled'))))
   const id = crypto.randomUUID()

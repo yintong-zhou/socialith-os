@@ -1,5 +1,5 @@
 import { Download, Plus } from 'lucide-react'
-import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react'
+import { useEffect, useEffectEvent, useImperativeHandle, useRef, useState, type Ref } from 'react'
 import { useKeepPage, usePageShown } from '@/components/layout/kept-pages'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -18,8 +18,8 @@ import { RenderForm } from './render-form'
 import { RenderProvenance } from './render-provenance'
 
 type StudioNavigation = { leave: (next: () => void) => void; begin: (start: DraftStart) => void }
-/** What a new draft starts from. The first save links it. */
-export type DraftStart = { idea?: ResearchReference; slot?: PlanSlot }
+/** What a new draft starts from, linked by the first save, or the saved draft to open. */
+export type DraftStart = { idea?: ResearchReference; slot?: PlanSlot; draftId?: string }
 const emptyDraft: DraftFields = { platform: 'instagram', caption: '', script: '', format: null, assetIds: [] }
 
 function draftFields({ platform, caption, script, format, assetIds }: DraftFields): DraftFields {
@@ -74,7 +74,7 @@ export function ContentStudio({
   workspaceId, workspaceName, onCreate, onReview, initialStart
 }: {
   workspaceId: string; workspaceName: string; onCreate: (name: string) => Promise<void>; onReview: (id: string) => void
-  /** A new object starts a new draft, also when the page is already open with another one. */
+  /** A new object starts a new draft or opens the named one, also when the page is already open with another one. */
   initialStart?: DraftStart
 }) {
   const { m } = useI18n()
@@ -151,11 +151,12 @@ function WorkspaceStudio({ workspaceId, workspaceName, ref, onReview, start, onS
   const version = viewing ?? latest
   const activeFields = viewing ?? fields
 
+  const openStart = useEffectEvent(() => { if (start.draftId) openDraft(start.draftId) })
   useEffect(() => {
     let active = true
     void window.socialith.readStudioLibrary(workspaceId).then((result) => {
       if (!active) return
-      if (result.ok) setLibrary(result.value)
+      if (result.ok) { setLibrary(result.value); openStart() }
       else setLoadError(result.error)
     }).catch(() => { if (active) setLoadError('operationFailed') })
     return () => { active = false }
@@ -169,7 +170,13 @@ function WorkspaceStudio({ workspaceId, workspaceName, ref, onReview, start, onS
     if (dirty || aiWork || busy.current) setContinuation(() => next)
     else next()
   }
-  useImperativeHandle(ref, () => ({ leave, begin: (next) => leave(() => newDraft(next)) }))
+  useImperativeHandle(ref, () => ({
+    leave,
+    begin: (next) => {
+      if (!next.draftId) leave(() => newDraft(next))
+      else if (next.draftId !== selection?.id) openDraft(next.draftId)
+    }
+  }))
 
   function newDraft(next: DraftStart): void {
     setSelection(null)
@@ -333,7 +340,7 @@ function WorkspaceStudio({ workspaceId, workspaceName, ref, onReview, start, onS
       </Card>}
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
         <div className="min-w-0 space-y-5">
-          <DraftForm key={editing} workspaceId={workspaceId} fields={activeFields} idea={idea} onChange={setFields} onAiWork={setAiWork} templates={library.templates} onSaveTemplate={saveTemplate}
+          <DraftForm key={editing} workspaceId={workspaceId} fields={activeFields} idea={idea} slot={slot} onChange={setFields} onAiWork={setAiWork} templates={library.templates} onSaveTemplate={saveTemplate}
             disabled={disabled} readOnly={viewing !== null} error={error} />
           {!viewing && (fields.format === 'reel' || fields.format === 'carousel') && (
             <RenderForm key={`${editing}:${fields.format}`} format={fields.format} onRender={renderMedia}

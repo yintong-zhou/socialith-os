@@ -6,6 +6,7 @@ import { NativeSelect } from '@/components/ui/native-select'
 import { useI18n } from '@/i18n'
 import { cn } from '@/lib/utils'
 import { AiFields } from './ai-fields'
+import type { PlanSlot } from '../../../../shared/plan'
 import type { ResearchReference } from '../../../../shared/research'
 import { BeatSheet } from './beat-sheet'
 import { CaptionChecks } from './caption-checks'
@@ -18,6 +19,7 @@ type DraftFormProps = {
   workspaceId: string
   fields: DraftFields
   idea: ResearchReference | undefined
+  slot: PlanSlot | undefined
   onChange: (fields: DraftFields) => void
   onAiWork: (working: boolean) => void
   templates: StudioTemplate[]
@@ -27,7 +29,7 @@ type DraftFormProps = {
   error?: StudioError
 }
 
-export function DraftForm({ workspaceId, fields, idea, onChange, onAiWork, templates, onSaveTemplate, readOnly, disabled, error }: DraftFormProps) {
+export function DraftForm({ workspaceId, fields, idea, slot, onChange, onAiWork, templates, onSaveTemplate, readOnly, disabled, error }: DraftFormProps) {
   const { m: { studio } } = useI18n()
   const [name, setName] = useState('')
   const canSaveTemplate = Boolean(name.trim() && (fields.caption.trim() || fields.script.trim() || fields.format))
@@ -71,7 +73,7 @@ export function DraftForm({ workspaceId, fields, idea, onChange, onAiWork, templ
       </div>
       {/* Hidden, not removed: looking at an older version must not end a run. */}
       <div hidden={readOnly}>
-        <AiFields workspaceId={workspaceId} fields={fields} idea={idea} disabled={disabled} onWork={onAiWork}
+        <AiFields workspaceId={workspaceId} fields={fields} idea={idea} slot={slot} disabled={disabled} onWork={onAiWork}
           onApply={(caption) => onChange({ ...fields, caption })} />
       </div>
       <label className="grid gap-1 text-label">

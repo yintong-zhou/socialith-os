@@ -199,7 +199,7 @@
     background: var(--surface);
     cursor: pointer;
   }
-  input[type='checkbox']:checked {
+  input[type='checkbox']:is(:checked, :indeterminate) {
     border-color: var(--primary);
     background: var(--primary);
   }
@@ -212,6 +212,14 @@
     border: solid var(--on-primary);
     border-width: 0 2px 2px 0;
     transform: rotate(45deg);
+  }
+  input[type='checkbox']:indeterminate::before {
+    content: '';
+    display: block;
+    width: 8px;
+    height: 2px;
+    margin: 6px auto 0;
+    background: var(--on-primary);
   }
   input[type='checkbox']:disabled {
     cursor: not-allowed;

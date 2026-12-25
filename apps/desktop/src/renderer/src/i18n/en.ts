@@ -53,6 +53,10 @@ export const en = {
     add: 'Add slot',
     newSlot: 'New slot',
     edit: 'Edit slot',
+    details: 'Details',
+    title: 'Editorial plan',
+    intro: 'What this account will publish and when. Open a slot to see its details and take it to Content Studio.',
+    open: 'Open the editorial plan',
     slot: 'Planned slot',
     empty: 'Empty slot',
     hint: 'A slot keeps a time free for a post. It approves and publishes nothing.',
@@ -68,22 +72,30 @@ export const en = {
     save: 'Save slot',
     saveAndDraft: 'Save and create draft',
     createDraft: 'Create draft',
+    createInStudio: 'Create in Content Studio',
+    createHint: 'Content Studio receives the angle, pillar, recurring format and idea, and can suggest title, description and hashtags.',
+    openDraft: 'Open in Content Studio',
+    close: 'Close',
     delete: 'Delete slot',
     noBrief: 'Slots use the pillars and recurring formats of the niche brief. Save a brief for this workspace first.',
-    openStrategy: 'Open Strategy',
+    openStrategy: 'Open the brief',
     suggestedTime: 'Suggested by the slot in the calendar. You can change it.',
     week: {
-      propose: 'Propose week',
-      title: 'Propose a week',
-      hint: 'Codex or Claude Code proposes the slots still missing in a week, using your own plan. You check them first: nothing is saved, approved or published until you add them.',
-      week: 'Week',
-      thisWeek: (range: string): string => `This week, ${range}`,
-      nextWeek: (range: string): string => `Next week, ${range}`,
+      propose: 'Propose plan',
+      title: 'Propose a plan',
+      hint: 'Codex or Claude Code proposes the slots still missing in a week or a month, using your own plan. You check them first: nothing is saved, approved or published until you add them.',
+      period: 'Period',
+      periods: { week: 'Weeks', month: 'Months' },
+      /** Labels of the first periods of each list. */
+      current: {
+        week: [(range: string): string => `This week, ${range}`, (range: string): string => `Next week, ${range}`],
+        month: [(month: string): string => `Rest of ${month}`]
+      },
       sentBrief: (niche: string): string => `Niche brief: ${niche} (audience, positioning, pillars, and recurring formats with their description and cadence)`,
       sentIdeas: (count: number): string => count === 0 ? 'No research ideas: none is saved or shortlisted'
         : `Titles of the saved and shortlisted ideas: ${count}, shortlisted first. If they do not all fit, the last ones are left out`,
-      sentSlots: (count: number): string => count === 0 ? 'No slots: this week has none yet'
-        : `Slots already in this week: ${count} (time, pillar, recurring format, post type and angle)`,
+      sentSlots: (count: number): string => count === 0 ? 'No slots: this period has none yet'
+        : `Slots already in this period: ${count} (time, pillar, recurring format, post type and angle)`,
       run: 'Propose slots',
       running: 'Proposing…',
       stop: 'Stop',
@@ -91,6 +103,8 @@ export const en = {
       ready: (range: string): string => `The proposal for ${range} is ready to check.`,
       reopen: 'Open the proposal',
       results: (range: string): string => `Proposal for ${range}`,
+      skipped: (count: number): string => count === 1 ? '1 proposed slot was left out: it did not fit the period, the brief or your ideas.' : `${count} proposed slots were left out: they did not fit the period, the brief or your ideas.`,
+      weekOf: (range: string, count: number): string => `${range} · ${count === 1 ? '1 slot' : `${count} slots`}`,
       times: (timeZone: string): string => `Times in ${timeZone}. They are suggestions of the model, not based on your results.`,
       include: (angle: string): string => `Include: ${angle}`,
       fromIdea: (title: string): string => `Idea: ${title}`,
@@ -99,9 +113,10 @@ export const en = {
       add: (count: number): string => count === 1 ? 'Add 1 slot' : `Add ${count} slots`,
       added: (count: number): string => count === 1 ? '1 slot added to the calendar.' : `${count} slots added to the calendar.`,
       again: 'Start over',
-      nothing: 'The AI proposed no slots: it considers this week already covered.',
-      noGo: 'The niche brief is marked No-go, so no week can be proposed. Change the decision in Strategy, or add slots by hand.',
-      invalid: 'The AI proposed a slot that does not fit the week, the brief or your ideas, so the whole answer was discarded. Try again.'
+      nothing: 'The AI proposed no slots: it considers this period already covered.',
+      noGo: 'The niche brief is marked No-go, so no plan can be proposed. Change the decision in the brief, or add slots by hand.',
+      invalid: 'The AI returned no slot that fits the period, the brief and your ideas. Try again.',
+      tooLong: 'This period already has more slots than one request can carry. Propose a single week, or add slots by hand.'
     }
   },
   status: {
@@ -496,9 +511,10 @@ export const en = {
       generating: 'Generating…',
       regenerate: (field: string): string => `Regenerate ${field.toLowerCase()}`,
       cancel: 'Cancel',
-      needsTopic: 'Write a caption or script, or start the draft from a saved idea. The AI needs a topic.',
+      needsTopic: 'Write a caption or script, or start the draft from a saved idea or a planned slot. The AI needs a topic.',
       context: 'Sent to the AI',
       contextDraft: 'This draft’s caption, script and format, and the fields below',
+      contextSlot: (angle: string): string => `Planned slot: ${angle} (angle, pillar and recurring format)`,
       contextIdea: (title: string): string => `Linked idea: ${title} (title and evidence)`,
       contextBrief: (niche: string): string => `Niche brief: ${niche} (audience, positioning, voice and pillars)`,
       briefMissing: 'No niche brief is saved in Strategy, so the text will not follow an account voice.',
@@ -769,7 +785,7 @@ export const en = {
     removeHint: 'Its recorded posts and metrics stay in this workspace, without an account.'
   },
   editorial: {
-    calendar: 'Editorial calendar',
+    publishingIntro: 'Review, approve, export and record your posts. You plan them in Strategy.',
     planned: 'Planned posts',
     unscheduled: 'Without a planned time',
     noPlanned: 'No posts planned this month.',
@@ -884,6 +900,8 @@ export const en = {
     position: (current: number, total: number): string => `Media ${current} of ${total}`
   },
   strategy: {
+    section: 'Strategy sections',
+    sections: { brief: 'Brief', plan: 'Editorial plan' },
     intro: 'Define this workspace’s niche, test it with AI as a hypothesis, then decide go or no-go yourself.',
     loading: 'Loading the niche brief…',
     loadError: 'The niche brief could not be loaded.',
@@ -1043,7 +1061,7 @@ export const en = {
     needsWorkspace: 'Create a workspace first to load the models.',
     sectionsHeading: 'Models by section',
     troubleshooting: 'Log troubleshooting',
-    sectionsHint: 'In Content Studio, Strategy and Logs you can still choose another model for a single run. Week proposals in Publishing use the Content Studio choice.',
+    sectionsHint: 'In Content Studio, Strategy and Logs you can still choose another model for a single run. Plan proposals in Strategy use the Content Studio choice.',
     sectionsLoad: 'Load the models above to choose one for a section.',
     useDefault: (choice: string): string => `Use default: ${choice}`,
     strategyHint: 'sets the author; the critic uses the provider defaults',

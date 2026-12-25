@@ -19,6 +19,7 @@ import { StrategyPage } from '@/features/strategy/strategy-page'
 import { useTheme, type Theme } from '@/hooks/use-theme'
 import { useI18n } from '@/i18n'
 import { modules, type ModuleId } from '@/modules'
+import type { PlanSlot } from '../../shared/plan'
 import type { LocalProfile } from '../../shared/profile'
 import type { StudioWorkspace } from '../../shared/studio'
 
@@ -83,6 +84,9 @@ function AppShell({ profile, onProfileChange, theme, onToggleTheme }: AppShellPr
   const [attempt, setAttempt] = useState(0)
   const [reviewDraftId, setReviewDraftId] = useState<string>()
   const [recordReviewId, setRecordReviewId] = useState<string>()
+  const [strategySection, setStrategySection] = useState<'brief' | 'plan'>('brief')
+  /** The month to return to after taking a slot to Content Studio. */
+  const [planAt, setPlanAt] = useState<number>()
   const [calendarAt, setCalendarAt] = useState<number>()
   const [draftStart, setDraftStart] = useState<{ workspaceId: string; start: DraftStart }>()
   const [addingResearchWorkspace, setAddingResearchWorkspace] = useState(false)
@@ -115,9 +119,20 @@ function AppShell({ profile, onProfileChange, theme, onToggleTheme }: AppShellPr
     setActive(module)
   }
 
+  function openStrategy(section: 'brief' | 'plan'): void {
+    setStrategySection(section)
+    setPlanAt(undefined)
+    navigate('strategy')
+  }
+
   function openDraft(workspaceId: string, start: DraftStart): void {
     setDraftStart({ workspaceId, start })
     setActive('contentStudio')
+  }
+
+  function takeToStudio(workspaceId: string, slot: PlanSlot): void {
+    setPlanAt(slot.planned.at)
+    openDraft(workspaceId, slot.draftId ? { draftId: slot.draftId } : { idea: slot.idea ?? undefined, slot })
   }
 
   function selectWorkspace(id: string): void {
@@ -127,6 +142,7 @@ function AppShell({ profile, onProfileChange, theme, onToggleTheme }: AppShellPr
     setRecordReviewId(undefined)
     setAddingResearchWorkspace(false)
     setChosenScope(undefined)
+    setPlanAt(undefined)
   }
 
   /** Keeps the active workspace selected by id. As a mere first in the list, a rename could move another one into its place. */
@@ -162,7 +178,7 @@ function AppShell({ profile, onProfileChange, theme, onToggleTheme }: AppShellPr
     const workspace = workspaces?.find((item) => item.id === pageWorkspaceId)
     if (module === 'overview') return (
       <OverviewPage workspace={workspace} workspacesLoading={!workspaces && workspaceLoading} refresh={calendarRefresh}
-        onNavigate={navigate} onOpenAccounts={() => navigate('settings', 'workspaces')} onReview={setReviewDraftId}
+        onNavigate={navigate} onOpenAccounts={() => navigate('settings', 'workspaces')} onReview={setReviewDraftId} onOpenPlan={() => openStrategy('plan')}
         onOpenCalendar={(at) => { setCalendarAt(at); setActive('publishing') }} />
     )
     if (module === 'settings') return (
@@ -189,7 +205,22 @@ function AppShell({ profile, onProfileChange, theme, onToggleTheme }: AppShellPr
       </div>
     )
     if (module === 'strategy') return workspace ? (
-      <StrategyPage workspace={workspace} workspaces={workspaces ?? []} onOpenSettings={(section) => navigate('settings', section)} />
+      <div className="space-y-5">
+        <header className="flex flex-wrap items-center justify-between gap-2">
+          <h1 className="text-page-title">{m.nav.strategy}</h1>
+          <div role="group" aria-label={m.strategy.section} className="flex flex-wrap gap-1">
+            {(['brief', 'plan'] as const).map((value) => (
+              <Button key={value} variant={strategySection === value ? 'secondary' : 'ghost'} aria-pressed={strategySection === value}
+                onClick={() => setStrategySection(value)}>{m.strategy.sections[value]}</Button>
+            ))}
+          </div>
+        </header>
+        <KeptPages active={strategySection} render={(section) => section === 'plan' ? (
+          <EditorialCalendar workspace={workspace} refresh={calendarRefresh} initialAt={planAt} onReview={setReviewDraftId} planning={{
+            onStudio: (slot) => takeToStudio(pageWorkspaceId, slot), onOpenBrief: () => setStrategySection('brief')
+          }} />
+        ) : <StrategyPage workspace={workspace} workspaces={workspaces ?? []} onOpenSettings={(section) => navigate('settings', section)} />} />
+      </div>
     ) : (
       <section className="space-y-4">
         <h1 className="text-page-title">{m.nav.strategy}</h1>
@@ -197,9 +228,9 @@ function AppShell({ profile, onProfileChange, theme, onToggleTheme }: AppShellPr
       </section>
     )
     if (module === 'publishing') return (
-      <EditorialCalendar workspace={workspace} refresh={calendarRefresh} initialAt={calendarAt} onReview={setReviewDraftId}
-        onRecord={(reviewId) => { setRecordReviewId(reviewId); setActive('analytics') }} onOpenStrategy={() => navigate('strategy')}
-        onCreateDraft={(slot) => openDraft(pageWorkspaceId, { idea: slot.idea ?? undefined, slot })} />
+      <EditorialCalendar workspace={workspace} refresh={calendarRefresh} initialAt={calendarAt} onReview={setReviewDraftId} publishing={{
+        onRecord: (reviewId) => { setRecordReviewId(reviewId); setActive('analytics') }, onOpenPlan: () => openStrategy('plan')
+      }} />
     )
     if (module === 'analytics') return workspace ? (
       <AnalyticsPage workspace={workspace} initialReviewId={recordReviewId}
@@ -228,7 +259,7 @@ function AppShell({ profile, onProfileChange, theme, onToggleTheme }: AppShellPr
     if (!workspaces.some((item) => item.id === id)) return <WorkspaceForm onCreate={createWorkspace} />
     return (
       <ResearchPage workspaceId={id} onAddWorkspace={() => setAddingResearchWorkspace(true)}
-        onOpenAgent={() => navigate('settings', 'ai')} onOpenStrategy={() => navigate('strategy')}
+        onOpenAgent={() => navigate('settings', 'ai')} onOpenStrategy={() => openStrategy('brief')}
         workspaceForm={addingResearchWorkspace && <WorkspaceForm onCreate={createWorkspace} onCancel={() => setAddingResearchWorkspace(false)} />}
         onCreateDraft={(idea) => openDraft(id, { idea })} />
     )
