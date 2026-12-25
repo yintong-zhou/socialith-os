@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { EditorialEntry, EditorialStatus } from './editorial'
-import { calendarItems, itemsByDay, monthGrid } from './editorial-grid'
-import type { PlanSlot } from './plan'
+import { calendarItems, itemsByDay, monthGrid, unplannedEntries } from './editorial-grid'
+import { openSlots, type PlanSlot } from './plan'
 
 const keys = (weeks: ReturnType<typeof monthGrid>): string[] => weeks.flat().map(({ key }) => key)
 const inMonth = (weeks: ReturnType<typeof monthGrid>): string[] => weeks.flat().filter((day) => day.inMonth).map(({ key }) => key)
@@ -82,6 +82,16 @@ describe('calendarItems and itemsByDay', () => {
       entry('review', Date.UTC(2026, 11, 1, 9), 'inReview')
     ], 'UTC')
     expect([...grouped.values()].flat().map((item) => item.entry?.draftId)).toEqual(['review'])
+  })
+
+  it('shows every entry once, also when a post leaves its slot for review without a time', () => {
+    const slots = ['draft', 'review'].map((id): PlanSlot => ({
+      id, planned: { at: Date.UTC(2026, 11, 1), timeZone: 'UTC' }, pillar: 'Light', recurringFormat: 'Quick lesson', postType: 'reel', angle: id, idea: null, draftId: id
+    }))
+    const entries = [entry('draft', null, 'draft'), entry('review', null, 'inReview'), entry('loose', null, 'draft'), entry('timed', Date.UTC(2026, 11, 2))]
+    const open = openSlots(slots, entries)
+    expect(calendarItems(entries, open).map((item) => item.slot?.id ?? item.entry?.draftId)).toEqual(['draft', 'timed'])
+    expect(unplannedEntries(entries, open).map(({ draftId }) => draftId)).toEqual(['review', 'loose'])
   })
 
   it('puts slots between the posts of the same day', () => {

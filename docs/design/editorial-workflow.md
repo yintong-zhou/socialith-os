@@ -171,7 +171,7 @@ Instagram permalink [________________________________] [Record confirmation]
 ```
 
 - The calendar groups planned reviews by month in the selected display time zone and lists drafts and reviews without a planned time. Changing the display time zone preserves the approved instant. The planned time is editorial information. YIN-33 owns publication and YIN-34 owns job scheduling.
-- Publishing is the queue of what exists: drafts, reviews and approved posts. A draft that fills a slot is listed at the slot's time. Empty slots are only in the editorial plan, which a button opens.
+- Publishing is the queue of what exists: drafts, reviews and approved posts. A draft that fills a slot is listed at the slot's time. Empty slots are only in the editorial plan, which a button opens. The plan also lists posts that were sent to review without a planned time, because they no longer fill their slot.
 - **Export for manual publishing** produces a package with the current review ID and approved plan. The main process prepares the package in the app's local data folder. It checks the approval before the destination picker and rechecks it in a transaction before writing anything to the selected destination. A revision or reschedule before the final check prevents release.
 - The manual route shows the approved package and a field for the Instagram permalink after the operator posts. Record the confirmation source as operator-provided for manual publication and platform-confirmed for API publication.
 - **Published** requires a recorded confirmation. Show **Awaiting confirmation** when the result is unresolved. A failed job shows the reason and any available recovery action. The service checks the previous attempt's status before retrying.

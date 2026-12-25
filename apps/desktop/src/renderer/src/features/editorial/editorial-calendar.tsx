@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { intlLocale, useI18n } from '@/i18n'
 import { wallTime, wallTimeFormatter, type EditorialEntry } from '../../../../shared/editorial'
-import { calendarItems, type CalendarItem } from '../../../../shared/editorial-grid'
+import { calendarItems, unplannedEntries, type CalendarItem } from '../../../../shared/editorial-grid'
 import { openSlots, type PlanSlot } from '../../../../shared/plan'
 import type { StudioError, StudioWorkspace } from '../../../../shared/studio'
 import { MonthGrid } from './month-grid'
@@ -174,9 +174,8 @@ export function EditorialCalendar({ workspace, refresh, initialAt, onReview, pla
   const slots = openSlots(calendar?.slots ?? [], entries).filter(({ draftId }) => planning || draftId)
   const items = calendarItems(entries, slots)
   const planned = items.filter(({ at }) => wallTime(byZone, at).startsWith(monthKey))
-  const inSlot = new Set(slots.map(({ draftId }) => draftId))
-  const unplanned = entries.filter(({ draftId, status, review }) => (status === 'draft' || !review?.planned) && !inSlot.has(draftId))
-    .map((entry) => ({ at: null, entry }))
+  // The plan leaves loose drafts to Publishing, but a post that left its slot for review without a time must stay in sight.
+  const unplanned = unplannedEntries(entries, slots).filter(({ status }) => publishing || status !== 'draft').map((entry) => ({ at: null, entry }))
   const agenda = {
     timeZone, busy: exporting, onOpen: onReview,
     ...(planning ? { onOpenSlot: setOpened, onCreateDraft: planning.onStudio }
@@ -230,7 +229,7 @@ export function EditorialCalendar({ workspace, refresh, initialAt, onReview, pla
           ? <MonthGrid items={items} month={month} timeZone={timeZone} label={`${editorial.planned}, ${monthLabel}`} onOpen={onReview}
               onOpenSlot={(slot) => { if (planning) setOpened(slot); else if (slot.draftId) onReview(slot.draftId) }} />
           : <Agenda rows={planned} title={editorial.planned} empty={editorial.noPlanned} {...agenda} />}
-        {publishing && <Agenda rows={unplanned} title={editorial.unscheduled} empty={editorial.noUnscheduled} {...agenda} />}
+        {(publishing || unplanned.length > 0) && <Agenda rows={unplanned} title={editorial.unscheduled} empty={editorial.noUnscheduled} {...agenda} />}
       </> : !error && <p role="status">{studio.loading}</p>}
       {planning && opened !== undefined && <SlotDialog key={opened?.id ?? 'new'} workspaceId={workspace.id} slot={opened} timeZone={timeZone}
         onClose={() => setOpened(undefined)} onChanged={reload} onStudio={(slot) => leaveTo(() => planning.onStudio(slot))}
