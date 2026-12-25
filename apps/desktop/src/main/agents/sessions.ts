@@ -8,13 +8,19 @@ import type { StructuredTurn } from './codex-protocol'
 export type CodexSettings = { executable: string; codexHome: string }
 /** Main-only: a feature of the local profile runs without a workspace, and then without MCP tools. The renderer always sends one. */
 export type TurnRequest = Omit<AgentTurnRequest, 'workspaceId'> & { workspaceId?: string }
-export type TurnInput = { workspaceId?: string; prompt?: string; mcpTools: McpTool[]; model?: string; effort?: string; timeoutMs?: number }
+/** An image the model looks at. Main-only, and never logged: it can be an unpublished draft. */
+export type PromptImage = { mime: 'image/jpeg'; base64: string }
+export type TurnInput = {
+  workspaceId?: string; prompt?: string; images?: PromptImage[]; mcpTools: McpTool[]; model?: string; effort?: string; timeoutMs?: number
+}
 export type TurnObserver = { onText: (delta: string) => void; signal: AbortSignal; structured?: StructuredTurn; onModels?: (models: CodexModel[]) => void }
 /** Options for main-process features that run their own turns. The renderer's chat never sets them. */
 export type TurnOptions = {
   /** Omitted means Codex. Features pass the provider of the operator's choice. */
   provider?: CliProvider
   structured?: StructuredTurn; model?: string; effort?: string; onModels?: (models: CodexModel[]) => void
+  /** Sent with the prompt. Read once the turn holds its slot, so that a cancel meanwhile stops it and a busy one reads nothing. */
+  images?: () => Promise<PromptImage[]>
 }
 
 interface Dependencies<Settings> {
@@ -35,7 +41,7 @@ export function createAgentSessions<Settings = CodexSettings>({ provider = 'code
   let active: { id: string; controller: AbortController } | undefined
 
   async function run(
-    turnId: string, request: TurnRequest, onText: (delta: string) => void, { structured, model, effort, onModels }: TurnOptions
+    turnId: string, request: TurnRequest, onText: (delta: string) => void, { structured, model, effort, onModels, images: readImages }: TurnOptions
   ): Promise<AgentTurnStatus> {
     if (active) return 'busy'
     const controller = new AbortController()
@@ -51,9 +57,11 @@ export function createAgentSessions<Settings = CodexSettings>({ provider = 'code
         if (!(await confirmTools({ ...request, workspaceId, tools }))) return 'declined'
       }
       if (controller.signal.aborted) return 'cancelled'
+      const images = await readImages?.()
+      if (controller.signal.aborted) return 'cancelled'
       const result = await runTurn(saved, {
         workspaceId, prompt: request.prompt, mcpTools: tools,
-        ...(model && { model }), ...(effort && { effort }), ...(structured && { timeoutMs: 300_000 })
+        ...(images?.length && { images }), ...(model && { model }), ...(effort && { effort }), ...(structured && { timeoutMs: 300_000 })
       }, { onText, signal: controller.signal, structured, onModels })
       return controller.signal.aborted ? 'cancelled' : result
     } finally {

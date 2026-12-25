@@ -4,7 +4,7 @@ import type { CodexTurnStatus } from '../../shared/agent'
 import { codexProblem } from '../../shared/ai-defaults'
 import { codexEffort, codexModelId, type CodexModel } from '../../shared/content-fields'
 import { claudeEnv, readClaudeAuth } from './claude'
-import type { StructuredTurn } from './codex-protocol'
+import { lineLimit, type StructuredTurn } from './codex-protocol'
 import type { TurnInput, TurnObserver } from './sessions'
 
 /**
@@ -68,13 +68,14 @@ function readModels(rows: unknown[]): CodexModel[] {
   return [...models.values()]
 }
 
-type ProtocolOptions = Omit<TurnObserver, 'onText'> & Pick<TurnInput, 'prompt' | 'model' | 'effort'> & { timeoutMs: number }
+type ProtocolOptions = Omit<TurnObserver, 'onText'> & Pick<TurnInput, 'prompt' | 'images' | 'model' | 'effort'> & { timeoutMs: number }
 
 /** Resolves when the process has closed. Every outcome but a finished run kills it, so nothing keeps using the plan. */
 export function runClaudeProtocol(
-  child: ChildProcessWithoutNullStreams, { prompt, model, effort, structured, signal, timeoutMs, onModels }: ProtocolOptions
+  child: ChildProcessWithoutNullStreams, { prompt, images, model, effort, structured, signal, timeoutMs, onModels }: ProtocolOptions
 ): Promise<CodexTurnStatus> {
   return new Promise((resolve) => {
+    const maxLineLength = lineLimit(MAX_LINE_LENGTH, images)
     let status: CodexTurnStatus | undefined
     let initialized = false
     let limited = false
@@ -111,7 +112,11 @@ export function runClaudeProtocol(
       }
       // An explicit choice is checked before the prompt is sent. There is no fallback to another model or effort.
       if (model && codexProblem(models, model, effort)) return finish('model_unavailable')
-      send({ type: 'user', message: { role: 'user', content: prompt }, parent_tool_use_id: null, session_id: '' })
+      const content = images?.length ? [
+        { type: 'text', text: prompt },
+        ...images.map(({ mime, base64 }) => ({ type: 'image', source: { type: 'base64', media_type: mime, data: base64 } }))
+      ] : prompt
+      send({ type: 'user', message: { role: 'user', content }, parent_tool_use_id: null, session_id: '' })
     }
 
     function onMessage(value: unknown): void {
@@ -173,7 +178,7 @@ export function runClaudeProtocol(
           finish('protocol_error')
         }
       }
-      if (!status && buffer.length > MAX_LINE_LENGTH) finish('protocol_error')
+      if (!status && buffer.length > maxLineLength) finish('protocol_error')
     })
     signal?.addEventListener('abort', abort, { once: true })
     if (signal?.aborted) return abort()
@@ -184,7 +189,7 @@ export function runClaudeProtocol(
 
 /** Main-process entry point. Only structured runs without MCP tools exist: the terminal covers the rest (ADR 0005). */
 export async function runClaudeTurn(
-  { executable, configDir, cwd }: ClaudeTurnSettings, { prompt, mcpTools, model, effort, timeoutMs = 120_000 }: TurnInput,
+  { executable, configDir, cwd }: ClaudeTurnSettings, { prompt, images, mcpTools, model, effort, timeoutMs = 120_000 }: TurnInput,
   { signal, structured, onModels }: TurnObserver
 ): Promise<CodexTurnStatus> {
   if (mcpTools.length > 0 || (prompt !== undefined && !structured)) return 'configuration_rejected'
@@ -193,5 +198,5 @@ export async function runClaudeTurn(
   if (signal.aborted) return 'cancelled'
   if (auth !== 'ready') return auth
   const child = spawn(executable, claudeTurnArgs({ structured, model, effort }), { cwd, env, shell: false, windowsHide: true })
-  return runClaudeProtocol(child, { prompt, model, effort, structured, signal, timeoutMs, onModels })
+  return runClaudeProtocol(child, { prompt, images, model, effort, structured, signal, timeoutMs, onModels })
 }

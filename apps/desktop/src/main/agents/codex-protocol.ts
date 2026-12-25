@@ -3,6 +3,7 @@ import { z } from 'zod'
 import type { CodexTurnStatus } from '../../shared/agent'
 import { codexProblem } from '../../shared/ai-defaults'
 import type { CodexModel } from '../../shared/content-fields'
+import type { PromptImage } from './sessions'
 
 export type { CodexTurnStatus }
 
@@ -64,7 +65,8 @@ export interface StructuredTurn {
 const modelListSchema = z.object({ data: z.array(z.object({
   id: z.string().min(1), displayName: z.string(), hidden: z.boolean(), isDefault: z.boolean(),
   defaultReasoningEffort: z.string().min(1),
-  supportedReasoningEfforts: z.array(z.object({ reasoningEffort: z.string().min(1) }))
+  supportedReasoningEfforts: z.array(z.object({ reasoningEffort: z.string().min(1) })),
+  inputModalities: z.array(z.string()).optional()
 })) })
 
 const completedItem = z.object({
@@ -79,6 +81,7 @@ interface TurnOptions {
   cwd: string
   mcpUrl?: string
   prompt?: string
+  images?: PromptImage[]
   signal?: AbortSignal
   timeoutMs: number
   onText: (delta: string) => void
@@ -89,12 +92,18 @@ interface TurnOptions {
   onModels?: (models: CodexModel[]) => void
 }
 
+/** The longest line a CLI may send. It can echo the user message, so attached images raise the limit by their own size. */
+export function lineLimit(base: number, images: PromptImage[] = []): number {
+  return images.reduce((limit, { base64 }) => limit + base64.length, base)
+}
+
 export function runCodexProtocol(child: ChildProcessWithoutNullStreams, options: TurnOptions): Promise<CodexTurnStatus> {
   return new Promise((resolve) => new CodexTurn(child, options, resolve).run())
 }
 
 class CodexTurn {
   private readonly pending = new Map<number, (result: unknown) => void>()
+  private readonly maxLineLength: number
   private requestId = 0
   private buffer = ''
   private threadId: string | undefined
@@ -112,7 +121,9 @@ class CodexTurn {
     private readonly child: ChildProcessWithoutNullStreams,
     private readonly options: TurnOptions,
     private readonly complete: (status: CodexTurnStatus) => void
-  ) {}
+  ) {
+    this.maxLineLength = lineLimit(MAX_LINE_LENGTH, options.images)
+  }
 
   run(): void {
     this.child.once('close', (code) => this.onClose(code))
@@ -149,7 +160,7 @@ class CodexTurn {
     this.buffer += chunk
     let newline: number
     while (!this.finished && (newline = this.buffer.indexOf('\n')) !== -1) {
-      if (newline > MAX_LINE_LENGTH) {
+      if (newline > this.maxLineLength) {
         this.finish('protocol_error')
         return
       }
@@ -163,7 +174,7 @@ class CodexTurn {
         this.finish('protocol_error')
       }
     }
-    if (!this.finished && this.buffer.length > MAX_LINE_LENGTH) this.finish('protocol_error')
+    if (!this.finished && this.buffer.length > this.maxLineLength) this.finish('protocol_error')
   }
 
   private onMessage(value: unknown): void {
@@ -216,7 +227,9 @@ class CodexTurn {
       } else if (model) {
         // An explicit choice is checked before any thread exists. There is no fallback to another model or effort.
         this.listModels((models) => {
-          if (codexProblem(models, model, effort)) this.finish('model_unavailable')
+          // Codex drops the images for a text-only model and answers anyway, as if it had seen them.
+          const blind = this.options.images?.length && models.find(({ id }) => id === model)?.textOnly
+          if (blind || codexProblem(models, model, effort)) this.finish('model_unavailable')
           else this.startThread(prompt)
         })
       } else {
@@ -242,7 +255,11 @@ class CodexTurn {
       this.turnRequested = true
       this.request('turn/start', {
         threadId: this.threadId,
-        input: [{ type: 'text', text: prompt }],
+        input: [
+          { type: 'text', text: prompt },
+          // A data URL shows the model the image without a file path or a file-reading tool.
+          ...(this.options.images ?? []).map(({ mime, base64 }) => ({ type: 'image', url: `data:${mime};base64,${base64}` }))
+        ],
         // Drop the `$schema` dialect key: structured output only needs the schema body.
         ...(this.options.structured && { outputSchema: { ...this.options.structured.outputSchema, $schema: undefined } }),
         ...(this.options.model && { model: this.options.model }),
@@ -262,7 +279,8 @@ class CodexTurn {
       receive(parsed.data.data.filter((model) => !model.hidden).map((model) => ({
         id: model.id, name: model.displayName || model.id, isDefault: model.isDefault,
         efforts: model.supportedReasoningEfforts.map(({ reasoningEffort }) => reasoningEffort),
-        defaultEffort: model.defaultReasoningEffort
+        defaultEffort: model.defaultReasoningEffort,
+        ...(model.inputModalities && !model.inputModalities.includes('image') && { textOnly: true as const })
       })))
     })
   }

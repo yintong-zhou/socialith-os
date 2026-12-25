@@ -511,8 +511,12 @@ export const en = {
       generating: 'Generating…',
       regenerate: (field: string): string => `Regenerate ${field.toLowerCase()}`,
       cancel: 'Cancel',
-      needsTopic: 'Write a caption or script, or start the draft from a saved idea or a planned slot. The AI needs a topic.',
+      needsTopic: 'Write a caption or script, start the draft from a saved idea or a planned slot, or let the AI look at the images. The AI needs a topic.',
       context: 'Sent to the AI',
+      lookAtImages: (count: number): string => count === 1 ? 'Let the AI look at the image of the post' : `Let the AI look at the ${count} images of the post`,
+      textOnly: 'This model cannot look at images. Choose another one to use them.',
+      noImages: 'Add images to the post from the asset library and the AI can look at them to write the text.',
+      contextImages: (count: number, total: number): string => `${count === 1 ? '1 image' : count < total ? `The first ${count} of ${total} images` : `${count} images`} of the post, reduced in size and without location data`,
       contextDraft: 'This draft’s caption, script and format, and the fields below',
       contextSlot: (angle: string): string => `Planned slot: ${angle} (angle, pillar and recurring format)`,
       contextIdea: (title: string): string => `Linked idea: ${title} (title and evidence)`,
@@ -523,8 +527,10 @@ export const en = {
       applyHint: 'Replaces the caption with the title, description and hashtags. Save the draft to keep it.',
       tooLong: (max: number): string => `The combined caption is longer than ${max} characters.`,
       outcomes: {
-        invalid_result: 'The model did not return usable fields. Try again.'
-      }
+        invalid_result: 'The model did not return usable fields. Try again.',
+        image_too_large: 'An image of the post is too large for the AI. Use files up to 32 MiB and 64 megapixels, or turn off the images.'
+      },
+      unchanged: (fields: string): string => `The model returned the same text as before: ${fields}. Try again, or change the tone or the model.`
     },
     format: 'Format',
     chooseFormat: 'Choose a format',

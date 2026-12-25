@@ -332,6 +332,56 @@ describe('Codex App Server protocol', () => {
     expect(unapproved.requests.some(({ method }) => method === 'turn/start')).toBe(false)
   })
 
+  const images = [{ mime: 'image/jpeg' as const, base64: 'AAAA' }, { mime: 'image/jpeg' as const, base64: 'BBBB' }]
+
+  it('attaches images as data URLs, and changes nothing without them', async () => {
+    const input = async (attached?: typeof images) => {
+      const fake = new FakeCodex()
+      fake.onTurnStart = () => fake.complete()
+      expect(await run(fake, { images: attached })).toBe('completed')
+      return fake.requests.find(({ method }) => method === 'turn/start')?.params
+    }
+    const text = { type: 'text', text: 'Synthetic prompt' }
+    expect(await input()).toEqual({ threadId, input: [text] })
+    expect(await input([])).toEqual({ threadId, input: [text] })
+    expect(await input(images)).toEqual({ threadId, input: [
+      text, { type: 'image', url: 'data:image/jpeg;base64,AAAA' }, { type: 'image', url: 'data:image/jpeg;base64,BBBB' }
+    ] })
+  })
+
+  it('refuses images for a model that cannot look at them, and still runs its text turns', async () => {
+    const attempt = async (inputModalities: string[] | undefined, attached?: typeof images) => {
+      const fake = new FakeCodex()
+      fake.onModelList = (message) => fake.reply(message, { data: [{ ...listedModel('a'), inputModalities }], nextCursor: null })
+      fake.onTurnStart = () => fake.complete()
+      return run(fake, { model: 'a', images: attached })
+    }
+    expect(await attempt(['text'], images)).toBe('model_unavailable')
+    expect(await attempt(['text'])).toBe('completed')
+    expect(await attempt(['text', 'image'], images)).toBe('completed')
+    expect(await attempt(undefined, images)).toBe('completed')
+  })
+
+  it.each([
+    ['completed', 'the echo of attached images', true, 0],
+    ['protocol_error', 'the same line without images', false, 0],
+    ['protocol_error', 'a line far beyond the attached images', true, 2 * 1024 * 1024]
+  ])('ends as %s on %s', async (expected, _name, attach, extra) => {
+    const large = Array.from({ length: 10 }, () => ({ mime: 'image/jpeg' as const, base64: 'A'.repeat(500_000) }))
+    // Once in fragments and once in a single write: each path has its own length check.
+    for (const size of [64 * 1024, Infinity]) {
+      const fake = new FakeCodex()
+      fake.onTurnStart = (request) => {
+        const content = large.map(({ base64 }) => ({ type: 'image', url: `data:image/jpeg;base64,${base64}` }))
+        const line = JSON.stringify({ method: 'item/started', params: { threadId, turnId, item: { type: 'userMessage', content, extra: 'x'.repeat(extra) } } }) + '\n'
+        for (let start = 0; start < line.length; start += size) fake.stdout.write(line.slice(start, start + size))
+        fake.reply(request, { turn: { id: turnId } })
+        fake.complete()
+      }
+      expect(await run(fake, attach ? { images: large } : {})).toBe(expected)
+    }
+  })
+
   it('stops on malformed output', async () => {
     const fake = new FakeCodex()
     fake.onTurnStart = () => fake.stdout.write('{invalid\n')

@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { CodexModel } from '../../shared/content-fields'
 import { claudeTurnArgs, runClaudeProtocol, runClaudeTurn } from './claude-turn'
 
-type Message = { type: string; message?: { content: string } }
+type Message = { type: string; message?: { content: unknown } }
 const efforts = ['low', 'high']
 const rows: unknown[] = [
   { value: 'default', resolvedModel: 'claude-big-1', displayName: 'Default (recommended)', supportedEffortLevels: efforts },
@@ -100,6 +100,35 @@ describe('runClaudeProtocol', () => {
     expect(onAnswer.mock.calls).toEqual([['{"ok":true}']])
     expect(claude.prompts).toEqual(['Prompt'])
     expect(claude.kill).not.toHaveBeenCalled()
+  })
+
+  it('attaches images as base64 blocks, and sends plain text without them', async () => {
+    const plain = new FakeClaude()
+    expect(await run(plain, { images: [] }).status).toBe('completed')
+    expect(plain.prompts).toEqual(['Prompt'])
+
+    const claude = new FakeClaude()
+    expect(await run(claude, { images: [{ mime: 'image/jpeg', base64: 'AAAA' }] }).status).toBe('completed')
+    expect(claude.sent.at(-1)).toEqual({ type: 'user', parent_tool_use_id: null, session_id: '', message: { role: 'user', content: [
+      { type: 'text', text: 'Prompt' }, { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: 'AAAA' } }
+    ] } })
+  })
+
+  it.each([
+    ['completed', 'the echo of attached images', true, 0],
+    ['protocol_error', 'the same line without images', false, 0],
+    ['protocol_error', 'a line far beyond the attached images', true, 5 * 1024 * 1024]
+  ])('ends as %s on %s', async (expected, _name, attach, extra) => {
+    const images = Array.from({ length: 10 }, () => ({ mime: 'image/jpeg' as const, base64: 'A'.repeat(500_000) }))
+    const claude = new FakeClaude()
+    claude.replies = []
+    const { status } = run(claude, attach ? { images } : {})
+    await vi.waitFor(() => expect(claude.prompts).toHaveLength(1))
+    // The end of the line comes separately: the limit applies to a line that is still open.
+    claude.stdout.write(JSON.stringify({ type: 'user', message: { content: images }, extra: 'x'.repeat(extra) }))
+    claude.stdout.write('\n')
+    claude.reply(result())
+    expect(await status).toBe(expected)
   })
 
   it.each([['claude-gone-1', undefined], ['claude-big-1', 'ultra'], ['claude-small-1', 'low']])(
