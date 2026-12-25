@@ -1,5 +1,5 @@
 import { RefreshCw, Sparkles } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input, controlClass } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
@@ -24,8 +24,10 @@ type Values = Record<ContentField, string>
  * YIN-64: Codex or Claude Code suggests a title, description and hashtags. Applying only fills the caption field;
  * saving a revision is still the write, and approval stays in the editorial review.
  */
-export function AiFields({ workspaceId, fields, idea, disabled, onApply }: {
+export function AiFields({ workspaceId, fields, idea, disabled, onApply, onWork }: {
   workspaceId: string; fields: DraftFields; idea: ResearchReference | undefined; disabled: boolean; onApply: (caption: string) => void
+  /** True while a run is in progress or its suggestions are not applied: opening another draft would lose them. */
+  onWork: (working: boolean) => void
 }) {
   const { locale, m } = useI18n()
   const t = m.studio.ai
@@ -37,7 +39,10 @@ export function AiFields({ workspaceId, fields, idea, disabled, onApply }: {
   const [values, setValues] = useState<Values>({ title: '', description: '', hashtags: '' })
   const [running, setRunning] = useState<ContentField[]>()
   const [outcome, setOutcome] = useState<Outcome>()
+  const [applied, setApplied] = useState('')
   const turn = useRef<string | undefined>(undefined)
+  /** Kept pages of other workspaces show the same fields. */
+  const fieldPrefix = useId()
   useEffect(() => () => {
     if (turn.current) void window.socialith.cancelAgentTurn(turn.current).catch(() => {})
     turn.current = undefined
@@ -68,6 +73,11 @@ export function AiFields({ workspaceId, fields, idea, disabled, onApply }: {
   const caption = composeCaption(values)
   const fits = caption.length <= MAX_CAPTION_LENGTH
   const busy = running !== undefined
+  const working = busy || (caption !== '' && caption !== applied)
+  useEffect(() => {
+    onWork(working)
+    return () => onWork(false)
+  }, [working, onWork])
   const canGenerate = !disabled && !busy && Boolean(nicheBrief !== undefined && choice && (brief || idea))
   const textareaClass = cn(controlClass, 'h-auto min-h-24 resize-y px-3 py-2')
 
@@ -118,11 +128,11 @@ export function AiFields({ workspaceId, fields, idea, disabled, onApply }: {
           }
           return (
             <div key={field} className="grid gap-1">
-              <label htmlFor={`ai-${field}`} className="text-label">{label}</label>
+              <label htmlFor={`${fieldPrefix}-${field}`} className="text-label">{label}</label>
               <div className="flex items-start gap-1">
                 {field === 'description'
-                  ? <textarea id={`ai-${field}`} className={textareaClass} maxLength={MAX_DESCRIPTION_LENGTH} {...props} />
-                  : <Input id={`ai-${field}`} maxLength={field === 'title' ? MAX_TITLE_LENGTH : 400} {...props} />}
+                  ? <textarea id={`${fieldPrefix}-${field}`} className={textareaClass} maxLength={MAX_DESCRIPTION_LENGTH} {...props} />
+                  : <Input id={`${fieldPrefix}-${field}`} maxLength={field === 'title' ? MAX_TITLE_LENGTH : 400} {...props} />}
                 <Button variant="icon" disabled={!canGenerate} aria-label={t.regenerate(label)} title={t.regenerate(label)}
                   loading={regenerating} onClick={() => void generate([field])}>
                   {!regenerating && <RefreshCw aria-hidden />}
@@ -133,7 +143,7 @@ export function AiFields({ workspaceId, fields, idea, disabled, onApply }: {
         })}
         {loaded && (
           <div className="flex flex-wrap items-center gap-2 border-t pt-3">
-            <Button variant="secondary" disabled={disabled || busy || !caption || !fits} onClick={() => onApply(caption)}>{t.apply}</Button>
+            <Button variant="secondary" disabled={disabled || busy || !caption || !fits} onClick={() => { onApply(caption); setApplied(caption) }}>{t.apply}</Button>
             <span className={cn('text-caption', fits ? 'text-text-muted' : 'text-warning')}>{fits ? t.applyHint : t.tooLong(MAX_CAPTION_LENGTH)}</span>
           </div>
         )}

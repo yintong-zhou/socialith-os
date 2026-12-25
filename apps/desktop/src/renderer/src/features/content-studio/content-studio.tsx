@@ -1,5 +1,6 @@
 import { Download, Plus } from 'lucide-react'
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react'
+import { useKeepPage, usePageShown } from '@/components/layout/kept-pages'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -16,7 +17,7 @@ import { PhonePreview } from './phone-preview'
 import { RenderForm } from './render-form'
 import { RenderProvenance } from './render-provenance'
 
-export type StudioNavigation = { leave: (next: () => void) => void }
+type StudioNavigation = { leave: (next: () => void) => void; begin: (start: DraftStart) => void }
 /** What a new draft starts from. The first save links it. */
 export type DraftStart = { idea?: ResearchReference; slot?: PlanSlot }
 const emptyDraft: DraftFields = { platform: 'instagram', caption: '', script: '', format: null, assetIds: [] }
@@ -25,17 +26,20 @@ function draftFields({ platform, caption, script, format, assetIds }: DraftField
   return { platform, caption, script, format, assetIds }
 }
 
-function UnsavedDialog({ onSave, onDiscard, onStay }: { onSave: () => void; onDiscard: () => void; onStay: () => void }) {
+function UnsavedDialog({ dirty, aiWork, busy, onSave, onDiscard, onStay }: {
+  dirty: boolean; aiWork: boolean; busy: boolean; onSave: () => void; onDiscard: () => void; onStay: () => void
+}) {
   const { m: { studio } } = useI18n()
   const dialog = useRef<HTMLDialogElement>(null)
   useEffect(() => { dialog.current?.showModal() }, [])
   return (
     <dialog ref={dialog} onCancel={onStay} aria-labelledby="unsaved-title"
       className="m-auto max-w-[calc(100%-2rem)] rounded-dialog border bg-surface p-5 text-text backdrop:bg-black/50">
-      <h2 id="unsaved-title" className="mb-4 text-section-title">{studio.unsaved}</h2>
+      <h2 id="unsaved-title" className="mb-4 text-section-title">{busy ? studio.stillWorking : dirty ? studio.unsaved : studio.aiPending}</h2>
+      {!busy && aiWork && <p className="mb-4 max-w-prose text-text-secondary">{studio.aiLost}</p>}
       <div className="flex flex-wrap gap-2">
-        <Button onClick={onSave}>{studio.saveAndContinue}</Button>
-        <Button variant="secondary" onClick={onDiscard}>{studio.discard}</Button>
+        {!busy && dirty && <Button onClick={onSave}>{studio.saveAndContinue}</Button>}
+        {!busy && <Button variant="secondary" onClick={onDiscard}>{dirty ? studio.discard : studio.dropAi}</Button>}
         <Button variant="ghost" onClick={onStay}>{studio.stay}</Button>
       </div>
     </dialog>
@@ -67,16 +71,23 @@ export function WorkspaceForm({ onCreate, onCancel }: { onCreate: (name: string)
 }
 
 export function ContentStudio({
-  workspaceId, workspaceName, onCreate, onReview, ref, initialStart = {}
+  workspaceId, workspaceName, onCreate, onReview, initialStart
 }: {
   workspaceId: string; workspaceName: string; onCreate: (name: string) => Promise<void>; onReview: (id: string) => void
-  ref: Ref<StudioNavigation>; initialStart?: DraftStart
+  /** A new object starts a new draft, also when the page is already open with another one. */
+  initialStart?: DraftStart
 }) {
   const { m } = useI18n()
   const [adding, setAdding] = useState(false)
-  const [start, setStart] = useState(initialStart)
+  const [start, setStart] = useState(initialStart ?? {})
   const editor = useRef<StudioNavigation>(null)
-  useImperativeHandle(ref, () => ({ leave: (next) => editor.current ? editor.current.leave(next) : next() }))
+  const begun = useRef(initialStart)
+  useEffect(() => {
+    if (!initialStart || initialStart === begun.current) return
+    begun.current = initialStart
+    if (editor.current) editor.current.begin(initialStart)
+    else { setStart(initialStart); setAdding(false) }
+  }, [initialStart])
 
   return (
     <div className="flex flex-col gap-5">
@@ -123,12 +134,20 @@ function WorkspaceStudio({ workspaceId, workspaceName, ref, onReview, start, onS
   const [status, setStatus] = useState('')
   const [continuation, setContinuation] = useState<(() => void) | null>(null)
   const [renderCount, setRenderCount] = useState(0)
+  const [aiWork, setAiWork] = useState(false)
+  /** Changes with the draft being edited, not with its first save: that one must not end an AI run. */
+  const [editing, setEditing] = useState(0)
   const preview = useRef<HTMLElement>(null)
   const busy = useRef(false)
   const latest = selection?.versions[0]
   const idea = selection ? library?.draftIdeas[selection.id] : start.idea
   const slot = selection ? library?.draftSlots[selection.id] : start.slot
   const dirty = JSON.stringify(fields) !== JSON.stringify(latest ? draftFields(latest) : blank)
+  // The idea or slot of a new draft is linked by the first save: until then only this page knows it.
+  useKeepPage(dirty || pending !== undefined || aiWork || Boolean(start.idea || start.slot))
+  usePageShown(() => {
+    void window.socialith.readStudioLibrary(workspaceId).then((result) => { if (result.ok) setLibrary(result.value) }).catch(() => {})
+  })
   const version = viewing ?? latest
   const activeFields = viewing ?? fields
 
@@ -147,11 +166,21 @@ function WorkspaceStudio({ workspaceId, workspaceName, ref, onReview, start, onS
   }, [renderCount])
 
   function leave(next: () => void): void {
-    if (busy.current) return
-    if (dirty) setContinuation(() => next)
+    if (dirty || aiWork || busy.current) setContinuation(() => next)
     else next()
   }
-  useImperativeHandle(ref, () => ({ leave }))
+  useImperativeHandle(ref, () => ({ leave, begin: (next) => leave(() => newDraft(next)) }))
+
+  function newDraft(next: DraftStart): void {
+    setSelection(null)
+    onStartChange(next)
+    setFields({ ...emptyDraft, format: next.slot?.postType ?? null })
+    setViewing(null)
+    setNewerVersions(undefined)
+    setError(undefined)
+    setStatus('')
+    setEditing((value) => value + 1)
+  }
 
   async function run<T>(operation: Operation, action: () => Promise<StudioResult<T>>): Promise<T | undefined> {
     if (busy.current) return
@@ -173,16 +202,7 @@ function WorkspaceStudio({ workspaceId, workspaceName, ref, onReview, start, onS
 
   function openDraft(id: string): void {
     leave(() => {
-      if (!id) {
-        setSelection(null)
-        onStartChange({})
-        setFields(emptyDraft)
-        setViewing(null)
-        setNewerVersions(undefined)
-        setError(undefined)
-        setStatus('')
-        return
-      }
+      if (!id) { newDraft({}); return }
       void run('open', () => window.socialith.readStudioVersions(workspaceId, id)).then((versions) => {
         if (!versions?.[0]) return
         setSelection({ id, versions })
@@ -190,6 +210,7 @@ function WorkspaceStudio({ workspaceId, workspaceName, ref, onReview, start, onS
         setFields(draftFields(versions[0]))
         setViewing(null)
         setNewerVersions(undefined)
+        setEditing((value) => value + 1)
       })
     })
   }
@@ -312,10 +333,10 @@ function WorkspaceStudio({ workspaceId, workspaceName, ref, onReview, start, onS
       </Card>}
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
         <div className="min-w-0 space-y-5">
-          <DraftForm key={selection?.id ?? 'new'} workspaceId={workspaceId} fields={activeFields} idea={idea} onChange={setFields} templates={library.templates} onSaveTemplate={saveTemplate}
+          <DraftForm key={editing} workspaceId={workspaceId} fields={activeFields} idea={idea} onChange={setFields} onAiWork={setAiWork} templates={library.templates} onSaveTemplate={saveTemplate}
             disabled={disabled} readOnly={viewing !== null} error={error} />
           {!viewing && (fields.format === 'reel' || fields.format === 'carousel') && (
-            <RenderForm key={`${selection?.id ?? 'new'}:${fields.format}`} format={fields.format} onRender={renderMedia}
+            <RenderForm key={`${editing}:${fields.format}`} format={fields.format} onRender={renderMedia}
               assets={library.assets} disabled={disabled} rendering={pending === 'render'} replacing={fields.assetIds.length > 0} />
           )}
           {(viewing || !dirty) && <RenderProvenance version={version ?? undefined} />}
@@ -349,7 +370,7 @@ function WorkspaceStudio({ workspaceId, workspaceName, ref, onReview, start, onS
         {status && <p className="text-success" role="status">{status}</p>}
       </div>
       {continuation && (
-        <UnsavedDialog
+        <UnsavedDialog dirty={dirty} aiWork={aiWork} busy={disabled}
           onStay={() => setContinuation(null)}
           onDiscard={() => { setContinuation(null); continuation() }}
           onSave={() => {

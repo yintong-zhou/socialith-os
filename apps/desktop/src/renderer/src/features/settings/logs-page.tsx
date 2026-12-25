@@ -1,5 +1,6 @@
 import { CircleX, Info, RefreshCw, TriangleAlert } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
+import { usePageShown } from '@/components/layout/kept-pages'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -54,6 +55,7 @@ export function LogsPage({ workspaceId, onOpenAi }: { workspaceId: string; onOpe
     setLoading(true)
     setAttempt((value) => value + 1)
   }
+  usePageShown(refresh)
 
   function toggle(id: string, on: boolean): void {
     setSelected((current) => {

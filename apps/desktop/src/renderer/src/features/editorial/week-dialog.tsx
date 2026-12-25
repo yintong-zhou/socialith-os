@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import { useKeepPage } from '@/components/layout/kept-pages'
 import { Button } from '@/components/ui/button'
 import { NativeSelect } from '@/components/ui/native-select'
 import { useCliStatus } from '@/features/agent/model-select'
@@ -80,9 +81,12 @@ function ProposalRow({ proposal: { input, included }, source, timeZone, error, e
 /**
  * YIN-72, part B: Codex or Claude Code proposes the slots still missing in one week. The operator edits them or leaves them
  * out, then adds the rest through the same call as the slot dialog. Until then nothing is saved.
+ * Closed (`open` false) it keeps its run and its proposal, and shows a line to open it again.
  */
-export function WeekDialog({ workspaceId, timeZone, slots, entries, onClose, onChanged, onSaved, onOpenStrategy }: {
+export function WeekDialog({ workspaceId, open, onOpen, timeZone: calendarTimeZone, slots, entries, onClose, onChanged, onSaved, onOpenStrategy }: {
   workspaceId: string; timeZone: string; slots: PlanSlot[]; entries: EditorialEntry[]
+  open: boolean; onOpen: (open: boolean) => void
+  /** Ends the run and drops the proposal. */
   onClose: () => void; onChanged: () => void
   /** Every chosen slot is saved. `local` is the time of the first one. */
   onSaved: (count: number, local: string) => void
@@ -93,6 +97,8 @@ export function WeekDialog({ workspaceId, timeZone, slots, entries, onClose, onC
   const t = plan.week
   const cliStatus = useCliStatus()
   const model = useStudioModel(workspaceId)
+  // The proposal keeps the zone it was made in, also if the calendar changes zone meanwhile.
+  const [timeZone] = useState(calendarTimeZone)
   const dialog = useRef<HTMLDialogElement>(null)
   const turn = useRef<string | undefined>(undefined)
   const [weeks] = useState(() => upcomingWeeks(wallTime(wallTimeFormatter(timeZone), Date.now()).slice(0, 10), locale === 'it' ? 1 : 0, WEEKS))
@@ -107,10 +113,12 @@ export function WeekDialog({ workspaceId, timeZone, slots, entries, onClose, onC
   const [failed, setFailed] = useState<{ id: number; error: StudioError }>()
 
   useEffect(() => {
+    if (!open) return
     const element = dialog.current
     element?.showModal()
     return () => { element?.close() }
-  }, [])
+  }, [open])
+  useKeepPage(running || Boolean(proposals?.length))
 
   const loaded = useEffectEvent((value: Source) => {
     setSource(value)
@@ -174,11 +182,16 @@ export function WeekDialog({ workspaceId, timeZone, slots, entries, onClose, onC
   const outcomeText = outcome && (outcome.status === 'invalid_result' ? t.invalid : outcome.status === 'no_brief' ? plan.noBrief
     : outcome.status === 'no_go' ? t.noGo : cliStatus(outcome.status, outcome.provider))
   const close = <Button variant="ghost" disabled={saving} onClick={onClose}>{studio.cancel}</Button>
-  return (
+  return <>
+    {!open && <div className="flex flex-wrap items-center gap-3">
+      <p role="status" className="text-sm">{running ? t.running : proposals ? t.ready(range(start)) : outcomeText}</p>
+      <Button variant="secondary" onClick={() => onOpen(true)}>{t.reopen}</Button>
+    </div>}
     <dialog ref={dialog} aria-labelledby="plan-week-title" onCancel={(event) => {
       event.preventDefault()
       if (saving) return
       if (editing !== undefined) setEditing(undefined)
+      else if (running || proposals?.length) onOpen(false)
       else onClose()
     }} className="m-auto max-h-[92dvh] w-[min(48rem,calc(100%-1rem))] overflow-y-auto rounded-dialog border bg-surface p-4 text-text backdrop:bg-black/50 md:p-6">
       <h2 id="plan-week-title" className="text-section-title">{t.title}</h2>
@@ -230,12 +243,13 @@ export function WeekDialog({ workspaceId, timeZone, slots, entries, onClose, onC
           {outcomeText && <p role="status" className="text-sm">{outcomeText}</p>}
           <div className="flex flex-wrap gap-2">
             <Button disabled={running || !model.choice} loading={running} onClick={() => void propose()}>{running ? t.running : t.run}</Button>
-            {running
-              ? <Button variant="secondary" onClick={() => { if (turn.current) void window.socialith.cancelAgentTurn(turn.current).catch(() => {}) }}>{t.stop}</Button>
-              : close}
+            {running ? <>
+              <Button variant="secondary" onClick={() => { if (turn.current) void window.socialith.cancelAgentTurn(turn.current).catch(() => {}) }}>{t.stop}</Button>
+              <Button variant="ghost" onClick={() => onOpen(false)}>{t.background}</Button>
+            </> : close}
           </div>
         </div>
       )}
     </dialog>
-  )
+  </>
 }

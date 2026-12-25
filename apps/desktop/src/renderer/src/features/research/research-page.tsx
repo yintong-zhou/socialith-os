@@ -1,5 +1,6 @@
 import { ExternalLink, Plus } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useKeepPage, usePageShown } from '@/components/layout/kept-pages'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -67,6 +68,8 @@ export function ResearchPage({ workspaceId, onAddWorkspace, workspaceForm, onCre
     }).catch(() => { if (active) setError(true) })
     return () => { active = false }
   }, [workspaceId, attempt])
+  useKeepPage(editing)
+  usePageShown(() => setAttempt((value) => value + 1))
 
   function clearFilters(): void {
     setQuery('')

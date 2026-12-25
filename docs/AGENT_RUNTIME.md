@@ -22,6 +22,17 @@ The main-process entry point is [runClaudeTurn](../apps/desktop/src/main/agents/
 - **Slot and cancellation.** Codex and Claude Code each have one slot, so both can run at the same time. `registerAgent` sends a turn to the CLI named in its `provider` option. Cancel and timeout kill the process.
 - **Packaged builds** answer `unavailable` unless the app starts with `SOCIALITH_CLAUDE_TERMINAL=1`.
 
+## Runs and page changes
+
+A run goes on when the operator opens another page, section, Research scope or workspace. The page that started it stays mounted, hidden, and shows the result when it is opened again. Only **Cancel**, closing the window or the deadline ends the run.
+
+- **What is kept.** A page left with a run in progress, results not used yet or unsaved edits ([kept-pages.tsx](../apps/desktop/src/renderer/src/components/layout/kept-pages.tsx)). Every other page is unmounted and loads fresh data on the next visit. A kept page reads its saved data again when it is shown.
+- **Where it lives.** In the window's memory only. Closing the app loses runs, unused results and unsaved edits.
+- **One draft at a time.** Opening another draft in Content Studio still ends the run of the current one, so the app asks first.
+- **Slots are unchanged.** Each CLI still runs one turn at a time. A second run, or a model list, answers `busy` while another page is using that CLI.
+- **Week proposal.** The dialog blocks the rest of the app, so **Continue in background** closes it and keeps the run.
+- **Not kept.** Model lists that load in a page with nothing else in progress. They run no model and load again.
+
 ## Default models
 
 **Settings › AI providers › Default models** ([YIN-67](https://linear.app/yintong/issue/YIN-67)) stores one default per provider: a model and an optional reasoning effort for Codex and for Claude Code, a model for OpenRouter. Without a saved default, Codex uses its own default model, the Claude Code picker starts on the model the CLI recommends, and the OpenRouter picker starts on the first model in its list. Main keeps them in `ai-defaults.json` in the app data folder ([ai-defaults.ts](../apps/desktop/src/main/services/ai-defaults.ts)), separate from `agent-settings.json`. A missing file or invalid content means no defaults; an invalid entry is dropped without affecting the others. Any other read error fails the request, so a run never silently uses another model and a save never overwrites the saved entries. The file holds no secrets.
@@ -38,7 +49,7 @@ The main-process entry point is [runClaudeTurn](../apps/desktop/src/main/agents/
 The conversation component is not mounted, so it has no section: its turns keep the Codex default.
 
 - **Pickers** in Content Studio, **Propose week**, Strategy and Logs change a single run. Only Settings saves a choice. A saved model or effort that the loaded list does not offer stays selected, marked as not available, and generation is blocked until the operator chooses another one.
-- **In Settings**, each list loads only when the operator asks for it. The Codex and Claude Code lists need a workspace and take the single session slot of their CLI; leaving the page cancels them. The OpenRouter list is fetched only when a key is saved. The section rows reuse those lists. Changing the model resets the effort.
+- **In Settings**, each list loads only when the operator asks for it. The Codex and Claude Code lists need a workspace and take the single session slot of their CLI; leaving the section cancels them. The OpenRouter list is fetched only when a key is saved. The section rows reuse those lists. Changing the model resets the effort.
 - A saved choice never changes billing on its own. A Claude Code or OpenRouter default alone moves no section to that provider, a section uses it only when the operator chooses it there, and every paid run still needs main's confirmation window ([ADR 0008](adr/0008-app-styled-confirmation-window.md)).
 
 ## Competitor research

@@ -1,5 +1,6 @@
 import { Sparkles } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
+import { useKeepPage, usePageShown } from '@/components/layout/kept-pages'
 import { Button } from '@/components/ui/button'
 import { NativeSelect } from '@/components/ui/native-select'
 import { ChoiceProblem, EffortSelect, ModelOptions, problemProps } from '@/features/agent/model-select'
@@ -161,6 +162,12 @@ export function AiPanel({ workspaceId, draft, onApply, onUseAssessment, onOpenAg
     if (request.current) void window.socialith.cancelNicheSuggestion(request.current).catch(() => {})
     request.current = undefined
   }, [])
+  useKeepPage(running || result !== undefined)
+  usePageShown(() => {
+    if (!opened.current) return
+    void window.socialith.readAiDefaults().then(setDefaults).catch(() => {})
+    if (!openRouterModels) void loadOpenRouter()
+  })
 
   async function open() {
     if (opened.current) return

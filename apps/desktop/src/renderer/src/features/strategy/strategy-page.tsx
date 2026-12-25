@@ -1,5 +1,6 @@
 import { Plus, X } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
+import { useKeepPage, usePageShown } from '@/components/layout/kept-pages'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Input, controlClass } from '@/components/ui/input'
@@ -47,6 +48,20 @@ export function StrategyPage({ workspace, workspaces, onOpenSettings }: {
     return () => { active = false }
   }, [workspaceId, attempt])
 
+  const dirty = brief !== undefined && isDirty(draft, brief)
+  const edited = dirty || pending !== undefined
+  useKeepPage(edited)
+  usePageShown(() => {
+    setRefresh((value) => value + 1)
+    void Promise.all([window.socialith.getNicheBrief(workspaceId), window.socialith.listComparisons(workspaceId)]).then(([value, items]) => {
+      setComparisons(items)
+      if (edited) return
+      setBrief(value)
+      // Typing can start before the answer arrives.
+      setDraft((current) => current === draft ? toDraft(value) : current)
+    }).catch(() => {})
+  })
+
   // An attached assessment describes the content it came with: any later edit detaches it. "Apply whole proposal"
   // applies its fields first and attaches its assessment after, so it keeps the pair.
   const update = (fields: Partial<Draft>) => {
@@ -91,7 +106,6 @@ export function StrategyPage({ workspace, workspaces, onOpenSettings }: {
     </section>
   }
 
-  const dirty = isDirty(draft, brief)
   const field = (key: 'audience' | 'positioning' | 'voice') => (
     <label className="grid gap-1 text-label">{labels[key]}
       <textarea className={textareaClass} required maxLength={NICHE_LIMITS[key]} value={draft[key]} onChange={(event) => update({ [key]: event.target.value })} />

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useKeepPage, usePageShown } from '@/components/layout/kept-pages'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -67,6 +68,8 @@ export function CompetitorPanel({ workspaceId, onOpenAgent }: { workspaceId: str
       turn.current = undefined
     }
   }, [workspaceId, attempt])
+  useKeepPage(running)
+  usePageShown(() => { void window.socialith.readAiDefaults().then(setDefaults).catch(() => {}) })
 
   async function search(event: FormEvent) {
     event.preventDefault()

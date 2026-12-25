@@ -27,7 +27,7 @@ The owner was shown two options: a Console API key, which is the documented path
 - **Isolation.** `--safe-mode --restricted --strict-mcp-config --disable-slash-commands --no-session-persistence --permission-mode dontAsk`, a fixed system prompt and an empty working folder, `claude-turns`. `--tools ""` removes every built-in tool. Competitor research, and brand research since YIN-5, get `WebSearch` only. A run that starts with any other tool is stopped. The prompt goes to stdin, never to the arguments.
 - **Models.** The list comes from the CLI's `initialize` answer, which runs no model. The app stores exact model IDs, not aliases such as `opus`, so a saved choice does not move to a new model by itself. A model or effort missing from the list ends the run as `model_unavailable` before the prompt is sent. `--fallback-model` is never used.
 - **Provider choice.** Claude is available in Research, Content Studio, Strategy (single author and critic) and log troubleshooting. Codex stays the starting provider. There is never an automatic switch.
-- **Its own slot.** One Claude run at a time, separate from the Codex slot. Cancel, timeout and leaving the page kill the process.
+- **Its own slot.** One Claude run at a time, separate from the Codex slot. Cancel, timeout and closing the window kill the process. Leaving the page did too until 2026-12-23: now the run goes on ([AGENT_RUNTIME](../AGENT_RUNTIME.md#runs-and-page-changes)).
 - **Cost.** Runs show "Claude plan quota". The CLI's `total_cost_usd` is a list-price estimate, not a charge, so the app does not show it. A reached plan limit is reported as `rate_limited`. Whether usage beyond the plan is billed depends on the usage settings of the user's Claude account.
 
 ## Verification

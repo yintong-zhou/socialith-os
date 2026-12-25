@@ -1,12 +1,12 @@
-import { AnimatePresence, motion } from 'motion/react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { KeptPages } from '@/components/layout/kept-pages'
 import { Sidebar } from '@/components/layout/sidebar'
 import { Topbar } from '@/components/layout/topbar'
 import { EmptyState } from '@/components/patterns/empty-state'
 import { Button } from '@/components/ui/button'
 import { NativeSelect } from '@/components/ui/native-select'
 import { AnalyticsPage } from '@/features/analytics/analytics-page'
-import { ContentStudio, WorkspaceForm, type DraftStart, type StudioNavigation } from '@/features/content-studio/content-studio'
+import { ContentStudio, WorkspaceForm, type DraftStart } from '@/features/content-studio/content-studio'
 import { EditorialCalendar } from '@/features/editorial/editorial-calendar'
 import { EditorialReviewDialog } from '@/features/editorial/review-dialog'
 import { OverviewPage } from '@/features/overview/overview-page'
@@ -18,12 +18,13 @@ import { SettingsPage, type SettingsSectionId } from '@/features/settings/settin
 import { StrategyPage } from '@/features/strategy/strategy-page'
 import { useTheme, type Theme } from '@/hooks/use-theme'
 import { useI18n } from '@/i18n'
-import { fade } from '@/lib/motion'
 import { modules, type ModuleId } from '@/modules'
 import type { LocalProfile } from '../../shared/profile'
 import type { StudioWorkspace } from '../../shared/studio'
 
 const activeWorkspaceKey = 'socialith.workspace'
+/** Modules with one page per workspace. Research separates its workspaces itself, below its scope buttons. */
+const workspaceModules: ReadonlySet<ModuleId> = new Set(['contentStudio', 'strategy', 'publishing', 'analytics'])
 
 export function App() {
   const { m } = useI18n()
@@ -89,11 +90,9 @@ function AppShell({ profile, onProfileChange, theme, onToggleTheme }: AppShellPr
   const [calendarRefresh, setCalendarRefresh] = useState(0)
   const [selectedId, setSelectedId] = useState(() => localStorage.getItem(activeWorkspaceKey) ?? '')
   const workspace = workspaces?.find(({ id }) => id === selectedId) ?? workspaces?.[0]
-  const studio = useRef<StudioNavigation>(null)
   const workspaceId = workspace?.id ?? ''
   // The profile is the default only once there is surely no workspace: a late list must not swap the panel, nor a failed one stay hidden.
   const researchScope = chosenScope ?? (workspaces?.length === 0 ? 'profile' : 'workspace')
-  const activeModule = modules.find((module) => module.id === active)!
 
   useEffect(() => {
     let active = true
@@ -103,18 +102,22 @@ function AppShell({ profile, onProfileChange, theme, onToggleTheme }: AppShellPr
     return () => { active = false }
   }, [attempt])
 
+  // A new module starts at the top.
+  useEffect(() => { main.current?.scrollTo(0, 0) }, [active])
+
   function navigate(module: ModuleId, section?: SettingsSectionId): void {
     if (module === active) { if (section) setSettingsSection(section); return }
-    const changeModule = () => {
-      if (section) setSettingsSection(section)
-      setDraftStart(undefined)
-      setRecordReviewId(undefined)
-      setCalendarAt(undefined)
-      setAddingResearchWorkspace(false)
-      setActive(module)
-    }
-    if (studio.current) studio.current.leave(changeModule)
-    else changeModule()
+    if (section) setSettingsSection(section)
+    setDraftStart(undefined)
+    setRecordReviewId(undefined)
+    setCalendarAt(undefined)
+    setAddingResearchWorkspace(false)
+    setActive(module)
+  }
+
+  function openDraft(workspaceId: string, start: DraftStart): void {
+    setDraftStart({ workspaceId, start })
+    setActive('contentStudio')
   }
 
   function selectWorkspace(id: string): void {
@@ -135,9 +138,8 @@ function AppShell({ profile, onProfileChange, theme, onToggleTheme }: AppShellPr
 
   function switchWorkspace(id: string): void {
     if (id === workspaceId) return
-    const switchTo = () => { selectWorkspace(id); setActive('overview') }
-    if (studio.current) studio.current.leave(switchTo)
-    else switchTo()
+    selectWorkspace(id)
+    setActive('overview')
   }
 
   async function createWorkspace(name: string): Promise<void> {
@@ -153,6 +155,84 @@ function AppShell({ profile, onProfileChange, theme, onToggleTheme }: AppShellPr
       </button>
     )}</p>
   )
+
+  /** A kept page belongs to the workspace it was opened in, which is not always the active one. */
+  function renderPage(id: string): ReactNode {
+    const [module, pageWorkspaceId = workspaceId] = id.split(':') as [ModuleId, string?]
+    const workspace = workspaces?.find((item) => item.id === pageWorkspaceId)
+    if (module === 'overview') return (
+      <OverviewPage workspace={workspace} workspacesLoading={!workspaces && workspaceLoading} refresh={calendarRefresh}
+        onNavigate={navigate} onOpenAccounts={() => navigate('settings', 'workspaces')} onReview={setReviewDraftId}
+        onOpenCalendar={(at) => { setCalendarAt(at); setActive('publishing') }} />
+    )
+    if (module === 'settings') return (
+      <SettingsPage section={settingsSection} onSectionChange={setSettingsSection}
+        profile={profile} onProfileChange={onProfileChange} workspaces={workspaces} workspacesLoading={workspaceLoading}
+        onCreateWorkspace={createWorkspace} onWorkspacesChange={changeWorkspaces} workspaceId={workspaceId} />
+    )
+    if (module === 'contentStudio') return workspaces ? (
+      <ContentStudio workspaceId={pageWorkspaceId} workspaceName={workspace?.name ?? ''} onCreate={createWorkspace}
+        onReview={setReviewDraftId} initialStart={draftStart?.workspaceId === pageWorkspaceId ? draftStart.start : undefined} />
+    ) : workspaceLoading
+    if (module === 'research') return (
+      <div className="space-y-5">
+        <header className="flex flex-wrap items-center justify-between gap-2">
+          <h1 className="text-page-title">{m.nav.research}</h1>
+          <div role="group" aria-label={m.research.scope} className="flex flex-wrap gap-1">
+            {(['workspace', 'profile'] as const).map((value) => (
+              <Button key={value} variant={researchScope === value ? 'secondary' : 'ghost'} aria-pressed={researchScope === value}
+                onClick={() => setChosenScope(value)}>{m.research.scopes[value]}</Button>
+            ))}
+          </div>
+        </header>
+        <KeptPages active={researchScope === 'profile' ? 'profile' : workspaceId} render={renderResearch} />
+      </div>
+    )
+    if (module === 'strategy') return workspace ? (
+      <StrategyPage workspace={workspace} workspaces={workspaces ?? []} onOpenSettings={(section) => navigate('settings', section)} />
+    ) : (
+      <section className="space-y-4">
+        <h1 className="text-page-title">{m.nav.strategy}</h1>
+        {workspaces ? <WorkspaceForm onCreate={createWorkspace} /> : workspaceLoading}
+      </section>
+    )
+    if (module === 'publishing') return (
+      <EditorialCalendar workspace={workspace} refresh={calendarRefresh} initialAt={calendarAt} onReview={setReviewDraftId}
+        onRecord={(reviewId) => { setRecordReviewId(reviewId); setActive('analytics') }} onOpenStrategy={() => navigate('strategy')}
+        onCreateDraft={(slot) => openDraft(pageWorkspaceId, { idea: slot.idea ?? undefined, slot })} />
+    )
+    if (module === 'analytics') return workspace ? (
+      <AnalyticsPage workspace={workspace} initialReviewId={recordReviewId}
+        onOpenPublishing={() => navigate('publishing')} onOpenAccounts={() => navigate('settings', 'workspaces')} />
+    ) : (
+      <section className="space-y-4">
+        <h1 className="text-page-title">{m.nav.analytics}</h1>
+        {workspaces ? <WorkspaceForm onCreate={createWorkspace} /> : workspaceLoading}
+      </section>
+    )
+    return (
+      <EmptyState
+        icon={modules.find((item) => item.id === module)!.icon}
+        title={m.empty.title(m.nav[module])}
+        body={m.empty.body}
+        action={m.empty.back}
+        onAction={() => navigate('overview')}
+      />
+    )
+  }
+
+  /** The id is a workspace, or 'profile' for the brand research, which belongs to no workspace. */
+  function renderResearch(id: string): ReactNode {
+    if (id === 'profile') return <BrandPanel onOpenAgent={() => navigate('settings', 'ai')} />
+    if (!workspaces) return workspaceLoading
+    if (!workspaces.some((item) => item.id === id)) return <WorkspaceForm onCreate={createWorkspace} />
+    return (
+      <ResearchPage workspaceId={id} onAddWorkspace={() => setAddingResearchWorkspace(true)}
+        onOpenAgent={() => navigate('settings', 'ai')} onOpenStrategy={() => navigate('strategy')}
+        workspaceForm={addingResearchWorkspace && <WorkspaceForm onCreate={createWorkspace} onCancel={() => setAddingResearchWorkspace(false)} />}
+        onCreateDraft={(idea) => openDraft(id, { idea })} />
+    )
+  }
 
   return (
     <div className="grid h-dvh grid-cols-[auto_minmax(0,1fr)]">
@@ -170,67 +250,7 @@ function AppShell({ profile, onProfileChange, theme, onToggleTheme }: AppShellPr
           </div>
         )}
         <main ref={main} className="relative min-h-0 flex-1 overflow-y-auto px-4 py-8 md:px-8">
-          {/* A new module starts at the top, once the old one has faded out. */}
-          <AnimatePresence mode="wait" initial={false} onExitComplete={() => main.current?.scrollTo(0, 0)}>
-            <motion.div key={active} {...fade}>
-              {active === 'overview' ? (
-                <OverviewPage workspace={workspace} workspacesLoading={!workspaces && workspaceLoading} refresh={calendarRefresh}
-                  onNavigate={navigate} onOpenAccounts={() => navigate('settings', 'workspaces')} onReview={setReviewDraftId}
-                  onOpenCalendar={(at) => { setCalendarAt(at); setActive('publishing') }} />
-              ) : active === 'settings' ? (
-                <SettingsPage section={settingsSection} onSectionChange={setSettingsSection}
-                  profile={profile} onProfileChange={onProfileChange} workspaces={workspaces} workspacesLoading={workspaceLoading}
-                  onCreateWorkspace={createWorkspace} onWorkspacesChange={changeWorkspaces} workspaceId={workspaceId} />
-              ) : active === 'contentStudio' ? (
-                workspaces ? <ContentStudio key={workspaceId} ref={studio} workspaceId={workspaceId} workspaceName={workspace?.name ?? ''} onCreate={createWorkspace}
-                  onReview={setReviewDraftId} initialStart={draftStart?.workspaceId === workspaceId ? draftStart.start : undefined} /> : workspaceLoading
-              ) : active === 'research' ? (
-                <div className="space-y-5">
-                  <header className="flex flex-wrap items-center justify-between gap-2">
-                    <h1 className="text-page-title">{m.nav.research}</h1>
-                    <div role="group" aria-label={m.research.scope} className="flex flex-wrap gap-1">
-                      {(['workspace', 'profile'] as const).map((value) => (
-                        <Button key={value} variant={researchScope === value ? 'secondary' : 'ghost'} aria-pressed={researchScope === value}
-                          onClick={() => setChosenScope(value)}>{m.research.scopes[value]}</Button>
-                      ))}
-                    </div>
-                  </header>
-                  {researchScope === 'profile' ? <BrandPanel onOpenAgent={() => navigate('settings', 'ai')} />
-                    : workspace ? <ResearchPage key={workspaceId} workspaceId={workspaceId} onAddWorkspace={() => setAddingResearchWorkspace(true)}
-                      onOpenAgent={() => navigate('settings', 'ai')} onOpenStrategy={() => navigate('strategy')}
-                      workspaceForm={addingResearchWorkspace && <WorkspaceForm onCreate={createWorkspace} onCancel={() => setAddingResearchWorkspace(false)} />}
-                      onCreateDraft={(idea) => { setDraftStart({ workspaceId, start: { idea } }); setActive('contentStudio') }} />
-                      : workspaces ? <WorkspaceForm onCreate={createWorkspace} /> : workspaceLoading}
-                </div>
-              ) : active === 'strategy' ? (
-                workspace ? <StrategyPage key={workspaceId} workspace={workspace} workspaces={workspaces ?? []}
-                  onOpenSettings={(section) => navigate('settings', section)} /> :
-                  <section className="space-y-4">
-                    <h1 className="text-page-title">{m.nav.strategy}</h1>
-                    {workspaces ? <WorkspaceForm onCreate={createWorkspace} /> : workspaceLoading}
-                  </section>
-              ) : active === 'publishing' ? (
-                <EditorialCalendar key={workspaceId} workspace={workspace} refresh={calendarRefresh} initialAt={calendarAt} onReview={setReviewDraftId}
-                  onRecord={(reviewId) => { setRecordReviewId(reviewId); setActive('analytics') }} onOpenStrategy={() => navigate('strategy')}
-                  onCreateDraft={(slot) => { setDraftStart({ workspaceId, start: { idea: slot.idea ?? undefined, slot } }); setActive('contentStudio') }} />
-              ) : active === 'analytics' ? (
-                workspace ? <AnalyticsPage key={workspaceId} workspace={workspace} initialReviewId={recordReviewId}
-                  onOpenPublishing={() => navigate('publishing')} onOpenAccounts={() => navigate('settings', 'workspaces')} /> :
-                  <section className="space-y-4">
-                    <h1 className="text-page-title">{m.nav.analytics}</h1>
-                    {workspaces ? <WorkspaceForm onCreate={createWorkspace} /> : workspaceLoading}
-                  </section>
-              ) : (
-                <EmptyState
-                  icon={activeModule.icon}
-                  title={m.empty.title(m.nav[active])}
-                  body={m.empty.body}
-                  action={m.empty.back}
-                  onAction={() => navigate('overview')}
-                />
-              )}
-            </motion.div>
-          </AnimatePresence>
+          <KeptPages active={workspaceModules.has(active) ? `${active}:${workspaceId}` : active} render={renderPage} />
         </main>
       </div>
       {workspace && reviewDraftId && <EditorialReviewDialog key={reviewDraftId} workspace={workspace} draftId={reviewDraftId}
