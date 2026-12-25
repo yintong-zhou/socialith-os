@@ -1,5 +1,6 @@
 import { ExternalLink } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useKeepPage, usePageShown } from '@/components/layout/kept-pages'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Input, controlClass } from '@/components/ui/input'
@@ -135,6 +136,8 @@ export function BrandPanel({ onOpenAgent }: { onOpenAgent: () => void }) {
       turn.current = undefined
     }
   }, [attempt])
+  useKeepPage(running || dirty)
+  usePageShown(() => { void window.socialith.readAiDefaults().then(setDefaults).catch(() => {}) })
 
   function markDirty(value: boolean): void {
     latestDirty.current = value

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useKeepPage, usePageShown } from '@/components/layout/kept-pages'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { controlClass, Input } from '@/components/ui/input'
@@ -10,10 +11,11 @@ import type { NicheBrief } from '../../../../shared/niche'
 import { IDEA_LIMITS, needsOwnFacts, type IdeaProposal, type ProposeIdeasResult, type ResearchIdea } from '../../../../shared/research'
 import { SourceLink } from './competitor-panel'
 
-type Proposal = IdeaProposal & { id: number }
+/** `niche` is the one of the brief that was sent: the brief can change before the idea is saved. */
+type Proposal = IdeaProposal & { id: number; niche: string }
 
-function ProposalRow({ proposal, workspaceId, niche, onSaved, onDiscard }: {
-  proposal: Proposal; workspaceId: string; niche: string; onSaved: (idea: ResearchIdea) => void; onDiscard: () => void
+function ProposalRow({ proposal, workspaceId, onSaved, onDiscard }: {
+  proposal: Proposal; workspaceId: string; onSaved: (idea: ResearchIdea) => void; onDiscard: () => void
 }) {
   const { m: { research } } = useI18n()
   const t = research.proposals
@@ -27,7 +29,7 @@ function ProposalRow({ proposal, workspaceId, niche, onSaved, onDiscard }: {
     setSaving(true)
     setProblem(undefined)
     try {
-      const result = await window.socialith.addResearchIdea(workspaceId, { title, evidence, niche, sourceUrl: proposal.sourceUrl, status: 'saved' })
+      const result = await window.socialith.addResearchIdea(workspaceId, { title, evidence, niche: proposal.niche, sourceUrl: proposal.sourceUrl, status: 'saved' })
       if (result.kind === 'created') return onSaved(result.idea)
       setProblem(result.kind === 'duplicate' ? 'duplicate' : 'operationFailed')
     } catch { setProblem('operationFailed') }
@@ -89,9 +91,15 @@ export function IdeaProposals({ workspaceId, ideaCount, onSaved, onOpenAgent, on
       turn.current = undefined
     }
   }, [workspaceId, attempt])
+  useKeepPage(running || proposals.length > 0)
+  usePageShown(() => {
+    void Promise.all([window.socialith.getNicheBrief(workspaceId), window.socialith.readAiDefaults()])
+      .then(([brief, defaults]) => setSource({ brief, defaults })).catch(() => {})
+  })
 
   async function propose(): Promise<void> {
-    if (turn.current) return
+    if (turn.current || !source?.brief) return
+    const { niche } = source.brief
     const id = crypto.randomUUID()
     turn.current = id
     setRunning(true)
@@ -100,7 +108,7 @@ export function IdeaProposals({ workspaceId, ideaCount, onSaved, onOpenAgent, on
     try {
       const result = await window.socialith.proposeIdeas(id, workspaceId, locale)
       if (turn.current !== id) return
-      if (result.status === 'completed') setProposals(result.ideas.map((idea, index) => ({ ...idea, id: index })))
+      if (result.status === 'completed') setProposals(result.ideas.map((idea, index) => ({ ...idea, id: index, niche })))
       else setStatus(result.status)
     } catch { if (turn.current === id) setStatus('error') }
     finally { if (turn.current === id) { turn.current = undefined; setRunning(false) } }
@@ -116,7 +124,8 @@ export function IdeaProposals({ workspaceId, ideaCount, onSaved, onOpenAgent, on
   const choice = source && sectionChoice(source.defaults, 'research')
   const outcomeText = status && (status === 'no_brief' || status === 'no_go' || status === 'no_results' || status === 'invalid_result'
     || status === 'timed_out' || status === 'error' ? t.outcomes[status] : cliStatus(status, choice?.provider === 'claude' ? 'claude' : 'codex'))
-  const blocked = source && (!brief ? t.outcomes.no_brief : brief.decision === 'no_go' ? t.outcomes.no_go : undefined)
+  // A decision made during a run must not hide its Cancel button.
+  const blocked = source && !running && (!brief ? t.outcomes.no_brief : brief.decision === 'no_go' ? t.outcomes.no_go : undefined)
   return <Card className="grid min-w-0 gap-4">
     <div className="grid gap-1">
       <h2 ref={heading} tabIndex={-1} className="text-section-title outline-none">{t.heading}</h2>
@@ -160,7 +169,7 @@ export function IdeaProposals({ workspaceId, ideaCount, onSaved, onOpenAgent, on
       <h3 className="text-card-title">{t.results(proposals.length)}</h3>
       <p className="text-sm text-text-secondary">{t.resultsHint}</p>
       <ul className="divide-y border-y">
-        {proposals.map((proposal) => <ProposalRow key={proposal.id} proposal={proposal} workspaceId={workspaceId} niche={brief.niche}
+        {proposals.map((proposal) => <ProposalRow key={proposal.id} proposal={proposal} workspaceId={workspaceId}
           onDiscard={() => remove(proposal.id)}
           onSaved={(idea) => { onSaved(idea); setSavedCount((count) => count + 1); remove(proposal.id) }} />)}
       </ul>

@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { usePageShown } from '@/components/layout/kept-pages'
 import { Button } from '@/components/ui/button'
 import { useCliStatus } from '@/features/agent/model-select'
 import { useCliModels } from '@/features/agent/use-cli-models'
@@ -30,6 +31,10 @@ export function useStudioModel(workspaceId: string, prepare?: () => Promise<void
     } catch { setFailed(true); opened.current = false; return }
     for (const provider of CLI_PROVIDERS) void clis[provider].load()
   }
+
+  usePageShown(() => {
+    if (opened.current) void Promise.all([window.socialith.readAiDefaults(), prepare?.()]).then(([saved]) => setDefaults(saved)).catch(() => {})
+  })
 
   const sources: Sources = {
     codexModels: clis.codex.models, claudeModels: clis.claude.models,

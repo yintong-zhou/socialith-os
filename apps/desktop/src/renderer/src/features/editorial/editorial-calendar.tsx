@@ -1,5 +1,6 @@
 import { CalendarDays, ChevronLeft, ChevronRight, Download, List, Plus, RefreshCw, Sparkles } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { usePageShown } from '@/components/layout/kept-pages'
 import { StatusBadge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -96,7 +97,13 @@ export function EditorialCalendar({ workspace, refresh, initialAt, onReview, onR
   const [calendar, setCalendar] = useState<{ entries: EditorialEntry[]; slots: PlanSlot[] }>()
   /** Null adds a slot. */
   const [editing, setEditing] = useState<PlanSlot | null>()
-  const [proposing, setProposing] = useState(false)
+  /** 'hidden' keeps the run and its proposal while the operator does something else. */
+  const [proposing, setProposing] = useState<'open' | 'hidden'>()
+  const [openedAt, setOpenedAt] = useState(initialAt)
+  if (initialAt !== openedAt) {
+    setOpenedAt(initialAt)
+    if (initialAt !== undefined) setMonth(currentMonth(timeZone, initialAt))
+  }
   const [attempt, setAttempt] = useState(0)
   const [error, setError] = useState<StudioError>()
   const [notice, setNotice] = useState('')
@@ -117,6 +124,13 @@ export function EditorialCalendar({ workspace, refresh, initialAt, onReview, onR
   function reload(): void {
     setError(undefined)
     setAttempt((value) => value + 1)
+  }
+  usePageShown(reload)
+
+  /** The page can stay mounted after a page change, and an open modal dialog would block the next one. */
+  function leaveTo(next: () => void): void {
+    setEditing(undefined)
+    next()
   }
 
   async function exportPost(entry: EditorialEntry): Promise<void> {
@@ -166,10 +180,19 @@ export function EditorialCalendar({ workspace, refresh, initialAt, onReview, onR
           <TimeZoneSelect value={timeZone} onChange={setTimeZone} />
           <Button variant="icon" title={editorial.reload} aria-label={editorial.reload} disabled={exporting}
             onClick={reload}><RefreshCw aria-hidden /></Button>
-          <Button variant="secondary" disabled={!calendar} onClick={() => { setNotice(''); setProposing(true) }}><Sparkles aria-hidden />{plan.week.propose}</Button>
+          <Button variant="secondary" disabled={!calendar} onClick={() => { setNotice(''); setProposing('open') }}><Sparkles aria-hidden />{plan.week.propose}</Button>
           <Button onClick={() => setEditing(null)}><Plus aria-hidden />{plan.add}</Button>
         </div>
       </header>
+      {proposing && calendar && <WeekDialog workspaceId={workspace.id} open={proposing === 'open'} onOpen={(open) => setProposing(open ? 'open' : 'hidden')}
+        timeZone={timeZone} slots={calendar.slots} entries={entries}
+        onClose={() => setProposing(undefined)} onChanged={reload} onOpenStrategy={onOpenStrategy}
+        onSaved={(count, local) => {
+          setProposing(undefined)
+          setNotice(plan.week.added(count))
+          setMonth(Date.parse(`${local.slice(0, 7)}-01`))
+          reload()
+        }} />}
       <div className="flex flex-wrap items-center gap-2 border-y py-2">
         <Button variant="icon" title={editorial.previousMonth} aria-label={editorial.previousMonth}
           onClick={() => setMonth(shiftMonth(month, -1))}><ChevronLeft aria-hidden /></Button>
@@ -193,16 +216,8 @@ export function EditorialCalendar({ workspace, refresh, initialAt, onReview, onR
         <Agenda rows={unplanned} title={editorial.unscheduled} empty={editorial.noUnscheduled} {...agenda} />
       </> : !error && <p role="status">{studio.loading}</p>}
       {editing !== undefined && <SlotDialog key={editing?.id ?? 'new'} workspaceId={workspace.id} slot={editing} timeZone={timeZone}
-        onClose={() => setEditing(undefined)} onChanged={reload} onCreateDraft={onCreateDraft} onOpenStrategy={onOpenStrategy}
+        onClose={() => setEditing(undefined)} onChanged={reload} onCreateDraft={(slot) => leaveTo(() => onCreateDraft(slot))} onOpenStrategy={() => leaveTo(onOpenStrategy)}
         onReview={(id) => { setEditing(undefined); onReview(id) }} />}
-      {proposing && calendar && <WeekDialog workspaceId={workspace.id} timeZone={timeZone} slots={calendar.slots} entries={entries}
-        onClose={() => setProposing(false)} onChanged={reload} onOpenStrategy={onOpenStrategy}
-        onSaved={(count, local) => {
-          setProposing(false)
-          setNotice(plan.week.added(count))
-          setMonth(Date.parse(`${local.slice(0, 7)}-01`))
-          reload()
-        }} />}
     </div>
   )
 }

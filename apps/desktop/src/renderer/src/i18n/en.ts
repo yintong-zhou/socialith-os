@@ -87,6 +87,9 @@ export const en = {
       run: 'Propose slots',
       running: 'Proposing…',
       stop: 'Stop',
+      background: 'Continue in background',
+      ready: (range: string): string => `The proposal for ${range} is ready to check.`,
+      reopen: 'Open the proposal',
       results: (range: string): string => `Proposal for ${range}`,
       times: (timeZone: string): string => `Times in ${timeZone}. They are suggestions of the model, not based on your results.`,
       include: (angle: string): string => `Include: ${angle}`,
@@ -247,7 +250,7 @@ export const en = {
       sentIdeas: (count: number): string => count === 0 ? 'No titles: this workspace has no ideas yet'
         : `Titles of the existing ideas, archived ones too: ${count}, so they are not proposed again. If they do not all fit, the oldest are left out`,
       results: (count: number): string => `Ideas proposed by AI, to verify (${count})`,
-      resultsHint: 'Open the source before you save. Proposals are not based on Instagram data, and they are lost if you leave this page. Save or discard all of them to ask for more.',
+      resultsHint: 'Open the source before you save. Proposals are not based on Instagram data, and they are lost if you close the app. Save or discard all of them to ask for more.',
       kinds: { teach: 'Teach', opinion: 'Opinion', proof: 'Proof', story: 'Story', offer: 'Offer' },
       ownFacts: 'Needs your own facts: the AI cannot know them.',
       edit: 'Edit', doneEditing: 'Close editing', discard: 'Discard', discardAll: 'Discard all',
@@ -422,7 +425,7 @@ export const en = {
       rate_limited: 'Your plan’s usage limit is reached. Try again later or choose another model.',
       declined: 'Tool access was not allowed. Nothing was sent.',
       not_configured: 'Choose the Codex executable first.',
-      busy: 'Another message is still running.',
+      busy: 'Codex is busy with another task. Try again when it finishes.',
       error: 'The request could not be completed.'
     },
     /** Claude Code wording for the runs the app starts. Anything missing uses the shared text. */
@@ -694,6 +697,10 @@ export const en = {
     saveAndContinue: 'Save and continue',
     discard: 'Discard changes',
     stay: 'Keep editing',
+    aiPending: 'Drop the AI work on this draft?',
+    aiLost: 'The AI is still generating, or its suggestions are not applied to the caption yet. If you continue, they are lost.',
+    dropAi: 'Continue without them',
+    stillWorking: 'An operation on this draft is still running. Wait for it to finish, then try again.',
     cancel: 'Cancel',
     loadLatest: 'View latest revision',
     applyMyEdits: 'Use my edits as a new revision',

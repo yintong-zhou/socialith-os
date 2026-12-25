@@ -89,6 +89,9 @@ export const it: Messages = {
       run: 'Proponi slot',
       running: 'Preparo la proposta…',
       stop: 'Interrompi',
+      background: 'Continua in background',
+      ready: (range: string): string => `La proposta per ${range} è pronta da controllare.`,
+      reopen: 'Apri la proposta',
       results: (range: string): string => `Proposta per ${range}`,
       times: (timeZone: string): string => `Orari in ${timeZone}. Sono suggerimenti del modello, non basati sui tuoi risultati.`,
       include: (angle: string): string => `Includi: ${angle}`,
@@ -249,7 +252,7 @@ export const it: Messages = {
       sentIdeas: (count: number): string => count === 0 ? 'Nessun titolo: questo workspace non ha ancora idee'
         : `Titoli delle idee già presenti, anche archiviate: ${count}, per non riproporle. Se non ci stanno tutti, i più vecchi restano fuori`,
       results: (count: number): string => `Idee proposte dall’AI da verificare (${count})`,
-      resultsHint: 'Apri la fonte prima di salvare. Le proposte non si basano su dati di Instagram e si perdono se lasci questa pagina. Salva o scarta tutte le proposte per chiederne altre.',
+      resultsHint: 'Apri la fonte prima di salvare. Le proposte non si basano su dati di Instagram e si perdono se chiudi l’app. Salva o scarta tutte le proposte per chiederne altre.',
       kinds: { teach: 'Insegnamento', opinion: 'Opinione', proof: 'Prova', story: 'Storia', offer: 'Offerta' },
       ownFacts: 'Richiede fatti tuoi: l’AI non può conoscerli.',
       edit: 'Modifica', doneEditing: 'Chiudi modifica', discard: 'Scarta', discardAll: 'Scarta tutte',
@@ -424,7 +427,7 @@ export const it: Messages = {
       rate_limited: 'Hai raggiunto il limite di utilizzo del tuo piano. Riprova più tardi o scegli un altro modello.',
       declined: 'Accesso agli strumenti non consentito. Non è stato inviato nulla.',
       not_configured: 'Scegli prima l’eseguibile di Codex.',
-      busy: 'Un altro messaggio è ancora in esecuzione.',
+      busy: 'Codex è occupato con un’altra attività. Riprova quando ha finito.',
       error: 'Non è stato possibile completare la richiesta.'
     },
     claudeTurnStatuses: {
@@ -695,6 +698,10 @@ export const it: Messages = {
     saveAndContinue: 'Salva e continua',
     discard: 'Scarta modifiche',
     stay: 'Continua a modificare',
+    aiPending: 'Abbandonare il lavoro dell’AI su questa bozza?',
+    aiLost: 'L’AI sta ancora generando, oppure i suoi suggerimenti non sono ancora nella didascalia. Se continui, vanno persi.',
+    dropAi: 'Continua senza',
+    stillWorking: 'Un’operazione su questa bozza è ancora in corso. Aspetta che finisca, poi riprova.',
     cancel: 'Annulla',
     loadLatest: 'Vedi l’ultima revisione',
     applyMyEdits: 'Usa le mie modifiche come nuova revisione',

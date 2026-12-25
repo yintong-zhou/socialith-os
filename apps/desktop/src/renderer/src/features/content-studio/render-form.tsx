@@ -1,5 +1,6 @@
 import { Plus, X } from 'lucide-react'
 import { useId, useState } from 'react'
+import { useKeepPage } from '@/components/layout/kept-pages'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Input, controlClass } from '@/components/ui/input'
@@ -34,6 +35,7 @@ export function RenderForm({ format, disabled, rendering, replacing, assets, onR
   const [rightsType, setRightsType] = useState('')
   const [reference, setReference] = useState('')
   const [panels, setPanels] = useState(() => [emptyPanel('first'), emptyPanel('second')])
+  useKeepPage(Boolean(topic || panels.some(({ headline, body }) => headline || body)))
   const backgrounds = assets.filter(({ origin, mime }) => origin === 'imported' && isBackgroundMime(mime))
   const rights = rightsType === 'licensed' ? { type: rightsType, reference } : { type: rightsType }
   const parsed = studioRenderInput.safeParse({

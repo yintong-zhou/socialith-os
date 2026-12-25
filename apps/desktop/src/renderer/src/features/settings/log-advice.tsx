@@ -1,5 +1,6 @@
 import { Sparkles } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { useKeepPage, usePageShown } from '@/components/layout/kept-pages'
 import { Button } from '@/components/ui/button'
 import { useCliModels } from '@/features/agent/use-cli-models'
 import { ProviderPicker } from '@/features/strategy/ai-panel'
@@ -86,6 +87,12 @@ export function LogAdvicePanel({ ids, workspaceId, onOpenAi }: {
       request.current = undefined
     }
   }, [])
+  useKeepPage(running || outcome !== undefined)
+  usePageShown(() => {
+    if (!opened.current) return
+    void window.socialith.readAiDefaults().then(setDefaults).catch(() => {})
+    if (!openRouterModels) void loadOpenRouter()
+  })
 
   async function loadOpenRouter() {
     setLoadingOpenRouter(true)

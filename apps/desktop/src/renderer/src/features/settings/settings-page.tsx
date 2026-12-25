@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { Bot, BriefcaseBusiness, Plug, ScrollText, UserRound, type LucideIcon } from 'lucide-react'
+import { KeptPages } from '@/components/layout/kept-pages'
 import { AgentPage } from '@/features/agent/agent-page'
 import { ProfileSection } from '@/features/profile/profile-section'
 import { useI18n } from '@/i18n'
@@ -60,7 +61,10 @@ export function SettingsPage({ section, onSectionChange, ...props }: Omit<Sectio
           ))}
         </ul>
       </nav>
-      <div key={current.id} className="min-w-0">{current.render({ ...props, onOpenAi: () => onSectionChange('ai') })}</div>
+      <div className="min-w-0">
+        <KeptPages active={current.id}
+          render={(id) => settingsSections.find((item) => item.id === id)!.render({ ...props, onOpenAi: () => onSectionChange('ai') })} />
+      </div>
     </div>
   )
 }

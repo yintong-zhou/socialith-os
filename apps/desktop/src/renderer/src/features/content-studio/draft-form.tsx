@@ -19,6 +19,7 @@ type DraftFormProps = {
   fields: DraftFields
   idea: ResearchReference | undefined
   onChange: (fields: DraftFields) => void
+  onAiWork: (working: boolean) => void
   templates: StudioTemplate[]
   onSaveTemplate: (name: string) => Promise<boolean>
   readOnly: boolean
@@ -26,7 +27,7 @@ type DraftFormProps = {
   error?: StudioError
 }
 
-export function DraftForm({ workspaceId, fields, idea, onChange, templates, onSaveTemplate, readOnly, disabled, error }: DraftFormProps) {
+export function DraftForm({ workspaceId, fields, idea, onChange, onAiWork, templates, onSaveTemplate, readOnly, disabled, error }: DraftFormProps) {
   const { m: { studio } } = useI18n()
   const [name, setName] = useState('')
   const canSaveTemplate = Boolean(name.trim() && (fields.caption.trim() || fields.script.trim() || fields.format))
@@ -68,8 +69,11 @@ export function DraftForm({ workspaceId, fields, idea, onChange, templates, onSa
           </NativeSelect>
         </label>
       </div>
-      {!readOnly && <AiFields workspaceId={workspaceId} fields={fields} idea={idea} disabled={disabled}
-        onApply={(caption) => onChange({ ...fields, caption })} />}
+      {/* Hidden, not removed: looking at an older version must not end a run. */}
+      <div hidden={readOnly}>
+        <AiFields workspaceId={workspaceId} fields={fields} idea={idea} disabled={disabled} onWork={onAiWork}
+          onApply={(caption) => onChange({ ...fields, caption })} />
+      </div>
       <label className="grid gap-1 text-label">
         <span className="flex justify-between gap-2">{studio.caption}
           <span className="text-caption text-text-muted tabular-nums">{fields.caption.length} / {MAX_CAPTION_LENGTH}</span>
