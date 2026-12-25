@@ -57,6 +57,15 @@ describe('createAgentSessions', () => {
     expect(runTurn.mock.calls[0]![1].mcpTools).toEqual(['create_draft'])
   })
 
+  it('takes images from main only, never from the request', async () => {
+    const { sessions, runTurn } = setup()
+    const images = [{ mime: 'image/jpeg' as const, base64: 'AAAA' }]
+    await sessions.start('turn-1', request, vi.fn(), { images: async () => images })
+    expect(runTurn.mock.calls[0]![1].images).toEqual(images)
+    await sessions.start('turn-2', { ...request, images } as AgentTurnRequest, vi.fn())
+    expect(runTurn.mock.calls[1]![1]).toEqual({ workspaceId: request.workspaceId, prompt: 'Draft a caption', mcpTools: [] })
+  })
+
   it('never grants tools to a sign-in check', async () => {
     const { sessions, runTurn, confirmTools } = setup()
     await sessions.start('turn-1', { ...request, prompt: undefined, tools: ['create_draft'] }, vi.fn())
@@ -97,6 +106,23 @@ describe('createAgentSessions', () => {
     answer(true)
     await expect(turn).resolves.toBe('cancelled')
     expect(runTurn).not.toHaveBeenCalled()
+  })
+
+  it('sends nothing when cancelled while the images are read, and frees the slot when they cannot be', async () => {
+    const { sessions, runTurn } = setup()
+    let loaded: (images: []) => void = () => {}
+    const images = vi.fn(() => new Promise<[]>((resolve) => { loaded = resolve }))
+    const turn = sessions.start('turn-1', request, vi.fn(), { images })
+    await vi.waitFor(() => expect(images).toHaveBeenCalled())
+    const second = vi.fn(async () => [])
+    await expect(sessions.start('turn-2', request, vi.fn(), { images: second })).resolves.toBe('busy')
+    expect(second).not.toHaveBeenCalled()
+    sessions.cancel('turn-1')
+    loaded([])
+    await expect(turn).resolves.toBe('cancelled')
+    await expect(sessions.start('turn-3', request, vi.fn(), { images: async () => { throw new Error('unreadable') } })).rejects.toThrow('unreadable')
+    expect(runTurn).not.toHaveBeenCalled()
+    await expect(sessions.start('turn-4', request, vi.fn())).resolves.toBe('completed')
   })
 
   it('frees the slot when Codex throws', async () => {

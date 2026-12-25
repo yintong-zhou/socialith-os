@@ -18,6 +18,7 @@ import { MAX_CAPTION_LENGTH, PLATFORM_FORMATS, PLATFORMS, MAX_SCRIPT_LENGTH, typ
 type DraftFormProps = {
   workspaceId: string
   fields: DraftFields
+  imageIds: string[]
   idea: ResearchReference | undefined
   slot: PlanSlot | undefined
   onChange: (fields: DraftFields) => void
@@ -29,7 +30,7 @@ type DraftFormProps = {
   error?: StudioError
 }
 
-export function DraftForm({ workspaceId, fields, idea, slot, onChange, onAiWork, templates, onSaveTemplate, readOnly, disabled, error }: DraftFormProps) {
+export function DraftForm({ workspaceId, fields, imageIds, idea, slot, onChange, onAiWork, templates, onSaveTemplate, readOnly, disabled, error }: DraftFormProps) {
   const { m: { studio } } = useI18n()
   const [name, setName] = useState('')
   const canSaveTemplate = Boolean(name.trim() && (fields.caption.trim() || fields.script.trim() || fields.format))
@@ -73,7 +74,7 @@ export function DraftForm({ workspaceId, fields, idea, slot, onChange, onAiWork,
       </div>
       {/* Hidden, not removed: looking at an older version must not end a run. */}
       <div hidden={readOnly}>
-        <AiFields workspaceId={workspaceId} fields={fields} idea={idea} slot={slot} disabled={disabled} onWork={onAiWork}
+        <AiFields workspaceId={workspaceId} fields={fields} imageIds={imageIds} idea={idea} slot={slot} disabled={disabled} onWork={onAiWork}
           onApply={(caption) => onChange({ ...fields, caption })} />
       </div>
       <label className="grid gap-1 text-label">

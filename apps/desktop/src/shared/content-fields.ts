@@ -14,6 +14,8 @@ export type ContentField = typeof CONTENT_FIELDS[number]
 export const MAX_TITLE_LENGTH = CAPTION_VISIBLE_CHARACTERS
 /** Leaves room for the title and hashtags in one caption. */
 export const MAX_DESCRIPTION_LENGTH = 1800
+/** Images of the post one run can look at. */
+export const MAX_POST_IMAGES = 10
 export const MAX_HASHTAGS = CAPTION_HASHTAG_LIMIT
 /** The characters caption-lint counts as a hashtag. */
 export const HASHTAG = /^#[A-Za-z0-9_]{1,50}$/
@@ -22,7 +24,10 @@ export const HASHTAG = /^#[A-Za-z0-9_]{1,50}$/
 export const codexModelId = z.string().regex(/^[\w.:-]{1,100}$/)
 export const codexEffort = z.string().regex(/^[a-z_]{1,20}$/)
 /** A model of either CLI. Claude Code does not report its default effort: `defaultEffort` is then null. */
-export type CodexModel = { id: string; name: string; isDefault: boolean; efforts: string[]; defaultEffort: string | null }
+export type CodexModel = { id: string; name: string; isDefault: boolean; efforts: string[]; defaultEffort: string | null
+  /** The CLI says the model cannot look at images. */
+  textOnly?: true
+}
 export type ModelListResult = { status: 'ready'; models: CodexModel[] } | { status: Exclude<AgentTurnStatus, 'ready'> }
 
 export const generateFieldsRequest = z.strictObject({
@@ -38,16 +43,27 @@ export const generateFieldsRequest = z.strictObject({
   ideaId: studioId.nullable(),
   /** The planned post the draft fills. It says what the post is about, so it is enough on its own. */
   slotId: studioId.nullable(),
-  /** Current field values, so a regenerated field stays consistent with the others. */
+  /** Images of the draft the operator lets the AI look at, in the order of the post. Enough on their own too. */
+  imageIds: z.array(studioId).max(MAX_POST_IMAGES).refine((ids) => new Set(ids).size === ids.length),
+  /** Current field values: a regenerated field must differ from its own and stay consistent with the others. */
   current: z.strictObject({
     title: z.string().max(MAX_TITLE_LENGTH), description: z.string().max(MAX_DESCRIPTION_LENGTH), hashtags: z.string().max(400)
   })
-}).refine(({ brief, ideaId, slotId }) => Boolean(brief || ideaId || slotId), { path: ['brief'], message: 'A draft, linked idea or planned post is required' })
+}).refine(({ brief, ideaId, slotId, imageIds }) => Boolean(brief || ideaId || slotId || imageIds.length),
+  { path: ['brief'], message: 'A draft, linked idea, planned post or image is required' })
 export type GenerateFieldsRequest = z.infer<typeof generateFieldsRequest>
 export type GeneratedFields = { title: string; description: string; hashtags: string[] }
 export type GenerateFieldsResult =
   | { status: 'completed'; fields: Partial<GeneratedFields> }
-  | { status: Exclude<AgentTurnStatus, 'completed'> | 'invalid_result' }
+  | { status: Exclude<AgentTurnStatus, 'completed'> | 'invalid_result' | 'image_too_large' }
+
+/** The generated fields that repeat their previous text. The order and case of hashtags do not count. */
+export function unchangedFields(previous: GenerateFieldsRequest['current'], generated: Partial<GeneratedFields>): ContentField[] {
+  const tags = (text: string): string => text.toLowerCase().split(/\s+/).filter(Boolean).sort().join(' ')
+  return CONTENT_FIELDS.filter((field) => field === 'hashtags'
+    ? generated.hashtags && tags(generated.hashtags.join(' ')) === tags(previous.hashtags)
+    : generated[field]?.trim() === previous[field].trim())
+}
 
 /** Title, description and hashtags as one caption, hashtags last and below the fold. */
 export function composeCaption({ title, description, hashtags }: { title: string; description: string; hashtags: string }): string {

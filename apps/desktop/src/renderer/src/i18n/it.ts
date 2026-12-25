@@ -511,8 +511,12 @@ export const it: Messages = {
       generating: 'Generazione…',
       regenerate: (field: string): string => `Rigenera ${field.toLowerCase()}`,
       cancel: 'Annulla',
-      needsTopic: 'Scrivi una didascalia o uno script, oppure crea la bozza da un’idea salvata o da uno slot pianificato. L’AI ha bisogno di un argomento.',
+      needsTopic: 'Scrivi una didascalia o uno script, crea la bozza da un’idea salvata o da uno slot pianificato, oppure fai guardare le immagini all’AI. L’AI ha bisogno di un argomento.',
       context: 'Inviato all’AI',
+      lookAtImages: (count: number): string => count === 1 ? 'Fai guardare all’AI l’immagine del post' : `Fai guardare all’AI le ${count} immagini del post`,
+      textOnly: 'Questo modello non può guardare le immagini. Scegline un altro per usarle.',
+      noImages: 'Aggiungi immagini al post dalla libreria media: l’AI potrà guardarle per scrivere il testo.',
+      contextImages: (count: number, total: number): string => `${count === 1 ? '1 immagine' : count < total ? `Le prime ${count} di ${total} immagini` : `${count} immagini`} del post, a dimensioni ridotte e senza dati sulla posizione`,
       contextDraft: 'Didascalia, script e formato di questa bozza, e i campi qui sotto',
       contextSlot: (angle: string): string => `Slot pianificato: ${angle} (taglio, pilastro e format ricorrente)`,
       contextIdea: (title: string): string => `Idea collegata: ${title} (titolo ed evidenze)`,
@@ -523,8 +527,10 @@ export const it: Messages = {
       applyHint: 'Sostituisce la didascalia con titolo, descrizione e hashtag. Salva la bozza per conservarla.',
       tooLong: (max: number): string => `La didascalia combinata supera ${max} caratteri.`,
       outcomes: {
-        invalid_result: 'Il modello non ha restituito campi utilizzabili. Riprova.'
-      }
+        invalid_result: 'Il modello non ha restituito campi utilizzabili. Riprova.',
+        image_too_large: 'Un’immagine del post è troppo grande per l’AI. Usa file fino a 32 MiB e 64 megapixel, oppure disattiva le immagini.'
+      },
+      unchanged: (fields: string): string => `Il modello ha restituito lo stesso testo di prima: ${fields}. Riprova, oppure cambia il tono o il modello.`
     },
     format: 'Formato',
     chooseFormat: 'Scegli un formato',

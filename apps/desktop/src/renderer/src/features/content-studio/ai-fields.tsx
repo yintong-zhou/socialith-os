@@ -6,9 +6,10 @@ import { NativeSelect } from '@/components/ui/native-select'
 import { useCliStatus } from '@/features/agent/model-select'
 import { useI18n } from '@/i18n'
 import { cn } from '@/lib/utils'
+import { cliModels } from '../../../../shared/ai-defaults'
 import type { CliProvider } from '../../../../shared/ai-provider'
 import {
-  composeCaption, CONTENT_FIELDS, MAX_DESCRIPTION_LENGTH, MAX_TITLE_LENGTH, TONES,
+  composeCaption, CONTENT_FIELDS, MAX_DESCRIPTION_LENGTH, MAX_POST_IMAGES, MAX_TITLE_LENGTH, TONES, unchangedFields,
   type ContentField, type GenerateFieldsResult, type Tone
 } from '../../../../shared/content-fields'
 import { MAX_CAPTION_LENGTH, type DraftFields } from '../../../../shared/studio'
@@ -25,8 +26,11 @@ type Values = Record<ContentField, string>
  * YIN-64: Codex or Claude Code suggests a title, description and hashtags. Applying only fills the caption field;
  * saving a revision is still the write, and approval stays in the editorial review.
  */
-export function AiFields({ workspaceId, fields, idea, slot, disabled, onApply, onWork }: {
-  workspaceId: string; fields: DraftFields; idea: ResearchReference | undefined; slot: PlanSlot | undefined; disabled: boolean; onApply: (caption: string) => void
+export function AiFields({ workspaceId, fields, imageIds, idea, slot, disabled, onApply, onWork }: {
+  workspaceId: string; fields: DraftFields
+  /** The images of the post, without its videos. */
+  imageIds: string[]
+  idea: ResearchReference | undefined; slot: PlanSlot | undefined; disabled: boolean; onApply: (caption: string) => void
   /** True while a run is in progress or its suggestions are not applied: opening another draft would lose them. */
   onWork: (working: boolean) => void
 }) {
@@ -37,9 +41,13 @@ export function AiFields({ workspaceId, fields, idea, slot, disabled, onApply, o
   const model = useStudioModel(workspaceId, async () => setNicheBrief(await window.socialith.getNicheBrief(workspaceId)))
   const { choice, loaded } = model
   const [tone, setTone] = useState<Tone>('friendly')
+  /** Off until the operator chooses it: the images leave this computer. */
+  const [lookAtImages, setLookAtImages] = useState(false)
   const [values, setValues] = useState<Values>({ title: '', description: '', hashtags: '' })
   const [running, setRunning] = useState<ContentField[]>()
   const [outcome, setOutcome] = useState<Outcome>()
+  /** Fields the last run returned with the same text as before. */
+  const [unchanged, setUnchanged] = useState<ContentField[]>([])
   const [applied, setApplied] = useState('')
   const turn = useRef<string | undefined>(undefined)
   /** Kept pages of other workspaces show the same fields. */
@@ -52,7 +60,9 @@ export function AiFields({ workspaceId, fields, idea, slot, disabled, onApply, o
   const brief = [fields.caption, fields.script].map((text) => text.trim()).filter(Boolean).join('\n\n')
   // A planned post without any text is here to get some. Opening the panel lists the models and runs none.
   const [startsOpen] = useState(Boolean(slot && !brief))
-  const hasTopic = Boolean(brief || idea || slot)
+  const textOnly = Boolean(choice && cliModels(model.sources, choice.provider === 'claude' ? 'claude' : 'codex')?.find(({ id }) => id === choice.model)?.textOnly)
+  const images = lookAtImages && !textOnly ? imageIds.slice(0, MAX_POST_IMAGES) : []
+  const hasTopic = Boolean(brief || idea || slot || images.length)
   async function generate(targets: ContentField[]) {
     if (turn.current || nicheBrief === undefined || !choice || !hasTopic) return
     const { provider, effort } = choice
@@ -60,13 +70,15 @@ export function AiFields({ workspaceId, fields, idea, slot, disabled, onApply, o
     turn.current = id
     setRunning(targets)
     setOutcome(undefined)
+    setUnchanged([])
     try {
       const result = await window.socialith.generateContentFields(id, workspaceId, {
-        platform: fields.platform, format: fields.format, tone, provider, model: choice.model, effort: effort ?? null, fields: targets, brief, ideaId: idea?.id ?? null, slotId: slot?.id ?? null, current: values
+        platform: fields.platform, format: fields.format, tone, provider, model: choice.model, effort: effort ?? null, fields: targets, brief, ideaId: idea?.id ?? null, slotId: slot?.id ?? null, imageIds: images, current: values
       }, locale)
       if (turn.current !== id) return
       if (result.status !== 'completed') { setOutcome({ status: result.status, provider }); return }
       const { title, description, hashtags } = result.fields
+      setUnchanged(unchangedFields(values, result.fields))
       setValues((previous) => ({
         title: title ?? previous.title, description: description ?? previous.description, hashtags: hashtags?.join(' ') ?? previous.hashtags
       }))
@@ -102,10 +114,18 @@ export function AiFields({ workspaceId, fields, idea, slot, disabled, onApply, o
             </label>
           </div>
         )}
+        {loaded && (imageIds.length > 0 ? (
+          <label className="flex items-center gap-2 text-label">
+            <input type="checkbox" className="size-4 accent-primary" checked={lookAtImages && !textOnly} disabled={disabled || busy || textOnly} onChange={(event) => setLookAtImages(event.target.checked)} />
+            {t.lookAtImages(Math.min(imageIds.length, MAX_POST_IMAGES))}
+          </label>
+        ) : <p className="text-caption text-text-secondary">{t.noImages}</p>)}
+        {textOnly && imageIds.length > 0 && <p className="text-caption text-warning">{t.textOnly}</p>}
         {model.ready && nicheBrief !== undefined && <div className="grid gap-1">
           <p className="text-label">{t.context}</p>
           <ul className="list-disc space-y-1 break-words pl-5 text-caption text-text-secondary">
             <li>{t.contextDraft}</li>
+            {images.length > 0 && <li>{t.contextImages(images.length, imageIds.length)}</li>}
             {slot && <li>{t.contextSlot(slot.angle)}</li>}
             {idea && <li>{t.contextIdea(idea.title)}</li>}
             <li>{!nicheBrief ? t.briefMissing : nicheBrief.decision === 'no_go' ? t.briefNoGo : t.contextBrief(nicheBrief.niche)}</li>
@@ -123,7 +143,8 @@ export function AiFields({ workspaceId, fields, idea, slot, disabled, onApply, o
             }}>{t.cancel}</Button>}
           </div>
         )}
-        {outcome && <p role="status" className="text-sm">{outcome.status === 'invalid_result' ? t.outcomes.invalid_result : cliStatus(outcome.status, outcome.provider)}</p>}
+        {outcome && <p role="status" className="text-sm">{outcome.status === 'invalid_result' || outcome.status === 'image_too_large' ? t.outcomes[outcome.status] : cliStatus(outcome.status, outcome.provider)}</p>}
+        {unchanged.length > 0 && <p role="status" className="text-sm">{t.unchanged(unchanged.map((field) => t.fields[field]).join(', '))}</p>}
         {loaded && CONTENT_FIELDS.map((field) => {
           const label = t.fields[field]
           const regenerating = running?.length === 1 && running[0] === field

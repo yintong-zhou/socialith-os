@@ -39,12 +39,14 @@ function jpegDimensions(header: DataView): [number, number] | undefined {
   }
 }
 
-export function checkBackgroundDimensions({ bytes, mime }: BackgroundImage): void {
+/** Width and height from the header of a PNG or JPEG, without decoding it. Zeros when the header has none. */
+export function headerDimensions({ bytes, mime }: { bytes: Uint8Array; mime: string }): [number, number] {
   const header = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
-  const dimensions = mime === 'image/png'
-    ? [header.getUint32(16), header.getUint32(20)]
-    : jpegDimensions(header)
-  const [width, height] = dimensions ?? [0, 0]
+  return (mime === 'image/png' ? [header.getUint32(16), header.getUint32(20)] : jpegDimensions(header)) ?? [0, 0]
+}
+
+export function checkBackgroundDimensions(image: BackgroundImage): void {
+  const [width, height] = headerDimensions(image)
   if (!width || !height) throw new BackgroundImageError('renderBackgroundInvalid')
   if (width > 8192 || height > 8192 || width * height > 24_000_000) {
     throw new BackgroundImageError('renderBackgroundTooLarge')

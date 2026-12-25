@@ -27,6 +27,7 @@ const inputSchema = z.object({
   /** Omitted for a turn of the local profile, which never gets MCP tools. */
   workspaceId: z.string().uuid().optional(),
   prompt: z.string().trim().min(1).max(MAX_PROMPT_LENGTH).optional(),
+  images: z.array(z.object({ mime: z.literal('image/jpeg'), base64: z.string().min(1) })).optional(),
   /** Operator-approved MCP tools for this turn. Empty means no MCP listener. */
   mcpTools: z.array(mcpTool).default([]),
   /** Checked against model/list before a thread starts. */
@@ -87,7 +88,7 @@ export async function runWorkspaceCodexTurn(
   { onText, signal, structured, onModels }: TurnObserver
 ): Promise<CodexTurnStatus> {
   const { executable, codexHome } = settingsSchema.parse(settings)
-  const { workspaceId, prompt, mcpTools, model, effort, timeoutMs } = inputSchema.parse(input)
+  const { workspaceId, prompt, images, mcpTools, model, effort, timeoutMs } = inputSchema.parse(input)
   const workspace = workspaceId === undefined ? null : getWorkspace(store, workspaceId)
   if (mcpTools.length && (structured || !workspace)) return 'configuration_rejected'
   if (signal?.aborted) return 'cancelled'
@@ -112,7 +113,7 @@ export async function runWorkspaceCodexTurn(
     }
     if (signal?.aborted) return 'cancelled'
     const child = spawn(executable, args, { cwd, env, shell: false, windowsHide: true })
-    return await runCodexProtocol(child, { cwd, mcpUrl, prompt, signal, timeoutMs, onText, structured, model, effort, onModels })
+    return await runCodexProtocol(child, { cwd, mcpUrl, prompt, images, signal, timeoutMs, onText, structured, model, effort, onModels })
   } finally {
     try {
       await mcp?.close()
