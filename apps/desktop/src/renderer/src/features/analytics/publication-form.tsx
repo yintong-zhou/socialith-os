@@ -24,12 +24,12 @@ export function PublicationForm({ approved, accounts, initialReviewId, busy, onS
   const [boosted, setBoosted] = useState(false)
   const date = new Intl.DateTimeFormat(intlLocale[locale], { dateStyle: 'medium', timeStyle: 'short' })
   return (
-    <form className="grid gap-4" onSubmit={(event) => {
+    <form className="grid grid-cols-1 gap-4" onSubmit={(event) => {
       event.preventDefault()
       onSubmit({ reviewId, permalink, publishedAt: { local: time, timeZone }, boosted, ...(accountId && { accountId }) })
     }}>
       <p className="text-text-secondary">{t.formHint}</p>
-      <label className="grid gap-1 text-label">
+      <label className="grid min-w-0 grid-cols-1 gap-1 text-label">
         {t.version}
         <NativeSelect className="w-full" required value={reviewId} disabled={busy} onChange={(event) => setReviewId(event.target.value)}>
           <option value="">{t.chooseVersion}</option>
@@ -41,20 +41,20 @@ export function PublicationForm({ approved, accounts, initialReviewId, busy, onS
           ))}
         </NativeSelect>
       </label>
-      {accounts.length > 0 && <label className="grid gap-1 text-label">
+      {accounts.length > 0 && <label className="grid min-w-0 grid-cols-1 gap-1 text-label">
         {t.account}
         <NativeSelect className="w-full" required value={accountId} disabled={busy} onChange={(event) => setAccountId(event.target.value)}>
           <option value="">{t.chooseAccount}</option>
           {accounts.map(({ id, handle }) => <option key={id} value={id}>@{handle}</option>)}
         </NativeSelect>
       </label>}
-      <label className="grid gap-1 text-label">
+      <label className="grid min-w-0 grid-cols-1 gap-1 text-label">
         {t.permalink}
         <Input type="url" required maxLength={500} placeholder="https://www.instagram.com/p/…" value={permalink} disabled={busy}
           onChange={(event) => setPermalink(event.target.value)} />
       </label>
       <div className="flex flex-wrap items-end gap-3">
-        <div className="grid min-w-0 gap-1 text-label">
+        <div className="grid min-w-0 max-w-full grid-cols-1 gap-1 text-label">
           <label htmlFor={timeId}>{t.publishedAt}</label>
           <DateTimeInput id={timeId} required value={time} disabled={busy} onValueChange={setTime} />
         </div>

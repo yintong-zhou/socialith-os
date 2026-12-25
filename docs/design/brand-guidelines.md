@@ -184,6 +184,10 @@ All pairs meet AA. Re-test any new pair, in both themes and in every state, befo
 - Mobile <768px: navigation drawer, single-column cards, simplified topbar.
 - Keep desktop navigation stable; main content scrolls independently.
 - Avoid page-level horizontal overflow at 320 CSS px; manage wide tables locally.
+- Page content is at most 1440px wide and centered.
+- Pages and cards are CSS containers: use container variants (`@md:`, `@3xl:`), because the sidebar and the columns make the window width misleading. Only the shell and the dialogs use window breakpoints.
+- Tables of records become stacked rows in a narrow card. Tables that compare columns keep their columns; if they must scroll sideways, the first column stays in place.
+- The month grid becomes the list when the page is narrower than 672px.
 
 ## 7. Iconography & Motion
 

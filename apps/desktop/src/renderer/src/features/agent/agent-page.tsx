@@ -105,7 +105,7 @@ function AgentSetup({ agent }: { agent: Agent }) {
   const signedIn = account?.status === 'ready'
 
   return (
-    <Card className="grid gap-5">
+    <Card className="grid grid-cols-1 gap-5">
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-card-title">{name}</h2>
         {settings && <StatusBadge status={signedIn ? 'approved' : 'inReview'} label={signedIn ? t.ready : t.incomplete} />}
@@ -136,7 +136,7 @@ function AgentSetup({ agent }: { agent: Agent }) {
         </Step>
 
         <Step n={3} title={t.steps.check} done={signedIn} doneLabel={t.done}>
-          <dl className="grid gap-2 text-sm sm:grid-cols-[auto_1fr] sm:gap-x-4">
+          <dl className="grid gap-2 text-sm @md:grid-cols-[auto_1fr] @md:gap-x-4">
             <dt className="text-text-secondary">{t.app}</dt>
             <dd role="status" className={cn(signedIn ? 'text-success' : account?.status === 'unavailable' && 'text-danger')}>{describe(account)}</dd>
             <dt className="text-text-secondary">{t.usual(name)}</dt>

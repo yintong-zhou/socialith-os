@@ -84,7 +84,7 @@ export function McpSettingsPage({ onWorkspacesChange }: { onWorkspacesChange: (i
 
   return (
     <div className="grid grid-cols-1 gap-5">
-      <Card className="grid gap-4">
+      <Card className="grid grid-cols-1 gap-4">
         <h1 className="text-section-title">{labels.title}</h1>
         {notice && (
           <p role={notice === 'error' ? 'alert' : 'status'} className="text-sm text-text-secondary">
@@ -118,7 +118,7 @@ export function McpSettingsPage({ onWorkspacesChange }: { onWorkspacesChange: (i
                   })
                 }}>{listener ? labels.stop : labels.start}</Button>
                 {listener && (
-                  <code className="self-center text-sm text-text-secondary">
+                  <code className="self-center text-sm break-all text-text-secondary">
                     {'http://127.0.0.1:' + listener.port + '/mcp'}
                   </code>
                 )}
@@ -130,9 +130,9 @@ export function McpSettingsPage({ onWorkspacesChange }: { onWorkspacesChange: (i
       </Card>
 
       {listener && (
-        <Card className="grid gap-4">
+        <Card className="grid grid-cols-1 gap-4">
           <h2 className="text-card-title">{labels.clients}</h2>
-          <fieldset className="grid gap-2 sm:grid-cols-2" disabled={busy}>
+          <fieldset className="grid gap-2 @md:grid-cols-2" disabled={busy}>
             <legend className="mb-2 text-label">{labels.tools}</legend>
             {MCP_TOOLS.map((tool) => (
               <label className="flex items-center gap-2 text-sm" key={tool}>
@@ -163,7 +163,7 @@ export function McpSettingsPage({ onWorkspacesChange }: { onWorkspacesChange: (i
       )}
 
       {workspaceId && (
-        <Card className="grid gap-4">
+        <Card className="grid grid-cols-1 gap-4">
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-card-title">{labels.audit}</h2>
             <Button variant="secondary" disabled={busy} onClick={() => {
@@ -173,7 +173,7 @@ export function McpSettingsPage({ onWorkspacesChange }: { onWorkspacesChange: (i
           {events.length === 0 ? <p className="text-sm text-text-secondary">{labels.emptyAudit}</p> : (
             <ul className="divide-y divide-border">
               {events.map((event) => (
-                <li key={event.id} className="grid gap-1 py-2 text-sm sm:grid-cols-3">
+                <li key={event.id} className="grid gap-1 py-2 text-sm @md:grid-cols-3">
                   <span>{labels.actions[event.operation as keyof typeof labels.actions] ?? event.operation}</span>
                   <span>{labels.outcomes[event.outcome]} · {labels.actors[event.actorType]} {event.actorId.slice(0, 8)}</span>
                   <time className="text-text-secondary" dateTime={new Date(event.createdAt).toISOString()}>

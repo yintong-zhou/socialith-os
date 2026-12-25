@@ -16,7 +16,7 @@ export function AssessmentView({ assessment, compact = false }: { assessment: Ni
         <span className="text-caption text-text-secondary">{t.by(provenance.role, provenance.model)}</span>
       </div>
       {!compact && <p className="text-caption text-text-secondary">{t.hint}</p>}
-      <dl className="grid gap-x-4 gap-y-2 sm:grid-cols-2">
+      <dl className="grid gap-x-4 gap-y-2 @md:grid-cols-2">
         {CRITERIA.map((key) => (
           <div key={key} className="min-w-0">
             <dt className="text-label">{t.criteria[key]}: <span className="text-text-secondary">{t.ratings[assessment[key].rating]}</span></dt>

@@ -338,7 +338,7 @@ function WorkspaceStudio({ workspaceId, workspaceName, ref, onReview, start, onS
           void window.socialith.openExternal(idea.sourceUrl).catch(() => setError('operationFailed'))
         }}>{research.openSource}</Button>
       </Card>}
-      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 items-start gap-5 @3xl:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
         <div className="min-w-0 space-y-5">
           <DraftForm key={editing} workspaceId={workspaceId} fields={activeFields} idea={idea} slot={slot}
             imageIds={activeFields.assetIds.filter((id) => library.assets.some((asset) => asset.id === id && asset.mime.startsWith('image/')))}

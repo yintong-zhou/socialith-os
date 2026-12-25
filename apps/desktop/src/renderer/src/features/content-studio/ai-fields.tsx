@@ -106,7 +106,7 @@ export function AiFields({ workspaceId, fields, imageIds, idea, slot, disabled, 
         <StudioModel model={model} busy={busy} />
         {loaded && (
           // Same columns as the picker above, so the fields line up.
-          <div className="grid gap-3 sm:grid-cols-[repeat(auto-fill,minmax(14rem,1fr))]">
+          <div className="grid gap-3 grid-cols-[repeat(auto-fill,minmax(min(100%,14rem),1fr))]">
             <label className="grid min-w-0 gap-1 text-label">{t.tone}
               <NativeSelect value={tone} disabled={busy} onChange={(event) => setTone(TONES.find((value) => value === event.target.value) ?? tone)}>
                 {TONES.map((value) => <option key={value} value={value}>{t.tones[value]}</option>)}

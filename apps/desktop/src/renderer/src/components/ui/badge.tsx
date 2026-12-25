@@ -46,9 +46,9 @@ export function Badge({
 export function StatusBadge({ status, label }: { status: Status; label: string }) {
   const Icon = statusIcons[status]
   return (
-    <Badge variant={status}>
+    <Badge variant={status} data-tooltip={label}>
       <Icon aria-hidden />
-      {label}
+      <span>{label}</span>
     </Badge>
   )
 }

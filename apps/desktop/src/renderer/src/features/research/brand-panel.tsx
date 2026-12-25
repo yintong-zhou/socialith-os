@@ -20,16 +20,16 @@ const textareaClass = cn(controlClass, 'h-auto min-h-20 resize-y px-3 py-2')
 
 function SimilarNamesTable({ rows, onOpened }: { rows: SimilarName[]; onOpened: (ok: boolean) => void }) {
   const { m: { brand: t, competitors } } = useI18n()
-  return <div className="overflow-x-auto">
-    <table className="w-full text-left text-sm">
+  return <div>
+    <table className="record-table w-full text-left text-sm">
       <caption className="pb-3 text-left font-semibold">{t.similarNames(rows.length)}</caption>
       <thead><tr>{[t.similarName, t.usedFor, competitors.evidence].map((title) =>
         <th key={title} scope="col" className="border-b p-2 text-label">{title}</th>)}</tr></thead>
       <tbody>{rows.map((row, index) =>
         <tr key={index} className="border-b align-top">
           <th scope="row" className="p-2">{row.name}</th>
-          <td className="p-2">{row.usedFor}</td>
-          <td className="p-2">{row.evidence}<SourceLink row={row} onOpened={onOpened} /></td>
+          <td data-label={t.usedFor} className="p-2">{row.usedFor}</td>
+          <td data-label={competitors.evidence} className="p-2">{row.evidence}<SourceLink row={row} onOpened={onOpened} /></td>
         </tr>)}</tbody>
     </table>
   </div>
@@ -66,7 +66,7 @@ function ReviewForm({ check, dirty, onDirty, onSaved, onOpened }: {
   }
 
   return <form onSubmit={(event) => void save(event)}>
-    <fieldset disabled={saving} className="grid min-w-0 gap-4">
+    <fieldset disabled={saving} className="grid min-w-0 grid-cols-1 gap-4">
       <div className="grid gap-1"><h3 className="text-card-title">{t.lookupsHeading}</h3><p className="text-sm text-text-secondary">{t.lookupsHint}</p></div>
       <ul className="divide-y border-y">
         {BRAND_LOOKUPS.map((lookup) => <li key={lookup} className="flex flex-wrap items-center gap-2 py-2">
@@ -81,7 +81,7 @@ function ReviewForm({ check, dirty, onDirty, onSaved, onOpened }: {
           </NativeSelect>
         </li>)}
       </ul>
-      <label className="grid gap-1 justify-self-start text-label">{t.decision}
+      <label className="grid max-w-full grid-cols-1 gap-1 justify-self-start text-label">{t.decision}
         <NativeSelect className="w-56" value={draft.decision} onChange={(event) => update({ decision: event.target.value as NicheDecision })}>
           {NICHE_DECISIONS.map((decision) => <option key={decision} value={decision}>{t.decisions[decision]}</option>)}
         </NativeSelect>
@@ -178,7 +178,7 @@ export function BrandPanel({ onOpenAgent }: { onOpenAgent: () => void }) {
   // Like the competitor search: a run always uses the Research choice read with the page.
   const choice = defaults && sectionChoice(defaults, 'research')
   const onOpened = (ok: boolean) => setLinkError(!ok)
-  return <Card className="grid min-w-0 gap-4">
+  return <Card className="grid min-w-0 grid-cols-1 gap-4">
     <div className="grid gap-1">
       <h2 className="text-section-title">{t.heading}</h2>
       <p className="text-sm text-text-secondary">{t.hint}</p>
@@ -203,7 +203,7 @@ export function BrandPanel({ onOpenAgent }: { onOpenAgent: () => void }) {
       <p className="min-w-0 text-sm break-words text-text-secondary">
         {m.strategy.ai.model}: <span className="text-text">{describe(choice ?? null)}</span>
       </p>
-      <Button variant="ghost" className="h-8 px-2" disabled={running} onClick={onOpenAgent}>{m.competitors.changeModel}</Button>
+      <Button variant="ghost" className="min-h-8 px-2" disabled={running} onClick={onOpenAgent}>{m.competitors.changeModel}</Button>
     </div>}
     {status && <p role="status" className="text-sm">
       {status === 'invalid_result' ? t.outcomes[status] : outcomes[status] ?? cliStatus(status, choice?.provider === 'claude' ? 'claude' : 'codex')}

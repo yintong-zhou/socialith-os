@@ -93,7 +93,7 @@ export function StrategyPage({ workspace, workspaces, onOpenSettings }: {
 
   const header = <p className="text-text-secondary">{t.intro}</p>
   if (brief === undefined) {
-    return <section className="grid max-w-5xl gap-5">{header}
+    return <section className="grid max-w-5xl grid-cols-1 gap-5">{header}
       {loadError ? <div className="flex flex-wrap items-center gap-3">
         <p role="alert" className="text-danger">{t.loadError}</p>
         <Button variant="secondary" onClick={() => { setLoadError(false); setAttempt((value) => value + 1) }}>{t.retry}</Button>
@@ -107,7 +107,7 @@ export function StrategyPage({ workspace, workspaces, onOpenSettings }: {
     </label>
   )
   return (
-    <section className="grid max-w-5xl gap-5">
+    <section className="grid max-w-5xl grid-cols-1 gap-5">
       {header}
       <Card className="grid gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -124,7 +124,7 @@ export function StrategyPage({ workspace, workspaces, onOpenSettings }: {
           ))}
         </ul>}
       </Card>
-      <Card className="grid min-w-0 gap-5">
+      <Card className="grid min-w-0 grid-cols-1 gap-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-section-title">{labels.heading}</h2>
           <div className="flex flex-wrap items-center gap-2">
@@ -133,7 +133,7 @@ export function StrategyPage({ workspace, workspaces, onOpenSettings }: {
           </div>
         </div>
         <form className="grid gap-5" onSubmit={(event) => void save(event)}>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-4 @md:grid-cols-2">
             <label className="grid gap-1 text-label">{labels.niche}
               <Input required maxLength={MAX_NICHE} value={draft.niche} onChange={(event) => update({ niche: event.target.value })} />
             </label>
@@ -146,12 +146,12 @@ export function StrategyPage({ workspace, workspaces, onOpenSettings }: {
               </NativeSelect>
             </label>
           </div>
-          <div className="grid gap-4 sm:grid-cols-2">{field('audience')}{field('positioning')}</div>
+          <div className="grid gap-4 @md:grid-cols-2">{field('audience')}{field('positioning')}</div>
           {field('voice')}
           <fieldset className="grid gap-2">
             <legend className="text-label">{labels.pillars}</legend>
             <p className="text-caption text-text-secondary">{labels.pillarsHint}</p>
-            <div className="grid gap-2 sm:grid-cols-2">
+            <div className="grid gap-2 @md:grid-cols-2">
               {draft.pillars.map((pillar, index) => (
                 <div key={index} className="flex items-center gap-1">
                   <Input aria-label={labels.pillar(index + 1)} maxLength={NICHE_LIMITS.pillar} value={pillar}
@@ -169,7 +169,7 @@ export function StrategyPage({ workspace, workspaces, onOpenSettings }: {
             <p className="text-caption text-text-secondary">{labels.formatsHint}</p>
             <ol className="grid gap-3">
               {draft.formats.map((format, index) => (
-                <li key={index} className="grid items-end gap-2 rounded-input border border-border p-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_minmax(0,1fr)_auto]">
+                <li key={index} className="grid items-end gap-2 rounded-input border border-border p-3 @2xl:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_minmax(0,1fr)_auto]">
                   <label className="grid gap-1 text-caption text-text-secondary">{labels.format(index + 1)} · {labels.formatName}
                     <Input required={index < 3} maxLength={NICHE_LIMITS.formatName} value={format.name} onChange={(event) => setFormat(index, 'name', event.target.value)} />
                   </label>
@@ -198,7 +198,7 @@ export function StrategyPage({ workspace, workspaces, onOpenSettings }: {
             {dirty && brief?.assessment && !pending && <p className="text-sm text-warning">{labels.assessmentDropped}</p>}
             {pending && <div className="flex flex-wrap items-center gap-2">
               <p className="text-sm">{labels.pendingAssessment(pending.provenance.model)}</p>
-              <Button variant="ghost" className="h-8 px-2" onClick={() => setPending(undefined)}>{labels.keepAssessment}</Button>
+              <Button variant="ghost" className="min-h-8 px-2" onClick={() => setPending(undefined)}>{labels.keepAssessment}</Button>
             </div>}
             <div className="flex flex-wrap items-center gap-3">
               <Button type="submit" loading={saving} disabled={saving}>{saving ? labels.saving : labels.save}</Button>

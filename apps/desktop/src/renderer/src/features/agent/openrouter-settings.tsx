@@ -68,7 +68,7 @@ export function OpenRouterSettings() {
         })}>{t.remove}</Button>}
       </form>
       <p className="text-caption text-text-secondary">{t.note}</p>
-      <Button variant="ghost" className="-ml-2 h-auto min-h-10 justify-self-start px-2 text-left whitespace-normal" onClick={() => {
+      <Button variant="ghost" className="-ml-2 justify-self-start px-2 text-left" onClick={() => {
         void window.socialith.openExternal('https://openrouter.ai/keys').catch(() => setMessage('error'))
       }}><ExternalLink aria-hidden />{t.getKey}</Button>
       <div aria-live="polite" className="empty:absolute">

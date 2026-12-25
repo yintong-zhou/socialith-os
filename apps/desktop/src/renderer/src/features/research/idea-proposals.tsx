@@ -126,7 +126,7 @@ export function IdeaProposals({ workspaceId, ideaCount, onSaved, onOpenAgent, on
     || status === 'timed_out' || status === 'error' ? t.outcomes[status] : cliStatus(status, choice?.provider === 'claude' ? 'claude' : 'codex'))
   // A decision made during a run must not hide its Cancel button.
   const blocked = source && !running && (!brief ? t.outcomes.no_brief : brief.decision === 'no_go' ? t.outcomes.no_go : undefined)
-  return <Card className="grid min-w-0 gap-4">
+  return <Card className="grid min-w-0 grid-cols-1 gap-4">
     <div className="grid gap-1">
       <h2 ref={heading} tabIndex={-1} className="text-section-title outline-none">{t.heading}</h2>
       <p className="text-sm text-text-secondary">{t.hint}</p>
@@ -158,7 +158,7 @@ export function IdeaProposals({ workspaceId, ideaCount, onSaved, onOpenAgent, on
         <p className="min-w-0 text-sm break-words text-text-secondary">
           {m.strategy.ai.model}: <span className="text-text">{describe(choice ?? null)}</span>
         </p>
-        <Button variant="ghost" className="h-8 px-2" disabled={running} onClick={onOpenAgent}>{m.competitors.changeModel}</Button>
+        <Button variant="ghost" className="min-h-8 px-2" disabled={running} onClick={onOpenAgent}>{m.competitors.changeModel}</Button>
       </div>
     </>}
     {outcomeText && <p role="status" className="text-sm">{outcomeText}</p>}

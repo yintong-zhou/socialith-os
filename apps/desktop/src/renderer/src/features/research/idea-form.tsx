@@ -46,7 +46,7 @@ export function IdeaForm({ workspaceId, onSaved, onOpen, onClose }: {
     <Card>
       <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); void save() }}>
         <h2 className="text-section-title">{research.addIdea}</h2>
-        <div className="grid gap-3 md:grid-cols-2">
+        <div className="grid gap-3 @lg:grid-cols-2">
           <label className="grid min-w-0 gap-1 text-label">
             {research.title}
             <Input required maxLength={IDEA_LIMITS.title} value={fields.title} onChange={(event) => change('title', event.target.value)} disabled={busy} />

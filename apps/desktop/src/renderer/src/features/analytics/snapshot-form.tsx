@@ -56,7 +56,7 @@ export function SnapshotForm({ publication, window, now, busy, onSubmit, onCance
   }
 
   return (
-    <form className="grid gap-4 rounded-input border p-4" aria-label={t.snapshotForm(t.windows[window])}
+    <form className="grid grid-cols-1 gap-4 rounded-input border p-4" aria-label={t.snapshotForm(t.windows[window])}
       onSubmit={(event) => { event.preventDefault(); submit() }}>
       <div>
         <h3 className="text-label">{t.snapshotForm(t.windows[window])}</h3>
@@ -70,17 +70,17 @@ export function SnapshotForm({ publication, window, now, busy, onSubmit, onCance
         </label>
       )}
       {missed ? <p className="text-text-secondary">{t.missedHint}</p> : <>
-        <div className="grid max-w-64 gap-1 text-label">
+        <div className="grid max-w-64 grid-cols-1 gap-1 text-label">
           <label htmlFor={`${publication.id}-read-at`}>{t.readAt}</label>
           <DateTimeInput id={`${publication.id}-read-at`} required value={readAt} disabled={busy} onValueChange={setReadAt} />
         </div>
-        <fieldset className="grid gap-2">
+        <fieldset className="grid min-w-0 grid-cols-1 gap-2">
           <legend className="mb-2 text-caption text-text-secondary">{t.valuesHint}</legend>
           {METRICS.map((metric) => {
             const field = fields[metric]
             const empty = field.value.trim() === ''
             return (
-              <div key={metric} className="grid items-center gap-2 sm:grid-cols-[8rem_10rem_minmax(0,16rem)]">
+              <div key={metric} className="grid items-center gap-2 @lg:grid-cols-[8rem_minmax(0,10rem)_minmax(0,16rem)]">
                 <label htmlFor={`${publication.id}-${metric}`} className="text-label">{t.metrics[metric]}</label>
                 <Input id={`${publication.id}-${metric}`} type="number" min={0} step={1} max={Number.MAX_SAFE_INTEGER} inputMode="numeric"
                   className="text-right tabular-nums" value={field.value} disabled={busy} onChange={(event) => update(metric, { value: event.target.value })} />

@@ -40,7 +40,7 @@ export function ProviderPicker({ label, value: pick, onChange, fixed, providers 
   const cliModel = models?.find(({ id }) => id === value.model)
   const available = (provider: ProviderId) => Boolean((provider === 'openrouter' ? sources.openRouterModels : cliModels(sources, provider))?.length)
   return (
-    <fieldset className="grid gap-3 sm:grid-cols-[repeat(auto-fit,minmax(14rem,1fr))]" disabled={disabled}>
+    <fieldset className="grid gap-3 @lg:grid-cols-[repeat(auto-fit,minmax(14rem,1fr))]" disabled={disabled}>
       {/* A legend that only repeats the field label below it stays for screen readers. */}
       <legend className={cn('mb-2 text-label text-text-secondary', label === t.model && 'sr-only')}>{label}</legend>
       {!fixed && (
@@ -51,7 +51,7 @@ export function ProviderPicker({ label, value: pick, onChange, fixed, providers 
           </NativeSelect>
         </label>
       )}
-      <label className={cn('grid min-w-0 gap-1 text-label', fixed && 'sm:col-span-2')}>{fixed ? `${t.providers[value.provider]} · ${t.model}` : t.model}
+      <label className={cn('grid min-w-0 gap-1 text-label', fixed && '@lg:col-span-2')}>{fixed ? `${t.providers[value.provider]} · ${t.model}` : t.model}
         <NativeSelect className="w-full" value={value.model} {...problemProps(problem === 'model', problemId)}
           onChange={(event) => onChange({ ...value, model: event.target.value, effort: '' })}>
           {value.provider === 'openrouter'
@@ -96,7 +96,7 @@ function ResultCard({ author, critic, onApply, onUseAssessment }: {
             <div key={field} className="grid gap-1 border-t pt-3">
               <div className="flex items-center justify-between gap-2">
                 <dt className="text-label">{labels[field]}</dt>
-                <Button variant="ghost" className="h-8 px-2" onClick={() => onApply(field === 'pillars' ? { pillars: [...brief.pillars] }
+                <Button variant="ghost" className="min-h-8 px-2" onClick={() => onApply(field === 'pillars' ? { pillars: [...brief.pillars] }
                   : field === 'formats' ? { formats: brief.formats.map((format) => ({ ...format })) } : { [field]: brief[field] })}>
                   {t.apply(labels[field])}
                 </Button>
@@ -257,7 +257,7 @@ export function AiPanel({ workspaceId, draft, onApply, onUseAssessment, onOpenAg
             <Button variant="secondary" onClick={onOpenAgent}>{t.openRouterSetup}</Button>
           </div>
         )}
-        <label className="grid gap-1 text-label sm:max-w-xs">{t.mode}
+        <label className="grid gap-1 text-label @md:max-w-xs">{t.mode}
           <NativeSelect value={mode} disabled={running} onChange={(event) => setMode(event.target.value === 'panel' ? 'panel' : 'single')}>
             <option value="single">{t.modes.single}</option>
             <option value="panel" disabled={!codexReady || !openRouterReady}>{t.modes.panel}</option>
@@ -289,7 +289,7 @@ export function AiPanel({ workspaceId, draft, onApply, onUseAssessment, onOpenAg
           {error && <p role="alert" className="text-sm text-danger">{m.agent.statuses.error}</p>}
           {result && <>
             <h3 className="text-card-title">{t.results}</h3>
-            <div className={cn('grid gap-4', result.authors.length > 1 && 'lg:grid-cols-2')}>
+            <div className={cn('grid gap-4', result.authors.length > 1 && '@3xl:grid-cols-2')}>
               {result.authors.map((author) => <ResultCard key={author.choice.provider} author={author} critic={result.critic}
                 onApply={onApply} onUseAssessment={onUseAssessment} />)}
             </div>

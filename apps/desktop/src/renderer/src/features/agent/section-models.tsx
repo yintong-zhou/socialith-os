@@ -43,7 +43,7 @@ export function SectionModels({ defaults, lists, onSave }: {
         const problemId = `${id}-${section}`
         const save = (choice: SavedChoice | null) => onSave({ sections: { [section]: choice } })
         return (
-          <div key={section} role="group" aria-label={names[section]} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div key={section} role="group" aria-label={names[section]} className="grid grid-cols-1 gap-3 @md:grid-cols-2">
             <label className="grid min-w-0 content-start gap-1 text-label">{names[section]}
               <NativeSelect className="w-full" value={saved ? `${saved.provider}:${saved.model}` : ''} {...problemProps(problem === 'model', problemId)}
                 onChange={(event) => save(parseValue(event.target.value))}>
@@ -61,7 +61,7 @@ export function SectionModels({ defaults, lists, onSave }: {
             {cli && cliModel && <EffortSelect model={cliModel} value={cli.effort ?? ''} problemId={problemId}
               onChange={(effort) => save({ ...cli, effort: effort || null })} />}
             <ChoiceProblem id={problemId} problem={problem} />
-            <p className="text-caption break-words text-text-secondary sm:col-span-full">
+            <p className="text-caption break-words text-text-secondary @md:col-span-full">
               {t.current}: {describe(sectionChoice(defaults, section))}{section === 'strategy' && ` · ${t.strategyHint}`}
             </p>
           </div>

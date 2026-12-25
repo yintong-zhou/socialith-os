@@ -48,8 +48,8 @@ export function MonthGrid({ items, month, timeZone, label, onOpen, onOpenSlot }:
   }
 
   return (
-    <Card className="overflow-x-auto">
-      <table ref={grid} role="grid" className="w-full min-w-[42rem] table-fixed border-collapse" onKeyDown={move}>
+    <Card className="relative">
+      <table ref={grid} role="grid" className="w-full table-fixed border-collapse" onKeyDown={move}>
         <caption className="sr-only">{label}</caption>
         <thead>
           <tr>
@@ -84,7 +84,8 @@ export function MonthGrid({ items, month, timeZone, label, onOpen, onOpenSlot }:
                             <button type="button" tabIndex={tab} onClick={() => slot ? onOpenSlot(slot) : onOpen(entry.draftId)}
                               className={cn('grid w-full gap-1 rounded-input border bg-surface px-1.5 py-1 text-left text-caption text-text hover:bg-primary-soft',
                                 slot && 'border-dashed border-border-control')}>
-                              <span className="flex flex-wrap items-center justify-between gap-1">
+                              {/* Under 55rem a day is too thin for the longest status: the badge keeps its icon and its name for screen readers. */}
+                              <span className="flex flex-wrap items-center justify-between gap-1 @max-[55rem]:[&_svg+span]:sr-only">
                                 <time dateTime={new Date(planned).toISOString()}>{time.format(planned)}</time>
                                 {slot ? <SlotBadge slot={slot} /> : <StatusBadge status={entry.status} label={m.status[entry.status]} />}
                               </span>

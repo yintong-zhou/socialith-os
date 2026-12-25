@@ -161,7 +161,7 @@ export function ClaudeTerminal({ workspace }: { workspace: StudioWorkspace }) {
       <details className="text-sm">
         <summary className="cursor-pointer text-label text-text-secondary">{labels.tools(tools.length)}</summary>
         <p className="mt-2 text-text-secondary">{labels.claudeToolsHint}</p>
-        <fieldset className="mt-2 grid gap-2 sm:grid-cols-2" disabled={busy}>
+        <fieldset className="mt-2 grid gap-2 @md:grid-cols-2" disabled={busy}>
           <legend className="sr-only">{m.mcp.tools}</legend>
           {MCP_TOOLS.map((tool) => (
             <label className="flex items-center gap-2" key={tool}>

@@ -30,8 +30,8 @@ export function CaptionChecks({ caption }: { caption: string }) {
   const issues = result.findings.filter(({ status }) => status !== 'pass')
 
   return (
-    <section aria-label={t.title} className="grid gap-2 rounded-input border border-border p-3">
-      <div className="flex items-center justify-between gap-2">
+    <section aria-label={t.title} className="grid grid-cols-1 gap-2 rounded-input border border-border p-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
         <span className="text-label">{t.title}</span>
         <StatusBadge status={verdictStatus[result.verdict]} label={t.verdicts[result.verdict]} />
       </div>

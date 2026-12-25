@@ -28,8 +28,8 @@ export function ComparisonTable({ rows, caption, onOpened }: {
   rows: (Competitor & Partial<Pick<BrandCompetitor, 'kind'>>)[]; caption: string; onOpened: (ok: boolean) => void
 }) {
   const { m: { brand, competitors: labels } } = useI18n()
-  return <div className="overflow-x-auto">
-    <table className="w-full text-left text-sm">
+  return <div>
+    <table className="record-table w-full text-left text-sm">
       <caption className="pb-3 text-left font-semibold">{caption}</caption>
       <thead><tr>{[labels.competitor, labels.audience, labels.offer, labels.evidence].map((title) =>
         <th key={title} scope="col" className="border-b p-2 text-label">{title}</th>)}</tr></thead>
@@ -37,8 +37,8 @@ export function ComparisonTable({ rows, caption, onOpened }: {
         <tr key={index} className="border-b align-top">
           <th scope="row" className="p-2"><span className="block">{row.name}</span>
             <span className="font-normal text-text-secondary">{labels[row.relevance]}{row.kind && ` · ${brand.kinds[row.kind]}`}</span></th>
-          <td className="p-2">{row.audience}</td><td className="p-2">{row.offer}</td>
-          <td className="p-2">{row.evidence}<SourceLink row={row} onOpened={onOpened} /></td>
+          <td data-label={labels.audience} className="p-2">{row.audience}</td><td data-label={labels.offer} className="p-2">{row.offer}</td>
+          <td data-label={labels.evidence} className="p-2">{row.evidence}<SourceLink row={row} onOpened={onOpened} /></td>
         </tr>)}</tbody>
     </table>
   </div>
@@ -93,7 +93,7 @@ export function CompetitorPanel({ workspaceId, onOpenAgent }: { workspaceId: str
   const outcomes: Partial<Record<string, string>> = labels.outcomes
   // The panel has no picker of its own: a run always uses the choice read with the page.
   const provider = defaults && sectionChoice(defaults, 'research')?.provider === 'claude' ? 'claude' : 'codex'
-  return <Card className="grid min-w-0 gap-4">
+  return <Card className="grid min-w-0 grid-cols-1 gap-4">
     <div className="grid gap-1"><h2 className="text-section-title">{labels.heading}</h2><p className="text-sm text-text-secondary">{labels.hint}</p></div>
     <form className="flex flex-wrap items-end gap-2" onSubmit={(event) => void search(event)}>
       <label className="grid min-w-0 flex-1 basis-44 gap-1 text-label">{labels.niche}
@@ -110,7 +110,7 @@ export function CompetitorPanel({ workspaceId, onOpenAgent }: { workspaceId: str
       <p className="min-w-0 text-sm break-words text-text-secondary">
         {m.strategy.ai.model}: <span className="text-text">{describe(sectionChoice(defaults, 'research'))}</span>
       </p>
-      <Button variant="ghost" className="h-8 px-2" disabled={running} onClick={onOpenAgent}>{labels.changeModel}</Button>
+      <Button variant="ghost" className="min-h-8 px-2" disabled={running} onClick={onOpenAgent}>{labels.changeModel}</Button>
     </div>}
     {status && <p role="status" className="text-sm">{status === 'no_results' || status === 'invalid_result' ? outcomes[status] : outcomes[status] ?? cliStatus(status, provider)}</p>}
     {(status === 'not_configured' || status === 'authentication_required' || status === 'unavailable') &&

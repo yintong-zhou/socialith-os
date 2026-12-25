@@ -98,10 +98,10 @@ export function CompareNiches({ workspaces, workspaceId, refresh, onDecided }: {
     </label>
   )
   return (
-    <Card className="grid min-w-0 gap-4">
+    <Card className="grid min-w-0 grid-cols-1 gap-4">
       <div className="grid gap-1"><h2 className="text-section-title">{t.heading}</h2><p className="text-sm text-text-secondary">{t.hint}</p></div>
       {workspaces.length < 2 ? <p className="text-sm text-text-secondary">{t.needsTwo}</p> : <>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-3 @md:grid-cols-2">
           {select(t.first, first, setFirst)}
           {select(t.second, second, setSecond)}
         </div>
@@ -111,7 +111,7 @@ export function CompareNiches({ workspaces, workspaceId, refresh, onDecided }: {
             className={cn('text-sm', message === 'decisionSaved' ? 'text-success' : 'text-danger')}>{t[message]}</p>}
         </div>
         {ready && !shown && message !== 'error' && <p role="status" className="text-sm text-text-secondary">{t.loading}</p>}
-        {ready && shown && <div className="grid gap-4 md:grid-cols-2">
+        {ready && shown && <div className="grid gap-4 @2xl:grid-cols-2">
           {shown.map((side) => <Side key={`${side.workspaceId}-${side.brief?.updatedAt ?? 0}`} side={side} busy={busy !== undefined}
             onDecide={(decision, note) => void decide(side, decision, note)} />)}
         </div>}

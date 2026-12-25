@@ -276,6 +276,40 @@
   }
 }
 
+/* A table of texts. In a narrow card each row becomes a record: the row header is its title and every cell shows the name of
+   its column from data-label. The headers stay in the page for screen readers, so the visible copy is hidden from them.
+   Outside the layers, because it must win over the padding utilities of the cells. */
+@container (width < 36rem) {
+  .record-table :is(caption, tbody, tr, th, td),
+  .record-table {
+    display: block;
+  }
+  .record-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .record-table tbody tr {
+    padding-block: 12px;
+  }
+  .record-table tbody :is(th, td) {
+    padding: 0;
+    overflow-wrap: anywhere;
+  }
+  .record-table tbody td {
+    margin-top: 8px;
+  }
+  .record-table td::before {
+    content: attr(data-label) / '';
+    display: block;
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+    line-height: var(--text-caption--line-height);
+  }
+}
+
 /* Customizable <select> (NativeSelect): brand guide §4 menu surface, §8.1 selected state.
    Pure CSS, nothing injected at runtime, so the strict CSP holds. */
 @layer components {

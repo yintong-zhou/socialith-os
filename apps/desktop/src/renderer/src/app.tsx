@@ -266,7 +266,7 @@ function AppShell({ profile, onProfileChange, theme, onToggleTheme }: AppShellPr
   }
 
   return (
-    <div className="grid h-dvh grid-cols-[auto_minmax(0,1fr)]">
+    <div className="grid h-dvh grid-cols-[auto_minmax(0,1fr)] grid-rows-[minmax(0,1fr)]">
       <Sidebar active={active} onNavigate={navigate} workspaces={workspaces ?? []}
         workspaceId={workspaceId} onWorkspaceChange={switchWorkspace} />
       <div className="flex min-h-0 flex-col">
@@ -281,7 +281,10 @@ function AppShell({ profile, onProfileChange, theme, onToggleTheme }: AppShellPr
           </div>
         )}
         <main ref={main} className="relative min-h-0 flex-1 overflow-y-auto px-4 py-8 md:px-8">
-          <KeptPages active={workspaceModules.has(active) ? `${active}:${workspaceId}` : active} render={renderPage} />
+          {/* Pages size themselves on this box, not on the window: the sidebar takes 56 to 240px of it. */}
+          <div className="@container mx-auto w-full max-w-[90rem]">
+            <KeptPages active={workspaceModules.has(active) ? `${active}:${workspaceId}` : active} render={renderPage} />
+          </div>
         </main>
       </div>
       {workspace && reviewDraftId && <EditorialReviewDialog key={reviewDraftId} workspace={workspace} draftId={reviewDraftId}
