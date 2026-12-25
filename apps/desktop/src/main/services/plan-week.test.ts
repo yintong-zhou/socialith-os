@@ -21,7 +21,7 @@ const brief: NicheBriefFields = {
   formats: ['Quick lesson', 'Field notes', 'Before and after'].map((name) => ({ name, description: 'About ' + name, cadence: 'twice a week' }))
 }
 // Monday 18 January 2027; "now" is the Wednesday of the week before.
-const request: ProposeWeekRequest = { start: '2027-01-18', timeZone, provider: 'codex', model: 'gpt-synthetic', effort: 'low' }
+const request: ProposeWeekRequest = { start: '2027-01-18', period: 'week', timeZone, provider: 'codex', model: 'gpt-synthetic', effort: 'low' }
 const proposed = { local: '2027-01-19T09:30', pillar: 'Light', recurringFormat: 'Quick lesson', postType: 'image', angle: 'Arrive before dawn', idea: '' }
 const stored: PlanSlotInput = {
   planned: { local: '2027-01-20T18:00', timeZone }, pillar: 'Gear', recurringFormat: 'Field notes', postType: 'reel', angle: 'Tripod in the wind', ideaId: null
@@ -113,10 +113,33 @@ describe('what a proposal sends', () => {
     expect(await propose(answering({ ...proposed, idea: String(rows.length + 1) }))).toEqual({ status: 'invalid_result' })
   })
 
+  it('sends the slots of the whole month and offers only its days', async () => {
+    savePlanSlot(store, workspaceId, null, stored)
+    savePlanSlot(store, workspaceId, null, { ...stored, planned: { local: '2027-02-28T23:30', timeZone }, angle: 'Last of February' })
+    savePlanSlot(store, workspaceId, null, { ...stored, planned: { local: '2027-03-01T00:30', timeZone }, angle: 'In March' })
+    const february = answering()
+    await propose(february, { start: '2027-02-01', period: 'month' })
+    expect(sent(february, 'Days')).toHaveLength(28)
+    expect((sent(february, 'Existing slots') as { angle: string }[]).map(({ angle }) => angle)).toEqual(['Last of February'])
+    expect(promptOf(february)).toContain('Plan one month of Instagram posts for one account: propose the slots that are still missing, at most 31.')
+    // The current month: from today on.
+    const january = answering()
+    await propose(january, { start: '2027-01-01', period: 'month' })
+    expect(sent(january, 'Days')[0]).toBe('Wednesday 2027-01-13')
+    expect(sent(january, 'Days')).toHaveLength(19)
+  })
+
+  it('carries a full month of ordinary slots', async () => {
+    for (let day = 1; day <= 28; day++) savePlanSlot(store, workspaceId, null, { ...stored, planned: { local: `2027-02-${String(day).padStart(2, '0')}T18:00`, timeZone }, angle: 'x'.repeat(100) })
+    const session = answering()
+    expect(await propose(session, { start: '2027-02-01', period: 'month' })).toMatchObject({ status: 'completed' })
+    expect(sent(session, 'Existing slots')).toHaveLength(28)
+  })
+
   it('starts no run when the week already holds more slots than a prompt can carry', async () => {
     for (let index = 0; index < 100; index++) savePlanSlot(store, workspaceId, null, { ...stored, angle: 'x'.repeat(200) })
     const session = answering()
-    await expect(propose(session)).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+    expect(await propose(session)).toEqual({ status: 'too_long' })
     expect(session.start).not.toHaveBeenCalled()
   })
 })
@@ -129,11 +152,13 @@ describe('when a proposal may run', () => {
     expect(await propose(session)).toEqual({ status: 'no_go' })
     expect(session.start).not.toHaveBeenCalled()
     setNicheDecision(store, workspaceId, 'undecided', '')
-    expect(await propose(session)).toEqual({ status: 'completed', slots: [] })
+    expect(await propose(session)).toEqual({ status: 'completed', slots: [], skipped: 0 })
   })
 
   it.each([
     ['a week that is over', { start: '2027-01-04' }],
+    ['a month that is over', { start: '2026-12-01', period: 'month' as const }],
+    ['a month from the middle', { period: 'month' as const }],
     ['an unknown time zone', { timeZone: 'Mars/Base' }],
     ['a date that does not exist', { start: '2027-02-30' }]
   ])('refuses %s before starting a run', async (_name, change) => {
@@ -155,7 +180,7 @@ describe('what comes back', () => {
     expect(await propose(session)).toEqual({ status: 'completed', slots: [
       { planned: { local: '2027-01-19T09:30', timeZone }, pillar: 'Light', recurringFormat: 'Quick lesson', postType: 'image', angle: 'Arrive before dawn', ideaId: null },
       { planned: { local: '2027-01-22T18:00', timeZone }, pillar: 'Places', recurringFormat: 'Quick lesson', postType: 'carousel', angle: 'Low tide', ideaId }
-    ] })
+    ], skipped: 0 })
     expect(listPlanSlots(store, workspaceId)).toEqual([])
     const [, turn, , options] = session.start.mock.calls[0]!
     expect(turn).toMatchObject({ workspaceId, tools: [] })
@@ -173,8 +198,10 @@ describe('what comes back', () => {
     ['a time with an offset', { local: '2027-01-19T09:30Z' }],
     ['a time that does not exist', { local: '2027-01-19T25:00' }],
     ['an extra field', { approved: true }]
-  ])('rejects the whole answer for %s', async (_name, change) => {
-    expect(await propose(answering(proposed, { ...proposed, ...change }))).toEqual({ status: 'invalid_result' })
+  ])('leaves out a slot with %s, and rejects an answer with nothing else', async (_name, change) => {
+    const result = await propose(answering(proposed, { ...proposed, ...change }))
+    expect(result).toMatchObject({ status: 'completed', slots: [{ angle: 'Arrive before dawn', pillar: 'Light', ideaId: null }], skipped: 1 })
+    expect(await propose(answering({ ...proposed, ...change }))).toEqual({ status: 'invalid_result' })
   })
 
   it('rejects a time in the past and one the clock change skips', async () => {
@@ -188,8 +215,11 @@ describe('what comes back', () => {
 
   it('rejects text that is not the expected JSON and more slots than allowed', async () => {
     for (const answer of ['', 'not json', '[]', '{}']) expect(await propose(sessions(answer))).toEqual({ status: 'invalid_result' })
-    expect(await propose(answering(...Array.from({ length: MAX_PROPOSED_SLOTS }, () => proposed)))).toMatchObject({ status: 'completed' })
-    expect(await propose(answering(...Array.from({ length: MAX_PROPOSED_SLOTS + 1 }, () => proposed)))).toEqual({ status: 'invalid_result' })
+    for (const change of [{ start: '2027-01-18', period: 'week' }, { start: '2027-01-01', period: 'month' }] as const) {
+      const many = Array.from({ length: MAX_PROPOSED_SLOTS[change.period] }, () => proposed)
+      expect(await propose(answering(...many), change)).toMatchObject({ status: 'completed' })
+      expect(await propose(answering(...many, proposed), change)).toEqual({ status: 'invalid_result' })
+    }
   })
 
   it('passes the provider status through and omits an unset effort', async () => {

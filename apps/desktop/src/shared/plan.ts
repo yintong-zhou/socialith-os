@@ -47,9 +47,15 @@ export function openSlots(slots: PlanSlot[], entries: EditorialEntry[]): PlanSlo
 const DAY = 86_400_000
 const dateKey = (at: number) => new Date(at).toISOString().slice(0, 10)
 
-/** The seven calendar dates (YYYY-MM-DD) of the week that starts on `start`. */
-export const weekDays = (start: string): string[] =>
-  Array.from({ length: 7 }, (_, index) => dateKey(Date.parse(start) + index * DAY))
+/** What one proposal covers: a week from any day, or a calendar month from its first day. */
+export const PLAN_PERIODS = ['week', 'month'] as const
+export type PlanPeriod = typeof PLAN_PERIODS[number]
+
+/** The calendar dates (YYYY-MM-DD) of the period that starts on `start`. */
+export function periodDays(start: string, period: PlanPeriod): string[] {
+  const days = Array.from({ length: period === 'week' ? 7 : 31 }, (_, index) => dateKey(Date.parse(start) + index * DAY))
+  return period === 'week' ? days : days.filter((day) => day.startsWith(start.slice(0, 7)))
+}
 
 /** First days of the week that contains `today` and of the next ones. `weekStart` is 0 for Sunday, 1 for Monday. */
 export function upcomingWeeks(today: string, weekStart: 0 | 1, count: number): string[] {
@@ -58,26 +64,34 @@ export function upcomingWeeks(today: string, weekStart: 0 | 1, count: number): s
   return Array.from({ length: count }, (_, index) => dateKey(first + index * 7 * DAY))
 }
 
-/** An AI proposal for one week. Main reads the brief, the ideas and the slots itself. Proposing saves nothing. */
+/** First days of the month that contains `today` and of the next ones. */
+export function upcomingMonths(today: string, count: number): string[] {
+  const at = new Date(today)
+  return Array.from({ length: count }, (_, index) => dateKey(Date.UTC(at.getUTCFullYear(), at.getUTCMonth() + index, 1)))
+}
+
+/** An AI proposal for one week or one month. Main reads the brief, the ideas and the slots itself. Proposing saves nothing. */
 export const proposeWeekRequest = z.strictObject({
   start: z.iso.date(),
+  period: z.enum(PLAN_PERIODS),
   timeZone: editorialPlan.unwrap().shape.timeZone,
   provider: z.enum(CLI_PROVIDERS), model: codexModelId, effort: codexEffort.nullable()
-})
+}).refine(({ start, period }) => period === 'week' || start.endsWith('-01'), { path: ['start'], message: 'A month starts on its first day' })
 export type ProposeWeekRequest = z.infer<typeof proposeWeekRequest>
 export type ProposeWeekResult =
-  | { status: 'completed'; slots: PlanSlotInput[] }
-  | { status: Exclude<AgentTurnStatus, 'completed'> | 'invalid_result' | 'no_brief' | 'no_go' }
+  /** `skipped` counts the proposed slots that failed a check and were left out. */
+  | { status: 'completed'; slots: PlanSlotInput[]; skipped: number }
+  | { status: Exclude<AgentTurnStatus, 'completed'> | 'invalid_result' | 'no_brief' | 'no_go' | 'too_long' }
 
 /** What a proposal sends, for main and for the panel that lists it: the ideas in use, shortlisted ones first. */
 export const weekIdeas = (ideas: ResearchIdea[]): ResearchIdea[] =>
   (['shortlisted', 'saved'] as const).flatMap((status) => ideas.filter((idea) => idea.status === status))
 
-/** And the slots of the week, also those whose post is in review or live. The slot of an archived draft no longer counts. */
-export function weekSlots(slots: PlanSlot[], entries: EditorialEntry[], start: string, timeZone: string): PlanSlot[] {
+/** And the slots of the period, also those whose post is in review or live. The slot of an archived draft no longer counts. */
+export function periodSlots(slots: PlanSlot[], entries: EditorialEntry[], days: string[], timeZone: string): PlanSlot[] {
   const formatter = wallTimeFormatter(timeZone)
-  const days = new Set(weekDays(start))
+  const inPeriod = new Set(days)
   const drafts = new Set(entries.map(({ draftId }) => draftId))
   return slots.filter(({ draftId, planned }) =>
-    (draftId === null || drafts.has(draftId)) && days.has(wallTime(formatter, planned.at).slice(0, 10)))
+    (draftId === null || drafts.has(draftId)) && inPeriod.has(wallTime(formatter, planned.at).slice(0, 10)))
 }

@@ -30,7 +30,7 @@ A run goes on when the operator opens another page, section, Research scope or w
 - **Where it lives.** In the window's memory only. Closing the app loses runs, unused results and unsaved edits.
 - **One draft at a time.** Opening another draft in Content Studio still ends the run of the current one, so the app asks first.
 - **Slots are unchanged.** Each CLI still runs one turn at a time. A second run, or a model list, answers `busy` while another page is using that CLI.
-- **Week proposal.** The dialog blocks the rest of the app, so **Continue in background** closes it and keeps the run.
+- **Plan proposal.** The dialog blocks the rest of the app, so **Continue in background** closes it and keeps the run.
 - **Not kept.** Model lists that load in a page with nothing else in progress. They run no model and load again.
 
 ## Default models
@@ -42,13 +42,13 @@ A run goes on when the operator opens another page, section, Research scope or w
 | Section | Providers | Where the choice applies |
 | --- | --- | --- |
 | Research | Codex, Claude Code | Main applies it to **Find competitors**, to [idea proposals](#idea-proposals) and to [brand research](#brand-research). The page shows the model in use and links to Settings. |
-| Content Studio | Codex, Claude Code | The picker starts from it, in Content Studio and in **Propose week** ([Week proposal](#week-proposal)). |
+| Content Studio | Codex, Claude Code | The picker starts from it, in Content Studio and in **Propose plan** ([Plan proposal](#plan-proposal)). |
 | Strategy | Codex, Claude Code, OpenRouter | It sets the starting provider and model of the single author. Panel mode stays Codex and OpenRouter: there it sets the author on the same provider; the other author starts from its own provider default. The critic always starts from the provider defaults. |
 | Log troubleshooting | Codex, Claude Code, OpenRouter | The advice panel in **Settings › Logs** starts from it. |
 
 The conversation component is not mounted, so it has no section: its turns keep the Codex default.
 
-- **Pickers** in Content Studio, **Propose week**, Strategy and Logs change a single run. Only Settings saves a choice. A saved model or effort that the loaded list does not offer stays selected, marked as not available, and generation is blocked until the operator chooses another one.
+- **Pickers** in Content Studio, **Propose plan**, Strategy and Logs change a single run. Only Settings saves a choice. A saved model or effort that the loaded list does not offer stays selected, marked as not available, and generation is blocked until the operator chooses another one.
 - **In Settings**, each list loads only when the operator asks for it. The Codex and Claude Code lists need a workspace and take the single session slot of their CLI; leaving the section cancels them. The OpenRouter list is fetched only when a key is saved. The section rows reuse those lists. Changing the model resets the effort.
 - A saved choice never changes billing on its own. A Claude Code or OpenRouter default alone moves no section to that provider, a section uses it only when the operator chooses it there, and every paid run still needs main's confirmation window ([ADR 0008](adr/0008-app-styled-confirmation-window.md)).
 
@@ -82,12 +82,15 @@ The app requires a completed search event and validates the [structured answer](
 
 Content Studio's **Generate with AI** panel ([YIN-64](https://linear.app/yintong/issue/YIN-64/generate-titles-descriptions-and-hashtags-with-ai)) uses the same executables, profiles and session slots. Opening the panel lists the models of Codex and Claude Code with one call each and no prompt, so the operator can pick a visible model and, when the model offers more than one, a reasoning effort. Listing models starts no thread and uses no plan quota.
 
-**Generate all** and each field's **Regenerate** start an ephemeral turn with no workspace tools and web search disabled. The turn passes the chosen `model`, `effort` and an `outputSchema` with only the requested fields. The prompt carries the draft's caption and script as quoted data, the format, the tone of voice, the UI language and the current field values, so one regenerated field stays consistent with the others. It also carries two pieces of workspace context ([YIN-71](https://linear.app/yintong/issue/YIN-71)), quoted as data too:
+**Generate all** and each field's **Regenerate** start an ephemeral turn with no workspace tools and web search disabled. The turn passes the chosen `model`, `effort` and an `outputSchema` with only the requested fields. The prompt carries the draft's caption and script as quoted data, the format, the tone of voice, the UI language and the current field values, so one regenerated field stays consistent with the others. It also carries up to three pieces of workspace context ([YIN-71](https://linear.app/yintong/issue/YIN-71), [YIN-75](https://linear.app/yintong/issue/YIN-75)), quoted as data too:
 
 - **Niche brief:** niche, audience, positioning, voice and pillars. The brief's voice leads and the selected tone only shades it. A brief marked No-go is left out. Its formats, assessment, decision and competitors are never sent.
-- **Linked idea:** title and evidence, for topic and angle. The prompt forbids copying its wording or presenting its numbers as the account's own. The source URL is never sent. With a linked idea, the caption and script may be empty.
+- **Linked idea:** title and evidence, for topic and angle. The prompt forbids copying its wording or presenting its numbers as the account's own. The source URL is never sent.
+- **Planned slot:** the angle, pillar and recurring format of the slot the draft fills. The angle is what the post is about. The prompt says that the plan is not a source of facts.
 
-The renderer passes only the idea's ID. Main reads both from the active workspace and refuses an idea of another one. The panel lists what goes to the AI before the operator generates. Text that would push the prompt past the 16,384-character turn limit is cut from the end: first the idea's evidence, then the draft, typically the tail of a long Reel script. Only if heavy escaping still leaves it too long are the current field values shortened. The niche brief is never cut. The deadline is five minutes, as for research, because higher reasoning efforts take longer. Main validates the answer before returning it:
+With a linked idea or a planned slot, the caption and script may be empty. The panel opens by itself for a slot whose draft has no text yet; that only lists the models.
+
+The renderer passes only the IDs of the idea and of the slot. Main reads everything from the active workspace and refuses an idea or a slot of another one. The panel lists what goes to the AI before the operator generates. Text that would push the prompt past the 16,384-character turn limit is cut from the end: first the idea's evidence, then the draft, typically the tail of a long Reel script. Only if heavy escaping still leaves it too long are the current field values shortened. The niche brief is never cut. The deadline is five minutes, as for research, because higher reasoning efforts take longer. Main validates the answer before returning it:
 
 - The title is the caption's first line: one line of at most 125 characters, not starting with `#` or `@`.
 - The description has at most 1,800 characters, which leaves room for the title and hashtags in one 2,200-character caption.
@@ -97,13 +100,13 @@ Suggestions live in the panel's memory. **Apply to caption** only fills the capt
 
 Claude Code can also work as an MCP client: the operator runs it with MCP access to the workspace, grants `get_draft` and `update_draft`, and asks it to write into a saved draft's caption. `update_draft` adds a version, which Content Studio reports as a newer version.
 
-## Week proposal
+## Plan proposal
 
-**Propose week** in Publishing ([YIN-72](https://linear.app/yintong/issue/YIN-72)) asks Codex or Claude Code for the plan slots still missing in one week. It uses the Content Studio model choice, the same structured turn without workspace tools or web search, and the same session slots, cancellation and five-minute deadline. Main runs [plan-week.ts](../apps/desktop/src/main/services/plan-week.ts).
+**Propose plan** in Strategy › Editorial plan ([YIN-72](https://linear.app/yintong/issue/YIN-72), [YIN-75](https://linear.app/yintong/issue/YIN-75)) asks Codex or Claude Code for the plan slots still missing in one week or one calendar month. A month is a single run, so the model can respect a cadence such as "twice a month". It uses the Content Studio model choice, the same structured turn without workspace tools or web search, and the same session slots, cancellation and five-minute deadline. Main runs [plan-week.ts](../apps/desktop/src/main/services/plan-week.ts).
 
-- **What is sent.** The renderer passes only the first day of the week, the time zone and the model. Main reads the rest from the active workspace and quotes it as data: the brief's niche, audience, positioning, pillars and recurring formats with their description and cadence; the titles of shortlisted and saved ideas, in that order; and the slots already in that week, except those of archived drafts. The brief's voice, assessment and decision, and an idea's evidence and source, are never sent. The panel lists what goes out before the run. Idea titles that would push the prompt past the turn limit are dropped from the end.
-- **When it runs.** A missing or No-go brief blocks it, in the panel and again in main. An undecided brief does not. A week that is over is refused.
-- **What is accepted.** Main checks every proposed slot: a valid time that is inside the week and not in the past, a pillar and a recurring format copied exactly from the brief, a known post type, a one-line angle, and an idea from the list that was sent. One invalid slot, or more than 21, rejects the whole answer. An empty list is valid: the model found the week already covered.
+- **What is sent.** The renderer passes only the period and its first day, the time zone and the model. Main reads the rest from the active workspace and quotes it as data: the brief's niche, audience, positioning, pillars and recurring formats with their description and cadence; the titles of shortlisted and saved ideas, in that order; and the slots already in that period, except those of archived drafts. The brief's voice, assessment and decision, and an idea's evidence and source, are never sent. The panel lists what goes out before the run. Idea titles that would push the prompt past the turn limit are dropped from the end. If the brief and the existing slots alone are too long, nothing runs and the panel suggests a single week.
+- **When it runs.** A missing or No-go brief blocks it, in the panel and again in main. An undecided brief does not. A period that is over is refused. In the current one, only the days left are offered.
+- **What is accepted.** Main checks every proposed slot: a valid time that is inside the period and not in the past, a pillar and a recurring format copied exactly from the brief, a known post type, a one-line angle, and an idea from the list that was sent. A slot that fails is left out, and the panel says how many were. An answer with no valid slot among those proposed, or with more than 21 for a week or 31 for a month, is rejected. An empty list is valid: the model found the period already covered.
 - **Nothing is saved by AI.** The proposal lives in the dialog's memory. The operator edits slots or leaves them out, then adds the rest. Each one goes through the same save as a slot added by hand, which checks the brief and the idea again. A slot approves and publishes nothing.
 
 The cadence is free text that the model interprets, and the proposed times are its suggestions: they are not based on the account's results. A post planned only in its review, without a slot, is not sent, so the model cannot count it.

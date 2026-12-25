@@ -19,7 +19,7 @@ import { AssessmentView, DecisionBadge } from './niche-ui'
 const MAX_NICHE = 200
 const textareaClass = cn(controlClass, 'h-auto min-h-20 resize-y px-3 py-2')
 
-/** Strategy page (YIN-51): the workspace's niche brief, AI suggestions and the pilot comparison. */
+/** The Brief section of Strategy (YIN-51): the workspace's niche brief, AI suggestions and the pilot comparison. */
 export function StrategyPage({ workspace, workspaces, onOpenSettings }: {
   workspace: StudioWorkspace; workspaces: StudioWorkspace[]; onOpenSettings: (section: SettingsSectionId) => void
 }) {
@@ -91,14 +91,9 @@ export function StrategyPage({ workspace, workspaces, onOpenSettings }: {
     finally { setSaving(false) }
   }
 
-  const header = (
-    <header className="grid gap-1">
-      <h1 className="text-page-title">{m.nav.strategy}</h1>
-      <p className="text-text-secondary">{t.intro}</p>
-    </header>
-  )
+  const header = <p className="text-text-secondary">{t.intro}</p>
   if (brief === undefined) {
-    return <section className="mx-auto grid max-w-5xl gap-5">{header}
+    return <section className="grid max-w-5xl gap-5">{header}
       {loadError ? <div className="flex flex-wrap items-center gap-3">
         <p role="alert" className="text-danger">{t.loadError}</p>
         <Button variant="secondary" onClick={() => { setLoadError(false); setAttempt((value) => value + 1) }}>{t.retry}</Button>
@@ -112,7 +107,7 @@ export function StrategyPage({ workspace, workspaces, onOpenSettings }: {
     </label>
   )
   return (
-    <section className="mx-auto grid max-w-5xl gap-5">
+    <section className="grid max-w-5xl gap-5">
       {header}
       <Card className="grid gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">

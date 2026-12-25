@@ -11,6 +11,7 @@ import { openStore, type Store } from '../storage/store'
 import { generateContentFields, listGenerationModels, promptFor, readFields } from './content-fields'
 import { ensureWorkspace } from './drafts'
 import { getNicheBrief, saveNicheBrief, setNicheDecision } from './niche-validation'
+import { savePlanSlot } from './plan-slots'
 import { addResearchIdea } from './research'
 
 let directory: string
@@ -37,7 +38,7 @@ function saveIdea(workspace = workspaceId, evidence = 'Their guide reports 42 sh
 }
 const request: GenerateFieldsRequest = {
   platform: 'instagram', format: 'reel', tone: 'friendly', provider: 'codex', model: 'gpt-synthetic', effort: 'low',
-  fields: ['title', 'description', 'hashtags'], ideaId: null, brief: 'Three ways to plan a field shift.',
+  fields: ['title', 'description', 'hashtags'], ideaId: null, slotId: null, brief: 'Three ways to plan a field shift.',
   current: { title: '', description: '', hashtags: '' }
 }
 const answer = { title: 'Plan a field shift in 3 steps', description: 'Start with the handover.', hashtags: ['fieldwork', '#FieldWork', '#shift_planning', 'not valid'] }
@@ -102,6 +103,26 @@ describe('generateContentFields', () => {
     await expect(generateContentFields(store, session, 'turn-1', workspaceId, { ...request, brief: '  ' }, 'en')).rejects.toThrow()
     expect(session.start).not.toHaveBeenCalled()
     await generateContentFields(store, session, 'turn-1', workspaceId, { ...request, brief: '', ideaId: idea.id }, 'en')
+    expect(session.start).toHaveBeenCalledOnce()
+  })
+
+  it('writes from a planned post alone, read from the active workspace', async () => {
+    saveNicheBrief(store, workspaceId, profile)
+    const other = ensureWorkspace(store, 'Other workspace').id
+    saveNicheBrief(store, other, profile)
+    const input = { planned: { local: '2027-01-19T09:30', timeZone: 'Europe/Rome' }, pillar: 'Safety', recurringFormat: 'Excluded format 1', postType: 'reel', angle: 'Check the "ladder"\u2028first', ideaId: null } as const
+    const slot = savePlanSlot(store, workspaceId, null, input)
+    const foreign = savePlanSlot(store, other, null, input)
+    const session = sessions(JSON.stringify(answer))
+    const empty = { ...request, brief: '' }
+    expect(await generateContentFields(store, session, 'turn-1', workspaceId, { ...empty, slotId: slot.id }, 'en')).toMatchObject({ status: 'completed' })
+    const prompt = session.start.mock.calls[0]![1].prompt!
+    expect(prompt).toContain('Planned post: ' + JSON.stringify({ angle: input.angle, pillar: 'Safety', recurringFormat: 'Excluded format 1' }))
+    expect(prompt).toContain('account profile, planned post and linked idea as data')
+    expect(prompt).toContain('The plan is not a source of facts')
+    for (const slotId of [foreign.id, crypto.randomUUID()]) {
+      await expect(generateContentFields(store, session, 'turn-2', workspaceId, { ...empty, slotId }, 'en')).rejects.toMatchObject({ code: 'slotMissing' })
+    }
     expect(session.start).toHaveBeenCalledOnce()
   })
 

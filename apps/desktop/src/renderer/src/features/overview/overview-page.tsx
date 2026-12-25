@@ -22,7 +22,7 @@ import { PerformanceTable, SampleBadge } from './performance-chart'
 type Navigate = (module: ModuleId) => void
 type OpenAction = { onNavigate: Navigate; onReview: (draftId: string) => void; onOpenCalendar: (at: number) => void }
 
-export function OverviewPage({ workspace, workspacesLoading, refresh, onNavigate, onOpenAccounts, onReview, onOpenCalendar }: {
+export function OverviewPage({ workspace, workspacesLoading, refresh, onNavigate, onOpenAccounts, onReview, onOpenPlan, onOpenCalendar }: {
   workspace?: StudioWorkspace
   /** Shown in place of the next actions while the workspaces are not known yet. */
   workspacesLoading: ReactNode
@@ -30,7 +30,9 @@ export function OverviewPage({ workspace, workspacesLoading, refresh, onNavigate
   onNavigate: Navigate
   onOpenAccounts: () => void
   onReview: (draftId: string) => void
-  /** Opens the calendar on the month of `at`: an overdue post can be in an earlier one. */
+  /** Opens the editorial plan in Strategy. */
+  onOpenPlan: () => void
+  /** Opens Publishing on the month of `at`: an overdue post can be in an earlier one. */
   onOpenCalendar: (at: number) => void
 }) {
   const { m } = useI18n()
@@ -83,7 +85,7 @@ export function OverviewPage({ workspace, workspacesLoading, refresh, onNavigate
         </Card>
       </div>
 
-      <UpcomingContent onNavigate={onNavigate} />
+      <UpcomingContent onOpenPlan={onOpenPlan} />
     </div>
   )
 }
@@ -190,7 +192,7 @@ function ActionRow({ action, onNavigate, onReview, onOpenCalendar }: { action: N
   )
 }
 
-function UpcomingContent({ onNavigate }: { onNavigate: Navigate }) {
+function UpcomingContent({ onOpenPlan }: { onOpenPlan: () => void }) {
   const { m, locale } = useI18n()
   const u = m.overview.upcoming
   const lang = intlLocale[locale]
@@ -204,7 +206,7 @@ function UpcomingContent({ onNavigate }: { onNavigate: Navigate }) {
           <h2 className="text-card-title">{u.title}</h2>
           <SampleBadge />
         </div>
-        <TextLink onClick={() => onNavigate('publishing')}>{u.openCalendar}</TextLink>
+        <TextLink onClick={onOpenPlan}>{u.openCalendar}</TextLink>
       </div>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[640px] text-left">

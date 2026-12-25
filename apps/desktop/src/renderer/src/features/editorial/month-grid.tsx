@@ -12,8 +12,8 @@ const visible = 3
 const steps: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }
 
 /** Month grid of planned posts and slots. `month` is UTC midnight on the 1st; `items` may span adjacent months. */
-export function MonthGrid({ items, month, timeZone, label, onOpen, onEditSlot }: {
-  items: CalendarItem[]; month: number; timeZone: string; label: string; onOpen: (id: string) => void; onEditSlot: (slot: PlanSlot) => void
+export function MonthGrid({ items, month, timeZone, label, onOpen, onOpenSlot }: {
+  items: CalendarItem[]; month: number; timeZone: string; label: string; onOpen: (id: string) => void; onOpenSlot: (slot: PlanSlot) => void
 }) {
   const { locale, m } = useI18n()
   const [focus, setFocus] = useState<string>()
@@ -81,7 +81,7 @@ export function MonthGrid({ items, month, timeZone, label, onOpen, onEditSlot }:
                       <ul className="space-y-1">
                         {shown.map(({ at: planned, entry, slot }) => (
                           <li key={slot ? slot.id : entry.draftId}>
-                            <button type="button" tabIndex={tab} onClick={() => slot ? onEditSlot(slot) : onOpen(entry.draftId)}
+                            <button type="button" tabIndex={tab} onClick={() => slot ? onOpenSlot(slot) : onOpen(entry.draftId)}
                               className={cn('grid w-full gap-1 rounded-input border bg-surface px-1.5 py-1 text-left text-caption text-text hover:bg-primary-soft',
                                 slot && 'border-dashed border-border-control')}>
                               <span className="flex flex-wrap items-center justify-between gap-1">

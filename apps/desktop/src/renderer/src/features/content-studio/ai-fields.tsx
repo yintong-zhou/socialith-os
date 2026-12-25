@@ -13,6 +13,7 @@ import {
 } from '../../../../shared/content-fields'
 import { MAX_CAPTION_LENGTH, type DraftFields } from '../../../../shared/studio'
 import type { NicheBrief } from '../../../../shared/niche'
+import type { PlanSlot } from '../../../../shared/plan'
 import type { ResearchReference } from '../../../../shared/research'
 import { StudioModel, useStudioModel } from './studio-model'
 
@@ -24,8 +25,8 @@ type Values = Record<ContentField, string>
  * YIN-64: Codex or Claude Code suggests a title, description and hashtags. Applying only fills the caption field;
  * saving a revision is still the write, and approval stays in the editorial review.
  */
-export function AiFields({ workspaceId, fields, idea, disabled, onApply, onWork }: {
-  workspaceId: string; fields: DraftFields; idea: ResearchReference | undefined; disabled: boolean; onApply: (caption: string) => void
+export function AiFields({ workspaceId, fields, idea, slot, disabled, onApply, onWork }: {
+  workspaceId: string; fields: DraftFields; idea: ResearchReference | undefined; slot: PlanSlot | undefined; disabled: boolean; onApply: (caption: string) => void
   /** True while a run is in progress or its suggestions are not applied: opening another draft would lose them. */
   onWork: (working: boolean) => void
 }) {
@@ -49,8 +50,11 @@ export function AiFields({ workspaceId, fields, idea, disabled, onApply, onWork 
   }, [])
 
   const brief = [fields.caption, fields.script].map((text) => text.trim()).filter(Boolean).join('\n\n')
+  // A planned post without any text is here to get some. Opening the panel lists the models and runs none.
+  const [startsOpen] = useState(Boolean(slot && !brief))
+  const hasTopic = Boolean(brief || idea || slot)
   async function generate(targets: ContentField[]) {
-    if (turn.current || nicheBrief === undefined || !choice || (!brief && !idea)) return
+    if (turn.current || nicheBrief === undefined || !choice || !hasTopic) return
     const { provider, effort } = choice
     const id = crypto.randomUUID()
     turn.current = id
@@ -58,7 +62,7 @@ export function AiFields({ workspaceId, fields, idea, disabled, onApply, onWork 
     setOutcome(undefined)
     try {
       const result = await window.socialith.generateContentFields(id, workspaceId, {
-        platform: fields.platform, format: fields.format, tone, provider, model: choice.model, effort: effort ?? null, fields: targets, brief, ideaId: idea?.id ?? null, current: values
+        platform: fields.platform, format: fields.format, tone, provider, model: choice.model, effort: effort ?? null, fields: targets, brief, ideaId: idea?.id ?? null, slotId: slot?.id ?? null, current: values
       }, locale)
       if (turn.current !== id) return
       if (result.status !== 'completed') { setOutcome({ status: result.status, provider }); return }
@@ -78,11 +82,11 @@ export function AiFields({ workspaceId, fields, idea, disabled, onApply, onWork 
     onWork(working)
     return () => onWork(false)
   }, [working, onWork])
-  const canGenerate = !disabled && !busy && Boolean(nicheBrief !== undefined && choice && (brief || idea))
+  const canGenerate = !disabled && !busy && Boolean(nicheBrief !== undefined && choice && hasTopic)
   const textareaClass = cn(controlClass, 'h-auto min-h-24 resize-y px-3 py-2')
 
   return (
-    <details className="group rounded-input border border-border p-3"
+    <details className="group rounded-input border border-border p-3" open={startsOpen}
       onToggle={(event) => { if (event.currentTarget.open) void model.open() }}>
       <summary className="flex cursor-pointer items-center gap-2 text-label"><Sparkles aria-hidden className="size-4" />{t.heading}</summary>
       <div className="mt-3 grid gap-4">
@@ -102,11 +106,12 @@ export function AiFields({ workspaceId, fields, idea, disabled, onApply, onWork 
           <p className="text-label">{t.context}</p>
           <ul className="list-disc space-y-1 break-words pl-5 text-caption text-text-secondary">
             <li>{t.contextDraft}</li>
+            {slot && <li>{t.contextSlot(slot.angle)}</li>}
             {idea && <li>{t.contextIdea(idea.title)}</li>}
             <li>{!nicheBrief ? t.briefMissing : nicheBrief.decision === 'no_go' ? t.briefNoGo : t.contextBrief(nicheBrief.niche)}</li>
           </ul>
         </div>}
-        {loaded && !brief && !idea && <p className="text-caption text-warning">{t.needsTopic}</p>}
+        {loaded && !hasTopic && <p className="text-caption text-warning">{t.needsTopic}</p>}
         {loaded && (
           <div className="flex flex-wrap gap-2">
             <Button disabled={!canGenerate} loading={running && running.length > 1}

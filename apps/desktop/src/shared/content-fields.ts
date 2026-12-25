@@ -36,11 +36,13 @@ export const generateFieldsRequest = z.strictObject({
   /** The draft's caption and script. */
   brief: z.string().trim().max(MAX_CAPTION_LENGTH + MAX_SCRIPT_LENGTH + 2),
   ideaId: studioId.nullable(),
+  /** The planned post the draft fills. It says what the post is about, so it is enough on its own. */
+  slotId: studioId.nullable(),
   /** Current field values, so a regenerated field stays consistent with the others. */
   current: z.strictObject({
     title: z.string().max(MAX_TITLE_LENGTH), description: z.string().max(MAX_DESCRIPTION_LENGTH), hashtags: z.string().max(400)
   })
-}).refine(({ brief, ideaId }) => Boolean(brief || ideaId), { path: ['brief'], message: 'A draft or linked idea is required' })
+}).refine(({ brief, ideaId, slotId }) => Boolean(brief || ideaId || slotId), { path: ['brief'], message: 'A draft, linked idea or planned post is required' })
 export type GenerateFieldsRequest = z.infer<typeof generateFieldsRequest>
 export type GeneratedFields = { title: string; description: string; hashtags: string[] }
 export type GenerateFieldsResult =

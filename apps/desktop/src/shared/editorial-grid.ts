@@ -34,6 +34,12 @@ export function calendarItems(entries: EditorialEntry[], slots: PlanSlot[]): Cal
   return [...posts, ...slots.map((slot) => ({ at: slot.planned.at, slot }))].sort((a, b) => a.at - b.at)
 }
 
+/** The entries `calendarItems` leaves out: drafts outside the given slots, and posts sent to review without a planned time. */
+export function unplannedEntries(entries: EditorialEntry[], slots: PlanSlot[]): EditorialEntry[] {
+  const inSlot = new Set(slots.map(({ draftId }) => draftId))
+  return entries.filter(({ draftId, status, review }) => (status === 'draft' || !review?.planned) && !inSlot.has(draftId))
+}
+
 /** Items keyed by their local date (YYYY-MM-DD) in `timeZone`, in the given order. */
 export function itemsByDay(items: CalendarItem[], timeZone: string): Map<string, CalendarItem[]> {
   const formatter = wallTimeFormatter(timeZone)
