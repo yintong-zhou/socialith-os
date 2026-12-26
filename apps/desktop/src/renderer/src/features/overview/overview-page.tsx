@@ -10,6 +10,7 @@ import {
 import { StatusBadge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
+import { Skeleton } from '@/components/ui/skeleton'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { intlLocale, useI18n } from '@/i18n'
 import { animeEase, reducedMotionQuery } from '@/lib/motion'
@@ -123,10 +124,11 @@ function NextActions({ workspaceId, refresh, ...open }: { workspaceId: string; r
     return () => { active = false }
   }, [workspaceId, refresh, attempt])
 
-  // Always mounted, so screen readers announce what replaces the loading text and later changes.
-  return (
+  return <>
+    {!result && <Skeleton label={m.studio.loading} className="[&>div]:h-14" />}
+    {/* Always mounted, so screen readers announce what replaces the placeholder and later changes. */}
     <div aria-live="polite">
-      {!result ? <p>{m.studio.loading}</p> : !result.ok ? (
+      {result && (!result.ok ? (
         <div className="flex flex-wrap items-center gap-3">
           <p role="alert" className="text-danger">{m.studio.errors[result.error]}</p>
           <Button variant="secondary" onClick={() => { setResult(undefined); setAttempt((value) => value + 1) }}>{m.studio.retry}</Button>
@@ -135,9 +137,9 @@ function NextActions({ workspaceId, refresh, ...open }: { workspaceId: string; r
         <ul className="divide-y border-y">
           {result.value.map((action) => <ActionRow key={action.kind} action={action} {...open} />)}
         </ul>
-      )}
+      ))}
     </div>
-  )
+  </>
 }
 
 function ActionRow({ action, onNavigate, onReview, onOpenCalendar }: { action: NextAction } & OpenAction) {

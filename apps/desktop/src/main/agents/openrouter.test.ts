@@ -65,6 +65,23 @@ describe('runOpenRouterStructured', () => {
   const run = (fetchFn: typeof fetch, extra: Partial<Parameters<typeof runOpenRouterStructured>[0]> = {}) =>
     runOpenRouterStructured({ key: KEY, model: 'vendor/model', prompt: 'Rate this niche.', schema, fetch: fetchFn, ...extra })
 
+  it('reports thinking only before a valid request, and honours cancellation from that step', async () => {
+    const fetchFn = mockFetch(json({ choices: [{ message: { content: '{}' } }] }))
+    const onStep = vi.fn()
+    await run(fetchFn, { onStep, key: null })
+    await run(fetchFn, { onStep, signal: AbortSignal.abort() })
+    expect(onStep).not.toHaveBeenCalled()
+    expect(fetchFn).not.toHaveBeenCalled()
+    const controller = new AbortController()
+    expect(await run(fetchFn, { signal: controller.signal, onStep: (step) => {
+      expect(step).toBe('thinking')
+      controller.abort()
+    } })).toMatchObject({ status: 'cancelled' })
+    expect(fetchFn).not.toHaveBeenCalled()
+    expect(await run(fetchFn, { onStep })).toMatchObject({ status: 'completed' })
+    expect(onStep.mock.calls).toEqual([['thinking']])
+  })
+
   it('sends one strict json_schema request without tools or plugins and returns the answer and cost', async () => {
     const fetchFn = mockFetch(json({ choices: [{ message: { content: '{"ok":true}' } }], usage: { cost: 0.000484 } }))
     expect(await run(fetchFn, { schemaName: 'niche_score' })).toEqual({ status: 'completed', answer: '{"ok":true}', costUsd: '0.000484' })

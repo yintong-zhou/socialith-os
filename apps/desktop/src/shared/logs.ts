@@ -29,7 +29,8 @@ export const LOG_EVENTS = [
   'mcp_close_failed',
   'mcp_clipboard_clear_failed',
   'render_failed',
-  'render_cleanup_failed'
+  'render_cleanup_failed',
+  'run_history_failed'
 ] as const
 
 /** Statuses worth logging. A finished run, a cancel and a declined confirmation are not problems, so they are not accepted. */

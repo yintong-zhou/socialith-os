@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input, controlClass } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
+import { RunProgress } from '@/features/activity/run-progress'
 import { useCliStatus } from '@/features/agent/model-select'
 import { useI18n } from '@/i18n'
 import { cn } from '@/lib/utils'
@@ -45,6 +46,8 @@ export function AiFields({ workspaceId, fields, imageIds, idea, slot, disabled, 
   const [lookAtImages, setLookAtImages] = useState(false)
   const [values, setValues] = useState<Values>({ title: '', description: '', hashtags: '' })
   const [running, setRunning] = useState<ContentField[]>()
+  /** The last run, also after its end. `turn` is set only while its answer is awaited. */
+  const [runId, setRunId] = useState<string>()
   const [outcome, setOutcome] = useState<Outcome>()
   /** Fields the last run returned with the same text as before. */
   const [unchanged, setUnchanged] = useState<ContentField[]>([])
@@ -68,6 +71,7 @@ export function AiFields({ workspaceId, fields, imageIds, idea, slot, disabled, 
     const { provider, effort } = choice
     const id = crypto.randomUUID()
     turn.current = id
+    setRunId(id)
     setRunning(targets)
     setOutcome(undefined)
     setUnchanged([])
@@ -133,17 +137,13 @@ export function AiFields({ workspaceId, fields, imageIds, idea, slot, disabled, 
         </div>}
         {loaded && !hasTopic && <p className="text-caption text-warning">{t.needsTopic}</p>}
         {loaded && (
-          <div className="flex flex-wrap gap-2">
-            <Button disabled={!canGenerate} loading={running && running.length > 1}
-              onClick={() => void generate([...CONTENT_FIELDS])}>
-              {running && running.length > 1 ? t.generating : t.generate}
-            </Button>
-            {running && <Button variant="secondary" onClick={() => {
-              if (turn.current) void window.socialith.cancelAgentTurn(turn.current).catch(() => setOutcome({ status: 'error', provider: model.pick.provider === 'claude' ? 'claude' : 'codex' }))
-            }}>{t.cancel}</Button>}
-          </div>
+          <Button className="justify-self-start" disabled={!canGenerate} loading={running && running.length > 1}
+            onClick={() => void generate([...CONTENT_FIELDS])}>
+            {running && running.length > 1 ? t.generating : t.generate}
+          </Button>
         )}
-        {outcome && <p role="status" className="text-sm">{outcome.status === 'invalid_result' || outcome.status === 'image_too_large' ? t.outcomes[outcome.status] : cliStatus(outcome.status, outcome.provider)}</p>}
+        <RunProgress runId={runId} />
+        {outcome && outcome.status !== 'cancelled' && <p role="status" className="text-sm">{outcome.status === 'invalid_result' || outcome.status === 'image_too_large' ? t.outcomes[outcome.status] : cliStatus(outcome.status, outcome.provider)}</p>}
         {unchanged.length > 0 && <p role="status" className="text-sm">{t.unchanged(unchanged.map((field) => t.fields[field]).join(', '))}</p>}
         {loaded && CONTENT_FIELDS.map((field) => {
           const label = t.fields[field]

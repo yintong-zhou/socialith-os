@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { IPC } from '../shared/ipc'
 import { upcomingWeeks } from '../shared/plan'
+import type { RunActivity } from '../shared/activity'
 
 const runTurn = vi.fn()
 const runClaude = vi.fn()
@@ -20,6 +21,7 @@ const { openStore } = await import('./storage/store')
 const { ensureWorkspace } = await import('./services/drafts')
 const { saveNicheBrief } = await import('./services/niche-validation')
 const { workspaces } = await import('./storage/schema')
+const { createRunTracker } = await import('./services/run-tracker')
 
 const none = { codex: null, claude: null, openRouter: null, sections: { research: null, contentStudio: null, strategy: null, troubleshooting: null } }
 const origin = 'app://renderer'
@@ -29,10 +31,12 @@ const event = {
 }
 const handlers = new Map<string, (event: unknown, ...args: unknown[]) => Promise<unknown>>()
 const call = (channel: string, ...args: unknown[]) => handlers.get(channel)!(event, ...args)
-const register = () => registerAgent({ handle: (channel: string, fn: never) => handlers.set(channel, fn) } as never, [origin], store, () => null, folder)
+const register = () => registerAgent({ handle: (channel: string, fn: never) => handlers.set(channel, fn) } as never, [origin], store, () => null, folder, runs)
 let folder: string
 let store: ReturnType<typeof openStore>
 let workspaceId: string
+let runs: ReturnType<typeof createRunTracker>
+let published: RunActivity[]
 
 beforeEach(() => {
   runTurn.mockReset().mockResolvedValue('model_unavailable')
@@ -43,6 +47,8 @@ beforeEach(() => {
   writeFileSync(join(folder, 'claude-settings.json'), JSON.stringify({ executable: join(folder, 'claude.exe') }))
   store = openStore(folder, join(import.meta.dirname, '../../drizzle'))
   workspaceId = ensureWorkspace(store, 'Synthetic workspace').id
+  published = []
+  runs = createRunTracker({ store, publish: (activity) => published.push(activity) })
   register()
 })
 afterEach(() => { store.close(); rmSync(folder, { recursive: true, force: true }) })
@@ -50,6 +56,58 @@ afterEach(() => { store.close(); rmSync(folder, { recursive: true, force: true }
 const research = () => call(IPC.researchCompetitors, crypto.randomUUID(), workspaceId, 'Field work', 'en')
 const turn = (prompt?: string) => call(IPC.startAgentTurn, crypto.randomUUID(), { workspaceId, prompt, tools: [], locale: 'en' })
 const lastInput = () => runTurn.mock.lastCall?.[2]
+
+it('tracks the resolved Research model and forwards progress under the renderer id', async () => {
+  await call(IPC.saveAiDefaults, { sections: { research: { provider: 'claude', model: 'claude-synthetic', effort: null } } })
+  runClaude.mockImplementation(async (_settings, _input, { onStep }) => { onStep('searching', { query: 'synthetic query' }); return 'rate_limited' })
+  const id = crypto.randomUUID()
+  await call(IPC.researchCompetitors, id, workspaceId, 'Field work', 'en')
+  expect(published.at(-1)).toMatchObject({
+    id, kind: 'competitors', workspaceId, provider: 'claude', model: 'claude-synthetic', outcome: 'failed',
+    entries: [{ step: 'preparing' }, { step: 'starting' }, { step: 'searching', query: 'synthetic query' }]
+  })
+  expect(JSON.stringify(runs.list(workspaceId).recent)).not.toContain('synthetic query')
+})
+
+it('cancels the running turn through the tracker', async () => {
+  runTurn.mockImplementation((_store, _settings, _input, { signal }) =>
+    new Promise((resolve) => signal.addEventListener('abort', () => resolve('cancelled'))))
+  const id = crypto.randomUUID()
+  const result = call(IPC.researchCompetitors, id, workspaceId, 'Field work', 'en')
+  await vi.waitFor(() => expect(runTurn).toHaveBeenCalled())
+  runs.cancel(id)
+  expect(await result).toEqual({ status: 'cancelled' })
+  expect(runs.list(workspaceId).recent[0]).toMatchObject({ id, outcome: 'cancelled' })
+})
+
+it('starts no CLI when cancelled as the tracked request is being prepared', async () => {
+  const id = crypto.randomUUID()
+  runs = createRunTracker({ store, publish: (activity) => { if (!activity.outcome) runs.cancel(id) } })
+  register()
+  expect(await call(IPC.researchCompetitors, id, workspaceId, 'Field work', 'en')).toEqual({ status: 'cancelled' })
+  expect(runTurn).not.toHaveBeenCalled()
+  expect(runs.list(workspaceId).recent[0]?.outcome).toBe('cancelled')
+})
+
+it('leaves model listing and prompt-free sign-in checks untracked', async () => {
+  await call(IPC.listGenerationModels, crypto.randomUUID(), workspaceId, 'codex', 'en')
+  await turn()
+  expect(runTurn).toHaveBeenCalledTimes(2)
+  expect(published).toEqual([])
+  expect(runs.list(workspaceId)).toEqual({ active: [], recent: [] })
+})
+
+it('tracks content generation with the explicit picker choice', async () => {
+  await call(IPC.saveAiDefaults, { sections: { contentStudio: { provider: 'codex', model: 'gpt-default', effort: null } } })
+  const id = crypto.randomUUID()
+  const request = {
+    platform: 'instagram', format: 'image', tone: 'friendly', provider: 'claude', model: 'claude-picked', effort: null,
+    fields: ['title'], brief: 'Synthetic post', ideaId: null, slotId: null, imageIds: [], current: { title: '', description: '', hashtags: '' }
+  }
+  expect(await call(IPC.generateContentFields, id, workspaceId, request, 'en')).toEqual({ status: 'rate_limited' })
+  expect(published.at(-1)).toMatchObject({ id, kind: 'contentFields', workspaceId, provider: 'claude', model: 'claude-picked', outcome: 'failed' })
+  expect(runTurn).not.toHaveBeenCalled()
+})
 
 it('applies the saved Codex default to research and prompts, also after a restart, and reports a refusal', async () => {
   await call(IPC.saveAiDefaults, { codex: { model: 'gpt-synthetic', effort: 'high' } })
@@ -59,6 +117,7 @@ it('applies the saved Codex default to research and prompts, also after a restar
   expect(lastInput()).toMatchObject({ model: 'gpt-synthetic', effort: 'high' })
   await turn('Hi')
   expect(lastInput()).toMatchObject({ model: 'gpt-synthetic', effort: 'high' })
+  expect(published.at(-1)).toMatchObject({ kind: 'chat', workspaceId, provider: 'codex', model: 'gpt-synthetic' })
   // A sign-in check has no turn to configure.
   await turn()
   expect(lastInput()).not.toHaveProperty('model')
@@ -113,6 +172,7 @@ it('researches a brand with the Research choice while no workspace exists', asyn
   await call(IPC.saveAiDefaults, { sections: { research: { provider: 'claude', model: 'claude-synthetic', effort: null } } })
   expect(await researchBrand()).toEqual({ status: 'rate_limited' })
   expect(runClaude.mock.lastCall![1]).toMatchObject({ model: 'claude-synthetic', mcpTools: [] })
+  expect(published.at(-1)).toMatchObject({ kind: 'brand', workspaceId: null, provider: 'claude', model: 'claude-synthetic' })
   await expect(researchBrand({ ...brand, workspaceId })).rejects.toThrow('Invalid request')
   // A conversation turn from the renderer still needs a workspace.
   await expect(call(IPC.startAgentTurn, crypto.randomUUID(), { prompt: 'Hi', tools: [], locale: 'en' })).rejects.toThrow('Invalid request')
@@ -133,6 +193,7 @@ it('proposes ideas with the Research choice, and only for a workspace with a bri
   expect(await propose(workspaceId, 'en')).toEqual({ status: 'rate_limited' })
   expect(runClaude.mock.lastCall![1]).toMatchObject({ workspaceId, model: 'claude-synthetic', mcpTools: [] })
   expect(runClaude.mock.lastCall![2].structured).toMatchObject({ webSearch: true })
+  expect(published.at(-1)).toMatchObject({ kind: 'ideas', workspaceId, provider: 'claude', model: 'claude-synthetic' })
   expect(runTurn).not.toHaveBeenCalled()
   await expect(propose(workspaceId, 'fr')).rejects.toThrow('Invalid request')
 })
@@ -149,6 +210,7 @@ it('runs a week proposal on the chosen CLI, cancels it and refuses a metered pro
   const proposal = call(IPC.proposeWeek, id, workspaceId, week, 'en')
   await vi.waitFor(() => expect(runClaude).toHaveBeenCalled())
   expect(runClaude.mock.lastCall![1]).toMatchObject({ workspaceId, model: 'claude-synthetic', mcpTools: [], timeoutMs: 300_000 })
+  expect(runs.list(workspaceId).active[0]).toMatchObject({ id, kind: 'weekPlan', workspaceId, provider: 'claude', model: 'claude-synthetic' })
   expect(await call(IPC.proposeWeek, crypto.randomUUID(), workspaceId, week, 'en')).toEqual({ status: 'busy' })
   await call(IPC.cancelAgentTurn, id)
   expect(await proposal).toEqual({ status: 'cancelled' })

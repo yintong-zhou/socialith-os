@@ -25,7 +25,7 @@ function RenameForm({ workspace, busy, run, onDone }: { workspace: StudioWorkspa
         {m.studio.workspaceName}
         <Input autoFocus required maxLength={80} value={name} disabled={busy} onChange={(event) => setName(event.target.value)} />
       </label>
-      <Button type="submit" disabled={busy || !name.trim()}>{t.save}</Button>
+      <Button type="submit" disabled={busy || !name.trim()} loading={busy}>{busy ? m.studio.saving : t.save}</Button>
       <Button variant="ghost" disabled={busy} onClick={onDone}>{t.cancel}</Button>
     </form>
   )
@@ -34,7 +34,7 @@ function RenameForm({ workspace, busy, run, onDone }: { workspace: StudioWorkspa
 function AccountForm({ account, busy, onSubmit, onCancel }: {
   account?: SocialAccount; busy: boolean; onSubmit: (input: AccountInput) => void; onCancel: () => void
 }) {
-  const { m: { workspaces: t } } = useI18n()
+  const { m: { studio, workspaces: t } } = useI18n()
   const [handle, setHandle] = useState(account?.handle ?? '')
   const [focus, setFocus] = useState(account?.focus ?? '')
   const [invalid, setInvalid] = useState(false)
@@ -60,7 +60,7 @@ function AccountForm({ account, busy, onSubmit, onCancel }: {
       </div>
       {invalid && <p role="alert" className="text-danger">{t.handleInvalid}</p>}
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" disabled={busy || !handle.trim()}>{account ? t.save : t.addAccount}</Button>
+        <Button type="submit" disabled={busy || !handle.trim()} loading={busy}>{busy ? studio.saving : account ? t.save : t.addAccount}</Button>
         <Button variant="ghost" disabled={busy} onClick={onCancel}>{t.cancel}</Button>
       </div>
     </form>

@@ -2,6 +2,8 @@ import { Sparkles } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useKeepPage, usePageShown } from '@/components/layout/kept-pages'
 import { Button } from '@/components/ui/button'
+import { RunProgress } from '@/features/activity/run-progress'
+import { useBusyText } from '@/features/agent/model-select'
 import { useCliModels } from '@/features/agent/use-cli-models'
 import { ProviderPicker } from '@/features/strategy/ai-panel'
 import { toChoice, type Pick, type Sources } from '@/features/strategy/pick'
@@ -19,10 +21,11 @@ const NOT_SENT: Status[] = ['logs_unavailable', 'logs_unreadable', 'workspace_mi
 
 function useStatusText(): (status: Status, provider: ProviderId) => string {
   const { m } = useI18n()
+  const busyText = useBusyText()
   const own: Partial<Record<Status, string>> = m.logs.advice.statuses
   const shared: Partial<Record<Status, string>> = m.strategy.ai.outcomes
   const byProvider: Partial<Record<ProviderId, Partial<Record<string, string>>>> = { claude: m.agent.claudeTurnStatuses, openrouter: m.strategy.ai.openRouterOutcomes }
-  return (status, provider) => own[status] ?? byProvider[provider]?.[status] ??
+  return (status, provider) => busyText(status, provider) ?? own[status] ?? byProvider[provider]?.[status] ??
     shared[status] ?? m.logs.advice.statuses.error
 }
 
@@ -71,6 +74,8 @@ export function LogAdvicePanel({ ids, workspaceId, onOpenAi }: {
   const [preview, setPreview] = useState<{ key: string; value: LogAdvicePreview }>()
   const [building, setBuilding] = useState(false)
   const [running, setRunning] = useState(false)
+  /** The last run, also after its end. `request` is set only while its answer is awaited. */
+  const [runId, setRunId] = useState<string>()
   const [defaultsFailed, setDefaultsFailed] = useState(false)
   /** Belongs to the selection and provider it was about, like the preview. */
   const [notice, setNotice] = useState<{ key: string; status: Status }>()
@@ -150,6 +155,7 @@ export function LogAdvicePanel({ ids, workspaceId, onOpenAi }: {
     if (!choice || !shown || request.current) return
     const id = crypto.randomUUID()
     request.current = id
+    setRunId(id)
     setRunning(true)
     setNotice(undefined)
     setOutcome(undefined)
@@ -190,18 +196,12 @@ export function LogAdvicePanel({ ids, workspaceId, onOpenAi }: {
           {listStatus(pick.provider) && <Button variant="secondary" onClick={onOpenAi}>{t.setup}</Button>}
         </div>
         {ids.length === 0 && <p className="text-sm text-text-secondary">{t.needsSelection}</p>}
-        <div className="flex flex-wrap gap-2">
-          <Button variant={shown ? 'secondary' : 'primary'} disabled={!choice || ids.length === 0 || needsWorkspace || building || running} loading={building}
-            onClick={() => void build()}>{t.preview(ids.length)}</Button>
-          {running && <Button variant="secondary" onClick={() => {
-            if (request.current) void window.socialith.cancelLogAdvice(request.current).catch(() => fail('error'))
-          }}>{ai.cancel}</Button>}
-        </div>
+        <Button variant={shown ? 'secondary' : 'primary'} className="justify-self-start" loading={building}
+          disabled={!choice || ids.length === 0 || needsWorkspace || building || running} onClick={() => void build()}>{t.preview(ids.length)}</Button>
         <div aria-live="polite" className="grid gap-2 empty:hidden">
           {defaultsFailed && <p role="alert" className="text-sm text-danger">{t.statuses.error}</p>}
           {noticeStatus && <p role={noticeStatus === 'preview_changed' ? 'status' : 'alert'}
             className={noticeStatus === 'preview_changed' ? 'text-sm text-warning' : 'text-sm text-danger'}>{statusText(noticeStatus, pick.provider)}</p>}
-          {running && <p role="status" className="text-sm">{t.running}</p>}
         </div>
         {defaultsFailed && <Button variant="secondary" className="justify-self-start" onClick={() => void open()}>{m.logs.refresh}</Button>}
         {shown && choice && <section aria-label={t.previewHeading} className="grid min-w-0 gap-3 rounded-input border p-4">
@@ -213,9 +213,11 @@ export function LogAdvicePanel({ ids, workspaceId, onOpenAi }: {
           <p className="text-caption text-text-secondary">{t.alsoSent}</p>
           {choice.provider !== 'openrouter' && <p className="text-caption text-text-secondary">{t.cliAdds[choice.provider]}</p>}
           <Button className="justify-self-start" disabled={running} loading={running} onClick={() => void send()}>
-            {t.send(ai.providers[choice.provider])}
+            {running ? t.running : t.send(ai.providers[choice.provider])}
           </Button>
         </section>}
+        {/* Not in the preview, which a new selection closes during the run. */}
+        <RunProgress runId={runId} />
         <div aria-live="polite" className="grid gap-3 empty:hidden">
           {outcome && <AdviceResult outcome={outcome} />}
         </div>

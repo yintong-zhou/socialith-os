@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { StatusBadge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { DateTimeInput } from '@/components/ui/date-time-input'
+import { Skeleton } from '@/components/ui/skeleton'
 import { AssetPanel } from '@/features/content-studio/asset-panel'
 import { RenderProvenance } from '@/features/content-studio/render-provenance'
 import { intlLocale, useI18n } from '@/i18n'
@@ -168,7 +169,7 @@ export function EditorialReviewDialog({ workspace, draftId, onClose }: {
           )}
           <ReviewHistory detail={detail} />
         </div>
-      ) : !error && <p role="status">{studio.loading}</p>}
+      ) : !error && <Skeleton label={studio.loading} rows={8} className="[&>div]:h-8" />}
       {error && (
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <p role="alert" className="text-danger">{studio.errors[error]}</p>

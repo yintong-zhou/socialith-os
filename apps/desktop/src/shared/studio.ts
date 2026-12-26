@@ -66,7 +66,7 @@ export type StudioError =
   | 'workspaceMissing' | 'draftMissing' | 'draftArchived' | 'draftChanged' | 'assetMissing'
   | 'unsupportedMedia' | 'previewUnavailable' | 'previewTooLarge' | 'formatRequired' | 'captionRequired'
   | 'mediaForImage' | 'mediaForCarousel' | 'mediaForReel' | 'templateExists'
-  | 'renderBusy' | 'renderBrowserUnavailable' | 'renderEncoderUnavailable' | 'renderTextOverflow' | 'renderFailed'
+  | 'renderBusy' | 'renderBrowserUnavailable' | 'renderEncoderUnavailable' | 'renderTextOverflow' | 'renderFailed' | 'renderCancelled'
   | 'renderBackgroundInvalid' | 'renderBackgroundTooLarge'
   | 'operationFailed' | 'invalidPlannedTime' | 'reviewChanged' | 'approvalRequired' | 'ideaMissing'
   | 'publicationMissing' | 'publicationHasMetrics' | 'permalinkInvalid' | 'permalinkTaken' | 'publishedTimeInvalid'

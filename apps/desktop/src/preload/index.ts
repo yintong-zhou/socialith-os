@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
+import type { RunActivity } from '../shared/activity'
 import type { AgentText, ClaudeEvent } from '../shared/agent'
 import { IPC, type SocialithApi } from '../shared/ipc'
 
@@ -32,7 +33,7 @@ const api: SocialithApi = {
     ipcRenderer.invoke(IPC.saveStudioDraft, workspaceId, draft, fields, ideaId, slotId),
   saveStudioTemplate: (workspaceId, input) => ipcRenderer.invoke(IPC.saveStudioTemplate, workspaceId, input),
   importStudioAsset: (workspaceId) => ipcRenderer.invoke(IPC.importStudioAsset, workspaceId),
-  renderStudioMedia: (workspaceId, input) => ipcRenderer.invoke(IPC.renderStudioMedia, workspaceId, input),
+  renderStudioMedia: (runId, workspaceId, input) => ipcRenderer.invoke(IPC.renderStudioMedia, runId, workspaceId, input),
   readStudioPreview: (workspaceId, assetId) => ipcRenderer.invoke(IPC.readStudioPreview, workspaceId, assetId),
   exportStudioPackage: (workspaceId, draftId, versionId) => ipcRenderer.invoke(IPC.exportStudioPackage, workspaceId, draftId, versionId),
   listGenerationModels: (turnId, workspaceId, provider, locale) => ipcRenderer.invoke(IPC.listGenerationModels, turnId, workspaceId, provider, locale),
@@ -104,6 +105,13 @@ const api: SocialithApi = {
     const forward = (_event: IpcRendererEvent, message: ClaudeEvent) => listener(message)
     ipcRenderer.on(IPC.claudeEvent, forward)
     return () => { ipcRenderer.removeListener(IPC.claudeEvent, forward) }
+  },
+  listRuns: (workspaceId) => ipcRenderer.invoke(IPC.listRuns, workspaceId),
+  cancelRun: (runId) => ipcRenderer.invoke(IPC.cancelRun, runId),
+  onRunUpdate: (listener) => {
+    const forward = (_event: IpcRendererEvent, activity: RunActivity) => listener(activity)
+    ipcRenderer.on(IPC.runUpdate, forward)
+    return () => { ipcRenderer.removeListener(IPC.runUpdate, forward) }
   }
 }
 

@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
+import { Skeleton } from '@/components/ui/skeleton'
 import { intlLocale, useI18n } from '@/i18n'
 import type { DraftFields, StudioError, StudioLibrary, StudioResult, StudioVersion } from '../../../../shared/studio'
 import type { PlanSlot } from '../../../../shared/plan'
@@ -63,7 +64,7 @@ export function WorkspaceForm({ onCreate, onCancel }: { onCreate: (name: string)
         {studio.workspaceName}
         <Input value={name} onChange={(event) => setName(event.target.value)} maxLength={80} disabled={busy} required />
       </label>
-      <Button type="submit" disabled={busy || !name.trim()} loading={busy}>{studio.createWorkspace}</Button>
+      <Button type="submit" disabled={busy || !name.trim()} loading={busy}>{busy ? studio.saving : studio.createWorkspace}</Button>
       {onCancel && <Button variant="ghost" disabled={busy} onClick={onCancel}>{studio.cancel}</Button>}
       {failed && <p className="basis-full text-danger" role="alert">{studio.errors.operationFailed}</p>}
     </form>
@@ -266,8 +267,8 @@ function WorkspaceStudio({ workspaceId, workspaceName, ref, onReview, start, onS
       if (result) setLibrary((previous) => previous && { ...previous, assets: [result, ...previous.assets.filter(({ id }) => id !== result.id)] })
     })
   }
-  const renderMedia = (input: StudioRenderInput): void => {
-    void run('render', () => window.socialith.renderStudioMedia(workspaceId, input)).then((generated) => {
+  const renderMedia = (runId: string, input: StudioRenderInput): void => {
+    void run('render', () => window.socialith.renderStudioMedia(runId, workspaceId, input)).then((generated) => {
       if (!generated?.length) return
       const assetIds = generated.map(({ id }) => id)
       setLibrary((previous) => previous && {
@@ -292,7 +293,7 @@ function WorkspaceStudio({ workspaceId, workspaceName, ref, onReview, start, onS
       <Button variant="secondary" onClick={() => { setLoadError(undefined); setAttempt(attempt + 1) }}>{studio.retry}</Button>
     </p>
   )
-  if (!library) return <p role="status">{studio.loading}</p>
+  if (!library) return <Skeleton label={studio.loading} rows={8} className="[&>div]:h-10" />
   const date = new Intl.DateTimeFormat(intlLocale[locale], { dateStyle: 'medium', timeStyle: 'short' })
   const disabled = pending !== undefined
 
@@ -369,7 +370,8 @@ function WorkspaceStudio({ workspaceId, workspaceName, ref, onReview, start, onS
           {pending !== 'export' && <Download aria-hidden />}{pending === 'export' ? studio.exporting : studio.export}
         </Button>
         {dirty && !viewing && <p className="text-caption text-text-muted">{studio.saveBeforeExport}</p>}
-        {error && <p className="text-danger" role="alert">{studio.errors[error]}</p>}
+        {error && (error === 'renderCancelled' ? <p className="text-text-secondary" role="status">{studio.errors[error]}</p>
+          : <p className="text-danger" role="alert">{studio.errors[error]}</p>)}
         {error === 'draftChanged' && <Button variant="secondary" onClick={loadLatest}>{studio.loadLatest}</Button>}
         {newerVersions && selection && <Button variant="secondary" onClick={() => {
           setSelection({ id: selection.id, versions: newerVersions })

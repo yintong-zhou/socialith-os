@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { Skeleton } from '@/components/ui/skeleton'
 import { intlLocale, useI18n } from '@/i18n'
 import type { NicheBrief } from '../../../../shared/niche'
 import type { PlanSlot } from '../../../../shared/plan'
@@ -114,7 +115,7 @@ export function SlotDialog({ workspaceId, slot, timeZone, onClose, onChanged, on
           {linked && <p className="text-caption text-text-muted">{plan.linkedHint}</p>}
           {error && <p role="alert" className="text-danger">{studio.errors[error]}</p>}
           <div className="flex flex-wrap gap-2">
-            <Button type="submit" disabled={busy} loading={busy}>{plan.save}</Button>
+            <Button type="submit" disabled={busy} loading={busy}>{busy ? studio.saving : plan.save}</Button>
             {!linked && <Button type="submit" value="draft" variant="secondary" disabled={busy}>{plan.saveAndDraft}</Button>}
             <Button variant="ghost" disabled={busy} onClick={() => {
               if (!slot) { onClose(); return }
@@ -129,7 +130,7 @@ export function SlotDialog({ workspaceId, slot, timeZone, onClose, onChanged, on
           <p role="alert" className="text-danger">{studio.errors[error]}</p>
           <Button variant="secondary" onClick={onClose}>{studio.cancel}</Button>
         </div>
-      ) : <p role="status">{studio.loading}</p>}
+      ) : <Skeleton label={studio.loading} rows={6} className="[&>div]:h-10" />}
     </dialog>
   )
 }

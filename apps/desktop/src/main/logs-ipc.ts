@@ -7,6 +7,7 @@ import { createHandler, type IpcHandlers } from './ipc'
 import { createProviderRuns, type Sessions } from './provider-runs'
 import { logProviderOutcome, type AppLog } from './services/app-log'
 import { adviceSchema, createAdvicePreviews, readAdvice } from './services/log-advice'
+import { statusOutcome, type RunTracker } from './services/run-tracker'
 
 type Locale = 'en' | 'it'
 const subjects = { en: 'log troubleshooting', it: 'la diagnosi dei log' }
@@ -14,9 +15,9 @@ const subjects = { en: 'log troubleshooting', it: 'la diagnosi dei log' }
 /** Log viewer and AI advice (YIN-66). Entries hold event codes only, and the file path stays in main. */
 export function registerLogs(
   ipc: IpcHandlers, origins: readonly string[], log: Pick<AppLog, 'read' | 'find'>, window: () => BrowserWindow | null,
-  sessions: Sessions, secrets: SecretStore
+  sessions: Sessions, secrets: SecretStore, tracker: RunTracker
 ): void {
-  const runs = createProviderRuns({ window, sessions, secrets })
+  const runs = createProviderRuns({ window, sessions, secrets, runs: tracker })
   const preview = createAdvicePreviews(log)
 
   /** Sends only the text the token was issued for, to the same provider and model. With a stale token it sends nothing. */
@@ -29,7 +30,7 @@ export function registerLogs(
     if (current.preview.token !== token) return { status: 'preview_changed', preview: current.preview }
     if (choice.provider !== 'openrouter' && !workspaceId) return { status: 'workspace_missing' }
     return runs.start<LogAdviceResult>(sender, requestId, {
-      choices: [choice], paidCalls: 1, subject: () => subjects[locale], workspaceId: workspaceId ?? '', locale
+      kind: 'logAdvice', choices: [choice], paidCalls: 1, subject: () => subjects[locale], workspaceId, locale
     }, (status) => ({ status, costUsd: null }), async (runners) => {
       const { status, answer, costUsd } = await runners(choice)(current.preview.text, adviceSchema)
       if (status !== 'completed') return { status, costUsd }
@@ -37,7 +38,7 @@ export function registerLogs(
       if (advice) return { status, advice, costUsd }
       logProviderOutcome(choice.provider, 'invalid_result')
       return { status: 'invalid_result', costUsd }
-    })
+    }, ({ status }) => statusOutcome(status))
   }
 
   const locale = z.enum(['en', 'it'])

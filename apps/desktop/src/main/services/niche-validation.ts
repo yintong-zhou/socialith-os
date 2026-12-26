@@ -1,5 +1,6 @@
 import { and, eq } from 'drizzle-orm'
 import { z } from 'zod'
+import type { ReportStep } from '../../shared/activity'
 import type { AgentTurnStatus } from '../../shared/agent'
 import type { CliProvider, ProviderChoice } from '../../shared/ai-provider'
 import type { Competitor } from '../../shared/competitors'
@@ -246,13 +247,15 @@ export async function suggestNicheBrief({ store, workspaceId, request: input, lo
 
 /** A structured Codex or Claude Code run on the plan quota: no tools, no web search, no metered cost. */
 export function cliRunner(
-  sessions: Sessions, turnId: string, workspaceId: string, locale: Locale, choice: Extract<ProviderChoice, { provider: CliProvider }>
+  sessions: Sessions, turnId: string, workspaceId: string, locale: Locale, choice: Extract<ProviderChoice, { provider: CliProvider }>,
+  onStep?: ReportStep
 ): (...args: Parameters<StructuredRunner>) => Promise<{ status: AgentTurnStatus; answer: string; costUsd: null }> {
   return async (prompt, outputSchema) => {
     let answer = ''
     const status = await sessions.start(turnId, { workspaceId, prompt, tools: [], locale }, () => {}, {
       structured: { outputSchema, webSearch: false, onAnswer: (text) => { answer = text } },
       provider: choice.provider,
+      onStep,
       model: choice.model,
       ...(choice.effort && { effort: choice.effort })
     })

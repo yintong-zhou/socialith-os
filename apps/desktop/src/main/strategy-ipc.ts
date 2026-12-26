@@ -12,6 +12,7 @@ import { createProviderRuns, type Sessions } from './provider-runs'
 import { getWorkspace } from './services/drafts'
 import { compareNiches, getNicheBrief, saveNicheBrief, setNicheDecision, suggestNicheBrief } from './services/niche-validation'
 import type { Store } from './storage/store'
+import { statusOutcome, type RunTracker } from './services/run-tracker'
 
 type Locale = 'en' | 'it'
 
@@ -28,11 +29,12 @@ export function paidCalls(request: { authors: ProviderChoice[]; critic: Provider
  * returned. Every suggestion that would call OpenRouter is confirmed in a window owned by main first.
  */
 export function registerStrategy(
-  ipc: IpcHandlers, origins: readonly string[], store: Store, window: () => BrowserWindow | null, sessions: Sessions, secrets: SecretStore
+  ipc: IpcHandlers, origins: readonly string[], store: Store, window: () => BrowserWindow | null, sessions: Sessions, secrets: SecretStore,
+  tracker: RunTracker
 ): void {
   const id = z.uuid()
   const locale = z.enum(['en', 'it'])
-  const runs = createProviderRuns({ window, sessions, secrets })
+  const runs = createProviderRuns({ window, sessions, secrets, runs: tracker })
 
   async function status(): Promise<OpenRouterStatus> {
     return { configured: await secrets.isConfigured(), encryptionAvailable: secrets.isEncryptionAvailable() }
@@ -43,10 +45,11 @@ export function registerStrategy(
   ): Promise<NicheSuggestionResult> {
     getWorkspace(store, workspaceId)
     return runs.start<NicheSuggestionResult>(sender, requestId, {
-      choices: [...request.authors, ...(request.critic ? [request.critic] : [])], paidCalls: paidCalls(request),
+      kind: 'nicheBrief', choices: [...request.authors, ...(request.critic ? [request.critic] : [])], paidCalls: paidCalls(request),
       subject: () => getWorkspace(store, workspaceId).name, workspaceId, locale: language
     }, (status) => ({ authors: request.authors.map((choice) => ({ choice, status, costUsd: null })) }),
-    (runners) => suggestNicheBrief({ store, workspaceId, request, locale: language, runners }))
+    (runners) => suggestNicheBrief({ store, workspaceId, request, locale: language, runners }),
+    ({ authors }) => statusOutcome(authors.some(({ status }) => status === 'completed') ? 'completed' : authors[0]?.status ?? 'failed'))
   }
 
   ipc.handle(IPC.getNicheBrief, createHandler(origins, z.tuple([id]), (workspaceId) => getNicheBrief(store, workspaceId)))

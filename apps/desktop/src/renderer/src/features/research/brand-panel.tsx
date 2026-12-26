@@ -5,6 +5,8 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Input, controlClass } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
+import { Skeleton } from '@/components/ui/skeleton'
+import { RunProgress } from '@/features/activity/run-progress'
 import { useChoiceLabel, useCliStatus } from '@/features/agent/model-select'
 import { intlLocale, useI18n } from '@/i18n'
 import { cn } from '@/lib/utils'
@@ -118,6 +120,8 @@ export function BrandPanel({ onOpenAgent }: { onOpenAgent: () => void }) {
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
   const [running, setRunning] = useState(false)
+  /** The last run, also after its end. `turn` is set only while its answer is awaited. */
+  const [runId, setRunId] = useState<string>()
   const [status, setStatus] = useState<Exclude<BrandResearchResult['status'], 'completed'> | 'error'>()
   const [savedAside, setSavedAside] = useState('')
   const [linkError, setLinkError] = useState(false)
@@ -157,6 +161,7 @@ export function BrandPanel({ onOpenAgent }: { onOpenAgent: () => void }) {
     if (turn.current || !ready) return
     const id = crypto.randomUUID()
     turn.current = id
+    setRunId(id)
     setRunning(true)
     setStatus(undefined)
     setSavedAside('')
@@ -192,12 +197,7 @@ export function BrandPanel({ onOpenAgent }: { onOpenAgent: () => void }) {
         <textarea className={textareaClass} required maxLength={BRAND_LIMITS.description} value={description} disabled={running}
           onChange={(event) => setDescription(event.target.value)} />
       </label>
-      <div className="flex flex-wrap gap-2">
-        <Button type="submit" disabled={running || !ready} loading={running}>{running ? m.competitors.searching : t.search}</Button>
-        {running && <Button variant="secondary" onClick={() => {
-          if (turn.current) void window.socialith.cancelAgentTurn(turn.current).catch(() => setStatus('error'))
-        }}>{m.research.cancel}</Button>}
-      </div>
+      <Button type="submit" className="justify-self-start" disabled={running || !ready} loading={running}>{running ? m.competitors.searching : t.search}</Button>
     </form>
     {defaults && <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
       <p className="min-w-0 text-sm break-words text-text-secondary">
@@ -205,7 +205,8 @@ export function BrandPanel({ onOpenAgent }: { onOpenAgent: () => void }) {
       </p>
       <Button variant="ghost" className="min-h-8 px-2" disabled={running} onClick={onOpenAgent}>{m.competitors.changeModel}</Button>
     </div>}
-    {status && <p role="status" className="text-sm">
+    <RunProgress runId={runId} />
+    {status && status !== 'cancelled' && <p role="status" className="text-sm">
       {status === 'invalid_result' ? t.outcomes[status] : outcomes[status] ?? cliStatus(status, choice?.provider === 'claude' ? 'claude' : 'codex')}
     </p>}
     {savedAside && <p role="status" className="min-w-0 text-sm break-words">{t.savedAside(savedAside)}</p>}
@@ -213,7 +214,7 @@ export function BrandPanel({ onOpenAgent }: { onOpenAgent: () => void }) {
       <Button variant="secondary" className="justify-self-start" onClick={onOpenAgent}>{m.competitors.setup}</Button>}
     {!history && (status === 'error'
       ? <Button variant="secondary" className="justify-self-start" onClick={() => { setStatus(undefined); setAttempt((value) => value + 1) }}>{m.research.retry}</Button>
-      : <p role="status" className="text-sm text-text-secondary">{t.loading}</p>)}
+      : <Skeleton label={t.loading} />)}
     {history?.length === 0 && <p className="text-sm text-text-secondary">{t.empty}</p>}
     {selected && <>
       <label className="grid min-w-0 gap-1 border-t pt-4 text-label">{t.history}

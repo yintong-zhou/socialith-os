@@ -4,6 +4,8 @@ import { app, BrowserWindow, dialog, ipcMain, net, protocol, safeStorage, sessio
 import { z } from 'zod'
 import icon from '../../resources/icon.png?asset'
 import { IPC } from '../shared/ipc'
+import { registerActivity } from './activity-ipc'
+import { createRunTracker } from './services/run-tracker'
 import { registerAgent } from './agent-ipc'
 import { CONFIRM_PARTITION, setConfirmPage } from './confirm'
 import { createSecretStore } from './agents/secret-store'
@@ -147,16 +149,25 @@ app.whenReady().then(() => {
   )
   registerMcpSettings(ipc, trustedOrigins, mcp, () => mainWindow)
   registerProfile(ipc, trustedOrigins, store)
-  registerStudio(ipc, trustedOrigins, store, () => mainWindow)
+  const runs = createRunTracker({
+    store,
+    publish: (activity) => {
+      const page = mainWindow?.webContents
+      // While locked the page shows only the unlock screen, and an update can hold a search query.
+      if (page && !page.isDestroyed() && !lock.isLocked()) page.send(IPC.runUpdate, activity)
+    }
+  })
+  registerActivity(ipc, trustedOrigins, runs)
+  registerStudio(ipc, trustedOrigins, store, () => mainWindow, runs)
   registerWorkspaces(ipc, trustedOrigins, store, mcp, () => mainWindow)
   registerEditorial(ipc, trustedOrigins, store, () => mainWindow)
   registerPublications(ipc, trustedOrigins, store)
   registerResearch(ipc, trustedOrigins, store)
-  const sessions = registerAgent(ipc, trustedOrigins, store, () => mainWindow, app.getPath('userData'))
+  const sessions = registerAgent(ipc, trustedOrigins, store, () => mainWindow, app.getPath('userData'), runs)
   // After whenReady: on Windows safeStorage reports no encryption before then (ADR 0006).
   const secrets = createSecretStore({ safeStorage, file: join(app.getPath('userData'), 'openrouter-key.bin') })
-  registerStrategy(ipc, trustedOrigins, store, () => mainWindow, sessions, secrets)
-  registerLogs(ipc, trustedOrigins, appLog, () => mainWindow, sessions, secrets)
+  registerStrategy(ipc, trustedOrigins, store, () => mainWindow, sessions, secrets, runs)
+  registerLogs(ipc, trustedOrigins, appLog, () => mainWindow, sessions, secrets, runs)
 
   createWindow()
   app.on('activate', () => {

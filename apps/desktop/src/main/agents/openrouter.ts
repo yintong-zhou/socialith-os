@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import type { OpenRouterModel, OpenRouterModelsResult, ProviderRunStatus } from '../../shared/ai-provider'
+import type { ReportStep } from '../../shared/activity'
 import { logProviderOutcome } from '../services/app-log'
 import type { StructuredRun, StructuredRunner } from './structured-runner'
 
@@ -115,12 +116,14 @@ export type OpenRouterRunOptions = {
   fetch?: Fetch
   signal?: AbortSignal
   timeoutMs?: number
+  onStep?: ReportStep
 }
 
 /** One paid structured generation. The caller has already obtained native confirmation (ADR 0006). */
 export async function runOpenRouterStructured({
-  key, model, prompt, schema, schemaName = 'result', fetch: fetchFn = fetch, signal, timeoutMs = 300_000
+  key, model, prompt, schema, schemaName = 'result', fetch: fetchFn = fetch, signal, timeoutMs = 300_000, onStep
 }: OpenRouterRunOptions): Promise<StructuredRun> {
+  if (signal?.aborted) return fail('cancelled')
   if (!key) return fail('not_configured')
   if (!isAllowedModel(model) || !SCHEMA_NAME.test(schemaName) || !prompt.trim()) return fail('configuration_rejected')
   const init: RequestInit = {
@@ -138,6 +141,7 @@ export async function runOpenRouterStructured({
       stream: false
     })
   }
+  try { onStep?.('thinking') } catch { /* Progress must never fail a paid request. */ }
   const result = await call(fetchFn, API + '/chat/completions', init, signal, timeoutMs, async (response): Promise<StructuredRun> => {
     const body = completion.safeParse(await response.json())
     if (!body.success) return fail('provider_error')

@@ -14,7 +14,7 @@ export function IdeaForm({ workspaceId, onSaved, onOpen, onClose }: {
   onOpen: (idea: ResearchIdea) => void
   onClose: () => void
 }) {
-  const { m: { research } } = useI18n()
+  const { m: { research, studio } } = useI18n()
   const [fields, setFields] = useState(emptyIdea)
   const [busy, setBusy] = useState(false)
   const [duplicate, setDuplicate] = useState<ResearchIdea>()
@@ -79,7 +79,7 @@ export function IdeaForm({ workspaceId, onSaved, onOpen, onClose }: {
         </div>}
         <div className="flex gap-2">
           <Button type="submit" disabled={busy || !fields.title.trim() || !fields.niche.trim() || !fields.evidence.trim()} loading={busy}>
-            {research.save}
+            {busy ? studio.saving : research.save}
           </Button>
           <Button variant="ghost" onClick={onClose} disabled={busy}>{research.cancel}</Button>
         </div>

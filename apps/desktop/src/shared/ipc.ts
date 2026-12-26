@@ -1,4 +1,5 @@
 import type { AccountInput } from './accounts'
+import type { RunActivity, RunOverview } from './activity'
 import type { AppLockStatus, RemovePasswordResult, SetPasswordResult, SignOutResult, UnlockResult } from './app-lock'
 import type { AgentSettings, AgentText, AgentTurnRequest, AgentTurnStatus, ClaudeEvent, ClaudeSessionRequest, ClaudeSettings, ClaudeStartStatus } from './agent'
 import type { AiDefaults, AiDefaultsPatch } from './ai-defaults'
@@ -108,7 +109,11 @@ export const IPC = {
   resizeClaudeSession: 'claude:resize',
   endClaudeSession: 'claude:end',
   /** Main to renderer only: terminal output and session end. */
-  claudeEvent: 'claude:event'
+  claudeEvent: 'claude:event',
+  listRuns: 'runs:list',
+  cancelRun: 'runs:cancel',
+  /** Main to renderer only: the state of one run after each change. */
+  runUpdate: 'runs:update'
 } as const
 
 /** What the preload exposes on `window.socialith`. */
@@ -147,7 +152,8 @@ export type SocialithApi = {
   ) => Promise<StudioResult<StudioDraft>>
   saveStudioTemplate: (workspaceId: string, input: TemplateInput) => Promise<StudioResult<StudioTemplate>>
   importStudioAsset: (workspaceId: string) => Promise<StudioResult<StudioAsset | null>>
-  renderStudioMedia: (workspaceId: string, input: StudioRenderInput) => Promise<StudioResult<StudioAsset[]>>
+  /** `runId` names the render in onRunUpdate and cancelRun. */
+  renderStudioMedia: (runId: string, workspaceId: string, input: StudioRenderInput) => Promise<StudioResult<StudioAsset[]>>
   readStudioPreview: (workspaceId: string, assetId: string) => Promise<StudioResult<MediaPreview>>
   exportStudioPackage: (workspaceId: string, draftId: string, versionId: string) => Promise<StudioResult<{ folder: string } | null>>
   /** Codex or Claude Code sign-in check that also lists models. Cancel with cancelAgentTurn. */
@@ -245,4 +251,10 @@ export type SocialithApi = {
   endClaudeSession: (sessionId: string) => Promise<void>
   /** Returns the unsubscribe function. */
   onClaudeEvent: (listener: (event: ClaudeEvent) => void) => () => void
+  /** Everything that runs, plus the recent history of the workspace and of the local profile. */
+  listRuns: (workspaceId: string | null) => Promise<RunOverview>
+  /** Works for every AI run and render, by the id the renderer gave it. */
+  cancelRun: (runId: string) => Promise<void>
+  /** Returns the unsubscribe function. */
+  onRunUpdate: (listener: (activity: RunActivity) => void) => () => void
 }

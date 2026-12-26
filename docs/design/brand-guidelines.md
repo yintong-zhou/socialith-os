@@ -254,7 +254,8 @@ All pairs meet AA. Re-test any new pair, in both themes and in every state, befo
   - Disabled: `--surface-raised` fill, `--border` border, muted text.
 - Prefer one dominant CTA per section.
 - Focus ring: 2px width and 2px offset; aim for 44px touch targets.
-- Use skeletons for loading (`--surface-raised` blocks, 6px radius), never a full-page spinner.
+- Use skeletons for loading (`--surface-raised` blocks, 6px radius), never a full-page spinner. The shared one is `components/ui/skeleton.tsx`: it appears after 150 ms and stays still with reduced motion.
+- Work the operator waits for (AI runs, renders) shows `RunProgress`: current step, elapsed time, steps with their duration, Cancel. A percentage only when the app counts real units, such as frames. Otherwise an indeterminate bar, and past durations labelled as an estimate.
 - Empty states are actionable: icon, title, one sentence, primary action.
 - Error messages are recoverable: name the cause, reassure about data, offer Retry.
 

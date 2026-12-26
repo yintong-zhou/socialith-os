@@ -51,6 +51,40 @@ export const it: Messages = {
     switchToDark: 'Passa al tema scuro',
     switchLanguage: 'Switch to English'
   },
+  activity: {
+    title: 'Attività',
+    running: (count: number) => `${count} in corso`,
+    runningNow: 'In corso',
+    nothingRunning: 'Nessun lavoro in corso.',
+    recent: 'Recenti',
+    noHistory: 'Qui trovi i lavori terminati con la loro durata.',
+    historyHint: 'Vengono conservati solo tempi ed esiti. Nessun prompt, testo, ricerca o indirizzo.',
+    loadError: 'Impossibile caricare le attività.',
+    profileWork: 'Profilo locale',
+    kinds: {
+      contentFields: 'Testo del post', weekPlan: 'Piano editoriale', ideas: 'Idee di contenuto', competitors: 'Ricerca competitor', brand: 'Ricerca sul brand',
+      nicheBrief: 'Brief di nicchia', logAdvice: 'Consigli sui log', chat: 'Messaggio a Codex', render: 'Rendering dei media'
+    },
+    steps: {
+      preparing: 'Preparo la richiesta', confirming: 'In attesa della tua conferma', readingImages: 'Leggo le immagini',
+      starting: 'Avvio l’AI e controllo l’accesso', thinking: 'L’AI ci sta lavorando', searching: 'Cerco sul web', answering: 'Scrivo la risposta',
+      background: 'Preparo lo sfondo', rendering: 'Disegno slide o fotogrammi', encoding: 'Codifico il video', saving: 'Controllo e salvo', finished: 'Fatto'
+    },
+    query: (query: string) => `Ricerca: ${query}`,
+    opened: (host: string) => `Pagina: ${host}`,
+    parts: (done: number, total: number) => `${done} di ${total}`,
+    elapsed: (time: string) => `${time} finora`,
+    typical: (time: string) => `Stima: circa ${time}, in base ai lavori precedenti`,
+    overTypical: (time: string) => `Più lungo del solito. Stima: circa ${time}, in base ai lavori precedenti`,
+    noTypical: 'Ancora nessuna stima: servono 3 lavori completati con questo modello.',
+    quiet: (time: string) => `Nessuna novità da ${time}. Potrebbe essere ancora al lavoro: si ferma da solo al limite di tempo, oppure puoi annullare.`,
+    details: 'Passi',
+    cancel: 'Annulla',
+    cancelling: 'Annullamento…',
+    outcomes: { completed: 'Completato', cancelled: 'Annullato', timed_out: 'Tempo scaduto', failed: 'Non riuscito', refused: 'Non avviato' },
+    finished: (outcome: string, time: string) => `${outcome} in ${time}`,
+    busyWith: (provider: string, work: string) => `${provider} è occupato con: ${work}. Attendi che finisca oppure annullalo da Attività.`
+  },
   plan: {
     add: 'Aggiungi slot',
     newSlot: 'Nuovo slot',
@@ -99,7 +133,6 @@ export const it: Messages = {
         : `Slot già presenti in questo periodo: ${count} (orario, pilastro, format ricorrente, tipo di post e taglio)`,
       run: 'Proponi slot',
       running: 'Preparo la proposta…',
-      stop: 'Interrompi',
       background: 'Continua in background',
       ready: (range: string): string => `La proposta per ${range} è pronta da controllare.`,
       reopen: 'Apri la proposta',
@@ -510,7 +543,6 @@ export const it: Messages = {
       generate: 'Genera tutto',
       generating: 'Generazione…',
       regenerate: (field: string): string => `Rigenera ${field.toLowerCase()}`,
-      cancel: 'Annulla',
       needsTopic: 'Scrivi una didascalia o uno script, crea la bozza da un’idea salvata o da uno slot pianificato, oppure fai guardare le immagini all’AI. L’AI ha bisogno di un argomento.',
       context: 'Inviato all’AI',
       lookAtImages: (count: number): string => count === 1 ? 'Fai guardare all’AI l’immagine del post' : `Fai guardare all’AI le ${count} immagini del post`,
@@ -742,6 +774,7 @@ export const it: Messages = {
       mediaForReel: 'Un Reel richiede un MP4.',
       templateExists: 'Esiste già un modello con questo nome.',
       renderBusy: 'C’è già una generazione in corso. Riprova quando termina.',
+      renderCancelled: 'Generazione annullata. Non è stato salvato nulla.',
       renderBrowserUnavailable: 'Impossibile avviare Chromium. Installa Chromium headless per Playwright e riprova.',
       renderEncoderUnavailable: 'Per generare un Reel serve FFmpeg. Imposta il percorso assoluto in SOCIALITH_RENDER_FFMPEG e riavvia l’app.',
       renderTextOverflow: 'Il testo è troppo lungo per il layout. Accorcialo e riprova.',
@@ -984,7 +1017,6 @@ export const it: Messages = {
       needsNiche: 'Prima inserisci la nicchia nel brief.',
       run: 'Genera',
       running: 'Generazione…',
-      cancel: 'Annulla',
       results: 'Proposte',
       applyAll: 'Applica tutta la proposta',
       apply: (field: string): string => `Applica ${field.toLowerCase()}`,
@@ -1146,7 +1178,8 @@ export const it: Messages = {
       mcp_close_failed: 'Il server MCP non si è chiuso correttamente',
       mcp_clipboard_clear_failed: 'Impossibile rimuovere il token MCP dagli appunti',
       render_failed: 'Rendering dei media non riuscito',
-      render_cleanup_failed: 'Impossibile rimuovere i file temporanei del rendering'
+      render_cleanup_failed: 'Impossibile rimuovere i file temporanei del rendering',
+      run_history_failed: 'Impossibile leggere o salvare lo storico delle attività'
     },
     advice: {
       heading: 'Chiedi consiglio all’AI',

@@ -1,6 +1,8 @@
 import { randomBytes } from 'node:crypto'
 import { sql } from 'drizzle-orm'
 import { check, foreignKey, index, integer, primaryKey, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
+import { RUN_KINDS, STORED_OUTCOMES, type RunStepTime } from '../../shared/activity'
+import type { ProviderId } from '../../shared/ai-provider'
 import { IDEA_STATUSES } from '../../shared/research'
 import type { BrandCompetitor, BrandLookups, SimilarName } from '../../shared/brand'
 import type { Competitor } from '../../shared/competitors'
@@ -332,6 +334,28 @@ export const agentAuditEvents = sqliteTable(
     check('agent_audit_outcome', sql`${table.outcome} in ('succeeded', 'denied', 'failed')`)
   ]
 )
+
+/**
+ * How long finished work took (YIN-78): no prompt, answer, search query or address. `workspace_id` is null for work of the local
+ * profile. `kind` and `provider` have no CHECK, like the platform columns: SQLite would have to rebuild the table to allow the next one.
+ */
+export const runHistory = sqliteTable('run_history', {
+  /** The id the renderer chose for the run. */
+  id: text('id').primaryKey(),
+  workspaceId: text('workspace_id').references(() => workspaces.id, { onDelete: 'cascade' }),
+  kind: text('kind', { enum: RUN_KINDS }).notNull(),
+  provider: text('provider').$type<ProviderId>(),
+  model: text('model'),
+  outcome: text('outcome', { enum: STORED_OUTCOMES }).notNull(),
+  startedAt: integer('started_at').notNull(),
+  durationMs: integer('duration_ms').notNull(),
+  steps: text('steps', { mode: 'json' }).$type<RunStepTime[]>().notNull()
+}, (table) => [
+  index('run_history_workspace_date').on(table.workspaceId, table.startedAt),
+  index('run_history_kind_date').on(table.kind, table.startedAt),
+  check('run_history_outcome', sql`${table.outcome} in ('completed', 'cancelled', 'timed_out', 'failed')`),
+  check('run_history_duration', sql`${table.durationMs} >= 0`)
+])
 
 export const localProfile = sqliteTable('local_profile', {
   id: integer('id').primaryKey(),

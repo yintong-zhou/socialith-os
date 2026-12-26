@@ -33,6 +33,24 @@ A run goes on when the operator opens another page, section, Research scope or w
 - **Plan proposal.** The dialog blocks the rest of the app, so **Continue in background** closes it and keeps the run.
 - **Not kept.** Model lists that load in a page with nothing else in progress. They run no model and load again.
 
+## Run progress and history
+
+[YIN-78](https://linear.app/yintong/issue/YIN-78). Every AI run and every render goes through the tracker in main ([run-tracker.ts](../apps/desktop/src/main/services/run-tracker.ts)) under the id the renderer chose. It publishes the whole state of the run on each change, cancels it, and saves one row in [run_history](DATABASE.md#4-schema) at the end. The types and the step codes are in [shared/activity.ts](../apps/desktop/src/shared/activity.ts); the texts are in the i18n catalogs. A failure of the tracker never fails the run.
+
+| Provider | What the app can see |
+| --- | --- |
+| Codex | Start, each web search and opened page, the first words of the answer. |
+| Claude Code | Start, each web search, the finished answer. Between two messages of the CLI there is no sign of life. |
+| OpenRouter | The confirmation and the request. Nothing until the answer arrives. |
+| Render | Every slide or frame, then encoding and saving. |
+
+- **No percentage for AI runs.** No provider reports one. The panel shows elapsed time and, after three completed runs of the same kind and model, their median as an estimate. The wait for the operator's confirmation is left out of it.
+- **Quiet runs.** After a minute without a sign of life the panel says so. It does not claim that the run is stuck.
+- **Cancel** works in every phase, also before the CLI starts and while the paid confirmation is open. A run with several models returns what the others had already finished.
+- **Outcomes.** `refused` means the work never began: a busy slot, a declined confirmation, a missing setup. It leaves no history.
+- **Several models.** Each step carries its model. The history has one row for the whole run, without an estimate.
+- **Not followed:** model lists, sign-in checks and the Claude Code terminal.
+
 ## Default models
 
 **Settings › AI providers › Default models** ([YIN-67](https://linear.app/yintong/issue/YIN-67)) stores one default per provider: a model and an optional reasoning effort for Codex and for Claude Code, a model for OpenRouter. Without a saved default, Codex uses its own default model, the Claude Code picker starts on the model the CLI recommends, and the OpenRouter picker starts on the first model in its list. Main keeps them in `ai-defaults.json` in the app data folder ([ai-defaults.ts](../apps/desktop/src/main/services/ai-defaults.ts)), separate from `agent-settings.json`. A missing file or invalid content means no defaults; an invalid entry is dropped without affecting the others. Any other read error fails the request, so a run never silently uses another model and a save never overwrites the saved entries. The file holds no secrets.

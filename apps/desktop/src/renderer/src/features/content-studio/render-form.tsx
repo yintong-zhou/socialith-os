@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Input, controlClass } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
+import { RunProgress } from '@/features/activity/run-progress'
 import { useI18n } from '@/i18n'
 import { cn } from '@/lib/utils'
 import {
@@ -20,7 +21,7 @@ type RenderFormProps = {
   rendering: boolean
   replacing: boolean
   assets: StudioAsset[]
-  onRender: (input: StudioRenderInput) => void
+  onRender: (runId: string, input: StudioRenderInput) => void
 }
 
 type Panel = RenderPanel & { id: string }
@@ -34,6 +35,8 @@ export function RenderForm({ format, disabled, rendering, replacing, assets, onR
   const [backgroundId, setBackgroundId] = useState('')
   const [rightsType, setRightsType] = useState('')
   const [reference, setReference] = useState('')
+  /** The last render, also after its end. */
+  const [runId, setRunId] = useState<string>()
   const [panels, setPanels] = useState(() => [emptyPanel('first'), emptyPanel('second')])
   useKeepPage(Boolean(topic || panels.some(({ headline, body }) => headline || body)))
   const backgrounds = assets.filter(({ origin, mime }) => origin === 'imported' && isBackgroundMime(mime))
@@ -52,7 +55,10 @@ export function RenderForm({ format, disabled, rendering, replacing, assets, onR
       <h2 className="text-section-title">{format === 'reel' ? render.reel : render.carousel}</h2>
       <form className="space-y-4" aria-busy={rendering} onSubmit={(event) => {
         event.preventDefault()
-        if (parsed.success && !disabled) onRender(parsed.data)
+        if (!parsed.success || disabled) return
+        const id = crypto.randomUUID()
+        setRunId(id)
+        onRender(id, parsed.data)
       }}>
         <div className="grid gap-1 text-label">
           <label htmlFor={`${fieldPrefix}-template`}>{render.template}</label>
@@ -133,8 +139,9 @@ export function RenderForm({ format, disabled, rendering, replacing, assets, onR
             {rendering ? render.rendering : replacing ? render.replace : render.generate}
           </Button>
         </div>
-        {rendering && <p className="sr-only" role="status">{render.rendering}</p>}
       </form>
+      {/* Outside the form: `aria-busy` there can keep its updates from being read out. */}
+      <RunProgress runId={runId} />
     </Card>
   )
 }

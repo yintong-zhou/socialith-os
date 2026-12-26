@@ -3,7 +3,8 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { useKeepPage, usePageShown } from '@/components/layout/kept-pages'
 import { Button } from '@/components/ui/button'
 import { NativeSelect } from '@/components/ui/native-select'
-import { ChoiceProblem, EffortSelect, ModelOptions, problemProps } from '@/features/agent/model-select'
+import { RunProgress } from '@/features/activity/run-progress'
+import { ChoiceProblem, EffortSelect, ModelOptions, problemProps, useBusyText } from '@/features/agent/model-select'
 import { useCliModels } from '@/features/agent/use-cli-models'
 import { useI18n } from '@/i18n'
 import { cn } from '@/lib/utils'
@@ -22,10 +23,11 @@ type Run = { critic: ProviderChoice | null; authors: NicheAuthorResult[] }
 function useOutcome() {
   const { m } = useI18n()
   const t = m.strategy.ai
+  const busyText = useBusyText()
   const outcomes: Record<NicheRunStatus, string> = t.outcomes
   const own: Partial<Record<ProviderId, Partial<Record<string, string>>>> = { claude: m.agent.claudeTurnStatuses, openrouter: t.openRouterOutcomes }
   return (status: Status, provider?: ProviderId): string =>
-    status === 'error' ? m.agent.statuses.error : (provider && own[provider]?.[status]) || outcomes[status]
+    status === 'error' ? m.agent.statuses.error : busyText(status, provider) ?? ((provider && own[provider]?.[status]) || outcomes[status])
 }
 
 export function ProviderPicker({ label, value: pick, onChange, fixed, providers = SECTION_PROVIDERS.strategy, sources, disabled }: {
@@ -153,6 +155,8 @@ export function AiPanel({ workspaceId, draft, onApply, onUseAssessment, onOpenAg
   const [criticOn, setCriticOn] = useState(false)
   const [critic, setCritic] = useState<Pick>({ provider: 'codex', model: '', effort: '' })
   const [running, setRunning] = useState(false)
+  /** The last run, also after its end. `request` is set only while its answer is awaited. */
+  const [runId, setRunId] = useState<string>()
   const [result, setResult] = useState<Run>()
   const [error, setError] = useState(false)
   const opened = useRef(false)
@@ -215,6 +219,7 @@ export function AiPanel({ workspaceId, draft, onApply, onUseAssessment, onOpenAg
     }
     const id = crypto.randomUUID()
     request.current = id
+    setRunId(id)
     setRunning(true)
     setResult(undefined)
     setError(false)
@@ -278,14 +283,9 @@ export function AiPanel({ workspaceId, draft, onApply, onUseAssessment, onOpenAg
           {criticOn && <ProviderPicker label={t.criticLabel} value={critic} onChange={setCritic} sources={forCritic} disabled={running} />}
         </div>
         {!niche && <p className="text-caption text-warning">{t.needsNiche}</p>}
-        <div className="flex flex-wrap gap-2">
-          <Button disabled={!canRun} loading={running} onClick={() => void run()}>{running ? t.running : t.run}</Button>
-          {running && <Button variant="secondary" onClick={() => {
-            if (request.current) void window.socialith.cancelNicheSuggestion(request.current).catch(() => setError(true))
-          }}>{t.cancel}</Button>}
-        </div>
+        <Button className="justify-self-start" disabled={!canRun} loading={running} onClick={() => void run()}>{running ? t.running : t.run}</Button>
+        <RunProgress runId={runId} />
         <div aria-live="polite" className="grid gap-3 empty:absolute">
-          {running && <p role="status" className="sr-only">{t.running}</p>}
           {error && <p role="alert" className="text-sm text-danger">{m.agent.statuses.error}</p>}
           {result && <>
             <h3 className="text-card-title">{t.results}</h3>

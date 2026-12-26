@@ -49,6 +49,40 @@ export const en = {
     switchToDark: 'Switch to dark theme',
     switchLanguage: 'Passa all’italiano'
   },
+  activity: {
+    title: 'Activity',
+    running: (count: number) => count === 1 ? '1 running' : `${count} running`,
+    runningNow: 'Running now',
+    nothingRunning: 'Nothing is running.',
+    recent: 'Recent',
+    noHistory: 'Finished work appears here with its duration.',
+    historyHint: 'Only times and outcomes are kept. No prompts, texts, searches or addresses.',
+    loadError: 'The activity could not be loaded.',
+    profileWork: 'Local profile',
+    kinds: {
+      contentFields: 'Post text', weekPlan: 'Editorial plan', ideas: 'Content ideas', competitors: 'Competitor search', brand: 'Brand research',
+      nicheBrief: 'Niche brief', logAdvice: 'Log advice', chat: 'Codex message', render: 'Media render'
+    },
+    steps: {
+      preparing: 'Preparing the request', confirming: 'Waiting for your confirmation', readingImages: 'Reading the images',
+      starting: 'Starting the AI and checking sign-in', thinking: 'The AI is working on it', searching: 'Searching the web', answering: 'Writing the answer',
+      background: 'Preparing the background', rendering: 'Drawing slides or frames', encoding: 'Encoding the video', saving: 'Checking and saving', finished: 'Done'
+    },
+    query: (query: string) => `Search: ${query}`,
+    opened: (host: string) => `Page: ${host}`,
+    parts: (done: number, total: number) => `${done} of ${total}`,
+    elapsed: (time: string) => `${time} so far`,
+    typical: (time: string) => `Estimate: about ${time}, from your past runs`,
+    overTypical: (time: string) => `Longer than usual. Estimate: about ${time}, from your past runs`,
+    noTypical: 'No estimate yet: it needs 3 completed runs with this model.',
+    quiet: (time: string) => `No news for ${time}. It may still be working: it stops by itself at the time limit, or you can cancel.`,
+    details: 'Steps',
+    cancel: 'Cancel',
+    cancelling: 'Cancelling…',
+    outcomes: { completed: 'Completed', cancelled: 'Cancelled', timed_out: 'Out of time', failed: 'Failed', refused: 'Not started' },
+    finished: (outcome: string, time: string) => `${outcome} in ${time}`,
+    busyWith: (provider: string, work: string) => `${provider} is busy with: ${work}. Wait for it to finish, or cancel it from Activity.`
+  },
   plan: {
     add: 'Add slot',
     newSlot: 'New slot',
@@ -98,7 +132,6 @@ export const en = {
         : `Slots already in this period: ${count} (time, pillar, recurring format, post type and angle)`,
       run: 'Propose slots',
       running: 'Proposing…',
-      stop: 'Stop',
       background: 'Continue in background',
       ready: (range: string): string => `The proposal for ${range} is ready to check.`,
       reopen: 'Open the proposal',
@@ -510,7 +543,6 @@ export const en = {
       generate: 'Generate all',
       generating: 'Generating…',
       regenerate: (field: string): string => `Regenerate ${field.toLowerCase()}`,
-      cancel: 'Cancel',
       needsTopic: 'Write a caption or script, start the draft from a saved idea or a planned slot, or let the AI look at the images. The AI needs a topic.',
       context: 'Sent to the AI',
       lookAtImages: (count: number): string => count === 1 ? 'Let the AI look at the image of the post' : `Let the AI look at the ${count} images of the post`,
@@ -742,6 +774,7 @@ export const en = {
       mediaForReel: 'A Reel package needs one MP4.',
       templateExists: 'A template with this name already exists.',
       renderBusy: 'A render is already running. Try again when it finishes.',
+      renderCancelled: 'Render cancelled. Nothing was saved.',
       renderBrowserUnavailable: 'Could not start Chromium. Install the Playwright Chromium headless shell and try again.',
       renderEncoderUnavailable: 'Reel rendering needs FFmpeg. Set SOCIALITH_RENDER_FFMPEG to its absolute path and restart the app.',
       renderTextOverflow: 'The text is too long for the layout. Shorten it and try again.',
@@ -983,7 +1016,6 @@ export const en = {
       needsNiche: 'Enter the niche in the brief first.',
       run: 'Generate',
       running: 'Generating…',
-      cancel: 'Cancel',
       results: 'Proposals',
       applyAll: 'Apply whole proposal',
       apply: (field: string): string => `Apply ${field.toLowerCase()}`,
@@ -1145,7 +1177,8 @@ export const en = {
       mcp_close_failed: 'The MCP server did not close correctly',
       mcp_clipboard_clear_failed: 'The MCP token could not be cleared from the clipboard',
       render_failed: 'Media could not be rendered',
-      render_cleanup_failed: 'Temporary render files could not be removed'
+      render_cleanup_failed: 'Temporary render files could not be removed',
+      run_history_failed: 'The run history could not be read or saved'
     },
     advice: {
       heading: 'Ask AI for advice',

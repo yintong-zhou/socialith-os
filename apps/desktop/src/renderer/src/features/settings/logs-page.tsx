@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
+import { Skeleton } from '@/components/ui/skeleton'
 import { intlLocale, useI18n } from '@/i18n'
 import { logCode, LOG_LEVELS, LOG_SOURCES, MAX_SELECTED_LOGS, type LogLevel, type LogReadResult, type LogSource } from '../../../../shared/logs'
 import { LogAdvicePanel } from './log-advice'
@@ -74,10 +75,10 @@ export function LogsPage({ workspaceId, onOpenAi }: { workspaceId: string; onOpe
           <p className="text-sm text-text-secondary">{t.intro}</p>
         </div>
         <Button variant="secondary" loading={loading} disabled={loading} onClick={refresh}>
-          {!loading && <RefreshCw aria-hidden />}{t.refresh}
+          {!loading && <RefreshCw aria-hidden />}{loading ? t.loading : t.refresh}
         </Button>
       </div>
-      {!log && loading && <p role="status" className="text-sm">{t.loading}</p>}
+      {!log && loading && <Skeleton label={t.loading} rows={8} className="[&>div]:h-8" />}
       {error && <p role="alert" className="text-sm text-danger">{t.error}</p>}
       {log?.unreadable && <p role="alert" className="text-sm text-warning">{log.entries.length ? t.partlyUnreadable : t.unreadable}</p>}
       {log && !log.unreadable && log.entries.length === 0 && <p role="status" className="text-sm text-text-secondary">{t.empty}</p>}

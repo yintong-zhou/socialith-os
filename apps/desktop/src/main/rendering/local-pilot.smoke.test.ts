@@ -4,13 +4,15 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { isAbsolute, join, resolve } from 'node:path'
 import { promisify } from 'node:util'
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
+import type { ReportStep } from '../../shared/activity'
 import { RENDER_TEMPLATES, studioRenderInput, type RenderTemplate, type StudioRenderInput } from '../../shared/studio-render'
 import { createDraft, ensureWorkspace, getDraftVersion, reviseDraft } from '../services/drafts'
 import { decideEditorialReview, exportApprovedPackage, readEditorialDetail, submitEditorialReview } from '../services/editorial'
-import { importStudioAsset, readStudioPreview } from '../services/studio-media'
+import { importStudioAsset, inspectMedia, readStudioPreview } from '../services/studio-media'
 import { createStudioRenderer } from '../services/studio-render'
 import { openStore } from '../storage/store'
+import { renderLocalMedia } from './local-pilot'
 
 const ffmpegPath = process.env['SOCIALITH_PILOT_FFMPEG']
 const ffprobePath = process.env['SOCIALITH_PILOT_FFPROBE']
@@ -41,9 +43,14 @@ async function renderAndVerifyEditorialExport(format: StudioRenderInput['format'
     const otherWorkspaceId = ensureWorkspace(store, 'Second synthetic workspace').id
     const render = createStudioRenderer(store, ffmpegPath)
     const input = { format, template, topic, panels }
-    const pending = render(workspaceId, input)
+    const report = vi.fn<ReportStep>()
+    const pending = render(workspaceId, input, report)
     await expect(render(workspaceId, input)).rejects.toMatchObject({ code: 'renderBusy' })
     const assets = await pending
+    const total = format === 'reel' ? panels.length * 48 : panels.length
+    expect(report.mock.calls.filter(([step]) => step === 'rendering'))
+      .toEqual(Array.from({ length: total + 1 }, (_, done) => ['rendering', { done, total }]))
+    expect(report.mock.calls.at(-1)).toEqual(['saving'])
     expect(assets).toHaveLength(format === 'reel' ? 1 : 3)
     const previews = []
     for (const asset of assets) {
@@ -78,6 +85,20 @@ async function renderAndVerifyEditorialExport(format: StudioRenderInput['format'
     await rm(root, { recursive: true, force: true })
   }
 }
+
+// Chromium alone can verify real slide progress when the optional FFmpeg tools are absent.
+it.skipIf(process.env['SOCIALITH_PILOT_CHROMIUM'] !== '1')('reports real carousel slide progress with local Chromium', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'socialith-render-progress-'))
+  try {
+    const report = vi.fn<ReportStep>()
+    const result = await renderLocalMedia({ input: { format: 'carousel', topic, panels }, outputParent: root, report })
+    expect(result.files).toHaveLength(panels.length)
+    expect(report.mock.calls).toEqual(Array.from({ length: panels.length + 1 }, (_, done) => ['rendering', { done, total: panels.length }]))
+    for (const path of result.files) expect((await inspectMedia(path)).mime).toBe('image/jpeg')
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+}, 120_000)
 
 it.skipIf(ffmpegPath === undefined && ffprobePath === undefined)('renders, previews and exports every Reel and carousel template locally', async () => {
   if (!ffmpegPath || !ffprobePath || !isAbsolute(ffprobePath)) throw new Error('Provide absolute FFmpeg and ffprobe paths')

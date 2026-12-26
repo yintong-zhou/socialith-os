@@ -9,6 +9,7 @@ import type { Store } from '../storage/store'
 import { DISABLED_FEATURES, MCP_TOKEN_VARIABLE, runCodexProtocol, type CodexTurnStatus, type StructuredTurn } from './codex-protocol'
 import { codexEffort, codexModelId, type CodexModel } from '../../shared/content-fields'
 import type { AgentAccount } from '../../shared/agent'
+import type { ReportStep } from '../../shared/activity'
 
 const PLATFORM_ENV = new Set([
   'APPDATA', 'HOME', 'LANG', 'LC_ALL', 'LOCALAPPDATA', 'LOGNAME', 'PATH', 'SYSTEMROOT',
@@ -42,6 +43,7 @@ interface TurnObserver {
   signal?: AbortSignal
   structured?: StructuredTurn
   onModels?: (models: CodexModel[]) => void
+  onStep?: ReportStep
 }
 
 const serverArgs = [
@@ -85,7 +87,7 @@ export async function runWorkspaceCodexTurn(
   store: Store,
   settings: Settings,
   input: TurnInput,
-  { onText, signal, structured, onModels }: TurnObserver
+  { onText, signal, structured, onModels, onStep }: TurnObserver
 ): Promise<CodexTurnStatus> {
   const { executable, codexHome } = settingsSchema.parse(settings)
   const { workspaceId, prompt, images, mcpTools, model, effort, timeoutMs } = inputSchema.parse(input)
@@ -94,14 +96,17 @@ export async function runWorkspaceCodexTurn(
   if (signal?.aborted) return 'cancelled'
 
   await mkdir(codexHome, { recursive: true })
+  if (signal?.aborted) return 'cancelled'
   const cwd = await mkdtemp(join(codexHome, 'turn-'))
   let mcp: Awaited<ReturnType<typeof startMcpServer>> | undefined
   let mcpUrl: string | undefined
   try {
+    if (signal?.aborted) return 'cancelled'
     const args = [...serverArgs, '-c', structured?.webSearch ? 'web_search="cached"' : 'web_search="disabled"']
     const env: NodeJS.ProcessEnv = { ...platformEnv(), CODEX_HOME: codexHome }
     if (workspace && mcpTools.length > 0) {
       mcp = await startMcpServer({ store, workspaceId: workspace.id, port: 0 })
+      if (signal?.aborted) return 'cancelled'
       mcpUrl = 'http://127.0.0.1:' + mcp.port + '/mcp'
       // A per-turn client grant gives this turn its own audited actor ID.
       env[MCP_TOKEN_VARIABLE] = mcp.grant(mcpTools).token
@@ -113,7 +118,7 @@ export async function runWorkspaceCodexTurn(
     }
     if (signal?.aborted) return 'cancelled'
     const child = spawn(executable, args, { cwd, env, shell: false, windowsHide: true })
-    return await runCodexProtocol(child, { cwd, mcpUrl, prompt, images, signal, timeoutMs, onText, structured, model, effort, onModels })
+    return await runCodexProtocol(child, { cwd, mcpUrl, prompt, images, signal, timeoutMs, onText, structured, model, effort, onModels, onStep })
   } finally {
     try {
       await mcp?.close()

@@ -1,6 +1,7 @@
 import type { ChildProcessWithoutNullStreams } from 'node:child_process'
 import { z } from 'zod'
 import type { CodexTurnStatus } from '../../shared/agent'
+import type { ReportStep, RunStep, RunStepDetail } from '../../shared/activity'
 import { codexProblem } from '../../shared/ai-defaults'
 import type { CodexModel } from '../../shared/content-fields'
 import type { PromptImage } from './sessions'
@@ -76,6 +77,11 @@ const completedItem = z.object({
     action: z.object({ type: z.string(), url: z.string().nullish() }).nullish()
   })
 })
+// Fields from the CLI-generated ThreadItemsListResponse / WebSearchAction schema.
+const progressItem = z.object({ threadId: z.string(), turnId: z.string(), item: z.object({
+  id: z.string().optional(), type: z.string(), query: z.string().optional(), phase: z.string().nullish(),
+  action: z.object({ type: z.string(), query: z.string().nullish(), queries: z.array(z.string()).nullish(), url: z.string().nullish() }).nullish()
+}) })
 
 interface TurnOptions {
   cwd: string
@@ -90,6 +96,7 @@ interface TurnOptions {
   effort?: string
   /** On a check without a prompt, also lists the models the profile can use. */
   onModels?: (models: CodexModel[]) => void
+  onStep?: ReportStep
 }
 
 /** The longest line a CLI may send. It can echo the user message, so attached images raise the limit by their own size. */
@@ -109,6 +116,9 @@ class CodexTurn {
   private threadId: string | undefined
   private turnId: string | undefined
   private messageId: string | undefined
+  private step: RunStep = 'thinking'
+  private readonly searches = new Map<string, Set<string>>()
+  private readonly commentaryItems = new Set<string>()
   private turnRequested = false
   private interruptSent = false
   private stopped: StopStatus | undefined
@@ -265,6 +275,7 @@ class CodexTurn {
         ...(this.options.model && { model: this.options.model }),
         ...(this.options.effort && { effort: this.options.effort })
       }, (result) => this.acceptTurn(turnSchema.parse(result).turn.id))
+      if (!this.stopped && !this.finished) this.report('thinking')
     })
   }
 
@@ -287,6 +298,7 @@ class CodexTurn {
 
   private onNotification(method: string, value: unknown): void {
     if (!this.turnRequested) return
+    try { this.progress(method, value) } catch { /* Progress must never fail a turn. */ }
     if (method === 'turn/started') {
       const event = turnEventSchema.parse(value)
       if (event.threadId === this.threadId) this.acceptTurn(event.turn.id)
@@ -313,6 +325,46 @@ class CodexTurn {
       const event = completedSchema.parse(value)
       if (event.threadId === this.threadId && this.acceptTurn(event.turn.id)) {
         this.finish(event.turn.status === 'interrupted' ? 'cancelled' : event.turn.status)
+      }
+    }
+  }
+
+  private report(step: RunStep, detail?: RunStepDetail): void {
+    this.step = step
+    try { this.options.onStep?.(step, detail) } catch { /* Progress must never fail a turn. */ }
+  }
+
+  private progress(method: string, value: unknown): void {
+    if (this.stopped) return
+    if (method === 'turn/started') {
+      const event = turnEventSchema.safeParse(value).data
+      if (event && event.threadId === this.threadId && this.acceptTurn(event.turn.id)) this.report(this.step)
+    } else if (method === 'item/started' || method === 'item/completed') {
+      const event = progressItem.safeParse(value).data
+      if (!event || event.threadId !== this.threadId || !this.acceptTurn(event.turnId)) return
+      const { item } = event
+      if (item.type === 'webSearch' && this.options.structured?.webSearch) {
+        const page = item.action?.type === 'openPage' || item.action?.type === 'findInPage'
+        const queries = item.action?.queries?.length ? item.action.queries : [item.action?.query ?? item.query]
+        const details = page ? [{ url: item.action?.url ?? undefined }] : queries.map((query) => ({ query }))
+        const seen = item.id ? this.searches.get(item.id) ?? new Set<string>() : null
+        for (const detail of details) {
+          const text = JSON.stringify(detail)
+          if (seen?.has(text) || (!item.id && method === 'item/started')) continue
+          seen?.add(text)
+          this.report('searching', detail)
+        }
+        if (item.id && seen) this.searches.set(item.id, seen)
+        if (method === 'item/completed') this.report('thinking')
+      } else {
+        if (item.type === 'agentMessage' && item.id && item.phase === 'commentary') this.commentaryItems.add(item.id)
+        const answer = method === 'item/completed' && item.type === 'agentMessage' && item.phase !== 'commentary'
+        this.report(answer ? 'answering' : this.step)
+      }
+    } else if (method === 'item/agentMessage/delta') {
+      const event = deltaSchema.safeParse(value).data
+      if (event && event.threadId === this.threadId && this.acceptTurn(event.turnId)) {
+        this.report(event.itemId && this.commentaryItems.has(event.itemId) ? this.step : 'answering')
       }
     }
   }

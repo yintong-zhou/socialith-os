@@ -232,6 +232,31 @@
   }
 }
 
+/* Loading placeholder (components/ui/skeleton.tsx): brand guide §8.1. The delay hides it when a local read ends at once. */
+@layer components {
+  .skeleton {
+    animation: skeleton-in 150ms ease-out 150ms backwards;
+  }
+  .skeleton > div {
+    animation: skeleton-pulse 1.6s ease-in-out infinite alternate;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .skeleton > div {
+      animation: none;
+    }
+  }
+}
+@keyframes skeleton-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes skeleton-pulse {
+  to {
+    opacity: 0.5;
+  }
+}
+
 /* Floating boxes in the top layer, positioned by lib/place.ts: brand guide §6 overlay elevation. */
 @layer components {
   .bubble,
