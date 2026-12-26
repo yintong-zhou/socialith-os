@@ -3,6 +3,9 @@ import { usePageShown } from '@/components/layout/kept-pages'
 import { useI18n } from '@/i18n'
 import { INSTAGRAM_SKILLS, STAGE_SKILLS, type AiStage } from '../../../../shared/skills'
 
+/** Two panels of one page can list the same skill: a switch changed in one is read again by the others. */
+const CHANGED = 'socialith:skills-changed'
+
 /**
  * The skills an AI run of this stage follows, before it starts (YIN-80). The switch is the one of Settings › Skills, so it applies
  * everywhere. Main reads it again when the run starts, and the history keeps what the run really used.
@@ -27,6 +30,11 @@ export function RunSkills({ stage, busy }: { stage: AiStage; busy: boolean }) {
     return () => { active = false }
   }, [attempt])
   usePageShown(() => setAttempt((value) => value + 1))
+  useEffect(() => {
+    const reload = () => setAttempt((value) => value + 1)
+    window.addEventListener(CHANGED, reload)
+    return () => window.removeEventListener(CHANGED, reload)
+  }, [])
 
   async function toggle(skillName: string, on: boolean): Promise<void> {
     setSaving(true)
@@ -34,6 +42,7 @@ export function RunSkills({ stage, busy }: { stage: AiStage; busy: boolean }) {
     try {
       await window.socialith.setSkillEnabled({ sourceId: INSTAGRAM_SKILLS, skillName }, on)
       setEnabled((current) => ({ ...current, [skillName]: on }))
+      window.dispatchEvent(new Event(CHANGED))
     } catch { setError('saveError') } finally { setSaving(false) }
   }
 

@@ -77,8 +77,7 @@ it('has rules reviewed against the pinned commit of every skill a prompt follows
   for (const name of Object.values(STAGE_SKILLS).flat()) expect(usable).toContain(name)
   // After a re-pin, read the new SKILL.md, update the rules and only then their commit (SKILL_SPEC.md, section 3).
   for (const { commit } of Object.values(SKILL_RULES)) expect(commit).toBe(source.commit)
-  // The stages that have an AI run today.
-  for (const stage of ['ideas', 'plan', 'caption'] as const) for (const name of STAGE_SKILLS[stage]) expect(Object.keys(SKILL_RULES)).toContain(name)
+  for (const name of Object.values(STAGE_SKILLS).flat()) expect(Object.keys(SKILL_RULES)).toContain(name)
 })
 
 it('has a stage and Italian restrictions for every pinned skill', () => {

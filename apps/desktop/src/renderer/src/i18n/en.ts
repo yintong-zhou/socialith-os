@@ -61,7 +61,7 @@ export const en = {
     loadError: 'The activity could not be loaded.',
     profileWork: 'Local profile',
     kinds: {
-      contentFields: 'Post text', weekPlan: 'Editorial plan', ideas: 'Content ideas', competitors: 'Competitor search', brand: 'Brand research',
+      contentFields: 'Post text', scenes: 'Scenes and slides', weekPlan: 'Editorial plan', ideas: 'Content ideas', competitors: 'Competitor search', brand: 'Brand research',
       nicheBrief: 'Niche brief', logAdvice: 'Log advice', chat: 'Codex message', render: 'Media render'
     },
     steps: {
@@ -396,7 +396,9 @@ export const en = {
     uses: {
       planning: 'The idea proposals and the AI plans follow its rules.',
       copy: 'The AI follows its rules for titles, descriptions and hashtags. Content Studio also has local checks taken from it.',
-      checks: 'Content Studio has local checks taken from it.',
+      slides: 'The AI follows its rules for the text of carousel slides.',
+      reel: 'The AI follows its rules for Reel scenes and scripts. Content Studio also has local checks taken from it.',
+      writing: 'The AI follows its rules for every text of a post. Content Studio also has local checks taken from it.',
       none: 'No feature of the app uses it yet.'
     },
     /** Shown before an AI run, next to the switch of each skill it follows. */
@@ -405,6 +407,8 @@ export const en = {
     purposes: {
       'ig-plan': 'an angle instead of a topic, and a mix of kinds of post',
       'ig-caption': 'how the first line, the body, the request and the hashtags are built',
+      'ig-reel': 'the hook, one idea per scene, and an ending that leads back to the start',
+      'ig-carousel': 'the cover, one idea per slide, and a recap that stands on its own',
       'ig-human': 'plain writing, without stock phrases'
     },
     details: (count: number): string => count === 0 ? 'Description' : `Description and restrictions (${count})`,
@@ -748,6 +752,27 @@ export const en = {
     templateName: 'Template name',
     saveTemplate: 'Save as template',
     templateSaved: 'Template saved.',
+    /** The AI panel of the render form. What it sends is described with the strings of `ai` above. */
+    scenes: {
+      heading: { reel: 'Write the scenes with AI', carousel: 'Write the slides with AI' },
+      hint: {
+        reel: 'Codex or Claude Code fills in the topic label and up to 4 scenes below, using your own plan. Each scene stays on screen for 2 seconds, without sound. Check the text, then render it.',
+        carousel: 'Codex or Claude Code fills in the topic label and up to 8 slides below, using your own plan. Check the text, then render it.'
+      },
+      contextDraft: 'This draft’s caption and script, and the text of the form below',
+      writesScript: 'This draft has no script, so the AI also writes one to read aloud. It reaches the draft only if you use it.',
+      needsTopic: 'Write a caption or script, or start the draft from a saved idea or a planned slot. The AI needs a topic.',
+      generate: { reel: 'Write scenes', carousel: 'Write slides' },
+      replace: { reel: 'Rewrite and replace scenes', carousel: 'Rewrite and replace slides' },
+      generating: 'Writing…',
+      filled: { reel: 'The scenes are in the form below. Check them before you render.', carousel: 'The slides are in the form below. Check them before you render.' },
+      invalid: 'The model did not return usable text, so nothing changed. Try again.',
+      script: 'Suggested script',
+      useScript: 'Use as draft script',
+      replaceScript: 'Replace the draft script',
+      dropScript: 'Drop it',
+      scriptHint: 'Fills the Script field of the draft, which shows its timing and checks. Save the draft to keep it.'
+    },
     render: {
       reel: 'Render a Reel',
       carousel: 'Render a carousel',
@@ -807,7 +832,7 @@ export const en = {
     discard: 'Discard changes',
     stay: 'Keep editing',
     aiPending: 'Drop the AI work on this draft?',
-    aiLost: 'The AI is still generating, or its suggestions are not applied to the caption yet. If you continue, they are lost.',
+    aiLost: 'The AI is still generating, or its suggestions are not in the draft yet. If you continue, they are lost.',
     dropAi: 'Continue without them',
     stillWorking: 'An operation on this draft is still running. Wait for it to finish, then try again.',
     cancel: 'Cancel',

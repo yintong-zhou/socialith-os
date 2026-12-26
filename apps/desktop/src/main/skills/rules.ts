@@ -26,6 +26,17 @@ const captionRules: Record<ContentField, (format: ContentFormat | null) => strin
   hashtags: () => 'They label the topic: each one names something this post is about.'
 }
 
+const request = 'The whole post makes one request: the one in the brief if there is one, otherwise to save it, to follow, or to comment one word that is easy to type. It never promises something in return that the brief does not mention.'
+/** The renderer sets how long a scene lasts and how many fit, so the length of a filmed Reel only concerns the script. */
+const reelRules = {
+  scenes: `One idea for the whole Reel, and one step of it per scene. The first scene is the hook: the claim itself, opening on the most surprising fact or number in the brief, with no greeting and no "in this video". The last one delivers what the first promised, makes the request and repeats a word of the first, so the replay reads on. ${request}`,
+  script: 'Open on a spoken version of the hook in eight words or fewer, not on the words of the first scene. Then one line on why it matters to the viewer, then one idea per line, each short enough to say in one breath. End on the payoff and the same request, and echo a word of the hook in the last line. 15 to 45 seconds read aloud: 40 to 120 words.'
+}
+/** Upstream allows ten slides, the renderer eight. */
+const carouselRules = {
+  slides: `Six to eight slides when the brief has enough for them, fewer when it does not: never pad. The first is the cover: a headline of six words or fewer that opens on the most surprising fact, and one line of promise. The second can be shown first to some people, so it says why this matters and not how the post is organized. Then one idea per slide, with a headline of three to seven words. The last but one sums up the whole post and makes sense on its own. The last makes the request. ${request}`
+}
+
 const plainWriting = (contractions: string, phrases: string, patterns: string): string[] => [
   `Plain writing: everyday words${contractions} and sentences of clearly different lengths. The account's voice wins where it differs.`,
   'Punctuate with commas and full stops, never with long dashes. Straight quotes only.',
@@ -36,6 +47,8 @@ const plainWriting = (contractions: string, phrases: string, patterns: string): 
 export const SKILL_RULES = {
   'ig-plan': { commit: 'd03c56bb598be770c60b201f94237e5d1a4268a6', rules: planRules },
   'ig-caption': { commit: 'd03c56bb598be770c60b201f94237e5d1a4268a6', rules: captionRules },
+  'ig-reel': { commit: 'd03c56bb598be770c60b201f94237e5d1a4268a6', rules: reelRules },
+  'ig-carousel': { commit: 'd03c56bb598be770c60b201f94237e5d1a4268a6', rules: carouselRules },
   'ig-human': {
     commit: 'd03c56bb598be770c60b201f94237e5d1a4268a6',
     rules: {

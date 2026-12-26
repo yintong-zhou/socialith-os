@@ -16,6 +16,7 @@ import type { PublicationInput, PublicationLibrary, SnapshotInput } from './publ
 import type { PlanSlot, PlanSlotInput, ProposeWeekRequest, ProposeWeekResult } from './plan'
 import type { LocalProfile } from './profile'
 import type { AddIdeaResult, IdeaInput, IdeaStatus, ProposeIdeasResult, ResearchIdea } from './research'
+import type { GenerateScenesRequest, GenerateScenesResult } from './scenes'
 import type { InstalledSkills, PinnedSource, SkillRef } from './skills'
 import type { DraftFields, MediaPreview, StudioAsset, StudioDraft, StudioLibrary, StudioResult, StudioTemplate, StudioVersion, StudioWorkspace, TemplateInput } from './studio'
 import type { StudioRenderInput } from './studio-render'
@@ -54,6 +55,7 @@ export const IPC = {
   exportStudioPackage: 'studio:export-package',
   listGenerationModels: 'studio:list-generation-models',
   generateContentFields: 'studio:generate-fields',
+  generateScenes: 'studio:generate-scenes',
   listEditorialCalendar: 'editorial:list-calendar',
   readEditorialDetail: 'editorial:read-detail',
   submitEditorialReview: 'editorial:submit-review',
@@ -164,6 +166,8 @@ export type SocialithApi = {
   listGenerationModels: (turnId: string, workspaceId: string, provider: CliProvider, locale: 'en' | 'it') => Promise<ModelListResult>
   /** Returns suggestions only: nothing is saved, approved or published. Cancel with cancelAgentTurn. */
   generateContentFields: (turnId: string, workspaceId: string, request: GenerateFieldsRequest, locale: 'en' | 'it') => Promise<GenerateFieldsResult>
+  /** Text for the render form, and a script when asked. Suggestions only. Cancel with cancelAgentTurn. */
+  generateScenes: (turnId: string, workspaceId: string, request: GenerateScenesRequest, locale: 'en' | 'it') => Promise<GenerateScenesResult>
   listEditorialCalendar: (workspaceId: string) => Promise<StudioResult<EditorialEntry[]>>
   readEditorialDetail: (workspaceId: string, draftId: string) => Promise<StudioResult<EditorialDetail>>
   submitEditorialReview: (workspaceId: string, ref: EditorialDraftRef, plan: EditorialPlan) => Promise<StudioResult<EditorialDetail>>

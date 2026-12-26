@@ -27,10 +27,12 @@ type DraftFormProps = {
   onSaveTemplate: (name: string) => Promise<boolean>
   readOnly: boolean
   disabled: boolean
+  /** While the AI writes scenes: another format would end the run. */
+  formatLocked: boolean
   error?: StudioError
 }
 
-export function DraftForm({ workspaceId, fields, imageIds, idea, slot, onChange, onAiWork, templates, onSaveTemplate, readOnly, disabled, error }: DraftFormProps) {
+export function DraftForm({ workspaceId, fields, imageIds, idea, slot, onChange, onAiWork, templates, onSaveTemplate, readOnly, disabled, formatLocked, error }: DraftFormProps) {
   const { m: { studio } } = useI18n()
   const [name, setName] = useState('')
   const canSaveTemplate = Boolean(name.trim() && (fields.caption.trim() || fields.script.trim() || fields.format))
@@ -42,7 +44,7 @@ export function DraftForm({ workspaceId, fields, imageIds, idea, slot, onChange,
       {!readOnly && templates.length > 0 && (
         <label className="grid gap-1 text-label">
           {studio.template}
-          <NativeSelect value="" disabled={disabled} onChange={(event) => {
+          <NativeSelect value="" disabled={disabled || formatLocked} onChange={(event) => {
             const template = templates.find(({ id }) => id === event.target.value)
             if (template) onChange({ ...fields, caption: template.caption, script: template.script, format: template.format })
           }}>
@@ -54,7 +56,7 @@ export function DraftForm({ workspaceId, fields, imageIds, idea, slot, onChange,
       <div className="grid gap-4 @xs:grid-cols-2">
         <label className="grid gap-1 text-label">
           {studio.platform}
-          <NativeSelect value={fields.platform} disabled={disabled || readOnly} onChange={(event) => {
+          <NativeSelect value={fields.platform} disabled={disabled || readOnly || formatLocked} onChange={(event) => {
             const platform = PLATFORMS.find((option) => option === event.target.value)
             if (!platform) return
             const format = fields.format && PLATFORM_FORMATS[platform].includes(fields.format) ? fields.format : null
@@ -65,7 +67,7 @@ export function DraftForm({ workspaceId, fields, imageIds, idea, slot, onChange,
         </label>
         <label className="grid gap-1 text-label">
           {studio.format}
-          <NativeSelect value={fields.format ?? ''} disabled={disabled || readOnly} aria-invalid={error === 'formatRequired'}
+          <NativeSelect value={fields.format ?? ''} disabled={disabled || readOnly || formatLocked} aria-invalid={error === 'formatRequired'}
             onChange={(event) => onChange({ ...fields, format: formats.find((format) => format === event.target.value) ?? null })}>
             <option value="">{studio.chooseFormat}</option>
             {formats.map((format) => <option key={format} value={format}>{studio.formats[format]}</option>)}

@@ -39,6 +39,7 @@ const api: SocialithApi = {
   listGenerationModels: (turnId, workspaceId, provider, locale) => ipcRenderer.invoke(IPC.listGenerationModels, turnId, workspaceId, provider, locale),
   generateContentFields: (turnId, workspaceId, request, locale) =>
     ipcRenderer.invoke(IPC.generateContentFields, turnId, workspaceId, request, locale),
+  generateScenes: (turnId, workspaceId, request, locale) => ipcRenderer.invoke(IPC.generateScenes, turnId, workspaceId, request, locale),
   listEditorialCalendar: (workspaceId) => ipcRenderer.invoke(IPC.listEditorialCalendar, workspaceId),
   readEditorialDetail: (workspaceId, draftId) => ipcRenderer.invoke(IPC.readEditorialDetail, workspaceId, draftId),
   submitEditorialReview: (workspaceId, ref, plan) => ipcRenderer.invoke(IPC.submitEditorialReview, workspaceId, ref, plan),

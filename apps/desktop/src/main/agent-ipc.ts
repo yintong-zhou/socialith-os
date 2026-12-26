@@ -18,6 +18,8 @@ import { researchCompetitors } from './services/competitor-research'
 import { proposeIdeas } from './services/propose-ideas'
 import { generateFieldsRequest } from '../shared/content-fields'
 import { generateContentFields, listGenerationModels } from './services/content-fields'
+import { generateScenesRequest } from '../shared/scenes'
+import { generateScenes } from './services/scenes'
 import { proposeWeekRequest } from '../shared/plan'
 import { proposeWeek } from './services/plan-week'
 import { readPostImages } from './services/post-images'
@@ -374,6 +376,9 @@ export function registerAgent(
     (turnId, workspaceId, request, language) => tracked(event.sender, turnId, 'contentFields', workspaceId, request, (sessions, skills) =>
       generateContentFields(store, sessions, turnId, getWorkspace(store, workspaceId).id, request, language, skills,
         (assetIds) => readPostImages(store, workspaceId, assetIds)), 'caption'))(event, ...input))
+  ipc.handle(IPC.generateScenes, (event, ...input) => createHandler(origins, z.tuple([z.uuid(), z.uuid(), generateScenesRequest, locale]),
+    (turnId, workspaceId, request, language) => tracked(event.sender, turnId, 'scenes', workspaceId, request, (sessions, skills) =>
+      generateScenes(store, sessions, turnId, getWorkspace(store, workspaceId).id, request, language, skills), request.format))(event, ...input))
   ipc.handle(IPC.proposeWeek, (event, ...input) => createHandler(origins, z.tuple([z.uuid(), z.uuid(), proposeWeekRequest, locale]),
     (turnId, workspaceId, request, language) => tracked(event.sender, turnId, 'weekPlan', workspaceId, request, (sessions, skills) =>
       proposeWeek(store, sessions, turnId, workspaceId, request, language, skills), 'plan'))(event, ...input))

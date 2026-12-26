@@ -124,6 +124,17 @@ Suggestions live in the panel's memory. **Apply to caption** only fills the capt
 
 Claude Code can also work as an MCP client: the operator runs it with MCP access to the workspace, grants `get_draft` and `update_draft`, and asks it to write into a saved draft's caption. `update_draft` adds a version, which Content Studio reports as a newer version.
 
+## Scenes and slides
+
+**Write the scenes with AI** and **Write the slides with AI** in the render form of Content Studio ([YIN-81](https://linear.app/yintong/issue/YIN-81)) fill in the topic label and the panels that the local renderer draws. The turn is the one of the content fields: the Content Studio model choice, no workspace tools, web search off, the same session slots, cancellation and five-minute deadline. Main runs [scenes.ts](../apps/desktop/src/main/services/scenes.ts).
+
+- **What is sent.** The draft's caption and script, the niche brief, the linked idea and the planned slot, read and limited as for the content fields, and the text now in the form when there is some. Images and the background of the render are not sent.
+- **Limits of the renderer.** A Reel has 2 to 4 scenes of two seconds without sound, a carousel 2 to 8 slides. The prompt asks for texts well under the limits of the form, sized to fit every template. Main checks the answer against the form's limits. One text over them, or a wrong number of panels, makes the whole answer unusable: dropping a panel would drop the ending.
+- **Script.** For a Reel whose draft has no script, the same turn also writes one to read aloud, for the operator who films the Reel instead. The panel shows it, and only **Use as draft script** puts it in the draft.
+- **Nothing is saved.** The answer replaces the text of the form, which is locked during the run and stays as it was if the run fails. The operator edits it and starts the render. Opening another draft first asks about text that is not rendered yet.
+
+The prompt follows `ig-reel` or `ig-carousel` and then `ig-human`, unless the operator turned them off ([SKILL_SPEC.md](SKILL_SPEC.md#skills-in-the-prompts)).
+
 ## Plan proposal
 
 **Propose plan** in Strategy › Editorial plan ([YIN-72](https://linear.app/yintong/issue/YIN-72), [YIN-75](https://linear.app/yintong/issue/YIN-75)) asks Codex or Claude Code for the plan slots still missing in one week or one calendar month. A month is a single run, so the model can respect a cadence such as "twice a month". It uses the Content Studio model choice, the same structured turn without workspace tools or web search, and the same session slots, cancellation and five-minute deadline. Main runs [plan-week.ts](../apps/desktop/src/main/services/plan-week.ts).

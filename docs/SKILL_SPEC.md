@@ -140,13 +140,14 @@ Prompts follow the editorial rules of the pinned skills, condensed in our own wo
 | Content ideas | `ig-plan` | Idea proposals |
 | Editorial plan | `ig-plan` | Plan proposal |
 | Title, description, hashtags | `ig-caption`, `ig-human` | Content fields |
-| Carousel slides | `ig-carousel`, `ig-human` | None until [YIN-81](https://linear.app/yintong/issue/YIN-81), so no rules are written yet |
-| Reel script | `ig-reel`, `ig-human` | None until YIN-81, so no rules are written yet |
+| Carousel slides | `ig-carousel`, `ig-human` | Scenes and slides ([YIN-81](https://linear.app/yintong/issue/YIN-81)) |
+| Reel scenes and script | `ig-reel`, `ig-human` | Scenes and slides (YIN-81) |
 
 - **Rules.** Each set is in [rules.ts](../apps/desktop/src/main/skills/rules.ts) with the skill and the commit it was written from. A test fails when the pinned commit changes, until the set is reviewed (section 3). No skill file is loaded into a prompt, `ig-viral` step 2 stays barred and `hooks.json` is not used.
 - **One run.** The skills of a stage apply in one prompt, in order. `ig-human` is not a second AI call.
 - **Format and language.** The first line of a caption is the hook and opens on the most surprising fact of the brief, except for a Reel, whose video already has a hook. The plain writing rules exist for English and for Italian.
-- **Left out on purpose.** The posting quotas of `ig-plan`, because the cadence comes from the brief, and every claim about reach.
+- **Left out on purpose.** The posting quotas of `ig-plan`, because the cadence comes from the brief, and every claim about reach. Upstream's `{{your number}}` placeholders, because the renderer would print them.
+- **The renderer sets the frame.** It shows a Reel scene for two seconds without sound and draws at most four, and at most eight slides, not ten. So `ig-reel` splits in two: rules for the text on screen, and rules for the script that the operator films.
 - **Off means editorial rules only.** What the app checks in an answer, the ban on invented facts and the ban on promises of reach stay in the prompt whatever skills are on.
 - **Seen before, recorded after.** Each panel lists the skills of its run with the switch of **Settings › Skills**, which applies to every workspace. Main reads the switches once when the run starts, writes the prompt with them and records the same names in `run_history`.
 
@@ -163,7 +164,7 @@ The beat sheet keeps upstream behaviour for parity too, and its tests pin it. `b
 - A run of abstract beats is noted once and names only its first three beats.
 - A one-beat script is both hook and call to action, and it always loops.
 
-In Content Studio the plain writing check also reads the title and the description that the AI wrote, before they reach the draft. It never changes a field without a click.
+In Content Studio the plain writing check also reads the title and the description that the AI wrote, before they reach the draft, and the text of every scene and slide in the render form. There it appears only when it finds something. It never changes a field without a click.
 
 The humanizer deviates from upstream, as the owner approved on 2026-12-20, because upstream rewrote text in ways that damage it. The lexicon is a typed constant in `humanize.ts`, not loaded from JSON, and its tests pin each deviation.
 

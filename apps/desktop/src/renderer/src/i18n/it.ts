@@ -63,7 +63,7 @@ export const it: Messages = {
     loadError: 'Impossibile caricare le attività.',
     profileWork: 'Profilo locale',
     kinds: {
-      contentFields: 'Testo del post', weekPlan: 'Piano editoriale', ideas: 'Idee di contenuto', competitors: 'Ricerca competitor', brand: 'Ricerca sul brand',
+      contentFields: 'Testo del post', scenes: 'Scene e slide', weekPlan: 'Piano editoriale', ideas: 'Idee di contenuto', competitors: 'Ricerca competitor', brand: 'Ricerca sul brand',
       nicheBrief: 'Brief di nicchia', logAdvice: 'Consigli sui log', chat: 'Messaggio a Codex', render: 'Rendering dei media'
     },
     steps: {
@@ -397,7 +397,9 @@ export const it: Messages = {
     uses: {
       planning: 'Le proposte di idee e i piani dell’AI seguono le sue regole.',
       copy: 'L’AI segue le sue regole per titoli, descrizioni e hashtag. Content Studio ha anche controlli locali ricavati da questa skill.',
-      checks: 'Content Studio ha controlli locali ricavati da questa skill.',
+      slides: 'L’AI segue le sue regole per i testi delle slide.',
+      reel: 'L’AI segue le sue regole per scene e script dei Reel. Content Studio ha anche controlli locali ricavati da questa skill.',
+      writing: 'L’AI segue le sue regole per ogni testo di un post. Content Studio ha anche controlli locali ricavati da questa skill.',
       none: 'Nessuna funzione dell’app la usa ancora.'
     },
     followed: 'Skill seguite dall’AI',
@@ -405,6 +407,8 @@ export const it: Messages = {
     purposes: {
       'ig-plan': 'un taglio preciso invece di un argomento, e un mix di tipi di post',
       'ig-caption': 'come costruire prima riga, testo, richiesta e hashtag',
+      'ig-reel': 'l’aggancio iniziale, un’idea per scena e un finale che riporta all’inizio',
+      'ig-carousel': 'la copertina, un’idea per slide e un riepilogo che sta in piedi da solo',
       'ig-human': 'scrittura semplice, senza frasi fatte'
     },
     details: (count: number): string => count === 0 ? 'Descrizione' : `Descrizione e restrizioni (${count})`,
@@ -767,6 +771,26 @@ export const it: Messages = {
     templateName: 'Nome del modello',
     saveTemplate: 'Salva come modello',
     templateSaved: 'Modello salvato.',
+    scenes: {
+      heading: { reel: 'Scrivi le scene con l’AI', carousel: 'Scrivi le slide con l’AI' },
+      hint: {
+        reel: 'Codex o Claude Code compila qui sotto l’etichetta del tema e fino a 4 scene, usando il tuo piano. Ogni scena resta sullo schermo 2 secondi, senza audio. Controlla i testi, poi genera il video.',
+        carousel: 'Codex o Claude Code compila qui sotto l’etichetta del tema e fino a 8 slide, usando il tuo piano. Controlla i testi, poi genera le immagini.'
+      },
+      contextDraft: 'Didascalia e script di questa bozza, e i testi del modulo qui sotto',
+      writesScript: 'Questa bozza non ha uno script, quindi l’AI ne scrive anche uno da leggere a voce. Arriva nella bozza solo se lo usi.',
+      needsTopic: 'Scrivi una didascalia o uno script, oppure crea la bozza da un’idea salvata o da uno slot pianificato. L’AI ha bisogno di un argomento.',
+      generate: { reel: 'Scrivi le scene', carousel: 'Scrivi le slide' },
+      replace: { reel: 'Riscrivi e sostituisci le scene', carousel: 'Riscrivi e sostituisci le slide' },
+      generating: 'Scrittura…',
+      filled: { reel: 'Le scene sono nel modulo qui sotto. Controllale prima di generare il video.', carousel: 'Le slide sono nel modulo qui sotto. Controllale prima di generare le immagini.' },
+      invalid: 'Il modello non ha restituito testi utilizzabili, quindi non è cambiato nulla. Riprova.',
+      script: 'Script suggerito',
+      useScript: 'Usa come script della bozza',
+      replaceScript: 'Sostituisci lo script della bozza',
+      dropScript: 'Scarta',
+      scriptHint: 'Compila il campo Script della bozza, dove trovi durata e controlli. Salva la bozza per conservarlo.'
+    },
     render: {
       reel: 'Genera un Reel',
       carousel: 'Genera un carosello',
@@ -826,7 +850,7 @@ export const it: Messages = {
     discard: 'Scarta modifiche',
     stay: 'Continua a modificare',
     aiPending: 'Abbandonare il lavoro dell’AI su questa bozza?',
-    aiLost: 'L’AI sta ancora generando, oppure i suoi suggerimenti non sono ancora nella didascalia. Se continui, vanno persi.',
+    aiLost: 'L’AI sta ancora generando, oppure i suoi suggerimenti non sono ancora nella bozza. Se continui, vanno persi.',
     dropAi: 'Continua senza',
     stillWorking: 'Un’operazione su questa bozza è ancora in corso. Aspetta che finisca, poi riprova.',
     cancel: 'Annulla',

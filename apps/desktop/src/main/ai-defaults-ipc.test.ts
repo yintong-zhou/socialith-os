@@ -129,6 +129,16 @@ it('records the skills the prompt really followed, read when the run starts', as
   expect(published.at(-1)!.skills).toBeNull()
 })
 
+it('writes scenes with the skills of the format', async () => {
+  const request = { provider: 'codex', model: 'gpt-synthetic', effort: null, brief: 'Synthetic post', ideaId: null, slotId: null, script: false, current: null }
+  for (const [format, skill, rule] of [['reel', 'ig-reel', 'The first scene is the hook'], ['carousel', 'ig-carousel', 'The first is the cover']]) {
+    await call(IPC.generateScenes, crypto.randomUUID(), workspaceId, { ...request, format }, 'en')
+    expect(published.at(-1)).toMatchObject({ kind: 'scenes', workspaceId, provider: 'codex', model: 'gpt-synthetic', skills: [skill, 'ig-human'] })
+    expect((lastInput() as { prompt: string }).prompt).toContain(rule)
+  }
+  await expect(call(IPC.generateScenes, crypto.randomUUID(), crypto.randomUUID(), { ...request, format: 'reel' }, 'en')).rejects.toThrow()
+})
+
 it('applies the saved Codex default to research and prompts, also after a restart, and reports a refusal', async () => {
   await call(IPC.saveAiDefaults, { codex: { model: 'gpt-synthetic', effort: 'high' } })
   register()

@@ -1,5 +1,5 @@
 import { Plus, X } from 'lucide-react'
-import { useId, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { useKeepPage } from '@/components/layout/kept-pages'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -14,6 +14,8 @@ import {
   type RenderPanel, type RenderTemplate, type StudioRenderInput
 } from '../../../../shared/studio-render'
 import type { StudioAsset } from '../../../../shared/studio'
+import { AiScenes, type SceneDraft } from './ai-scenes'
+import { PlainWriting } from './plain-writing'
 
 type RenderFormProps = {
   format: StudioRenderInput['format']
@@ -21,13 +23,20 @@ type RenderFormProps = {
   rendering: boolean
   replacing: boolean
   assets: StudioAsset[]
-  onRender: (runId: string, input: StudioRenderInput) => void
+  draft: SceneDraft
+  /** Resolves to true when the media are attached. */
+  onRender: (runId: string, input: StudioRenderInput) => Promise<boolean>
+  onScript: (script: string) => void
+  /** True while the AI writes, or while what it wrote is neither rendered nor used: opening another draft would lose it. */
+  onAiWork: (working: boolean) => void
+  aiRunning: boolean
+  onAiRunning: (running: boolean) => void
 }
 
 type Panel = RenderPanel & { id: string }
 const emptyPanel = (id: string): Panel => ({ id, headline: '', body: '' })
 
-export function RenderForm({ format, disabled, rendering, replacing, assets, onRender }: RenderFormProps) {
+export function RenderForm({ format, disabled, rendering, replacing, assets, draft, onRender, onScript, onAiWork, aiRunning, onAiRunning }: RenderFormProps) {
   const { m: { studio: { render, unnamedAsset } } } = useI18n()
   const fieldPrefix = useId()
   const [template, setTemplate] = useState<RenderTemplate>(DEFAULT_RENDER_TEMPLATE)
@@ -38,7 +47,17 @@ export function RenderForm({ format, disabled, rendering, replacing, assets, onR
   /** The last render, also after its end. */
   const [runId, setRunId] = useState<string>()
   const [panels, setPanels] = useState(() => [emptyPanel('first'), emptyPanel('second')])
-  useKeepPage(Boolean(topic || panels.some(({ headline, body }) => headline || body)))
+  const [aiPending, setAiPending] = useState(false)
+  /** The AI wrote the text of this form and it is not rendered yet. */
+  const [aiFilled, setAiFilled] = useState(false)
+  const aiWork = aiPending || aiFilled
+  useEffect(() => {
+    onAiWork(aiWork)
+    return () => onAiWork(false)
+  }, [aiWork, onAiWork])
+  const filled = Boolean(topic || panels.some(({ headline, body }) => headline || body))
+  const locked = disabled || aiRunning
+  useKeepPage(filled)
   const backgrounds = assets.filter(({ origin, mime }) => origin === 'imported' && isBackgroundMime(mime))
   const rights = rightsType === 'licensed' ? { type: rightsType, reference } : { type: rightsType }
   const parsed = studioRenderInput.safeParse({
@@ -53,16 +72,24 @@ export function RenderForm({ format, disabled, rendering, replacing, assets, onR
   return (
     <Card className="min-w-0 space-y-3">
       <h2 className="text-section-title">{format === 'reel' ? render.reel : render.carousel}</h2>
+      {/* Outside the form, so its fields and buttons are no part of the render request. */}
+      <AiScenes draft={draft} format={format} disabled={disabled} onRunning={onAiRunning} onWork={setAiPending} onScript={onScript}
+        current={filled ? { topic, panels: panels.map(({ headline, body }) => ({ headline, body })) } : null}
+        onFill={(scenes) => {
+          setTopic(scenes.topic)
+          setPanels(scenes.panels.map((panel) => ({ ...panel, id: crypto.randomUUID() })))
+          setAiFilled(true)
+        }} />
       <form className="space-y-4" aria-busy={rendering} onSubmit={(event) => {
         event.preventDefault()
-        if (!parsed.success || disabled) return
+        if (!parsed.success || locked) return
         const id = crypto.randomUUID()
         setRunId(id)
-        onRender(id, parsed.data)
+        void onRender(id, parsed.data).then((attached) => { if (attached) setAiFilled(false) })
       }}>
         <div className="grid gap-1 text-label">
           <label htmlFor={`${fieldPrefix}-template`}>{render.template}</label>
-          <NativeSelect id={`${fieldPrefix}-template`} value={template} disabled={disabled}
+          <NativeSelect id={`${fieldPrefix}-template`} value={template} disabled={locked}
             onChange={(event) => {
               const selected = RENDER_TEMPLATES.find((id) => id === event.target.value)
               if (selected) setTemplate(selected)
@@ -72,7 +99,7 @@ export function RenderForm({ format, disabled, rendering, replacing, assets, onR
         </div>
         <div className="grid gap-1 text-label">
           <label htmlFor={`${fieldPrefix}-background`}>{render.background}</label>
-          <NativeSelect id={`${fieldPrefix}-background`} value={backgroundId} disabled={disabled}
+          <NativeSelect id={`${fieldPrefix}-background`} value={backgroundId} disabled={locked}
             aria-describedby={`${fieldPrefix}-background-hint`} onChange={(event) => {
               setBackgroundId(event.target.value)
               setRightsType('')
@@ -84,7 +111,7 @@ export function RenderForm({ format, disabled, rendering, replacing, assets, onR
           <p id={`${fieldPrefix}-background-hint`} className="text-caption text-text-muted">{render.backgroundHint}</p>
         </div>
         {backgroundId && (
-          <fieldset disabled={disabled} className="min-w-0 space-y-3 rounded-input border p-3">
+          <fieldset disabled={locked} className="min-w-0 space-y-3 rounded-input border p-3">
             <legend className="px-1 text-label">{render.backgroundRights}</legend>
             <div className="grid gap-1 text-label">
               <label htmlFor={`${fieldPrefix}-rights`}>{render.rightsDeclaration}</label>
@@ -103,23 +130,27 @@ export function RenderForm({ format, disabled, rendering, replacing, assets, onR
         )}
         <div className="grid gap-1 text-label">
           <label htmlFor={`${fieldPrefix}-topic`}>{render.topic}</label>
-          <Input id={`${fieldPrefix}-topic`} value={topic} required maxLength={MAX_RENDER_TOPIC_LENGTH} disabled={disabled}
+          <Input id={`${fieldPrefix}-topic`} value={topic} required maxLength={MAX_RENDER_TOPIC_LENGTH} disabled={locked}
             onChange={(event) => setTopic(event.target.value)} />
         </div>
         {panels.map(({ id, headline, body }, index) => (
-          <fieldset key={id} disabled={disabled} className="min-w-0 space-y-2 rounded-input border p-3">
+          <fieldset key={id} disabled={locked} className="min-w-0 space-y-2 rounded-input border p-3">
             <legend className="px-1 text-label">{panelName(index + 1)}</legend>
             <div className="grid gap-1 text-label">
               <label htmlFor={`${fieldPrefix}-${id}-headline`}>{render.headline}</label>
               <Input id={`${fieldPrefix}-${id}-headline`} value={headline} required maxLength={MAX_RENDER_HEADLINE_LENGTH}
                 onChange={(event) => changePanel(id, 'headline', event.target.value)} />
             </div>
+            <PlainWriting quiet label={`${panelName(index + 1)}, ${render.headline}`} text={headline} max={MAX_RENDER_HEADLINE_LENGTH}
+              onApply={(text) => changePanel(id, 'headline', text)} />
             <div className="grid gap-1 text-label">
               <label htmlFor={`${fieldPrefix}-${id}-body`}>{render.body}</label>
               <textarea id={`${fieldPrefix}-${id}-body`} className={cn(controlClass, 'h-auto min-h-20 resize-y px-3 py-2')}
                 value={body} required maxLength={MAX_RENDER_BODY_LENGTH}
                 onChange={(event) => changePanel(id, 'body', event.target.value)} />
             </div>
+            <PlainWriting quiet label={`${panelName(index + 1)}, ${render.body}`} text={body} max={MAX_RENDER_BODY_LENGTH}
+              onApply={(text) => changePanel(id, 'body', text)} />
             {panels.length > MIN_RENDER_PANELS && (
               <Button type="button" variant="ghost" onClick={() => setPanels((current) => current.filter((panel) => panel.id !== id))}>
                 <X aria-hidden />{render.removePanel(panelName(index + 1))}
@@ -128,14 +159,14 @@ export function RenderForm({ format, disabled, rendering, replacing, assets, onR
           </fieldset>
         ))}
         <div className="flex flex-wrap gap-2">
-          <Button type="button" variant="secondary" disabled={disabled || panels.length >= MAX_RENDER_PANELS[format]}
+          <Button type="button" variant="secondary" disabled={locked || panels.length >= MAX_RENDER_PANELS[format]}
             onClick={() => {
               const next = emptyPanel(crypto.randomUUID())
               setPanels((current) => [...current, next])
             }}>
             <Plus aria-hidden />{format === 'reel' ? render.addScene : render.addSlide}
           </Button>
-          <Button type="submit" disabled={disabled || !parsed.success} loading={rendering}>
+          <Button type="submit" disabled={locked || !parsed.success} loading={rendering}>
             {rendering ? render.rendering : replacing ? render.replace : render.generate}
           </Button>
         </div>

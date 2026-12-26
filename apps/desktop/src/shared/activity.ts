@@ -3,7 +3,7 @@ import type { ProviderId } from './ai-provider'
 // Live progress and history of the work the operator waits for (YIN-78). Main reports typed codes; the text lives in the i18n catalogs.
 
 export const RUN_KINDS = [
-  'contentFields', 'weekPlan', 'ideas', 'competitors', 'brand', 'nicheBrief', 'logAdvice', 'chat', 'render'
+  'contentFields', 'scenes', 'weekPlan', 'ideas', 'competitors', 'brand', 'nicheBrief', 'logAdvice', 'chat', 'render'
 ] as const
 export type RunKind = typeof RUN_KINDS[number]
 
