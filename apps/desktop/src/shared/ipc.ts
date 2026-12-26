@@ -3,7 +3,7 @@ import type { RunActivity, RunOverview } from './activity'
 import type { AppLockStatus, RemovePasswordResult, SetPasswordResult, SignOutResult, UnlockResult } from './app-lock'
 import type { AgentSettings, AgentText, AgentTurnRequest, AgentTurnStatus, ClaudeEvent, ClaudeSessionRequest, ClaudeSettings, ClaudeStartStatus } from './agent'
 import type { AiDefaults, AiDefaultsPatch } from './ai-defaults'
-import type { CliProvider, OpenRouterModelsResult, OpenRouterStatus, SecretSaveResult } from './ai-provider'
+import type { CliProvider, OpenRouterModelsResult, ApiKeyStatus, SecretSaveResult } from './ai-provider'
 import type { BrandCheck, BrandInput, BrandResearchResult, BrandReview } from './brand'
 import type { Comparison, ComparisonResult } from './competitors'
 import type { NicheBrief, NicheBriefInput, NicheDecision, NicheSide, NicheSuggestionRequest, NicheSuggestionResult } from './niche'
@@ -20,6 +20,7 @@ import type { GenerateScenesRequest, GenerateScenesResult } from './scenes'
 import type { InstalledSkills, PinnedSource, SkillRef } from './skills'
 import type { DraftFields, MediaPreview, StudioAsset, StudioDraft, StudioLibrary, StudioResult, StudioTemplate, StudioVersion, StudioWorkspace, TemplateInput } from './studio'
 import type { StudioRenderInput } from './studio-render'
+import type { CreateVoiceRequest, CreateVoiceResult, ListVoicesResult } from './voice'
 
 // The IPC allowlist (SECURITY.md §6): one channel per operation, listed only here.
 // The preload exposes each one as a named function; main registers one validated handler per channel.
@@ -90,6 +91,11 @@ export const IPC = {
   setOpenRouterKey: 'openrouter:set-key',
   clearOpenRouterKey: 'openrouter:clear-key',
   listOpenRouterModels: 'openrouter:list-models',
+  inspectElevenLabs: 'elevenlabs:inspect',
+  setElevenLabsKey: 'elevenlabs:set-key',
+  clearElevenLabsKey: 'elevenlabs:clear-key',
+  listVoices: 'voice:list',
+  createVoice: 'voice:create',
   readAiDefaults: 'ai-defaults:read',
   saveAiDefaults: 'ai-defaults:save',
   readLogs: 'logs:read',
@@ -214,11 +220,19 @@ export type SocialithApi = {
   /** Suggestions only, nothing is saved. Main confirms paid OpenRouter calls in a native dialog. */
   suggestNicheBrief: (requestId: string, workspaceId: string, request: NicheSuggestionRequest, locale: 'en' | 'it') => Promise<NicheSuggestionResult>
   cancelNicheSuggestion: (requestId: string) => Promise<void>
-  inspectOpenRouter: () => Promise<OpenRouterStatus>
+  inspectOpenRouter: () => Promise<ApiKeyStatus>
   /** Set-only: main never returns the key (ADR 0006). */
-  setOpenRouterKey: (key: string) => Promise<OpenRouterStatus & { saved: SecretSaveResult }>
-  clearOpenRouterKey: () => Promise<OpenRouterStatus>
+  setOpenRouterKey: (key: string) => Promise<ApiKeyStatus & { saved: SecretSaveResult }>
+  clearOpenRouterKey: () => Promise<ApiKeyStatus>
   listOpenRouterModels: () => Promise<OpenRouterModelsResult>
+  inspectElevenLabs: () => Promise<ApiKeyStatus>
+  /** Set-only: main never returns the key (ADR 0010). */
+  setElevenLabsKey: (key: string) => Promise<ApiKeyStatus & { saved: SecretSaveResult }>
+  clearElevenLabsKey: () => Promise<ApiKeyStatus>
+  /** Voices of the operator's own account. Free, and no text is sent. */
+  listVoices: (workspaceId: string) => Promise<ListVoicesResult>
+  /** Paid. Main confirms it in its own window, unless the workspace already has this recording. */
+  createVoice: (runId: string, workspaceId: string, request: CreateVoiceRequest, locale: 'en' | 'it') => Promise<CreateVoiceResult>
   readAiDefaults: () => Promise<AiDefaults>
   /** Changes only the providers and sections present and returns everything saved. Null resets one. Main refuses a provider the section does not support. */
   saveAiDefaults: (patch: AiDefaultsPatch) => Promise<AiDefaults>

@@ -7,7 +7,7 @@ import { IPC } from './ipc'
 // message, path, URL, prompt or name has nowhere to go. Do not add a free-text field: add an event code instead.
 
 export const LOG_LEVELS = ['info', 'warning', 'error'] as const
-export const LOG_SOURCES = ['app', 'ipc', 'codex', 'openrouter', 'claude', 'mcp', 'rendering', 'renderer'] as const
+export const LOG_SOURCES = ['app', 'ipc', 'codex', 'openrouter', 'elevenlabs', 'claude', 'mcp', 'rendering', 'renderer'] as const
 
 export const LOG_EVENTS = [
   'app_started',

@@ -62,12 +62,12 @@ export const en = {
     profileWork: 'Local profile',
     kinds: {
       contentFields: 'Post text', scenes: 'Scenes and slides', weekPlan: 'Editorial plan', ideas: 'Content ideas', competitors: 'Competitor search', brand: 'Brand research',
-      nicheBrief: 'Niche brief', logAdvice: 'Log advice', chat: 'Codex message', render: 'Media render'
+      nicheBrief: 'Niche brief', logAdvice: 'Log advice', chat: 'Codex message', render: 'Media render', voice: 'Reel voice (ElevenLabs)'
     },
     steps: {
       preparing: 'Preparing the request', confirming: 'Waiting for your confirmation', readingImages: 'Reading the images',
       starting: 'Starting the AI and checking sign-in', thinking: 'The AI is working on it', searching: 'Searching the web', answering: 'Writing the answer',
-      background: 'Preparing the background', rendering: 'Drawing slides or frames', encoding: 'Encoding the video', saving: 'Checking and saving', finished: 'Done'
+      speaking: 'ElevenLabs is reading the text', background: 'Preparing the background', rendering: 'Drawing slides or frames', encoding: 'Encoding the video', saving: 'Checking and saving', finished: 'Done'
     },
     query: (query: string) => `Search: ${query}`,
     opened: (host: string) => `Page: ${host}`,
@@ -756,7 +756,7 @@ export const en = {
     scenes: {
       heading: { reel: 'Write the scenes with AI', carousel: 'Write the slides with AI' },
       hint: {
-        reel: 'Codex or Claude Code fills in the topic label and up to 4 scenes below, using your own plan. Each scene stays on screen for 3 seconds, without sound. Check the text, then render it.',
+        reel: 'Codex or Claude Code fills in the topic label and up to 4 scenes below, using your own plan. Each scene stays on screen for 3 seconds, or longer when a voice reads it. Check the text, then render it.',
         carousel: 'Codex or Claude Code fills in the topic label and up to 8 slides below, using your own plan. Check the text, then render it.'
       },
       contextDraft: 'This draft’s caption and script, and the text of the form below',
@@ -800,8 +800,8 @@ export const en = {
       slide: (number: number): string => `Slide ${number}`,
       headline: 'Headline',
       body: 'Body text',
-      voice: 'Voice-over text',
-      voiceHint: 'Adds what a voice says in each scene: 10 to 12 words are about 5 seconds. The video stays silent, because the app cannot make a voice yet.',
+      voice: 'Voice-over',
+      voiceHint: 'Adds what a voice says in each scene: 10 to 12 words are about 5 seconds. The video stays silent until you create the voice below.',
       spoken: 'Spoken text',
       addScene: 'Add scene',
       addSlide: 'Add slide',
@@ -810,6 +810,47 @@ export const en = {
       replace: 'Render and replace attachments',
       rendering: 'Rendering media…',
       attached: 'Rendered media attached. Save the draft to include it in the revision.'
+    },
+    reelVoice: {
+      heading: 'ElevenLabs voice',
+      hint: 'Paid, on your own ElevenLabs account. Before anything is sent, a window shows the text, the voice and the estimated cost.',
+      voice: 'Voice',
+      choose: 'Choose a voice',
+      loading: 'Loading your voices…',
+      reload: 'Load the voices again',
+      noVoices: 'There are no voices in your ElevenLabs account yet. Add one on the ElevenLabs site, then load them again.',
+      needsTexts: 'Write the spoken text of every scene first.',
+      create: 'Create the voice (paid)',
+      again: 'Create it again (paid)',
+      creating: 'Creating the voice…',
+      created: 'Voice created and saved in this workspace.',
+      reused: 'This workspace already had this recording. Nothing was sent or charged.',
+      player: (name: string): string => `Synthetic voice of ${name}`,
+      cost: (value: string): string => `Cost reported by ElevenLabs (character-cost): ${value}`,
+      costUnavailable: 'Cost unavailable: ElevenLabs did not report it.',
+      maybeCharged: 'It may have been charged: check the usage in your account before you try again.',
+      problems: {
+        untimed: 'The recording is saved, but its timings do not match the text, so the scenes cannot follow it.',
+        tooLong: 'The recording is saved, but it is longer than the 45 seconds a Reel can have. Shorten the spoken text.'
+      },
+      willSpeak: (name: string): string => `The Reel will have the voice of ${name}.`,
+      silent: 'The Reel will be silent: there is no voice for these texts.',
+      changed: 'The Reel will be silent: the spoken text changed after the voice was created.',
+      inReel: (name: string): string => `Synthetic voice: ${name} (ElevenLabs)`,
+      outcomes: {
+        busy: 'Another voice request is still open. Answer its confirmation or wait for it to finish.',
+        cancelled: 'Cancelled. Nothing was sent to be read.',
+        timed_out: 'ElevenLabs did not answer in time.',
+        not_configured: 'Add your ElevenLabs key in Settings › AI providers first.',
+        authentication_required: 'ElevenLabs refused the key. Replace it in Settings › AI providers.',
+        configuration_rejected: 'The key cannot do this. It needs the permissions for text to speech and for reading the voices, and it must accept this computer’s address.',
+        model_unavailable: 'ElevenLabs does not find this voice in your account any more. Load the voices again.',
+        insufficient_credits: 'Your ElevenLabs credits or the limit of the key are used up, or this voice needs a paid plan.',
+        rate_limited: 'ElevenLabs is limiting the requests. Wait a little, then try again.',
+        protocol_error: 'ElevenLabs answered with something the app cannot use.',
+        provider_error: 'The request to ElevenLabs failed.',
+        failed: 'The audio arrived but could not be saved on this computer. Check the free disk space.'
+      } as Partial<Record<string, string>>
     },
     library: 'Asset library',
     importAsset: 'Import media',
@@ -836,7 +877,7 @@ export const en = {
     discard: 'Discard changes',
     stay: 'Keep editing',
     aiPending: 'Drop the AI work on this draft?',
-    aiLost: 'The AI is still generating, or its suggestions are not in the draft yet. If you continue, they are lost.',
+    aiLost: 'The AI is still generating, or its suggestions or the texts of a voice are not in the draft yet. If you continue, they are lost.',
     dropAi: 'Continue without them',
     stillWorking: 'An operation on this draft is still running. Wait for it to finish, then try again.',
     cancel: 'Cancel',
@@ -864,6 +905,7 @@ export const en = {
       renderTextOverflow: 'The text is too long for the layout. Shorten it and try again.',
       renderBackgroundInvalid: 'The background could not be decoded. Choose a valid imported JPEG or PNG.',
       renderBackgroundTooLarge: 'Choose a background image up to 8 MiB, 8,192 px per side and 24 megapixels.',
+      renderVoiceInvalid: 'The voice does not match the scenes. Create it again for these texts.',
       renderFailed: 'Could not render the media. Check the local tools and try again.',
       operationFailed: 'Something went wrong. Try again.',
       invalidPlannedTime: 'Choose a valid date, time and time zone. If the clock changes that day, choose a time that occurs once.',
@@ -1212,6 +1254,23 @@ export const en = {
     note: 'The key is encrypted with your operating system’s keychain (Electron safeStorage) and never shown again. It is used only after you confirm a paid run. One confirmation covers every request of that run.',
     getKey: 'Get a key at openrouter.ai/keys'
   },
+  elevenLabs: {
+    heading: 'ElevenLabs',
+    intro: 'Optional paid provider for the voice of your Reels. Requests are charged to your own ElevenLabs account. Commercial use needs one of its paid plans.',
+    configured: 'Key saved',
+    notConfigured: 'No key saved',
+    encryptionUnavailable: 'Secure storage is not available on this system, so a key cannot be saved.',
+    key: 'API key',
+    save: 'Save key',
+    saving: 'Saving…',
+    remove: 'Remove key',
+    saved: 'Key saved.',
+    removed: 'Key removed.',
+    invalid: 'This does not look like an ElevenLabs API key.',
+    error: 'The request could not be completed.',
+    note: 'Create a key for this app only: allow text to speech and reading the voices, nothing else, and set a credit limit. It is encrypted with your operating system’s keychain (Electron safeStorage) and never shown again. Without your confirmation it is used only to list your voices. ElevenLabs keeps the text and can train its models on it, unless you turn off “Improve the models for everyone” under Terms and privacy › Data use on its site.',
+    getKey: 'Create a key at elevenlabs.io'
+  },
   logs: {
     heading: 'Logs',
     intro: 'Problems and events recorded on this computer. The log holds event codes only: no messages, file paths, prompts, keys, or account and workspace names.',
@@ -1238,7 +1297,7 @@ export const en = {
     clearSelection: 'Clear selection',
     levels: { info: 'Info', warning: 'Warning', error: 'Error' },
     sources: {
-      app: 'App', ipc: 'Internal requests', codex: 'Codex', openrouter: 'OpenRouter', claude: 'Claude Code', mcp: 'MCP',
+      app: 'App', ipc: 'Internal requests', codex: 'Codex', openrouter: 'OpenRouter', elevenlabs: 'ElevenLabs', claude: 'Claude Code', mcp: 'MCP',
       rendering: 'Media rendering', renderer: 'Window'
     },
     events: {

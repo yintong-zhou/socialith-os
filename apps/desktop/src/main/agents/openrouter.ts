@@ -1,7 +1,8 @@
 import { z } from 'zod'
-import type { OpenRouterModel, OpenRouterModelsResult, ProviderRunStatus } from '../../shared/ai-provider'
+import type { OpenRouterModel, OpenRouterModelsResult } from '../../shared/ai-provider'
 import type { ReportStep } from '../../shared/activity'
 import { logProviderOutcome } from '../services/app-log'
+import { call, type Failure, type Fetch } from './api-call'
 import type { StructuredRun, StructuredRunner } from './structured-runner'
 
 const API = 'https://openrouter.ai/api/v1'
@@ -14,15 +15,12 @@ const MODEL_ID = /^~?[\w.-]+\/[\w.:-]+$/
 const SCHEMA_NAME = /^[\w-]{1,64}$/
 const PRICE = /^\d+(\.\d+)?$/
 
-type Fetch = typeof globalThis.fetch
-type Failure = { status: Exclude<ProviderRunStatus, 'completed'> }
-
 /** `:online` turns on OpenRouter's paid web search plugin, which ADR 0006 excludes. */
 export function isAllowedModel(model: string): boolean {
   return model.length <= 100 && MODEL_ID.test(model) && !model.endsWith(':online')
 }
 
-function statusFor(code: number): Failure['status'] {
+function codeStatus(code: number): Failure['status'] {
   if (code === 401) return 'authentication_required'
   if (code === 402) return 'insufficient_credits'
   if (code === 408) return 'timed_out'
@@ -31,34 +29,7 @@ function statusFor(code: number): Failure['status'] {
   return 'provider_error'
 }
 
-/**
- * Runs one request under the caller's signal and a timeout. Never throws; errors are reduced to a status
- * so no header, key or response body can reach a log or the renderer.
- */
-async function call<T extends { status: ProviderRunStatus }>(
-  fetchFn: Fetch, url: string, init: RequestInit, signal: AbortSignal | undefined, timeoutMs: number,
-  read: (response: Response) => Promise<T | Failure>
-): Promise<T | Failure> {
-  if (signal?.aborted) return { status: 'cancelled' }
-  const controller = new AbortController()
-  let timedOut = false
-  const timer = setTimeout(() => { timedOut = true; controller.abort() }, timeoutMs)
-  const cancel = () => controller.abort()
-  signal?.addEventListener('abort', cancel, { once: true })
-  try {
-    const response = await fetchFn(url, { ...init, signal: controller.signal })
-    if (!response.ok) {
-      void response.body?.cancel().catch(() => {})
-      return { status: statusFor(response.status) }
-    }
-    return await read(response)
-  } catch {
-    return { status: timedOut ? 'timed_out' : signal?.aborted ? 'cancelled' : 'provider_error' }
-  } finally {
-    clearTimeout(timer)
-    signal?.removeEventListener('abort', cancel)
-  }
-}
+const statusFor = ({ status }: Response) => codeStatus(status)
 
 const modelRow = z.object({
   id: z.string().refine(isAllowedModel),
@@ -74,7 +45,7 @@ const modelRow = z.object({
 export async function listOpenRouterModels({ fetch: fetchFn = fetch, signal, timeoutMs = 30_000 }: {
   fetch?: Fetch; signal?: AbortSignal; timeoutMs?: number
 } = {}): Promise<OpenRouterModelsResult> {
-  const result = await call(fetchFn, API + '/models', { method: 'GET' }, signal, timeoutMs, async (response): Promise<OpenRouterModelsResult> => {
+  const result = await call(fetchFn, API + '/models', { method: 'GET' }, signal, timeoutMs, statusFor, async (response): Promise<OpenRouterModelsResult> => {
     const body = z.object({ data: z.array(z.unknown()) }).safeParse(await response.json())
     if (!body.success) return { status: 'provider_error' }
     const models: OpenRouterModel[] = []
@@ -142,11 +113,11 @@ export async function runOpenRouterStructured({
     })
   }
   try { onStep?.('thinking') } catch { /* Progress must never fail a paid request. */ }
-  const result = await call(fetchFn, API + '/chat/completions', init, signal, timeoutMs, async (response): Promise<StructuredRun> => {
+  const result = await call(fetchFn, API + '/chat/completions', init, signal, timeoutMs, statusFor, async (response): Promise<StructuredRun> => {
     const body = completion.safeParse(await response.json())
     if (!body.success) return fail('provider_error')
     // A 200 can still carry a generation error and no choices.
-    if (body.data.error) return fail(statusFor(body.data.error.code ?? 500))
+    if (body.data.error) return fail(codeStatus(body.data.error.code ?? 500))
     const answer = body.data.choices?.[0]?.message.content
     if (!answer) return fail('provider_error')
     return { status: 'completed', answer, costUsd: decimal(body.data.usage?.cost) }

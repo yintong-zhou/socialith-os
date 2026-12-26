@@ -64,12 +64,12 @@ export const it: Messages = {
     profileWork: 'Profilo locale',
     kinds: {
       contentFields: 'Testo del post', scenes: 'Scene e slide', weekPlan: 'Piano editoriale', ideas: 'Idee di contenuto', competitors: 'Ricerca competitor', brand: 'Ricerca sul brand',
-      nicheBrief: 'Brief di nicchia', logAdvice: 'Consigli sui log', chat: 'Messaggio a Codex', render: 'Rendering dei media'
+      nicheBrief: 'Brief di nicchia', logAdvice: 'Consigli sui log', chat: 'Messaggio a Codex', render: 'Rendering dei media', voice: 'Voce del Reel (ElevenLabs)'
     },
     steps: {
       preparing: 'Preparo la richiesta', confirming: 'In attesa della tua conferma', readingImages: 'Leggo le immagini',
       starting: 'Avvio l’AI e controllo l’accesso', thinking: 'L’AI ci sta lavorando', searching: 'Cerco sul web', answering: 'Scrivo la risposta',
-      background: 'Preparo lo sfondo', rendering: 'Disegno slide o fotogrammi', encoding: 'Codifico il video', saving: 'Controllo e salvo', finished: 'Fatto'
+      speaking: 'ElevenLabs legge il testo', background: 'Preparo lo sfondo', rendering: 'Disegno slide o fotogrammi', encoding: 'Codifico il video', saving: 'Controllo e salvo', finished: 'Fatto'
     },
     query: (query: string) => `Ricerca: ${query}`,
     opened: (host: string) => `Pagina: ${host}`,
@@ -774,7 +774,7 @@ export const it: Messages = {
     scenes: {
       heading: { reel: 'Scrivi le scene con l’AI', carousel: 'Scrivi le slide con l’AI' },
       hint: {
-        reel: 'Codex o Claude Code compila qui sotto l’etichetta del tema e fino a 4 scene, usando il tuo piano. Ogni scena resta sullo schermo 3 secondi, senza audio. Controlla i testi, poi genera il video.',
+        reel: 'Codex o Claude Code compila qui sotto l’etichetta del tema e fino a 4 scene, usando il tuo piano. Ogni scena resta sullo schermo 3 secondi, o di più quando la legge una voce. Controlla i testi, poi genera il video.',
         carousel: 'Codex o Claude Code compila qui sotto l’etichetta del tema e fino a 8 slide, usando il tuo piano. Controlla i testi, poi genera le immagini.'
       },
       contextDraft: 'Didascalia e script di questa bozza, e i testi del modulo qui sotto',
@@ -818,8 +818,8 @@ export const it: Messages = {
       slide: (number: number): string => `Slide ${number}`,
       headline: 'Titolo',
       body: 'Testo',
-      voice: 'Testo per la voce fuori campo',
-      voiceHint: 'Aggiunge a ogni scena quello che dirà una voce: 10-12 parole durano circa 5 secondi. Il video resta muto, perché l’app non può ancora creare la voce.',
+      voice: 'Voce fuori campo',
+      voiceHint: 'Aggiunge a ogni scena quello che dirà una voce: 10-12 parole durano circa 5 secondi. Il video resta muto finché non crei la voce qui sotto.',
       spoken: 'Testo parlato',
       addScene: 'Aggiungi scena',
       addSlide: 'Aggiungi slide',
@@ -828,6 +828,47 @@ export const it: Messages = {
       replace: 'Genera e sostituisci gli allegati',
       rendering: 'Generazione dei media…',
       attached: 'Media allegati. Salva la bozza per includerli nella revisione.'
+    },
+    reelVoice: {
+      heading: 'Voce ElevenLabs',
+      hint: 'A pagamento, sul tuo account ElevenLabs. Prima di ogni invio una finestra mostra il testo, la voce e il costo stimato.',
+      voice: 'Voce',
+      choose: 'Scegli una voce',
+      loading: 'Caricamento delle tue voci…',
+      reload: 'Ricarica le voci',
+      noVoices: 'Nel tuo account ElevenLabs non ci sono ancora voci. Aggiungine una sul sito di ElevenLabs, poi ricaricale.',
+      needsTexts: 'Prima scrivi il testo parlato di ogni scena.',
+      create: 'Crea la voce (a pagamento)',
+      again: 'Creala di nuovo (a pagamento)',
+      creating: 'Creazione della voce…',
+      created: 'Voce creata e salvata in questo workspace.',
+      reused: 'Questo workspace aveva già questa registrazione. Non è stato inviato né addebitato nulla.',
+      player: (name: string): string => `Voce sintetica di ${name}`,
+      cost: (value: string): string => `Costo riportato da ElevenLabs (character-cost): ${value}`,
+      costUnavailable: 'Costo non disponibile: ElevenLabs non lo ha riportato.',
+      maybeCharged: 'Può essere stata addebitata: controlla il consumo nel tuo account prima di riprovare.',
+      problems: {
+        untimed: 'La registrazione è salvata, ma i suoi tempi non corrispondono al testo: le scene non possono seguirla.',
+        tooLong: 'La registrazione è salvata, ma supera i 45 secondi che può durare un Reel. Accorcia il testo parlato.'
+      },
+      willSpeak: (name: string): string => `Il Reel avrà la voce di ${name}.`,
+      silent: 'Il Reel sarà muto: non c’è una voce per questi testi.',
+      changed: 'Il Reel sarà muto: il testo parlato è cambiato dopo la creazione della voce.',
+      inReel: (name: string): string => `Voce sintetica: ${name} (ElevenLabs)`,
+      outcomes: {
+        busy: 'Un’altra richiesta di voce è ancora aperta. Rispondi alla sua conferma o attendi che finisca.',
+        cancelled: 'Annullato. Nessun testo è stato inviato.',
+        timed_out: 'ElevenLabs non ha risposto in tempo.',
+        not_configured: 'Prima aggiungi la tua key ElevenLabs in Impostazioni › Provider AI.',
+        authentication_required: 'ElevenLabs ha rifiutato la key. Sostituiscila in Impostazioni › Provider AI.',
+        configuration_rejected: 'La key non può farlo. Servono i permessi per il text to speech e per leggere le voci, e la key deve accettare l’indirizzo di questo computer.',
+        model_unavailable: 'ElevenLabs non trova più questa voce nel tuo account. Ricarica le voci.',
+        insufficient_credits: 'I crediti ElevenLabs o il limite della key sono esauriti, oppure questa voce richiede un piano a pagamento.',
+        rate_limited: 'ElevenLabs sta limitando le richieste. Attendi un po’ e riprova.',
+        protocol_error: 'ElevenLabs ha dato una risposta che l’app non può usare.',
+        provider_error: 'La richiesta a ElevenLabs non è riuscita.',
+        failed: 'L’audio è arrivato, ma non è stato possibile salvarlo su questo computer. Controlla lo spazio libero sul disco.'
+      } as Partial<Record<string, string>>
     },
     library: 'Libreria media',
     importAsset: 'Importa media',
@@ -854,7 +895,7 @@ export const it: Messages = {
     discard: 'Scarta modifiche',
     stay: 'Continua a modificare',
     aiPending: 'Abbandonare il lavoro dell’AI su questa bozza?',
-    aiLost: 'L’AI sta ancora generando, oppure i suoi suggerimenti non sono ancora nella bozza. Se continui, vanno persi.',
+    aiLost: 'L’AI sta ancora generando, oppure i suoi suggerimenti o i testi di una voce non sono ancora nella bozza. Se continui, vanno persi.',
     dropAi: 'Continua senza',
     stillWorking: 'Un’operazione su questa bozza è ancora in corso. Aspetta che finisca, poi riprova.',
     cancel: 'Annulla',
@@ -882,6 +923,7 @@ export const it: Messages = {
       renderTextOverflow: 'Il testo è troppo lungo per il layout. Accorcialo e riprova.',
       renderBackgroundInvalid: 'Impossibile decodificare lo sfondo. Scegli un file JPEG o PNG valido dalla libreria.',
       renderBackgroundTooLarge: 'Scegli un’immagine di sfondo fino a 8 MiB, 8.192 px per lato e 24 megapixel.',
+      renderVoiceInvalid: 'La voce non corrisponde alle scene. Creala di nuovo per questi testi.',
       renderFailed: 'Impossibile generare i media. Controlla gli strumenti locali e riprova.',
       operationFailed: 'Si è verificato un problema. Riprova.',
       invalidPlannedTime: 'Scegli una data, un orario e un fuso validi. Se quel giorno cambia l’ora, scegli un orario che si verifica una sola volta.',
@@ -1231,6 +1273,23 @@ export const it: Messages = {
     note: 'La key è cifrata con il portachiavi del sistema operativo (Electron safeStorage) e non viene più mostrata. Viene usata solo dopo che hai confermato un’esecuzione a pagamento. Una conferma vale per tutte le richieste di quell’esecuzione.',
     getKey: 'Ottieni una key su openrouter.ai/keys'
   },
+  elevenLabs: {
+    heading: 'ElevenLabs',
+    intro: 'Provider opzionale a pagamento per la voce dei tuoi Reel. Le richieste sono addebitate sul tuo account ElevenLabs. Per l’uso commerciale serve uno dei suoi piani a pagamento.',
+    configured: 'Key salvata',
+    notConfigured: 'Nessuna key salvata',
+    encryptionUnavailable: 'L’archiviazione sicura non è disponibile su questo sistema, quindi non è possibile salvare una key.',
+    key: 'API key',
+    save: 'Salva key',
+    saving: 'Salvataggio…',
+    remove: 'Rimuovi key',
+    saved: 'Key salvata.',
+    removed: 'Key rimossa.',
+    invalid: 'Non sembra una API key di ElevenLabs.',
+    error: 'Non è stato possibile completare la richiesta.',
+    note: 'Crea una key solo per questa app: abilita il text to speech e la lettura delle voci, nient’altro, e imposta un limite di crediti. È cifrata con il portachiavi del sistema operativo (Electron safeStorage) e non viene più mostrata. Senza la tua conferma serve solo a elencare le tue voci. ElevenLabs conserva il testo e può usarlo per addestrare i suoi modelli, a meno che tu non disattivi “Improve the models for everyone” in Terms and privacy › Data use sul suo sito.',
+    getKey: 'Crea una key su elevenlabs.io'
+  },
   logs: {
     heading: 'Log',
     intro: 'Problemi ed eventi registrati su questo computer. Il log contiene solo codici evento: niente messaggi, percorsi di file, prompt, key o nomi di account e workspace.',
@@ -1257,7 +1316,7 @@ export const it: Messages = {
     clearSelection: 'Deseleziona tutto',
     levels: { info: 'Info', warning: 'Avviso', error: 'Errore' },
     sources: {
-      app: 'App', ipc: 'Richieste interne', codex: 'Codex', openrouter: 'OpenRouter', claude: 'Claude Code', mcp: 'MCP',
+      app: 'App', ipc: 'Richieste interne', codex: 'Codex', openrouter: 'OpenRouter', elevenlabs: 'ElevenLabs', claude: 'Claude Code', mcp: 'MCP',
       rendering: 'Rendering dei media', renderer: 'Finestra'
     },
     events: {

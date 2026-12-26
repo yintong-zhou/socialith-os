@@ -140,6 +140,7 @@ function WorkspaceStudio({ workspaceId, workspaceName, ref, onReview, start, onS
   const [sceneWork, setSceneWork] = useState(false)
   const aiWork = textWork || sceneWork
   const [scenesRunning, setScenesRunning] = useState(false)
+  const [voiceRunning, setVoiceRunning] = useState(false)
   /** Changes with the draft being edited, not with its first save: that one must not end an AI run. */
   const [editing, setEditing] = useState(0)
   const preview = useRef<HTMLElement>(null)
@@ -348,12 +349,12 @@ function WorkspaceStudio({ workspaceId, workspaceName, ref, onReview, start, onS
           <DraftForm key={editing} workspaceId={workspaceId} fields={activeFields} idea={idea} slot={slot}
             imageIds={activeFields.assetIds.filter((id) => library.assets.some((asset) => asset.id === id && asset.mime.startsWith('image/')))}
             onChange={setFields} onAiWork={setTextWork} templates={library.templates} onSaveTemplate={saveTemplate}
-            formatLocked={scenesRunning} disabled={disabled} readOnly={viewing !== null} error={error} />
+            formatLocked={scenesRunning || voiceRunning} disabled={disabled} readOnly={viewing !== null} error={error} />
           {/* Hidden, not removed: looking at an older version must not end a run or drop the text of the form. */}
           {(fields.format === 'reel' || fields.format === 'carousel') && <div hidden={viewing !== null}>
             <RenderForm key={`${editing}:${fields.format}`} format={fields.format} onRender={renderMedia} draft={{ workspaceId, fields, idea, slot }}
               onScript={(script) => setFields((current) => ({ ...current, script }))} onAiWork={setSceneWork}
-              aiRunning={scenesRunning} onAiRunning={setScenesRunning}
+              aiRunning={scenesRunning} onAiRunning={setScenesRunning} voiceRunning={voiceRunning} onVoiceRunning={setVoiceRunning}
               assets={library.assets} disabled={disabled} rendering={pending === 'render'} replacing={fields.assetIds.length > 0} />
           </div>}
           {(viewing || !dirty) && <RenderProvenance version={version ?? undefined} />}

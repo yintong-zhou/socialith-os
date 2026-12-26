@@ -2,7 +2,8 @@
 import { expect, it } from 'vitest'
 import { MAX_SPOKEN_LENGTH } from '../../shared/scenes'
 import { MAX_RENDER_PANELS } from '../../shared/studio-render'
-import { checkVoice, maxVoiceSeconds, voicedSeconds, voiceFilter, voiceSegments, voiceText, type VoiceAlignment } from './voice'
+import type { VoiceAlignment } from '../../shared/voice'
+import { checkVoice, maxVoiceSeconds, voicedSeconds, voiceFilter, voiceSegments, voiceText } from './voice'
 
 /** Every character lasts a tenth of a second. */
 function timings(text: string): VoiceAlignment {

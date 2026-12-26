@@ -39,7 +39,12 @@ const panel = z.strictObject({
 
 export const studioRenderInput = z.discriminatedUnion('format', [
   z.strictObject({ format: z.literal('carousel'), template, background, topic, panels: z.array(panel).min(MIN_RENDER_PANELS).max(MAX_RENDER_PANELS.carousel) }),
-  z.strictObject({ format: z.literal('reel'), template, background, topic, panels: z.array(panel).min(MIN_RENDER_PANELS).max(MAX_RENDER_PANELS.reel) })
+  z.strictObject({
+    format: z.literal('reel'), template, background, topic,
+    /** Recording to put in the Reel (YIN-81). Silent without one. */
+    voiceAssetId: z.uuid().optional(),
+    panels: z.array(panel).min(MIN_RENDER_PANELS).max(MAX_RENDER_PANELS.reel)
+  })
 ])
 
 export type StudioRenderInput = z.infer<typeof studioRenderInput>

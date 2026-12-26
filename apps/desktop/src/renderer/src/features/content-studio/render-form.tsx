@@ -15,8 +15,10 @@ import {
 } from '../../../../shared/studio-render'
 import { MAX_SPOKEN_LENGTH, type ScenePanel } from '../../../../shared/scenes'
 import type { StudioAsset } from '../../../../shared/studio'
+import { spokenLine, type ReelRecording } from '../../../../shared/voice'
 import { AiScenes, type SceneDraft } from './ai-scenes'
 import { PlainWriting } from './plain-writing'
+import { reads, VoicePanel } from './voice-panel'
 
 type RenderFormProps = {
   format: StudioRenderInput['format']
@@ -32,13 +34,18 @@ type RenderFormProps = {
   onAiWork: (working: boolean) => void
   aiRunning: boolean
   onAiRunning: (running: boolean) => void
+  /** The page holds this one too: another format would drop the texts of a voice that is being paid for. */
+  voiceRunning: boolean
+  onVoiceRunning: (running: boolean) => void
 }
 
 type Panel = Required<ScenePanel> & { id: string }
 const emptyPanel = (id: string): Panel => ({ id, headline: '', body: '', spoken: '' })
 
-export function RenderForm({ format, disabled, rendering, replacing, assets, draft, onRender, onScript, onAiWork, aiRunning, onAiRunning }: RenderFormProps) {
-  const { m: { studio: { render, scenes: aiText, unnamedAsset } } } = useI18n()
+export function RenderForm({
+  format, disabled, rendering, replacing, assets, draft, onRender, onScript, onAiWork, aiRunning, onAiRunning, voiceRunning, onVoiceRunning
+}: RenderFormProps) {
+  const { m: { studio: { render, reelVoice, scenes: aiText, unnamedAsset } } } = useI18n()
   const fieldPrefix = useId()
   const [template, setTemplate] = useState<RenderTemplate>(DEFAULT_RENDER_TEMPLATE)
   const [topic, setTopic] = useState('')
@@ -53,22 +60,26 @@ export function RenderForm({ format, disabled, rendering, replacing, assets, dra
   const [aiFilled, setAiFilled] = useState(false)
   const [voiceOn, setVoiceOn] = useState(false)
   const voice = format === 'reel' && voiceOn
-  /** The AI wrote spoken texts and they are not in the draft: a render does not use them, so it does not keep them either. */
+  /** Spoken texts of the AI, or with a paid recording, that are in no draft and no Reel yet. A silent render does not keep them. */
   const [spokenLoose, setSpokenLoose] = useState(false)
-  const aiWork = aiPending || aiFilled || (voice && spokenLoose)
+  const aiWork = aiPending || aiFilled || voiceRunning || (voice && spokenLoose)
   useEffect(() => {
     onAiWork(aiWork)
     return () => onAiWork(false)
   }, [aiWork, onAiWork])
   const spokenScript = voice ? panels.map(({ spoken }) => spoken.trim()).filter(Boolean).join('\n') : ''
   const filled = Boolean(topic || spokenScript || panels.some(({ headline, body }) => headline || body))
-  const locked = disabled || aiRunning
+  const [recording, setRecording] = useState<ReelRecording>()
+  const texts = panels.map(({ spoken }) => spokenLine(spoken))
+  const current = recording && reads(recording, texts) ? recording : undefined
+  const locked = disabled || aiRunning || voiceRunning
   useKeepPage(filled)
   const backgrounds = assets.filter(({ origin, mime }) => origin === 'imported' && isBackgroundMime(mime))
   const rights = rightsType === 'licensed' ? { type: rightsType, reference } : { type: rightsType }
   const parsed = studioRenderInput.safeParse({
     format, template, topic, panels: panels.map(({ headline, body }) => ({ headline, body })),
-    background: backgroundId ? { assetId: backgroundId, rights } : undefined
+    background: backgroundId ? { assetId: backgroundId, rights } : undefined,
+    ...(voice && current && !current.problem && { voiceAssetId: current.assetId })
   })
   const panelName = format === 'reel' ? render.scene : render.slide
   const changePanel = (id: string, field: keyof ScenePanel, value: string) => {
@@ -89,7 +100,7 @@ export function RenderForm({ format, disabled, rendering, replacing, assets, dra
         </label>
       )}
       {/* Outside the form, so its fields and buttons are no part of the render request. */}
-      <AiScenes draft={draft} format={format} voice={voice} disabled={disabled} onRunning={onAiRunning} onWork={setAiPending} onScript={onScript}
+      <AiScenes draft={draft} format={format} voice={voice} disabled={disabled || voiceRunning} onRunning={onAiRunning} onWork={setAiPending} onScript={onScript}
         current={filled ? { topic, panels: panels.map(({ headline, body, spoken }) => ({ headline, body, ...(voice && { spoken }) })) } : null}
         onFill={(scenes) => {
           setTopic(scenes.topic)
@@ -102,7 +113,11 @@ export function RenderForm({ format, disabled, rendering, replacing, assets, dra
         if (!parsed.success || locked) return
         const id = crypto.randomUUID()
         setRunId(id)
-        void onRender(id, parsed.data).then((attached) => { if (attached) setAiFilled(false) })
+        void onRender(id, parsed.data).then((attached) => {
+          if (!attached) return
+          setAiFilled(false)
+          if ('voiceAssetId' in parsed.data) setSpokenLoose(false)
+        })
       }}>
         <div className="grid gap-1 text-label">
           <label htmlFor={`${fieldPrefix}-template`}>{render.template}</label>
@@ -185,6 +200,16 @@ export function RenderForm({ format, disabled, rendering, replacing, assets, dra
             )}
           </fieldset>
         ))}
+        {voice && <VoicePanel workspaceId={draft.workspaceId} texts={texts} disabled={disabled || aiRunning} recording={recording}
+          onRunning={onVoiceRunning} onRecording={(created) => {
+            // A new take that no Reel can use does not replace one that works.
+            setRecording((now) => created.problem && now && !now.problem && reads(now, created.texts) ? now : created)
+            setSpokenLoose(true)
+          }} />}
+        {/* Never silent by surprise: the voice is paid for. */}
+        {voice && <p role="status" className="text-sm">
+          {current?.problem ? reelVoice.silent : current ? reelVoice.willSpeak(current.voiceName) : recording ? reelVoice.changed : reelVoice.silent}
+        </p>}
         <div className="flex flex-wrap gap-2">
           <Button type="button" variant="secondary" disabled={locked || panels.length >= MAX_RENDER_PANELS[format]}
             onClick={() => {

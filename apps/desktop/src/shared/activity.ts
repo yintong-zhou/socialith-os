@@ -3,18 +3,18 @@ import type { ProviderId } from './ai-provider'
 // Live progress and history of the work the operator waits for (YIN-78). Main reports typed codes; the text lives in the i18n catalogs.
 
 export const RUN_KINDS = [
-  'contentFields', 'scenes', 'weekPlan', 'ideas', 'competitors', 'brand', 'nicheBrief', 'logAdvice', 'chat', 'render'
+  'contentFields', 'scenes', 'weekPlan', 'ideas', 'competitors', 'brand', 'nicheBrief', 'logAdvice', 'chat', 'render', 'voice'
 ] as const
 export type RunKind = typeof RUN_KINDS[number]
 
 /**
  * `finished` closes the part of one source when a run asks more than one model. The run itself ends with its outcome.
  * `thinking` is all the app knows between sending the prompt and the first sign of an answer. `background`, `rendering`, `encoding`
- * and `saving` belong to renders.
+ * and `saving` belong to renders. `speaking` is the paid voice request, which nothing can stop.
  */
 export const RUN_STEPS = [
   'preparing', 'confirming', 'readingImages', 'starting', 'thinking', 'searching', 'answering',
-  'background', 'rendering', 'encoding', 'saving', 'finished'
+  'speaking', 'background', 'rendering', 'encoding', 'saving', 'finished'
 ] as const
 export type RunStep = typeof RUN_STEPS[number]
 
@@ -43,7 +43,7 @@ export type RunMeta = {
   kind: RunKind
   /** Null for work of the local profile. */
   workspaceId: string | null
-  /** Null for a render, and for a run that asks more than one model. */
+  /** Null for a render, for a voice, and for a run that asks more than one model. */
   provider: ProviderId | null
   /** Null when the provider's own default is used. */
   model: string | null

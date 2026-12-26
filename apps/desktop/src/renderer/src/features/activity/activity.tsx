@@ -67,7 +67,9 @@ export function useNow(running: boolean, element: RefObject<HTMLElement | null>)
 /** `work` names the run where more than one Cancel is on screen. */
 export function CancelRun({ id, work }: { id: string; work?: string }) {
   const { m } = useI18n()
-  const { cancelling, cancel } = useActivity()
+  const { runs, cancelling, cancel } = useActivity()
+  // Already sent and charged: main waits for the audio, so a button here would promise what it cannot do.
+  if (runs.find((run) => run.id === id)?.entries.at(-1)?.step === 'speaking') return null
   const stopping = cancelling.includes(id)
   const text = stopping ? m.activity.cancelling : m.activity.cancel
   return (

@@ -1,6 +1,6 @@
 import type { BrowserWindow, WebContents } from 'electron'
 import { z } from 'zod'
-import { perMillion, type OpenRouterStatus, type ProviderChoice } from '../shared/ai-provider'
+import { perMillion, type ProviderChoice } from '../shared/ai-provider'
 import { IPC } from '../shared/ipc'
 import {
   nicheBriefInput, nicheDecisionInput, nicheSuggestionRequest, type NicheSuggestionRequest, type NicheSuggestionResult
@@ -8,6 +8,7 @@ import {
 import { listOpenRouterModels } from './agents/openrouter'
 import type { SecretStore } from './agents/secret-store'
 import { createHandler, type IpcHandlers } from './ipc'
+import { registerApiKey } from './key-ipc'
 import { createProviderRuns, type Sessions } from './provider-runs'
 import { getWorkspace } from './services/drafts'
 import { compareNiches, getNicheBrief, saveNicheBrief, setNicheDecision, suggestNicheBrief } from './services/niche-validation'
@@ -36,10 +37,6 @@ export function registerStrategy(
   const locale = z.enum(['en', 'it'])
   const runs = createProviderRuns({ window, sessions, secrets, runs: tracker })
 
-  async function status(): Promise<OpenRouterStatus> {
-    return { configured: await secrets.isConfigured(), encryptionAvailable: secrets.isEncryptionAvailable() }
-  }
-
   async function suggest(
     sender: WebContents, requestId: string, workspaceId: string, request: NicheSuggestionRequest, language: Locale
   ): Promise<NicheSuggestionResult> {
@@ -62,14 +59,6 @@ export function registerStrategy(
     (requestId, workspaceId, request, language) => suggest(event.sender, requestId, workspaceId, request, language))(event, ...input))
   ipc.handle(IPC.cancelNicheSuggestion, createHandler(origins, z.tuple([id]), runs.cancel))
 
-  ipc.handle(IPC.inspectOpenRouter, createHandler(origins, z.tuple([]), status))
-  ipc.handle(IPC.setOpenRouterKey, createHandler(origins, z.tuple([z.string().max(1024)]), async (key) => {
-    const saved = await secrets.save(key)
-    return { saved, ...(await status()) }
-  }))
-  ipc.handle(IPC.clearOpenRouterKey, createHandler(origins, z.tuple([]), async () => {
-    await secrets.clear()
-    return status()
-  }))
+  registerApiKey(ipc, origins, secrets, { inspect: IPC.inspectOpenRouter, set: IPC.setOpenRouterKey, clear: IPC.clearOpenRouterKey })
   ipc.handle(IPC.listOpenRouterModels, createHandler(origins, z.tuple([]), () => listOpenRouterModels()))
 }

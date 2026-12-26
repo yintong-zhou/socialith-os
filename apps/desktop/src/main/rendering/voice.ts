@@ -1,3 +1,4 @@
+import type { VoiceAlignment, VoiceProblem } from '../../shared/voice'
 import { sceneSeconds } from './pilot-templates'
 
 // Voice-over of a Reel (ADR 0010). One recording covers the whole Reel, and each scene gets its own piece of it.
@@ -15,13 +16,6 @@ const tailSeconds = .4
 /** The text to send for a Reel, from the spoken text of each scene. `voiceSegments` expects the timings of exactly this text. */
 export function voiceText(texts: readonly string[]): string {
   return texts.join(' ')
-}
-
-/** Timings of one recording, as ElevenLabs returns them in `alignment`. */
-export type VoiceAlignment = {
-  characters: string[]
-  character_start_times_seconds: number[]
-  character_end_times_seconds: number[]
 }
 
 /**
@@ -61,15 +55,24 @@ export function voicedSeconds({ start, end }: VoiceSegment): number {
   return Math.max(sceneSeconds, end - start)
 }
 
-/** The recording comes from the network: refuse it here, before FFmpeg decodes it (SECURITY T19). */
-export function checkVoice({ mp3, segments }: ReelVoice, scenes: number): void {
-  const id3 = mp3[0] === 0x49 && mp3[1] === 0x44 && mp3[2] === 0x33
+/** Why these pieces cannot go into a Reel, or null when they can. */
+export function voiceProblem(segments: readonly VoiceSegment[] | null): VoiceProblem | null {
+  if (!segments) return 'untimed'
+  return segments.reduce((sum, segment) => sum + voicedSeconds(segment), 0) <= maxVoiceSeconds ? null : 'tooLong'
+}
+
+/** The recording comes from the network: this is checked before it is stored, and again before FFmpeg decodes it (SECURITY T19). */
+export function isMp3(bytes: Uint8Array): boolean {
+  const id3 = bytes[0] === 0x49 && bytes[1] === 0x44 && bytes[2] === 0x33
   // Sync bits and layer III, with any MPEG version.
-  const frame = mp3[0] === 0xff && (mp3[1]! & 0xe6) === 0xe2
-  if (mp3.length > maxVoiceBytes || !(id3 || frame)) throw new Error('The voice is not an MP3 file of a usable size')
+  const frame = bytes[0] === 0xff && (bytes[1]! & 0xe6) === 0xe2
+  return bytes.length <= maxVoiceBytes && (id3 || frame)
+}
+
+export function checkVoice({ mp3, segments }: ReelVoice, scenes: number): void {
+  if (!isMp3(mp3)) throw new Error('The voice is not an MP3 file of a usable size')
   const ordered = segments.every(({ start, end }, index) => start >= (segments[index - 1]?.end ?? 0) && end > start)
-  const total = segments.reduce((sum, segment) => sum + voicedSeconds(segment), 0)
-  if (segments.length !== scenes || !ordered || !(total <= maxVoiceSeconds)) throw new Error('The voice does not match the scenes')
+  if (segments.length !== scenes || !ordered || voiceProblem(segments)) throw new Error('The voice does not match the scenes')
 }
 
 /** FFmpeg filter that cuts the recording into its scenes and fills each piece with silence up to the length of its scene. */

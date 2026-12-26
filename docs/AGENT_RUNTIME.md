@@ -42,6 +42,7 @@ A run goes on when the operator opens another page, section, Research scope or w
 | Codex | Start, each web search and opened page, the first words of the answer. |
 | Claude Code | Start, each web search, the finished answer. Between two messages of the CLI there is no sign of life. |
 | OpenRouter | The confirmation and the request. Nothing until the answer arrives. |
+| ElevenLabs | The confirmation and the request. Nothing until the recording arrives, and no cancel after the request is sent. |
 | Render | Every slide or frame, then encoding and saving. |
 
 - **No percentage for AI runs.** No provider reports one. The panel shows elapsed time and, after three completed runs of the same kind and model, their median as an estimate. The wait for the operator's confirmation is left out of it.
@@ -129,14 +130,25 @@ Claude Code can also work as an MCP client: the operator runs it with MCP access
 **Write the scenes with AI** and **Write the slides with AI** in the render form of Content Studio ([YIN-81](https://linear.app/yintong/issue/YIN-81)) fill in the topic label and the panels that the local renderer draws. The turn is the one of the content fields: the Content Studio model choice, no workspace tools, web search off, the same session slots, cancellation and five-minute deadline. Main runs [scenes.ts](../apps/desktop/src/main/services/scenes.ts).
 
 - **What is sent.** The draft's caption and script, the niche brief, the linked idea and the planned slot, read and limited as for the content fields, and the text now in the form when there is some. Images and the background of the render are not sent.
-- **Limits of the renderer.** A Reel has 2 to 4 scenes of three seconds without sound, a carousel 2 to 8 slides. The prompt asks for texts well under the limits of the form, sized to fit every template. Main checks the answer against the form's limits. One text over them, or a wrong number of panels, makes the whole answer unusable: dropping a panel would drop the ending.
+- **Limits of the renderer.** A Reel has 2 to 4 scenes of three seconds, or longer with a voice, a carousel 2 to 8 slides. The prompt asks for texts well under the limits of the form, sized to fit every template. Main checks the answer against the form's limits. One text over them, or a wrong number of panels, makes the whole answer unusable: dropping a panel would drop the ending.
 - **Script.** For a Reel whose draft has no script, the same turn also writes one to read aloud, for the operator who films the Reel instead. The panel shows it, and only **Use as draft script** puts it in the draft.
-- **Voice-over text.** A switch for Reels, off at first, adds a spoken text of up to 120 characters to each scene ([ADR 0010](adr/0010-reel-voice-over.md)). The AI then writes it with the scenes, 10 to 12 words each, instead of the separate script. The operator can edit it, and **Use as draft script** joins the texts into the draft's script. It is not part of a render: the video stays silent until a voice is connected.
-- **Nothing is saved.** The answer replaces the text of the form, which is locked during the run and stays as it was if the run fails. The operator edits it and starts the render. Opening another draft first asks about text that is not rendered yet, and about spoken text that is not in the draft.
+- **Voice-over text.** A switch for Reels, off at first, adds a spoken text of up to 120 characters to each scene ([ADR 0010](adr/0010-reel-voice-over.md)). The AI then writes it with the scenes, 10 to 12 words each, instead of the separate script. The operator can edit it, and **Use as draft script** joins the texts into the draft's script. A Reel is silent until these texts have a recording ([Reel voice](#reel-voice)).
+- **Nothing is saved.** The answer replaces the text of the form, which is locked during the run and stays as it was if the run fails. The operator edits it and starts the render. Opening another draft first asks about text that is not rendered yet, and about spoken text that is neither in the draft nor in a Reel.
 
 The prompt follows `ig-reel` or `ig-carousel` and then `ig-human`, unless the operator turned them off ([SKILL_SPEC.md](SKILL_SPEC.md#skills-in-the-prompts)).
 
-**A voice in the video.** The render engine can already put a recording in a Reel, but nothing in the app calls it yet. [voice.ts](../apps/desktop/src/main/rendering/voice.ts) finds the piece of each scene from the timings of the recording. A scene lasts as long as its piece, and at least three seconds: a shorter piece is filled with silence, so the picture and the voice stay together. A voice lasts at most 45 seconds. The ElevenLabs request, its key and confirmation, and saving the audio in the workspace are still to do.
+## Reel voice
+
+With the voice-over switch on, **Create the voice** sends the spoken texts to ElevenLabs and puts the recording in the next render ([ADR 0010](adr/0010-reel-voice-over.md)). It is paid, on the operator's own account and key. Main runs [voice-ipc.ts](../apps/desktop/src/main/voice-ipc.ts) and [elevenlabs.ts](../apps/desktop/src/main/agents/elevenlabs.ts). It was tested with a simulated provider only: no real request has been made yet.
+
+- **Key.** Set in **Settings › AI providers**, with the rules of the OpenRouter key. It needs two permissions: text to speech, and reading the voices. Without a confirmation the app uses it only to list the voices of the account.
+- **Confirmation.** One window for each request. It shows the exact text, the voice name that ElevenLabs returns, the number of characters and an estimate at list price. Declining sends nothing.
+- **One request, never repeated.** Before it leaves, a cancel or a closed page stops it. After that it is charged, so main waits up to two minutes and saves the audio even if the page reloads. Quitting the app in that time loses it. A second request cannot start meanwhile.
+- **Nothing is paid twice by accident.** The same texts with the same voice give back the saved recording, without a confirmation. **Create it again** pays for a new one.
+- **Timings.** If they are missing or are not those of the texts, or if the voice is longer than 45 seconds, the recording is kept, and the form says why the Reel cannot use it.
+- **The form says what the render will do.** The Reel has the voice only while the spoken texts are those of the recording. Otherwise the form says that it will be silent.
+
+**In the video.** [voice.ts](../apps/desktop/src/main/rendering/voice.ts) finds the piece of each scene from the timings of the recording. A scene lasts as long as its piece, and at least three seconds: a shorter piece is filled with silence, so the picture and the voice stay together. The library and the export manifest say that the voice is synthetic.
 
 ## Plan proposal
 

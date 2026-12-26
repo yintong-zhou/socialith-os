@@ -10,6 +10,7 @@ import { METRIC_QUALITIES, METRIC_SOURCES, METRICS, MISSING_REASONS, SNAPSHOT_WI
 import { NICHE_DECISIONS, type NicheAssessment, type NicheFormat } from '../../shared/niche'
 import { CONTENT_FORMATS, PLATFORMS } from '../../shared/studio'
 import type { BackgroundProvenance } from '../../shared/studio-render'
+import type { ReelVoiceSource, VoiceRecording } from '../../shared/voice'
 
 /** RFC 9562 UUIDv7: 48-bit Unix milliseconds, then random bits. Text ids sort by creation time (ARCHITECTURE §5). */
 export function uuidv7(now = Date.now()): string {
@@ -104,6 +105,8 @@ export const assets = sqliteTable(
     originalName: text('original_name'),
     origin: text('origin', { enum: ['imported', 'generated'] }).notNull(),
     backgroundProvenance: text('background_provenance', { mode: 'json' }).$type<BackgroundProvenance>(),
+    /** Synthetic voice (YIN-81): the recording on an audio asset, its source on a Reel that uses it. */
+    voice: text('voice', { mode: 'json' }).$type<VoiceRecording | ReelVoiceSource>(),
     createdAt: createdAt()
   },
   (table) => [

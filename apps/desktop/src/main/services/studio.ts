@@ -14,8 +14,8 @@ import { researchReferenceFields } from './research'
 import { inspectMedia, StudioFailure } from './studio-media'
 
 export function studioAsset(asset: Asset): StudioAsset {
-  const { id, mime, size, origin, originalName } = asset
-  return { id, mime, size, origin, originalName: originalName ? win32.basename(originalName) : null }
+  const { id, mime, size, origin, originalName, voice } = asset
+  return { id, mime, size, origin, originalName: originalName ? win32.basename(originalName) : null, ...(voice && { syntheticVoice: voice.voiceName }) }
 }
 
 export function readStudioLibrary(store: Store, workspaceId: string): StudioLibrary {
@@ -93,7 +93,9 @@ async function copyPackageAsset(
   const { originalName, origin } = studioAsset(asset)
   return {
     file, originalName, mime: media.mime, size: media.size, sha256: asset.sha256, origin,
-    ...(backgroundProvenance && { backgroundProvenance })
+    ...(backgroundProvenance && { backgroundProvenance }),
+    // Whoever publishes the package must be able to declare the voice.
+    ...(asset.voice && { voice: asset.voice })
   }
 }
 

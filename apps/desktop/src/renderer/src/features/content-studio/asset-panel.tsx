@@ -112,6 +112,7 @@ export function AssetPanel({ workspaceId, assets, assetIds, onChange, onImport, 
                         <span className="block text-caption text-text-muted">
                           {asset.mime} · {studio.assetSize(numbers.format(asset.size / 1_000_000))} · {studio.assetOrigins[asset.origin]}
                         </span>
+                        {asset.syntheticVoice && <span className="block text-caption text-text-muted">{studio.reelVoice.inReel(asset.syntheticVoice)}</span>}
                       </span>
                     </button>
                     <Button variant="icon" disabled={!canAttach || assetIds.includes(asset.id)} title={studio.add(name)}

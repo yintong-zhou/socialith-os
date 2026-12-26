@@ -1,5 +1,5 @@
 import { existsSync, mkdtempSync, rmSync } from 'node:fs'
-import { mkdtemp, writeFile } from 'node:fs/promises'
+import { mkdtemp, readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -8,7 +8,9 @@ import { BrowserUnavailableError, renderLocalMedia } from '../rendering/local-pi
 import * as assetStorage from '../storage/assets'
 import { openStore, type Store } from '../storage/store'
 import { logEvent } from './app-log'
-import { ensureWorkspace } from './drafts'
+import { createDraft, ensureWorkspace } from './drafts'
+import { saveRecording } from './reel-voice'
+import { exportStudioPackage, prepareStudioPackage } from './studio'
 import { createStudioRenderer } from './studio-render'
 
 vi.mock('../rendering/local-pilot', async (original) => ({
@@ -133,4 +135,39 @@ it.each([new Error('Synthetic failure'), new DOMException('Time limit', 'Timeout
   expect(logEvent).toHaveBeenCalledWith(expect.objectContaining({ event: 'render_failed' }))
   expect(assetStorage.importAssets).not.toHaveBeenCalled()
   await expect(render(workspaceId, input)).resolves.toHaveLength(2)
+})
+
+it('puts a saved recording in the Reel, and the exported package names the synthetic voice', async () => {
+  const texts = ['Uno.', 'Due.']
+  const characters = Array.from(texts.join(' '))
+  const alignment = {
+    characters, character_start_times_seconds: characters.map((_, index) => index / 10), character_end_times_seconds: characters.map((_, index) => (index + 1) / 10)
+  }
+  const mp3 = Uint8Array.from([0xff, 0xfb, 1, 2])
+  const voice = { synthetic: true, provider: 'elevenlabs', model: 'eleven_v4', voiceId: 'Voice1', voiceName: 'Ada' } as const
+  const { assetId } = await saveRecording(store, workspaceId, { ...voice, texts, alignment, characterCost: '9' }, mp3)
+  const reel: StudioRenderInput = { ...input, format: 'reel', voiceAssetId: assetId }
+  vi.mocked(renderLocalMedia).mockImplementation(async () => {
+    staging = await mkdtemp(join(directory, 'render-'))
+    const path = join(staging, 'reel.mp4')
+    const header = Buffer.alloc(32)
+    header.writeUInt32BE(24, 0)
+    header.write('ftypisom', 4, 'ascii')
+    await writeFile(path, header)
+    return { directory: staging, files: [path] }
+  })
+  const render = createStudioRenderer(store, process.execPath)
+  const [asset] = await render(workspaceId, reel)
+  expect(vi.mocked(renderLocalMedia).mock.calls[0]![0].voice).toEqual({ mp3, segments: [{ start: 0, end: .5 }, { start: .5, end: expect.closeTo(1.3) }] })
+  expect(asset).toMatchObject({ mime: 'video/mp4', syntheticVoice: 'Ada' })
+
+  const draft = createDraft(store, workspaceId, { format: 'reel', caption: 'Synthetic caption', assetIds: [asset!.id] })
+  const { folder } = await exportStudioPackage(store, await prepareStudioPackage(store, workspaceId, draft.id, draft.version.id), directory)
+  const manifest = JSON.parse(await readFile(join(directory, folder, 'manifest.json'), 'utf8')) as { media: unknown[] }
+  expect(manifest.media).toEqual([expect.objectContaining({ voice: { ...voice, sourceAssetId: assetId } })])
+
+  await expect(render(workspaceId, { ...reel, panels: [...reel.panels, reel.panels[0]!] })).rejects.toMatchObject({ code: 'renderVoiceInvalid' })
+  await expect(render(ensureWorkspace(store, 'Other workspace').id, reel)).rejects.toMatchObject({ code: 'assetMissing' })
+  await expect(render(workspaceId, { ...reel, voiceAssetId: asset!.id })).rejects.toMatchObject({ code: 'assetMissing' })
+  expect(renderLocalMedia).toHaveBeenCalledOnce()
 })

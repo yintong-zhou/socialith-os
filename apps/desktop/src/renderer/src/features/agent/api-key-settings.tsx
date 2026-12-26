@@ -6,28 +6,40 @@ import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { useI18n } from '@/i18n'
 import { cn } from '@/lib/utils'
-import type { OpenRouterStatus } from '../../../../shared/ai-provider'
+import type { ApiKeyStatus } from '../../../../shared/ai-provider'
 
 type Message = 'saved' | 'removed' | 'invalid' | 'encryptionUnavailable' | 'error'
 
+const providers = {
+  openRouter: {
+    page: 'https://openrouter.ai/keys', inspect: () => window.socialith.inspectOpenRouter(),
+    save: (key: string) => window.socialith.setOpenRouterKey(key), clear: () => window.socialith.clearOpenRouterKey()
+  },
+  elevenLabs: {
+    page: 'https://elevenlabs.io/app/developers/api-keys', inspect: () => window.socialith.inspectElevenLabs(),
+    save: (key: string) => window.socialith.setElevenLabsKey(key), clear: () => window.socialith.clearElevenLabsKey()
+  }
+}
+
 /**
- * OpenRouter key (ADR 0006). The key crosses IPC once, renderer to main; main only ever returns whether one is saved.
+ * The API key of a paid provider (ADR 0006, ADR 0010). It crosses IPC once, renderer to main; main only ever returns whether one is saved.
  * The field is never prefilled and is cleared after every attempt.
  */
-export function OpenRouterSettings() {
+export function ApiKeySettings({ provider }: { provider: keyof typeof providers }) {
   const { m } = useI18n()
-  const t = m.openRouter
-  const [status, setStatus] = useState<OpenRouterStatus>()
+  const t = m[provider]
+  const { page, inspect, save: saveKey, clear } = providers[provider]
+  const [status, setStatus] = useState<ApiKeyStatus>()
   const [key, setKey] = useState('')
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<Message>()
 
   useEffect(() => {
     let active = true
-    void window.socialith.inspectOpenRouter().then((value) => { if (active) setStatus(value) })
+    void inspect().then((value) => { if (active) setStatus(value) })
       .catch(() => { if (active) setMessage('error') })
     return () => { active = false }
-  }, [])
+  }, [inspect])
 
   async function act(call: () => Promise<Message>) {
     setBusy(true)
@@ -41,7 +53,7 @@ export function OpenRouterSettings() {
     setKey('')
     if (!value) return
     void act(async () => {
-      const { saved, ...next } = await window.socialith.setOpenRouterKey(value)
+      const { saved, ...next } = await saveKey(value)
       setStatus(next)
       return saved === 'encryption_unavailable' ? 'encryptionUnavailable' : saved
     })
@@ -63,13 +75,13 @@ export function OpenRouterSettings() {
         </label>
         <Button type="submit" disabled={!canSave || busy || !key.trim()} loading={busy}>{busy ? t.saving : t.save}</Button>
         {status?.configured && <Button variant="danger" disabled={busy} onClick={() => void act(async () => {
-          setStatus(await window.socialith.clearOpenRouterKey())
+          setStatus(await clear())
           return 'removed'
         })}>{t.remove}</Button>}
       </form>
       <p className="text-caption text-text-secondary">{t.note}</p>
       <Button variant="ghost" className="-ml-2 justify-self-start px-2 text-left" onClick={() => {
-        void window.socialith.openExternal('https://openrouter.ai/keys').catch(() => setMessage('error'))
+        void window.socialith.openExternal(page).catch(() => setMessage('error'))
       }}><ExternalLink aria-hidden />{t.getKey}</Button>
       <div aria-live="polite" className="empty:absolute">
         {message && <p role={message === 'saved' || message === 'removed' ? 'status' : 'alert'}

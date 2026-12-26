@@ -25,6 +25,7 @@ import { createAppLog, errorDetails, logEvent, setAppLog } from './services/app-
 import { ServiceError } from './services/drafts'
 import { openStore, type Store } from './storage/store'
 import { registerStrategy } from './strategy-ipc'
+import { registerVoice } from './voice-ipc'
 import { registerStudio } from './studio-ipc'
 import { registerWorkspaces } from './workspaces-ipc'
 
@@ -168,7 +169,9 @@ app.whenReady().then(() => {
   const sessions = registerAgent(ipc, trustedOrigins, store, () => mainWindow, app.getPath('userData'), runs)
   // After whenReady: on Windows safeStorage reports no encryption before then (ADR 0006).
   const secrets = createSecretStore({ safeStorage, file: join(app.getPath('userData'), 'openrouter-key.bin') })
+  const voiceSecrets = createSecretStore({ safeStorage, file: join(app.getPath('userData'), 'elevenlabs-key.bin') })
   registerStrategy(ipc, trustedOrigins, store, () => mainWindow, sessions, secrets, runs)
+  registerVoice(ipc, trustedOrigins, store, () => mainWindow, voiceSecrets, runs)
   registerLogs(ipc, trustedOrigins, appLog, () => mainWindow, sessions, secrets, runs)
 
   createWindow()

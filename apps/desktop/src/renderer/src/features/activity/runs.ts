@@ -84,9 +84,9 @@ export function estimateLine({ kind, provider, typicalMs, entries }: RunActivity
   return provider && kind !== 'render' ? 'noTypical' : undefined
 }
 
-/** Whole minutes without a sign of life, in ms. Zero while the app itself waits for the operator. */
+/** Whole minutes without a sign of life, in ms. Zero while the app itself waits for the operator, and for a voice, which cannot be cancelled. */
 export const quietFor = ({ entries, updatedAt }: RunActivity, now: number): number =>
-  now - updatedAt > QUIET_MS && currentStep(entries) !== 'confirming' ? Math.floor((now - updatedAt) / 60_000) * 60_000 : 0
+  now - updatedAt > QUIET_MS && !['confirming', 'speaking'].includes(currentStep(entries)) ? Math.floor((now - updatedAt) / 60_000) * 60_000 : 0
 
 export function formatDuration(ms: number, language: string): string {
   const unit = (value: number, name: 'minute' | 'second') =>

@@ -1,6 +1,7 @@
-import { and, asc, desc, eq, inArray, isNull, max, type SQL } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, isNull, max, ne, type SQL } from 'drizzle-orm'
 import { z } from 'zod'
 import { assetIdsInput as assetIds, captionInput as caption, studioDraftFields, type StudioDraft } from '../../shared/studio'
+import { VOICE_MIME } from '../storage/assets'
 import { assets, contents, contentVersionAssets, contentVersions, workspaces } from '../storage/schema'
 import type { Database, Store } from '../storage/store'
 
@@ -133,7 +134,7 @@ export function readDraft(db: Reader, workspaceId: string, draftId: string): Dra
 function insertVersion(db: Writer, values: typeof contentVersions.$inferInsert, assetIds: string[]): Draft['version'] {
   const { workspaceId } = values
   const found = assetIds.length === 0 ? [] : db.select({ id: assets.id, provenance: assets.backgroundProvenance })
-    .from(assets).where(and(eq(assets.workspaceId, workspaceId), inArray(assets.id, assetIds))).all()
+    .from(assets).where(and(eq(assets.workspaceId, workspaceId), inArray(assets.id, assetIds), ne(assets.mime, VOICE_MIME))).all()
   if (found.length !== assetIds.length) throw new ServiceError('INVALID_INPUT', 'Asset not found in workspace')
   const version = db.insert(contentVersions).values(values).returning().get()
   const result = toVersion(version, assetIds)

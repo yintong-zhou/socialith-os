@@ -6,8 +6,8 @@ import { Card } from '@/components/ui/card'
 import { useI18n } from '@/i18n'
 import { cn } from '@/lib/utils'
 import type { AgentAccount, AgentSettings, ClaudeSettings } from '../../../../shared/agent'
+import { ApiKeySettings } from './api-key-settings'
 import { DefaultModels } from './default-models'
-import { OpenRouterSettings } from './openrouter-settings'
 
 type Agent = 'codex' | 'claude'
 type Settings = AgentSettings | ClaudeSettings
@@ -36,7 +36,8 @@ export function AgentPage({ workspaceId }: { workspaceId: string }) {
       </header>
       <AgentSetup agent="codex" />
       <AgentSetup agent="claude" />
-      <OpenRouterSettings />
+      <ApiKeySettings provider="openRouter" />
+      <ApiKeySettings provider="elevenLabs" />
       <DefaultModels workspaceId={workspaceId} />
     </div>
   )

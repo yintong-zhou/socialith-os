@@ -9,7 +9,7 @@ import { useCliModels } from '@/features/agent/use-cli-models'
 import { useI18n } from '@/i18n'
 import { cn } from '@/lib/utils'
 import { choiceProblem, cliModels, sectionChoice, SECTION_PROVIDERS, type AiDefaults, type ModelLists } from '../../../../shared/ai-defaults'
-import { CLI_PROVIDERS, type OpenRouterModel, type OpenRouterStatus, type ProviderChoice, type ProviderId } from '../../../../shared/ai-provider'
+import { CLI_PROVIDERS, type ApiKeyStatus, type OpenRouterModel, type ProviderChoice, type ProviderId } from '../../../../shared/ai-provider'
 import type {
   NicheAssessment, NicheAuthorResult, NicheBriefFields, NicheRunStatus, NicheSuggestionRequest
 } from '../../../../shared/niche'
@@ -142,7 +142,7 @@ export function AiPanel({ workspaceId, draft, onApply, onUseAssessment, onOpenAg
   const clis = { codex: useCliModels('codex', workspaceId), claude: useCliModels('claude', workspaceId) }
   // A list has its own, shorter limit than a run.
   const listOutcome = (status: Status, provider: ProviderId) => status === 'timed_out' ? t.listTimedOut : outcome(status, provider)
-  const [openRouter, setOpenRouter] = useState<OpenRouterStatus>()
+  const [openRouter, setOpenRouter] = useState<ApiKeyStatus>()
   const [openRouterModels, setOpenRouterModels] = useState<OpenRouterModel[]>()
   const [openRouterStatus, setOpenRouterStatus] = useState<Status>()
   const [loadingOpenRouter, setLoadingOpenRouter] = useState(false)

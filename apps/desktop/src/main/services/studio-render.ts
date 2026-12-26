@@ -9,6 +9,7 @@ import { getAsset, importAssets } from '../storage/assets'
 import type { Store } from '../storage/store'
 import { errorDetails, logEvent } from './app-log'
 import { getWorkspace } from './drafts'
+import { loadReelVoice } from './reel-voice'
 import { studioAsset } from './studio'
 import { inspectMedia, readVerifiedStudioMedia, StudioFailure } from './studio-media'
 
@@ -39,9 +40,11 @@ export function createStudioRenderer(store: Store, ffmpegPath: string | undefine
       if (input.format === 'reel' && (!ffmpegPath || !isAbsolute(ffmpegPath) ||
           !(await stat(ffmpegPath).catch(() => undefined))?.isFile())) throw new StudioFailure('renderEncoderUnavailable')
       const background = input.background && await loadBackground(store, workspaceId, input.background)
+      const voice = input.format === 'reel' && input.voiceAssetId
+        ? await loadReelVoice(store, workspaceId, input.voiceAssetId, input.panels.length) : undefined
       signal?.throwIfAborted()
       const { directory, files } = await renderLocalMedia({
-        input, ffmpegPath, outputParent: join(store.dataDir, 'tmp'), background: background?.image, report, signal })
+        input, ffmpegPath, outputParent: join(store.dataDir, 'tmp'), background: background?.image, voice: voice?.audio, report, signal })
       try {
         if (connection !== store.client || !connection.isOpen) throw new StudioFailure('renderFailed')
         report?.('saving')
@@ -52,7 +55,7 @@ export function createStudioRenderer(store: Store, ffmpegPath: string | undefine
           input: async (stagedPath) => {
             const { mime } = await inspectMedia(stagedPath)
             if (mime !== (input.format === 'reel' ? 'video/mp4' : 'image/jpeg')) throw new StudioFailure('unsupportedMedia')
-            return { mime, origin: 'generated', originalName: basename(path), backgroundProvenance: background?.provenance }
+            return { mime, origin: 'generated', originalName: basename(path), backgroundProvenance: background?.provenance, voice: voice?.source }
           }
         })))
         return generated.map(studioAsset)

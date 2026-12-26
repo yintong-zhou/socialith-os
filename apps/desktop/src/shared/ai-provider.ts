@@ -23,7 +23,8 @@ export type OpenRouterModel = {
   contextLength: number | null
 }
 
-export type OpenRouterStatus = { configured: boolean; encryptionAvailable: boolean }
+/** Whether main holds a key, never the key itself. */
+export type ApiKeyStatus = { configured: boolean; encryptionAvailable: boolean }
 export type SecretSaveResult = 'saved' | 'invalid' | 'encryption_unavailable'
 
 export type OpenRouterModelsResult =

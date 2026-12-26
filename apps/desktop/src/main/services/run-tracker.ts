@@ -135,7 +135,7 @@ export function createRunTracker({ store, publish }: { store: Store; publish: (a
         const result = await work((step, detail = {}) => report(run, step, detail), run.controller.signal)
         ended = outcome(result, run.controller.signal.aborted)
         // One of several models can be busy, and a CLI can refuse its setup late. Once a model was asked, the work did begin.
-        if (ended === 'refused' && run.activity.entries.some(({ step }) => step === 'thinking')) ended = 'failed'
+        if (ended === 'refused' && run.activity.entries.some(({ step }) => step === 'thinking' || step === 'speaking')) ended = 'failed'
         return result
       } finally {
         running.delete(meta.id)
