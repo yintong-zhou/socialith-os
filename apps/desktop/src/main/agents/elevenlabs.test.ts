@@ -38,6 +38,9 @@ it('refuses an answer without MP3 audio', async () => {
 
 it.each([
   [401, { detail: { code: 'invalid_api_key', message: key } }, 'authentication_required'],
+  // What the real API answered to a made-up key on 2026-12-26.
+  [401, { detail: { type: 'authentication_error', code: 'unauthorized', message: 'Invalid API key', status: 'invalid_api_key' } }, 'authentication_required'],
+  [403, { detail: { type: 'authorization_error', code: 'subscription_required' } }, 'insufficient_credits'],
   [401, { detail: { status: 'quota_exceeded', message: key } }, 'insufficient_credits'],
   [401, { detail: { status: 'missing_permissions' } }, 'configuration_rejected'],
   [402, { detail: 'pay' }, 'insufficient_credits'],

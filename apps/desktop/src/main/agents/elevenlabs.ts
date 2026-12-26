@@ -14,7 +14,8 @@ export const USD_PER_1000_CHARACTERS = .08
 
 /** The code is current, the status is older. Only these two are read, and only to be compared. */
 const errorBody = z.object({ detail: z.object({ code: z.string().optional().catch(undefined), status: z.string().optional().catch(undefined) }) })
-const NO_CREDITS = ['insufficient_credits', 'quota_exceeded']
+// A voice or a feature that the plan does not include comes as a 403, like a missing permission.
+const NO_CREDITS = ['insufficient_credits', 'quota_exceeded', 'subscription_required', 'feature_not_available']
 const NO_PERMISSION = ['insufficient_permissions', 'missing_permissions']
 
 async function statusFor(response: Response): Promise<Failure['status']> {
