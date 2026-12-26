@@ -47,6 +47,8 @@ export type RunMeta = {
   provider: ProviderId | null
   /** Null when the provider's own default is used. */
   model: string | null
+  /** Pinned skills whose rules the prompt followed (YIN-80). Null for work without a skill stage, and for runs older than the record. */
+  skills?: string[] | null
 }
 
 export type RunEntry = { step: RunStep; at: number } & Pick<RunStepDetail, 'query' | 'url' | 'source'>

@@ -9,6 +9,7 @@ import type { ResearchIdea } from '../../shared/research'
 import { CONTENT_FORMATS } from '../../shared/studio'
 import { MAX_PROMPT_LENGTH } from '../agents/codex'
 import type { createAgentSessions } from '../agents/sessions'
+import { SKILL_RULES } from '../skills/rules'
 import type { Store } from '../storage/store'
 import { logProviderOutcome } from './app-log'
 import { ServiceError } from './drafts'
@@ -47,12 +48,14 @@ type Plan = {
 }
 
 /** The prompt and the ideas it carries, by ref. Ideas are dropped from the end until the prompt fits the turn limit. Null if it never does. */
-export function weekPrompt({ period, brief, slots, ideas, days, earliest, timeZone }: Plan, locale: Locale): { prompt: string; refs: Map<string, string> } | null {
+export function weekPrompt({ period, brief, slots, ideas, days, earliest, timeZone }: Plan, locale: Locale, skills: readonly string[]): { prompt: string; refs: Map<string, string> } | null {
   const formatter = wallTimeFormatter(timeZone)
   const weekday = new Intl.DateTimeFormat('en', { timeZone: 'UTC', weekday: 'long' })
   const { niche, audience, positioning, pillars, formats } = brief
   const existing = slots.map(({ planned, pillar, recurringFormat, postType, angle }) =>
     ({ local: wallTime(formatter, planned.at).slice(0, 16), pillar, recurringFormat, postType, angle }))
+  const { angle, plan: planRules } = SKILL_RULES['ig-plan'].rules
+  const guided = skills.includes('ig-plan')
   const rows = ideas.map(({ title }, index) => ({ ref: String(index + 1), title }))
   const build = () => [
     `Plan one ${period} of Instagram posts for one account: propose the slots that are still missing, at most ${MAX_PROPOSED_SLOTS[period]}.`,
@@ -62,7 +65,8 @@ export function weekPrompt({ period, brief, slots, ideas, days, earliest, timeZo
     `local: date and time as YYYY-MM-DDTHH:MM in the ${timeZone} time zone, only on the listed days${earliest > days[0]! ? ` and not before ${earliest}` : ''}.`,
     'pillar and recurringFormat: copied exactly from the pillars and the format names of the brief.',
     `postType: ${CONTENT_FORMATS.join(', ')}. Choose the one that suits the recurring format.`,
-    `angle: what this post says, on one line of at most ${MAX_ANGLE_LENGTH - 40} characters.`,
+    `angle: what this post says, on one line of at most ${MAX_ANGLE_LENGTH - 40} characters.${guided ? ' ' + angle : ''}`,
+    ...(guided ? planRules : []),
     "idea: the ref of the idea that suits the slot, or an empty string. Use each idea at most once and never force one. An idea title describes someone else's content: take the topic, not the wording.",
     'Do not invent results, statistics, prices, offers or quotes. Never promise reach, ranking or growth.',
     'Write the angles in ' + (locale === 'it' ? 'Italian.' : 'English.'),
@@ -120,7 +124,7 @@ function isFuture(planned: PlanSlotInput['planned']): boolean {
  */
 export async function proposeWeek(
   store: Store, sessions: Pick<ReturnType<typeof createAgentSessions>, 'start'>, turnId: string, workspaceId: string,
-  input: ProposeWeekRequest, locale: Locale
+  input: ProposeWeekRequest, locale: Locale, skills: readonly string[]
 ): Promise<ProposeWeekResult> {
   const { start, period, timeZone, provider, model, effort } = proposeWeekRequest.parse(input)
   const brief = getNicheBrief(store, workspaceId)
@@ -136,7 +140,7 @@ export async function proposeWeek(
     slots: periodSlots(listPlanSlots(store, workspaceId), listEditorialCalendar(store, workspaceId), periodDays(start, period), timeZone),
     ideas: weekIdeas(listResearchIdeas(store, workspaceId))
   }
-  const built = weekPrompt(plan, locale)
+  const built = weekPrompt(plan, locale, skills)
   if (!built) return { status: 'too_long' }
   const { prompt, refs } = built
   const { status, answer } = await cliRunner(sessions, turnId, workspaceId, locale, { provider, model, ...(effort && { effort }) })(prompt, outputSchema)

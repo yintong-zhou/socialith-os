@@ -48,6 +48,7 @@ A run goes on when the operator opens another page, section, Research scope or w
 - **Quiet runs.** After a minute without a sign of life the panel says so. It does not claim that the run is stuck.
 - **Cancel** works in every phase, also before the CLI starts and while the paid confirmation is open. A run with several models returns what the others had already finished.
 - **Outcomes.** `refused` means the work never began: a busy slot, a declined confirmation, a missing setup. It leaves no history.
+- **Skills.** A run of a stage with skills records the ones its prompt followed. The panel and the Activity list show them.
 - **Several models.** Each step carries its model. The history has one row for the whole run, without an estimate.
 - **Not followed:** model lists, sign-in checks and the Claude Code terminal.
 
@@ -83,7 +84,7 @@ The app requires a completed search event and validates the [structured answer](
 - **What is sent.** The renderer passes only the workspace and the language. Main reads the brief's niche, audience, positioning and pillars, and the titles of all existing ideas, archived ones too, newest first. Titles that do not fit the turn limit are left out from the oldest. The panel lists all this before the run. A missing or No-go brief blocks it.
 - **What is accepted.** Each idea needs a one-line title, a pillar copied exactly from the brief, a known kind, evidence and an HTTPS source. Other rows are dropped, and so are titles already in the backlog, including the ones that were not sent. An answer without a search is rejected. Source labels work as in the competitor table, and the operator checks the pages.
 - **Kinds.** Teach, opinion, proof, story and offer. The panel marks the last three as needing the operator's own facts, which the AI is told not to invent.
-- **Skill.** The prompt follows rules taken from `ig-plan`, unless the operator turned that skill off in **Settings › Skills** ([SKILL_SPEC.md](SKILL_SPEC.md#settings-page-and-switch)).
+- **Skill.** The prompt follows rules taken from `ig-plan`, unless the operator turned that skill off ([SKILL_SPEC.md](SKILL_SPEC.md#skills-in-the-prompts)).
 - **Nothing is saved by AI.** Proposals live in the panel's memory. The operator edits, saves or discards each one, and saving goes through the same call as an idea added by hand. Kind and pillar are not saved. `evidence` is asked to hold only what the source says, because [content generation](#content-fields) and later prompts read it.
 - **Known limit.** The search finds topics and sources, not how posts perform on Instagram. The panel says so.
 
@@ -117,6 +118,8 @@ The renderer passes only the IDs of the idea and of the slot. Main reads everyth
 - The description has at most 1,800 characters, which leaves room for the title and hashtags in one 2,200-character caption.
 - Hashtags are deduplicated, limited to the characters caption-lint counts and capped at Instagram's limit of five (`CAPTION_HASHTAG_LIMIT`).
 
+The prompt follows the rules of `ig-caption` and then `ig-human`, unless the operator turned them off ([SKILL_SPEC.md](SKILL_SPEC.md#skills-in-the-prompts)). The plain writing check then reads the title and the description and suggests changes; only the operator's click changes a field.
+
 Suggestions live in the panel's memory. **Apply to caption** only fills the caption field. Saving a revision is the write, and approval stays in the editorial review. The prompt forbids invented facts and promises of reach.
 
 Claude Code can also work as an MCP client: the operator runs it with MCP access to the workspace, grants `get_draft` and `update_draft`, and asks it to write into a saved draft's caption. `update_draft` adds a version, which Content Studio reports as a newer version.
@@ -126,6 +129,7 @@ Claude Code can also work as an MCP client: the operator runs it with MCP access
 **Propose plan** in Strategy › Editorial plan ([YIN-72](https://linear.app/yintong/issue/YIN-72), [YIN-75](https://linear.app/yintong/issue/YIN-75)) asks Codex or Claude Code for the plan slots still missing in one week or one calendar month. A month is a single run, so the model can respect a cadence such as "twice a month". It uses the Content Studio model choice, the same structured turn without workspace tools or web search, and the same session slots, cancellation and five-minute deadline. Main runs [plan-week.ts](../apps/desktop/src/main/services/plan-week.ts).
 
 - **What is sent.** The renderer passes only the period and its first day, the time zone and the model. Main reads the rest from the active workspace and quotes it as data: the brief's niche, audience, positioning, pillars and recurring formats with their description and cadence; the titles of shortlisted and saved ideas, in that order; and the slots already in that period, except those of archived drafts. The brief's voice, assessment and decision, and an idea's evidence and source, are never sent. The panel lists what goes out before the run. Idea titles that would push the prompt past the turn limit are dropped from the end. If the brief and the existing slots alone are too long, nothing runs and the panel suggests a single week.
+- **Skill.** The prompt follows the `ig-plan` rules on angles, on the mix of posts and on usual hours, unless the operator turned that skill off ([SKILL_SPEC.md](SKILL_SPEC.md#skills-in-the-prompts)). The cadence of the brief still decides how many posts.
 - **When it runs.** A missing or No-go brief blocks it, in the panel and again in main. An undecided brief does not. A period that is over is refused. In the current one, only the days left are offered.
 - **What is accepted.** Main checks every proposed slot: a valid time that is inside the period and not in the past, a pillar and a recurring format copied exactly from the brief, a known post type, a one-line angle, and an idea from the list that was sent. A slot that fails is left out, and the panel says how many were. An answer with no valid slot among those proposed, or with more than 21 for a week or 31 for a month, is rejected. An empty list is valid: the model found the period already covered.
 - **Nothing is saved by AI.** The proposal lives in the dialog's memory. The operator edits slots or leaves them out, then adds the rest. Each one goes through the same save as a slot added by hand, which checks the brief and the idea again. A slot approves and publishes nothing.

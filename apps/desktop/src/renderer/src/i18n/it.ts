@@ -59,7 +59,7 @@ export const it: Messages = {
     nothingRunning: 'Nessun lavoro in corso.',
     recent: 'Recenti',
     noHistory: 'Qui trovi i lavori terminati con la loro durata.',
-    historyHint: 'Vengono conservati solo tempi ed esiti. Nessun prompt, testo, ricerca o indirizzo.',
+    historyHint: 'Vengono conservati solo tempi, esiti, modelli e nomi delle skill. Nessun prompt, testo, ricerca o indirizzo.',
     loadError: 'Impossibile caricare le attività.',
     profileWork: 'Profilo locale',
     kinds: {
@@ -80,6 +80,7 @@ export const it: Messages = {
     noTypical: 'Ancora nessuna stima: servono 3 lavori completati con questo modello.',
     quiet: (time: string) => `Nessuna novità da ${time}. Potrebbe essere ancora al lavoro: si ferma da solo al limite di tempo, oppure puoi annullare.`,
     details: 'Passi',
+    skills: (names: readonly string[]) => names.length ? `Skill: ${names.join(', ')}` : 'Skill: nessuna',
     cancel: 'Annulla',
     cancelling: 'Annullamento…',
     outcomes: { completed: 'Completato', cancelled: 'Annullato', timed_out: 'Tempo scaduto', failed: 'Non riuscito', refused: 'Non avviato' },
@@ -394,9 +395,17 @@ export const it: Messages = {
       community: 'commenti e messaggi', analytics: 'risultati', profile: 'profilo'
     },
     uses: {
-      ideas: 'Le proposte di idee seguono le sue regole.',
+      planning: 'Le proposte di idee e i piani dell’AI seguono le sue regole.',
+      copy: 'L’AI segue le sue regole per titoli, descrizioni e hashtag. Content Studio ha anche controlli locali ricavati da questa skill.',
       checks: 'Content Studio ha controlli locali ricavati da questa skill.',
       none: 'Nessuna funzione dell’app la usa ancora.'
+    },
+    followed: 'Skill seguite dall’AI',
+    followedHint: 'Se ne disattivi una, vale per tutti i workspace, come in Impostazioni › Skill.',
+    purposes: {
+      'ig-plan': 'un taglio preciso invece di un argomento, e un mix di tipi di post',
+      'ig-caption': 'come costruire prima riga, testo, richiesta e hashtag',
+      'ig-human': 'scrittura semplice, senza frasi fatte'
     },
     details: (count: number): string => count === 0 ? 'Descrizione' : `Descrizione e restrizioni (${count})`,
     restrictionTexts: {
@@ -701,17 +710,17 @@ export const it: Messages = {
       spaced: (from: string): string => `${from} → spazio`,
       otherInvisible: 'Altri caratteri invisibili',
       structures: {
-        notJust: '“It’s not just X, it’s Y”. Di’ l’unica cosa che intendi e togli la premessa.',
-        notOnly: '“Not only X but also Y”. Dividila in due frasi, o togli la metà più debole.',
-        isntAbout: '“It isn’t about X. It’s about Y.” Parti da Y: è il ribaltamento a tradire lo schema.',
-        theResult: 'Una domanda su una riga sola, come “The result?”. Rispondi nella frase invece di preparare un colpo di scena.',
-        heresWhat: '“Here’s what I learned”. Di’ la lezione e salta l’annuncio.',
+        notJust: '“Non è solo X, è Y”. Di’ l’unica cosa che intendi e togli la premessa.',
+        notOnly: '“Non solo X, ma anche Y”. Dividila in due frasi, o togli la metà più debole.',
+        isntAbout: '“Non si tratta di X, si tratta di Y”. Parti da Y: è il ribaltamento a tradire lo schema.',
+        theResult: 'Una domanda su una riga sola, come “Il risultato?”. Rispondi nella frase invece di preparare un colpo di scena.',
+        heresWhat: '“Ecco cosa ho imparato”. Di’ la lezione e salta l’annuncio.',
         triad: 'Un elenco di tre. Prova con due elementi, o con quattro.',
         rocket: 'Emoji razzo, fuoco, lampadina, scintille o bersaglio. Usa al massimo un’emoji, e non una di queste.',
         hashtagWall: 'Un muro di hashtag. Tienine pochi e specifici, sotto la parte visibile della didascalia.',
         asAnAi: 'Cita un’AI o un modello linguistico. Riscrivi con la tua voce e mantieni ogni dichiarazione d’uso dell’AI.',
-        inSummary: 'Una chiusura da tema, come “In summary”. Un post non ha bisogno di una conclusione.',
-        engagementBait: 'Una domanda di riflesso, come “Thoughts?” o “Agree?”. Chiedi qualcosa che solo tu potresti chiedere, su questo post.',
+        inSummary: 'Una chiusura da tema, come “In conclusione”. Un post non ha bisogno di una conclusione.',
+        engagementBait: 'Una domanda di riflesso, come “Che ne pensi?” o “Sei d’accordo?”. Chiedi qualcosa che solo tu potresti chiedere, su questo post.',
         stopScroll: 'Un’apertura “non scorrere”. È l’affermazione stessa a dover fermare lo scroll.',
         inThisVideo: 'Preambolo del video. Toglilo e apri sul risultato.',
         emojiBullets: 'Elenco puntato con emoji. Usa un trattino o un a capo.',
@@ -719,7 +728,7 @@ export const it: Messages = {
         followBait: 'Una call to action generica. Tienine una, e chiedi l’azione che questo post si merita.'
       },
       uniformSentences: (variation: string): string => `Le frasi hanno tutte più o meno la stessa lunghezza (variazione ${variation}). Spezzane una e lasciane correre un’altra.`,
-      note: 'Regole locali pensate per l’inglese. Non cambia nulla finché non usi il testo suggerito e salvi una revisione.'
+      note: 'Regole locali per testi in inglese e in italiano. Non cambia nulla finché non usi il testo suggerito e salvi una revisione.'
     },
     writingChecks: {
       title: 'Controlli di scrittura',

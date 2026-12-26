@@ -57,7 +57,7 @@ export const en = {
     nothingRunning: 'Nothing is running.',
     recent: 'Recent',
     noHistory: 'Finished work appears here with its duration.',
-    historyHint: 'Only times and outcomes are kept. No prompts, texts, searches or addresses.',
+    historyHint: 'Only times, outcomes, models and skill names are kept. No prompts, texts, searches or addresses.',
     loadError: 'The activity could not be loaded.',
     profileWork: 'Local profile',
     kinds: {
@@ -78,6 +78,7 @@ export const en = {
     noTypical: 'No estimate yet: it needs 3 completed runs with this model.',
     quiet: (time: string) => `No news for ${time}. It may still be working: it stops by itself at the time limit, or you can cancel.`,
     details: 'Steps',
+    skills: (names: readonly string[]) => names.length ? `Skills: ${names.join(', ')}` : 'Skills: none',
     cancel: 'Cancel',
     cancelling: 'Cancelling…',
     outcomes: { completed: 'Completed', cancelled: 'Cancelled', timed_out: 'Out of time', failed: 'Failed', refused: 'Not started' },
@@ -393,9 +394,18 @@ export const en = {
       community: 'comments and messages', analytics: 'results', profile: 'profile'
     },
     uses: {
-      ideas: 'The idea proposals follow its rules.',
+      planning: 'The idea proposals and the AI plans follow its rules.',
+      copy: 'The AI follows its rules for titles, descriptions and hashtags. Content Studio also has local checks taken from it.',
       checks: 'Content Studio has local checks taken from it.',
       none: 'No feature of the app uses it yet.'
+    },
+    /** Shown before an AI run, next to the switch of each skill it follows. */
+    followed: 'Skills the AI follows',
+    followedHint: 'Turning one off applies to every workspace, as in Settings › Skills.',
+    purposes: {
+      'ig-plan': 'an angle instead of a topic, and a mix of kinds of post',
+      'ig-caption': 'how the first line, the body, the request and the hashtags are built',
+      'ig-human': 'plain writing, without stock phrases'
     },
     details: (count: number): string => count === 0 ? 'Description' : `Description and restrictions (${count})`,
     /** The registry is in English, so it needs no other text here. */
@@ -699,7 +709,7 @@ export const en = {
         followBait: 'A generic call to action. Keep one, and ask for the action this post earns.'
       },
       uniformSentences: (variation: string): string => `Sentences are all about the same length (variation ${variation}). Break one in half and let another run long.`,
-      note: 'Local rules tuned for English. Nothing changes until you use the suggested text and save a revision.'
+      note: 'Local rules for English and Italian text. Nothing changes until you use the suggested text and save a revision.'
     },
     writingChecks: {
       title: 'Writing checks',

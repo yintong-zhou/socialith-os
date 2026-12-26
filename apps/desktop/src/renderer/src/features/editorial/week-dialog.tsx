@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { NativeSelect } from '@/components/ui/native-select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { RunProgress } from '@/features/activity/run-progress'
+import { RunSkills } from '@/features/activity/run-skills'
 import { useCliStatus } from '@/features/agent/model-select'
 import { StudioModel, useStudioModel } from '@/features/content-studio/studio-model'
 import { intlLocale, useI18n } from '@/i18n'
@@ -284,6 +285,7 @@ export function WeekDialog({ workspaceId, open, onOpen, timeZone: calendarTimeZo
               <li>{t.sentSlots(periodSlots(slots, entries, periodDays(start, period), timeZone).length)}</li>
             </ul>
           </div>
+          <RunSkills stage="plan" busy={running} />
           {outcomeText && <p role="status" className="text-sm">{outcomeText}</p>}
           <div className="flex flex-wrap gap-2">
             <Button disabled={running || !model.choice} loading={running} onClick={() => void propose()}>{running ? t.running : t.run}</Button>

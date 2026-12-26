@@ -21,6 +21,8 @@ const { openStore } = await import('./storage/store')
 const { ensureWorkspace } = await import('./services/drafts')
 const { saveNicheBrief } = await import('./services/niche-validation')
 const { workspaces } = await import('./storage/schema')
+const { setSkillEnabled } = await import('./skills/catalog')
+const { bundledSkillsRoot } = await import('./skills/registry')
 const { createRunTracker } = await import('./services/run-tracker')
 
 const none = { codex: null, claude: null, openRouter: null, sections: { research: null, contentStudio: null, strategy: null, troubleshooting: null } }
@@ -107,6 +109,24 @@ it('tracks content generation with the explicit picker choice', async () => {
   expect(await call(IPC.generateContentFields, id, workspaceId, request, 'en')).toEqual({ status: 'rate_limited' })
   expect(published.at(-1)).toMatchObject({ id, kind: 'contentFields', workspaceId, provider: 'claude', model: 'claude-picked', outcome: 'failed' })
   expect(runTurn).not.toHaveBeenCalled()
+})
+
+it('records the skills the prompt really followed, read when the run starts', async () => {
+  const request = {
+    platform: 'instagram', format: 'reel', tone: 'friendly', provider: 'codex', model: 'gpt-synthetic', effort: null,
+    fields: ['title'], brief: 'Synthetic post', ideaId: null, slotId: null, imageIds: [], current: { title: '', description: '', hashtags: '' }
+  }
+  const generate = async () => {
+    await call(IPC.generateContentFields, crypto.randomUUID(), workspaceId, request, 'en')
+    const { prompt } = lastInput() as { prompt: string }
+    return { skills: published.at(-1)!.skills, caption: prompt.includes('do not write a second one'), human: prompt.includes('Plain writing') }
+  }
+  expect(await generate()).toEqual({ skills: ['ig-caption', 'ig-human'], caption: true, human: true })
+  setSkillEnabled(store, await bundledSkillsRoot(), { sourceId: 'instagram-agent-skill', skillName: 'ig-human' }, false)
+  expect(await generate()).toEqual({ skills: ['ig-caption'], caption: true, human: false })
+  // Competitor research follows no skill.
+  await research()
+  expect(published.at(-1)!.skills).toBeNull()
 })
 
 it('applies the saved Codex default to research and prompts, also after a restart, and reports a refusal', async () => {

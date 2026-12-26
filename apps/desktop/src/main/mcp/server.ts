@@ -263,7 +263,7 @@ function registerReadTools(server: McpServer, store: Store, workspaceId: string,
   server.registerTool(
     'humanize_text',
     {
-      description: 'Suggest a plainer version of caption or script text with local, English-tuned rules: removes invisible format characters (emoji sequences stay whole), straightens typography, swaps stock words and phrases for plain ones, and reports patterns to rewrite by hand, such as reflex calls to action, "not just X, it\'s Y" and uniform sentence length. Returns the suggested text and a report of every change; it changes no draft. To use the text, update the draft. Says nothing about how any detector scores the text. Reads no workspace data.',
+      description: 'Suggest a plainer version of caption or script text with local rules for English and Italian: removes invisible format characters (emoji sequences stay whole), straightens typography, swaps stock words and phrases for plain ones, and reports patterns to rewrite by hand, such as reflex calls to action, "not just X, it\'s Y" and uniform sentence length. Returns the suggested text and a report of every change; it changes no draft. To use the text, update the draft. Says nothing about how any detector scores the text. Reads no workspace data.',
       inputSchema: humanizeInput,
       outputSchema: humanizeOutput,
       annotations: readOnly

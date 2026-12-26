@@ -2,11 +2,12 @@ import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it } from 'vitest'
-import { SKILL_ROLES } from '../../shared/skills'
+import { INSTAGRAM_SKILLS, SKILL_ROLES, STAGE_SKILLS } from '../../shared/skills'
 import { it as italian } from '../../renderer/src/i18n/it'
 import { openStore, type Store } from '../storage/store'
-import { isSkillEnabled, listPinnedSkills, setSkillEnabled } from './catalog'
+import { activeSkills, isSkillEnabled, listPinnedSkills, setSkillEnabled } from './catalog'
 import { bundledSkillsRoot, readRegistry } from './registry'
+import { SKILL_RULES } from './rules'
 
 const sourceId = 'instagram-agent-skill'
 let folder: string
@@ -62,6 +63,22 @@ it('remembers the skills that are off and refuses an unknown or rejected one', (
   writeFileSync(join(root, 'registry.json'), JSON.stringify(registry))
   expect(() => setSkillEnabled(store, root, ref, true)).toThrow('Skill not found')
   expect(named('ig-dm').enabled).toBe(false)
+})
+
+it('gives each stage its fixed skills, in order, without the ones that are off', () => {
+  expect(activeSkills(store, 'caption')).toEqual(['ig-caption', 'ig-human'])
+  setSkillEnabled(store, root, { sourceId, skillName: 'ig-caption' }, false)
+  expect([activeSkills(store, 'caption'), activeSkills(store, 'plan')]).toEqual([['ig-human'], ['ig-plan']])
+})
+
+it('has rules reviewed against the pinned commit of every skill a prompt follows', () => {
+  const source = readRegistry(root).sources.find(({ id }) => id === INSTAGRAM_SKILLS)!
+  const usable = source.skills.filter(({ verdict }) => verdict !== 'rejected').map(({ name }) => name)
+  for (const name of Object.values(STAGE_SKILLS).flat()) expect(usable).toContain(name)
+  // After a re-pin, read the new SKILL.md, update the rules and only then their commit (SKILL_SPEC.md, section 3).
+  for (const { commit } of Object.values(SKILL_RULES)) expect(commit).toBe(source.commit)
+  // The stages that have an AI run today.
+  for (const stage of ['ideas', 'plan', 'caption'] as const) for (const name of STAGE_SKILLS[stage]) expect(Object.keys(SKILL_RULES)).toContain(name)
 })
 
 it('has a stage and Italian restrictions for every pinned skill', () => {

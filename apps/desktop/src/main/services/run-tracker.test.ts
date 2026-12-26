@@ -54,6 +54,14 @@ it('publishes the steps in order, cleans the text of the AI and keeps none of it
   expect(JSON.stringify(row)).not.toMatch(/synthetic|example\.com/)
 })
 
+it('keeps which skills the prompt followed, and tells none from not recorded', async () => {
+  const runs = tracker()
+  for (const skills of [['ig-caption', 'ig-human'], [], null]) { await runs.track(meta({ skills }), async () => {}, as('completed')); wait(1) }
+  await runs.track(meta(), async () => {}, as('completed'))
+  expect(published[0]!.skills).toEqual(['ig-caption', 'ig-human'])
+  expect(runs.list(null).recent.map(({ skills }) => skills)).toEqual([null, null, [], ['ig-caption', 'ig-human']])
+})
+
 it('sends progress once per percent and clears it when the next step begins', async () => {
   await tracker().track(meta({ kind: 'render', provider: null, model: null }), async (report) => {
     for (let done = 0; done <= 1000; done += 1) report('rendering', { done, total: 1000 })

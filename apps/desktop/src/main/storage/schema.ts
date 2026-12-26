@@ -349,7 +349,9 @@ export const runHistory = sqliteTable('run_history', {
   outcome: text('outcome', { enum: STORED_OUTCOMES }).notNull(),
   startedAt: integer('started_at').notNull(),
   durationMs: integer('duration_ms').notNull(),
-  steps: text('steps', { mode: 'json' }).$type<RunStepTime[]>().notNull()
+  steps: text('steps', { mode: 'json' }).$type<RunStepTime[]>().notNull(),
+  /** Names of the pinned skills the prompt followed (YIN-80). Null when nothing recorded them, empty when all were off. */
+  skills: text('skills', { mode: 'json' }).$type<string[]>()
 }, (table) => [
   index('run_history_workspace_date').on(table.workspaceId, table.startedAt),
   index('run_history_kind_date').on(table.kind, table.startedAt),

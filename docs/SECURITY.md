@@ -117,7 +117,7 @@ The password protects interactive desktop access. SQLite and workspace files rem
 Main pushes the state of AI runs and renders to the page on `runs:update` ([YIN-78](https://linear.app/yintong/issue/YIN-78)), and the page can list and cancel them.
 
 - **On screen only:** search queries and page addresses come from the AI. Main strips control and format characters and cuts them to 300 characters. The renderer shows them as plain text, never as links. They stay in memory and go neither to the database nor to the log.
-- **Stored:** kind, provider, model, outcome, start, duration and time per step ([run_history](DATABASE.md#4-schema)).
+- **Stored:** kind, provider, model, names of the pinned skills used, outcome, start, duration and time per step ([run_history](DATABASE.md#4-schema)).
 - **Scope:** the history is read for one workspace plus the local profile. The list of running work covers every workspace, because they share the CLI slots. It holds kinds and steps, and the searches of a run in progress.
 - **While the desktop is locked** main sends no updates, and the list and cancel channels are refused like every other one. Signing out reloads the page, which ends the runs of Strategy and Logs. Renders and the other AI runs go on, and appear in the list again after the unlock.
 - **Cancel** only stops work. It grants nothing, so it has no confirmation.

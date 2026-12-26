@@ -73,12 +73,13 @@ export function createRunTracker({ store, publish }: { store: Store; publish: (a
     return rows.length % 2 ? rows[middle]! : Math.round((rows[middle - 1]! + rows[middle]!) / 2)
   }
 
-  function save({ id, kind, workspaceId, provider, model, startedAt, entries }: RunActivity, outcome: RunOutcome, endedAt: number): void {
+  function save({ id, kind, workspaceId, provider, model, skills, startedAt, entries }: RunActivity, outcome: RunOutcome, endedAt: number): void {
     const stored = STORED_OUTCOMES.find((value) => value === outcome)
     if (!stored) return
     guarded(undefined, () => {
       store.db.insert(runHistory).values({
-        id, kind, workspaceId, provider, model, startedAt, durationMs: endedAt - startedAt, outcome: stored, steps: stepTimes(entries, endedAt)
+        id, kind, workspaceId, provider, model, startedAt, durationMs: endedAt - startedAt, outcome: stored, steps: stepTimes(entries, endedAt),
+        skills
       }).onConflictDoNothing().run()
       const old = store.db.select({ id: runHistory.id }).from(runHistory).orderBy(desc(runHistory.startedAt)).limit(-1).offset(KEPT_RUNS)
       store.db.delete(runHistory).where(inArray(runHistory.id, old)).run()

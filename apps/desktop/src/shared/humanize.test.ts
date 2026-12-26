@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { lintCaption } from './caption-lint'
-import { LEXICON, humanize } from './humanize'
+import { ITALIAN_LEXICON, LEXICON, humanize } from './humanize'
 
 const structureIds = (text: string): string[] => humanize({ text }).structures.map(({ id }) => id)
 
@@ -102,6 +102,40 @@ describe('humanize', () => {
     expect(humanize({ text: italian }).text).toBe(italian)
   })
 
+  it('swaps Italian stock phrases without breaking the sentence', () => {
+    const cases = {
+      'Al giorno d’oggi, la qualità conta. Vale la pena notare che è difficile.': 'Oggi, la qualità conta. È difficile.',
+      'Costa troppo. Parliamoci chiaro: nessuno compra.': 'Costa troppo. Nessuno compra.',
+      'È stato un game changer.': 'È stato un punto di svolta.',
+      'Diciamocelo, il mercato è lento. Noi ci siamo.': 'Il mercato è lento. Noi ci siamo.',
+      'diciamocelo, è lento. noi ci siamo.': 'è lento. noi ci siamo.',
+      'È un vero game-changer per chi vende online.': 'È un vero punto di svolta per chi vende online.',
+      'L’utilizzo dell’app: utilizziamo tutto al fine di vendere.': 'L\'uso dell\'app: usiamo tutto per vendere.',
+      'È fondamentale sottolineare che, senza dati, si va a caso.': 'Senza dati, si va a caso.'
+    }
+    for (const [text, plain] of Object.entries(cases)) expect(humanize({ text }).text).toBe(plain)
+    expect(humanize({ text: 'It costs a lot. Here\'s the thing: nobody buys.' }).text).toBe('It costs a lot. Nobody buys.')
+    // No swap: each of these would come out broken.
+    for (const text of ['Non è un segreto che il mercato sia lento.', 'Viviamo in un mondo sempre più connesso.', 'Siamo nell\'era digitale.',
+      'Chiudo alla fine della giornata lavorativa.', 'È di cruciale importanza.', 'Per noi il futuro è adesso.']) expect(humanize({ text }).text).toBe(text)
+  })
+
+  it('reports Italian patterns without rewriting them', () => {
+    const cases = {
+      'Non è solo un corso, è un percorso.': 'notJust', 'Non solo foto, ma anche video.': 'notOnly', 'Non si tratta di talento, si tratta di metodo.': 'isntAbout',
+      'Il risultato?\nPiù clienti.': 'theResult', 'Ecco cosa ho imparato.': 'heresWhat', 'Semplice, veloce e gratuito.': 'triad',
+      'Come modello linguistico non posso.': 'asAnAi', 'In conclusione, provaci.': 'inSummary', 'Sei d\'accordo?': 'engagementBait',
+      'Smetti di scrollare.': 'stopScroll', 'In questo video ti mostro come fare.': 'inThisVideo', 'Seguimi per altri consigli.': 'followBait',
+      'Salva questo post per dopo.': 'followBait'
+    }
+    for (const [text, id] of Object.entries(cases)) {
+      expect(humanize({ text }).text).toBe(text)
+      expect(structureIds(text)).toEqual([id])
+    }
+    // A keyword people can type is a real request, and an AI-use disclosure stays.
+    for (const text of ['Scrivi GUIDA nei commenti e te la mando.', 'Immagine creata con strumenti come IA e Photoshop.', 'Non è solo colpa tua.']) expect(structureIds(text)).toEqual([])
+  })
+
   it('returns clean text unchanged', () => {
     for (const text of ['Thanks,\nJake', 'Compare A vs. the rest.', 'Hello  world', 'Caption\n.\n.\n.\n#tag', 'My handle has an underscore.',
       'They tried to hack my account.']) {
@@ -136,7 +170,9 @@ describe('humanize', () => {
 
   it('keeps a lexicon that word boundaries can match', () => {
     const finds = LEXICON.map(([find]) => find)
-    expect(new Set(finds).size).toBe(finds.length)
+    const all = [...LEXICON, ...ITALIAN_LEXICON].map(([find]) => find)
+    expect(new Set(all).size).toBe(all.length)
+    for (const find of all) expect(find).toMatch(/^\p{Ll}.*\p{Ll}$/u)
     // START and END stand in for Python's \b only when a find starts and ends with a letter.
     for (const find of finds) expect(find).toMatch(/^[a-z].*[a-z]$/)
     for (const removed of ['you\'re welcome', 'follow for more', 'double tap if', 'landscape', 'journey', 'must-have', 'no-brainer',

@@ -5,6 +5,7 @@ import { Card } from '@/components/ui/card'
 import { controlClass, Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { RunProgress } from '@/features/activity/run-progress'
+import { RunSkills } from '@/features/activity/run-skills'
 import { useChoiceLabel, useCliStatus } from '@/features/agent/model-select'
 import { useI18n } from '@/i18n'
 import { cn } from '@/lib/utils'
@@ -152,6 +153,7 @@ export function IdeaProposals({ workspaceId, ideaCount, onSaved, onOpenAgent, on
           <li>{t.sentIdeas(ideaCount)}</li>
         </ul>
       </div>
+      <RunSkills stage="ideas" busy={running} />
       <div className="flex flex-wrap gap-2">
         {/* A new run replaces the list, so it waits until every proposal is saved or discarded. */}
         <Button disabled={running || proposals.length > 0} loading={running} onClick={() => void propose()}>{running ? m.competitors.searching : t.run}</Button>

@@ -1,5 +1,5 @@
 import { and, eq } from 'drizzle-orm'
-import type { PinnedSkill, PinnedSource, SkillRef } from '../../shared/skills'
+import { INSTAGRAM_SKILLS, STAGE_SKILLS, type AiStage, type PinnedSkill, type PinnedSource, type SkillRef } from '../../shared/skills'
 import { ServiceError } from '../services/drafts'
 import { disabledSkills } from '../storage/schema'
 import type { Store } from '../storage/store'
@@ -11,6 +11,10 @@ const row = ({ sourceId, skillName }: SkillRef) => and(eq(disabledSkills.sourceI
 
 /** Asked on every use, so turning a skill off also reaches an MCP session that is already open. */
 export const isSkillEnabled = (store: Store, ref: SkillRef): boolean => !store.db.select().from(disabledSkills).where(row(ref)).get()
+
+/** The skills whose rules one run follows: the fixed ones of its stage, without those the operator turned off. */
+export const activeSkills = (store: Store, stage: AiStage): string[] =>
+  STAGE_SKILLS[stage].filter((skillName) => isSkillEnabled(store, { sourceId: INSTAGRAM_SKILLS, skillName }))
 
 /** Operator-only: no AI or MCP path changes it. */
 export function setSkillEnabled(store: Store, root: string, { sourceId, skillName }: SkillRef, enabled: boolean): void {

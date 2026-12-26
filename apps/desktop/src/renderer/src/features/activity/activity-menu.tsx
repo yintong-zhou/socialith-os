@@ -101,13 +101,14 @@ function RecentList() {
   if (!recent.length) return <p className="text-text-secondary">{t.noHistory}</p>
   return (
     <ul className="divide-y border-y">
-      {recent.map(({ id, kind, provider, model, outcome, durationMs, startedAt }) => (
+      {recent.map(({ id, kind, provider, model, skills, outcome, durationMs, startedAt }) => (
         <li key={id} className="py-2">
           <p className="flex justify-between gap-3">
             <span className="min-w-0 truncate font-medium">{t.kinds[kind]}</span>
             <time dateTime={new Date(startedAt).toISOString()} className="shrink-0 text-caption text-text-muted tabular-nums">{date.format(startedAt)}</time>
           </p>
           {provider && <p className="truncate text-caption text-text-secondary">{sourceLabel(m, { provider, model })}</p>}
+          {skills && <p className="text-caption break-words text-text-secondary">{t.skills(skills)}</p>}
           <p className="text-caption text-text-secondary">{t.finished(t.outcomes[outcome], formatDuration(durationMs, intlLocale[locale]))}</p>
         </li>
       ))}

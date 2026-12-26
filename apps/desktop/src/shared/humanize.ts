@@ -3,9 +3,10 @@
 // the above copyright notice and the permission notice in skills/instagram-agent-skill/LICENSE
 // shall be included in all copies or substantial portions of the Software.
 //
-// Returns suggested text and a report; it changes nothing by itself. The lexicon is English, and it
+// Returns suggested text and a report; it changes nothing by itself. The ported lexicon is English, and it
 // deviates from slop.json where upstream changed meaning, broke grammar or deleted calls to action
-// (docs/SKILL_SPEC.md §6). It says nothing about how any detector scores the text.
+// (docs/SKILL_SPEC.md §6). The Italian rules are our own (YIN-80). It says nothing about how any detector
+// scores the text.
 import { z } from 'zod'
 import { pyRound } from './beat-sheet'
 import { CAPTION_HASHTAG_LIMIT, END, START, WORD } from './caption-lint'
@@ -149,6 +150,53 @@ export const LEXICON: ReadonlyArray<readonly [find: string, replace: string, fam
   ['level up', 'improve', 'verbs']
 ]
 
+/**
+ * Not upstream. Italian text needs no language field: no entry can appear in English text. A swap must not break the agreement of
+ * the words around it, so an entry either replaces a whole phrase, keeps the gender and number of its form, or deletes a sentence opener.
+ */
+export const ITALIAN_LEXICON: typeof LEXICON = [
+  ['nel mondo frenetico di oggi', 'oggi', 'openers'],
+  ['nel frenetico mondo di oggi', 'oggi', 'openers'],
+  ['al giorno d\'oggi', 'oggi', 'openers'],
+  ['diciamoci la verità', '', 'openers'],
+  ['diciamocelo', '', 'openers'],
+  ['ammettiamolo', '', 'openers'],
+  ['parliamoci chiaro', '', 'openers'],
+  ['ci siamo passati tutti', '', 'openers'],
+  ['senza ulteriori indugi', '', 'openers'],
+  ['sono entusiasta di annunciare', 'annuncio', 'openers'],
+  ['siamo entusiasti di annunciare', 'annunciamo', 'openers'],
+  ['è importante notare che', '', 'connectives'],
+  ['è importante sottolineare che', '', 'connectives'],
+  ['è fondamentale sottolineare che', '', 'connectives'],
+  ['vale la pena notare che', '', 'connectives'],
+  ['vale la pena sottolineare che', '', 'connectives'],
+  ['al fine di', 'per', 'connectives'],
+  ['allo scopo di', 'per', 'connectives'],
+  ['il resto è storia', '', 'closers'],
+  ['un vero game changer', 'un vero punto di svolta', 'nouns'],
+  ['un vero game-changer', 'un vero punto di svolta', 'nouns'],
+  ['un game changer', 'un punto di svolta', 'nouns'],
+  ['un game-changer', 'un punto di svolta', 'nouns'],
+  ['una miriade di', 'un sacco di', 'nouns'],
+  ['una pletora di', 'un sacco di', 'nouns'],
+  ['l\'algoritmo ama', 'Instagram spinge', 'nouns'],
+  ['battere l\'algoritmo', 'ottenere visibilità', 'nouns'],
+  ['sfruttare al massimo', 'usare bene', 'verbs'],
+  ['sfrutta al massimo', 'usa bene', 'verbs'],
+  ['utilizzare', 'usare', 'verbs'],
+  ['utilizza', 'usa', 'verbs'],
+  ['utilizzi', 'usi', 'verbs'],
+  ['utilizzo', 'uso', 'verbs'],
+  ['utilizziamo', 'usiamo', 'verbs'],
+  ['utilizzate', 'usate', 'verbs'],
+  ['utilizzano', 'usano', 'verbs'],
+  ['utilizzando', 'usando', 'verbs'],
+  ['utilizzato', 'usato', 'verbs'],
+  ['utilizzata', 'usata', 'verbs'],
+  ['utilizzati', 'usati', 'verbs']
+]
+
 const INVISIBLE: ReadonlyArray<readonly [codePoint: string, name: string, action: 'delete' | 'space', pattern: RegExp]> = [
   ['U+200B', 'ZERO WIDTH SPACE', 'delete', /\u200B/g],
   ['U+200C', 'ZERO WIDTH NON-JOINER', 'delete', /\u200C/g],
@@ -178,6 +226,22 @@ export const STRUCTURES = ['notJust', 'notOnly', 'isntAbout', 'theResult', 'here
   'inSummary', 'engagementBait', 'stopScroll', 'inThisVideo', 'emojiBullets', 'capsShout', 'followBait'] as const
 type Structure = (typeof STRUCTURES)[number]
 
+// Not upstream: the same patterns in Italian. checkWriting reads the text as written, so both apostrophes count.
+const ITALIAN_STRUCTURES: Partial<Record<Structure, string>> = {
+  notJust: String.raw`${START}non è (?:solo|soltanto|semplicemente) [^.!?\n]{2,60}[,.;:] (?:è|ma)${END}`,
+  notOnly: String.raw`${START}non solo${END}[^.!?\n]{2,80}${START}ma anche${END}`,
+  isntAbout: String.raw`${START}non si tratta di [^.!?\n]{2,60}[,.;:] si tratta di${END}`,
+  theResult: String.raw`^\s*(?:il risultato|la parte migliore|la cosa migliore|il bello|il segreto|la fregatura)\?\s*$`,
+  heresWhat: String.raw`${START}ecco (?:che )?cosa (?:ho|abbiamo) imparato${END}`,
+  triad: String.raw`${START}${WORD}+, ${WORD}+ ed? ${WORD}+\.`,
+  asAnAi: String.raw`${START}(?:in quanto (?:ia|intelligenza artificiale)|(?:in quanto|come) modello linguistico)${END}`,
+  inSummary: String.raw`^\s*(?:in conclusione|in sintesi|per concludere|per riassumere|ricapitolando)${END}`,
+  engagementBait: String.raw`${START}(?:sei d['’]accordo|siete d['’]accordo|(?:che|cosa) ne pens(?:i|ate)|mi sbaglio)\?\s*$`,
+  stopScroll: String.raw`^\s*(?:smetti(?:la)? di scrollare|ferma lo scroll|(?:aspetta[,.]? )?non scrollare)${END}`,
+  inThisVideo: String.raw`${START}(?:in questo (?:video|reel|post)|nel (?:video|reel|post) di oggi|oggi ti (?:mostro|mostrerò|spiego|spiegherò|parlo di))${END}`,
+  followBait: String.raw`${START}(?:segui(?:mi|ci)? per (?:altri|altre|non perder${WORD}*)|tagga (?:qualcuno|un amico|un['’]amica|chi)|doppio tap se|salva(?:lo)? (?:(?:questo|il) post )?per dopo|condividi(?:lo)? con (?:chi|qualcuno)|(?:fammi|facci) sapere nei commenti|lascia un commento)${END}`
+}
+
 // Upstream compiles every structure with re.MULTILINE. \b becomes START or END because each one sits next to a word character.
 const STRUCTURE_PATTERNS: ReadonlyArray<readonly [Structure, RegExp]> = ([
   ['notJust', String.raw`${START}it'?s not (?:just|only) [^.!?\n]{2,60}[,.] it'?s${END}`, 'i'],
@@ -198,7 +262,10 @@ const STRUCTURE_PATTERNS: ReadonlyArray<readonly [Structure, RegExp]> = ([
   ['capsShout', String.raw`${START}[A-Z]{3,}${END}(?:\s+${START}[A-Z]{3,}${END}){2,}`, ''],
   // Upstream deletes these calls to action from the text; here they are reported instead, so the caption keeps its ask.
   ['followBait', String.raw`${START}(?:follow for more|tag someone who|double tap if|share this if|comment below if|save this for later|share this with someone|let me know in the comments|drop a comment below)${END}`, 'i']
-] as const).map(([id, pattern, flags]) => [id, new RegExp(pattern, `gmu${flags}`)] as const)
+] as const).map(([id, pattern, flags]) => {
+  const italian = ITALIAN_STRUCTURES[id]
+  return [id, new RegExp(italian ? `${pattern}|${italian}` : pattern, `gmu${flags}`)] as const
+})
 
 const URL = /https?:\/\/\S+|www\.\S+|\S+@\S+\.\S+/gu
 const SENTENCE = /[^.!?\n]+[.!?]*/g
@@ -207,7 +274,7 @@ export const EMOJI_SEQUENCE = /(\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modi
 
 const escape = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 // Python's sort is stable too, so equal lengths keep lexicon order.
-const LEXICAL = [...LEXICON].sort((a, b) => b[0].length - a[0].length).map(([find, replace, family]) =>
+const LEXICAL = [...LEXICON, ...ITALIAN_LEXICON].sort((a, b) => b[0].length - a[0].length).map(([find, replace, family]) =>
   ({ find, replace, family, pattern: new RegExp(`${START}${escape(find).replaceAll(' ', String.raw`\s+`)}${END}`, 'giu') }))
 
 export const humanizeInput = z.strictObject({ text: z.string().min(1).max(MAX_SCRIPT_LENGTH) })
@@ -289,7 +356,8 @@ function passLexical(text: string, dashed: boolean): [string, Humanized['lexical
     .replace(/[ \t]{2,}/g, ' ')
     .replace(/^[ \t]*(?:[,.;:]+[ \t]*)+/gm, '')
     .replace(/^[ \t](?=\S)/gm, '') // One space left by a deletion. Deeper indents are deliberate.
-    .replace(/([.!?])[ \t]+,[ \t]*/g, '$1 ') // Not upstream: a deleted sentence opener left "great. , it".
+    // Not upstream: a deleted sentence opener left "great. , it" or "great. : it". ":)" is no punctuation.
+    .replace(/([.!?])[ \t]+(?:,[ \t]*|[;:][ \t]+)/g, '$1 ')
     .replace(/\s+([,.;:!?])/g, '$1')
     .replace(/,\s*([,.;:!?])/g, '$1')
     .replaceAll('...', '\x00ELL\x00') // Protect real ellipses.
@@ -306,9 +374,10 @@ function passLexical(text: string, dashed: boolean): [string, Humanized['lexical
 // Deleting an opener leaves the next word lower case. Only fix it for writers who capitalize their sentences:
 // a lower-case voice is a style, not an artefact.
 function restoreCapitals(original: string, text: string): string {
-  const starts = Array.from(original.matchAll(/(?:^|[.!?]\s+|\n)\s*([A-Za-z])/g), (match) => match[1]!)
-  if (!starts.length || starts.filter((letter) => /[A-Z]/.test(letter)).length * 2 < starts.length) return text
-  return text.replace(/(?:^|(?<=[.!?] )|(?<=[.!?]\n)|(?<=\n))\s*([a-z])/g, (match, letter: string) => match.slice(0, -1) + letter.toUpperCase())
+  // Not upstream: accented letters count too, because an Italian sentence can start with "è".
+  const starts = Array.from(original.matchAll(/(?:^|[.!?]\s+|\n)\s*(\p{L})/gu), (match) => match[1]!)
+  if (!starts.length || starts.filter((letter) => /\p{Lu}/u.test(letter)).length * 2 < starts.length) return text
+  return text.replace(/(?:^|(?<=[.!?] )|(?<=[.!?]\n)|(?<=\n))\s*(\p{Ll})/gu, (match, letter: string) => match.slice(0, -1) + letter.toUpperCase())
 }
 
 export function matchStructures(text: string): Array<{ id: Structure; count: number }> {

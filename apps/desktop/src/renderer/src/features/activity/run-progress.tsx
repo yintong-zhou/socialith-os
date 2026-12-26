@@ -52,6 +52,7 @@ function RunPanel({ id }: { id: string }) {
       {run && (
         <details open={!run.outcome}>
           <summary className="cursor-pointer text-caption text-text-secondary">{t.details}</summary>
+          {run.skills && <p className="mt-2 text-caption text-text-secondary">{t.skills(run.skills)}</p>}
           <Steps run={run} now={now} />
         </details>
       )}

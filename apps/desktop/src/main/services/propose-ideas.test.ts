@@ -6,8 +6,6 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { NicheBriefFields } from '../../shared/niche'
 import type { IdeaStatus } from '../../shared/research'
 import { MAX_PROMPT_LENGTH } from '../agents/codex'
-import { setSkillEnabled } from '../skills/catalog'
-import { bundledSkillsRoot } from '../skills/registry'
 import { openStore, type Store } from '../storage/store'
 import { ensureWorkspace } from './drafts'
 import { saveNicheBrief, setNicheDecision } from './niche-validation'
@@ -39,7 +37,8 @@ function provider(answer: unknown, searched = true, status: 'completed' | 'cance
     return status
   }) }
 }
-const propose = (session: ReturnType<typeof provider>, target = workspace) => proposeIdeas(store, session, crypto.randomUUID(), target, 'en')
+const propose = (session: ReturnType<typeof provider>, target = workspace, skills = ['ig-plan']) =>
+  proposeIdeas(store, session, crypto.randomUUID(), target, 'en', skills)
 const save = (title: string, status: IdeaStatus = 'saved', target = workspace) =>
   addResearchIdea(store, target, { title, status, niche: 'Harbours', evidence: 'Excluded evidence', sourceUrl: 'https://excluded.example.test/' })
 
@@ -61,8 +60,7 @@ it('sends the brief and every existing title of the active workspace, with web s
 it('leaves the rules of ig-plan out when the operator turned the skill off', async () => {
   const session = provider({ ideas: [idea] })
   await propose(session)
-  setSkillEnabled(store, await bundledSkillsRoot(), { sourceId: 'instagram-agent-skill', skillName: 'ig-plan' }, false)
-  expect(await propose(session)).toMatchObject({ status: 'completed' })
+  expect(await propose(session, workspace, [])).toMatchObject({ status: 'completed' })
   const [on, off] = session.start.mock.calls.map(([, { prompt }]) => prompt!)
   for (const rule of ['An angle, not a topic', 'Mix them, with teach and opinion most often']) {
     expect(on).toContain(rule)
@@ -108,7 +106,7 @@ it('starts no turn without a brief or with a No-go one', async () => {
 })
 
 it('drops the oldest titles until the prompt fits, and saves an idea with the longest niche of a brief', () => {
-  const prompt = ideasPrompt(brief, Array.from({ length: 300 }, (_, index) => `${index} `.padEnd(160, 'x')), 'it', 'claude')
+  const prompt = ideasPrompt(brief, Array.from({ length: 300 }, (_, index) => `${index} `.padEnd(160, 'x')), 'it', 'claude', ['ig-plan'])
   expect(prompt.length).toBeLessThanOrEqual(MAX_PROMPT_LENGTH)
   expect(prompt).toContain('"0 xxx')
   expect(prompt).not.toContain('"299 xxx')
