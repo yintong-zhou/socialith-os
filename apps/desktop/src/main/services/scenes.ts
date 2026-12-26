@@ -14,11 +14,11 @@ import { contextData, contextRules, fitDraft, readContext, type DraftContext } f
 type Sessions = Pick<ReturnType<typeof createAgentSessions>, 'start'>
 
 /**
- * What a panel must be whatever skills are on: the renderer shows a Reel scene for two seconds without sound, and prints its number.
+ * What a panel must be whatever skills are on: the renderer shows a Reel scene for three seconds without sound, and prints its number.
  * The lengths are below the limits of the render form, because one text over them makes the whole answer unusable.
  */
 const base = {
-  reel: 'panels: the scenes, in order. Each one fills the screen for two seconds, with no voice and no sound, so it must be read at a glance: a headline of at most 6 words and 40 characters, and a body of at most 8 words and 60 characters.',
+  reel: 'panels: the scenes, in order. Each one fills the screen for three seconds, with no voice and no sound, so it must be read at a glance: a headline of at most 6 words and 40 characters, and a body of at most 8 words and 60 characters.',
   carousel: 'panels: the slides, in order. Each one has a headline of at most 48 characters and a body of at most 25 words and 140 characters.'
 }
 const script = 'script: what the operator says on camera when they film this Reel instead, at most 900 characters. One spoken line per line of text, with no stage directions, timings or labels.'

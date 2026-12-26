@@ -756,7 +756,7 @@ export const en = {
     scenes: {
       heading: { reel: 'Write the scenes with AI', carousel: 'Write the slides with AI' },
       hint: {
-        reel: 'Codex or Claude Code fills in the topic label and up to 4 scenes below, using your own plan. Each scene stays on screen for 2 seconds, without sound. Check the text, then render it.',
+        reel: 'Codex or Claude Code fills in the topic label and up to 4 scenes below, using your own plan. Each scene stays on screen for 3 seconds, without sound. Check the text, then render it.',
         carousel: 'Codex or Claude Code fills in the topic label and up to 8 slides below, using your own plan. Check the text, then render it.'
       },
       contextDraft: 'This draft’s caption and script, and the text of the form below',

@@ -774,7 +774,7 @@ export const it: Messages = {
     scenes: {
       heading: { reel: 'Scrivi le scene con l’AI', carousel: 'Scrivi le slide con l’AI' },
       hint: {
-        reel: 'Codex o Claude Code compila qui sotto l’etichetta del tema e fino a 4 scene, usando il tuo piano. Ogni scena resta sullo schermo 2 secondi, senza audio. Controlla i testi, poi genera il video.',
+        reel: 'Codex o Claude Code compila qui sotto l’etichetta del tema e fino a 4 scene, usando il tuo piano. Ogni scena resta sullo schermo 3 secondi, senza audio. Controlla i testi, poi genera il video.',
         carousel: 'Codex o Claude Code compila qui sotto l’etichetta del tema e fino a 8 slide, usando il tuo piano. Controlla i testi, poi genera le immagini.'
       },
       contextDraft: 'Didascalia e script di questa bozza, e i testi del modulo qui sotto',

@@ -103,7 +103,7 @@ it('follows the skills of the format, and keeps the limits of the renderer witho
   expect(has(carousel, ['ig-carousel', 'ig-human'])).toEqual([false, true, true])
   expect([has(reel, []), has(carousel, [])]).toEqual([[false, false, false], [false, false, false]])
   expect(scenesPrompt(reel, 'en')).toContain('2 to 4 scenes')
-  expect(scenesPrompt(reel, 'en')).toContain('two seconds, with no voice')
+  expect(scenesPrompt(reel, 'en')).toContain('three seconds, with no voice')
   expect(scenesPrompt(carousel, 'it')).toContain('2 to 8 slides')
   for (const request of [reel, carousel]) for (const limit of ['Do not invent results', 'Never leave a placeholder', 'Never promise reach']) expect(scenesPrompt(request, 'it')).toContain(limit)
 })

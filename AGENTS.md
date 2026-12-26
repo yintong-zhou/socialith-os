@@ -84,7 +84,7 @@ Report missing or conflicting documentation. Do not invent requirements.
 - Database: SQLite, Drizzle ORM; PostgreSQL for future SaaS.
 - AI: Node.js, provider adapters, xterm.js, node-pty.
 - MCP: official TypeScript SDK.
-- Rendering: Remotion, FFmpeg, Playwright, HyperFrames, 
+- Rendering: Playwright, FFmpeg, CSS animation in our own templates ([ADR 0009](docs/adr/0009-reel-animation-engine.md)).
 - State: TanStack Query, Zustand.
 - Tests: Vitest, Playwright.
 - CI: GitHub Actions.

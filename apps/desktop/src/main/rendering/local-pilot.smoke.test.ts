@@ -47,7 +47,7 @@ async function renderAndVerifyEditorialExport(format: StudioRenderInput['format'
     const pending = render(workspaceId, input, report)
     await expect(render(workspaceId, input)).rejects.toMatchObject({ code: 'renderBusy' })
     const assets = await pending
-    const total = format === 'reel' ? panels.length * 48 : panels.length
+    const total = format === 'reel' ? panels.length * 72 : panels.length
     expect(report.mock.calls.filter(([step]) => step === 'rendering'))
       .toEqual(Array.from({ length: total + 1 }, (_, done) => ['rendering', { done, total }]))
     expect(report.mock.calls.at(-1)).toEqual(['saving'])
@@ -111,14 +111,14 @@ it.skipIf(ffmpegPath === undefined && ffprobePath === undefined)('renders, previ
     const [reel] = await renderAndVerifyEditorialExport('reel', template, directory)
     expect(await probe(reel!)).toMatchObject({ streams: [{
       codec_type: 'video', codec_name: 'h264', width: 1080, height: 1920, pix_fmt: 'yuv420p',
-      avg_frame_rate: '24/1', nb_frames: '144', duration: '6.000000'
+      avg_frame_rate: '24/1', nb_frames: '216', duration: '9.000000'
     }] })
     const { stdout } = await runCommand(ffmpegPath, [
       '-v', 'error', '-xerror', '-nostdin', '-protocol_whitelist', 'file', '-i', reel!,
       '-map', '0:v:0', '-f', 'framehash', '-'
     ], { windowsHide: true, timeout: 30_000 })
     const frames = stdout.split(/\r?\n/).filter((line) => /^\d/.test(line))
-    expect(frames).toHaveLength(144)
+    expect(frames).toHaveLength(216)
     distinctFrames.reel.add(frames[0]!)
     const slides = await renderAndVerifyEditorialExport('carousel', template, directory)
     for (const slide of slides) {

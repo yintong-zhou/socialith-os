@@ -12,7 +12,10 @@ const runCommand = promisify(execFile)
 const carouselViewport = { width: 1080, height: 1350 }
 const reelViewport = { width: 1080, height: 1920 }
 const fps = 24
-const framesPerScene = fps * 2
+/** Long enough to read a headline and a short line. The AI prompt (scenes.ts) and the hint of its panel say it too. */
+const framesPerScene = fps * 3
+/** Four scenes over a detailed background take about 100 seconds: each frame is a full-size PNG. */
+const renderTimeoutMs = 135_000
 const maxSlideBytes = 8_000_000
 
 interface PilotOptions {
@@ -128,7 +131,7 @@ export async function renderLocalMedia({ input, outputParent, ffmpegPath, backgr
   const directory = await mkdtemp(join(outputParent, 'render-'))
   try {
     const browser = await launchBrowser(cancellation)
-    const signal = AbortSignal.any([AbortSignal.timeout(90_000), ...(cancellation ? [cancellation] : [])])
+    const signal = AbortSignal.any([AbortSignal.timeout(renderTimeoutMs), ...(cancellation ? [cancellation] : [])])
     const abort = () => { void browser.close().catch(() => undefined) }
     signal.addEventListener('abort', abort, { once: true })
     try {

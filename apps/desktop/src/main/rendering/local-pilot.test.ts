@@ -85,7 +85,7 @@ it('reports all frames across all scenes and encoding immediately before FFmpeg 
   const report = vi.fn()
   const result = await renderLocalMedia({ input: { ...input, format: 'reel' }, outputParent: directory, ffmpegPath: join(directory, 'ffmpeg.exe'), report })
   expect(report.mock.calls).toEqual([
-    ...Array.from({ length: 97 }, (_, done) => ['rendering', { done, total: 96 }]), ['encoding']
+    ...Array.from({ length: 145 }, (_, done) => ['rendering', { done, total: 144 }]), ['encoding']
   ])
   expect(report.mock.invocationCallOrder.at(-1)).toBeLessThan(command.mock.invocationCallOrder[0] ?? 0)
   expect(command).toHaveBeenCalledWith(expect.any(String), expect.any(Array), expect.objectContaining({ signal: expect.any(AbortSignal) }))
@@ -143,7 +143,7 @@ it('passes cancellation to the running encoder and closes the browser', async ()
   expect(await readdir(directory)).toEqual([])
 })
 
-it('still stops at the 90 second limit, counted from the open browser', async () => {
+it('still stops at the time limit, counted from the open browser', async () => {
   const timeout = new AbortController()
   const limit = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(timeout.signal)
   vi.mocked(chromium.launch).mockImplementationOnce(async () => { expect(limit).not.toHaveBeenCalled(); return asBrowser() })
@@ -154,7 +154,7 @@ it('still stops at the 90 second limit, counted from the open browser', async ()
   const caller = new AbortController()
   const pending = renderLocalMedia({ input, outputParent: directory, signal: caller.signal })
   await started.promise
-  expect(limit).toHaveBeenCalledWith(90_000)
+  expect(limit).toHaveBeenCalledWith(135_000)
   timeout.abort(new DOMException('Time limit', 'TimeoutError'))
   await expect(pending).rejects.toThrow('Browser closed')
   expect(caller.signal.aborted).toBe(false)
