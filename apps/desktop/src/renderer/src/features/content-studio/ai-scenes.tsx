@@ -20,8 +20,10 @@ export type SceneDraft = { workspaceId: string; fields: DraftFields; idea: Resea
  * YIN-81: Codex or Claude Code writes the text of the scenes or slides into the render form, which the operator checks before
  * rendering. For a Reel without a script it also suggests one, which reaches the draft only with a click.
  */
-export function AiScenes({ draft: { workspaceId, fields, idea, slot }, format, current, disabled, onRunning, onFill, onScript, onWork }: {
+export function AiScenes({ draft: { workspaceId, fields, idea, slot }, format, voice, current, disabled, onRunning, onFill, onScript, onWork }: {
   draft: SceneDraft; format: SceneFormat
+  /** Also write what a voice says over each scene, instead of a separate script. */
+  voice: boolean
   /** The text now in the form, or null when it is empty. */
   current: GenerateScenesRequest['current']
   disabled: boolean
@@ -61,7 +63,7 @@ export function AiScenes({ draft: { workspaceId, fields, idea, slot }, format, c
 
   const brief = [fields.caption, fields.script].map((text) => text.trim()).filter(Boolean).join('\n\n')
   const hasTopic = Boolean(brief || idea || slot)
-  const writesScript = format === 'reel' && !fields.script.trim()
+  const writesScript = format === 'reel' && !voice && !fields.script.trim()
   const canGenerate = !disabled && !running && nicheBrief !== undefined && Boolean(choice && hasTopic)
 
   async function generate(): Promise<void> {
@@ -74,7 +76,7 @@ export function AiScenes({ draft: { workspaceId, fields, idea, slot }, format, c
     setOutcome(undefined)
     try {
       const result = await window.socialith.generateScenes(id, workspaceId, {
-        format, provider, model: choice.model, effort: effort ?? null, brief, ideaId: idea?.id ?? null, slotId: slot?.id ?? null, script: writesScript, current
+        format, provider, model: choice.model, effort: effort ?? null, brief, ideaId: idea?.id ?? null, slotId: slot?.id ?? null, script: writesScript, voice, current
       }, locale)
       if (turn.current !== id) return
       setOutcome({ status: result.status, provider })
@@ -101,7 +103,7 @@ export function AiScenes({ draft: { workspaceId, fields, idea, slot }, format, c
           </ul>
         </div>}
         {loaded && <RunSkills stage={format} busy={running} />}
-        {loaded && writesScript && <p className="text-caption text-text-secondary">{t.writesScript}</p>}
+        {loaded && (writesScript || voice) && <p className="text-caption text-text-secondary">{voice ? t.writesSpoken : t.writesScript}</p>}
         {loaded && !hasTopic && <p className="text-caption text-warning">{t.needsTopic}</p>}
         {loaded && (
           <Button className="justify-self-start" disabled={!canGenerate} loading={running} onClick={() => void generate()}>

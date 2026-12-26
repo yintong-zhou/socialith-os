@@ -140,6 +140,40 @@ it.skipIf(ffmpegPath === undefined && ffprobePath === undefined)('renders, previ
   console.log(`Render artifacts: ${output}`)
 }, 480_000)
 
+it.skipIf(ffmpegPath === undefined && ffprobePath === undefined)('keeps each scene in step with its piece of the voice', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'socialith-render-voice-'))
+  try {
+    // One tone per scene. The first lasts two seconds, less than a scene may.
+    const recording = join(root, 'tones.mp3')
+    await runCommand(ffmpegPath!, [
+      '-v', 'error', '-nostdin', ...[[440, 2], [880, 4.5], [1320, 3.5]].flatMap(([tone, seconds]) => ['-f', 'lavfi', '-i', `sine=f=${tone}:d=${seconds}`]),
+      '-filter_complex', '[0][1][2]concat=n=3:v=0:a=1', '-c:a', 'libmp3lame', recording
+    ], { windowsHide: true, timeout: 15_000 })
+    const { files } = await renderLocalMedia({
+      input: { format: 'reel', topic, panels }, outputParent: root, ffmpegPath,
+      voice: { mp3: await readFile(recording), segments: [{ start: 0, end: 2 }, { start: 2, end: 6.5 }, { start: 6.5, end: 10.4 }] }
+    })
+    // Scenes of 3, 4.5 and 3.9 seconds, the last rounded up to a whole frame: 72 + 108 + 94.
+    expect(await probe(files[0]!)).toMatchObject({ streams: [
+      { codec_type: 'video', codec_name: 'h264', nb_frames: '274', duration: '11.416667' }, { codec_type: 'audio', codec_name: 'aac', duration: '11.416667' }
+    ] })
+    const { stdout: pcm } = await runCommand(ffmpegPath!, [
+      '-v', 'error', '-nostdin', '-protocol_whitelist', 'file', '-i', files[0]!, '-map', '0:a', '-ac', '1', '-ar', '16000', '-f', 's16le', '-'
+    ], { windowsHide: true, timeout: 15_000, encoding: 'buffer', maxBuffer: 4_000_000 })
+    /** Zero crossings of a twentieth of a second, as a frequency. Silence is 0. */
+    const toneAt = (seconds: number) => {
+      const samples = Array.from({ length: 800 }, (_, index) => pcm.readInt16LE((Math.round(seconds * 16_000) + index) * 2))
+      if (samples.every((sample) => Math.abs(sample) < 200)) return 0
+      return samples.filter((sample, index) => index > 0 && (sample >= 0) !== (samples[index - 1]! >= 0)).length * 10
+    }
+    for (const [seconds, tone] of [[.1, 440], [1.9, 440], [2.1, 0], [2.9, 0], [3.05, 880], [7.4, 880], [7.55, 1320], [10.9, 1320], [11.1, 0]] as const) {
+      expect(Math.abs(toneAt(seconds) - tone), `tone at ${seconds} s`).toBeLessThanOrEqual(20)
+    }
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+}, 120_000)
+
 it('requires a declaration and a reference for a licensed background', () => {
   const assetId = 'c2111d2c-a92f-4f66-8fcf-1223cb36519b'
   const input = { format: 'reel', topic, panels }

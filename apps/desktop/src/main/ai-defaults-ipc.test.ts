@@ -130,7 +130,7 @@ it('records the skills the prompt really followed, read when the run starts', as
 })
 
 it('writes scenes with the skills of the format', async () => {
-  const request = { provider: 'codex', model: 'gpt-synthetic', effort: null, brief: 'Synthetic post', ideaId: null, slotId: null, script: false, current: null }
+  const request = { provider: 'codex', model: 'gpt-synthetic', effort: null, brief: 'Synthetic post', ideaId: null, slotId: null, script: false, voice: false, current: null }
   for (const [format, skill, rule] of [['reel', 'ig-reel', 'The first scene is the hook'], ['carousel', 'ig-carousel', 'The first is the cover']]) {
     await call(IPC.generateScenes, crypto.randomUUID(), workspaceId, { ...request, format }, 'en')
     expect(published.at(-1)).toMatchObject({ kind: 'scenes', workspaceId, provider: 'codex', model: 'gpt-synthetic', skills: [skill, 'ig-human'] })

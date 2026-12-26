@@ -51,7 +51,7 @@ The first row decides. Pilot accounts are run to grow and earn, so a voice that 
 ### Timing
 
 - The AI writes the spoken text **for each scene**, and the operator can edit it.
-- Each scene lasts as long as its audio, and at least 3 seconds. One request to `/v1/text-to-speech/{voice_id}/with-timestamps` covers the whole Reel. A scene ends when its last character has been spoken.
+- Each scene lasts as long as its piece of the audio, and at least 3 seconds. A shorter piece is filled with silence, so the picture and the voice stay together. One request to `/v1/text-to-speech/{voice_id}/with-timestamps` covers the whole Reel. A scene ends when the next one starts to speak, so the pause stays with it and no word is cut. The last scene keeps 0.4 seconds of silence.
 - If `eleven_v4` does not return timings, the app sends one request per scene, and the confirmation says how many.
 - If the timings do not match the text, the app keeps the audio, which is already paid for, and says that it could not time the scenes. It does not guess.
 - Spoken text should be about 10 to 12 words per scene. At the speed measured above that is about 5 seconds per scene and 20 seconds for four scenes, inside the current rule of 15 to 45 seconds. ElevenLabs may read faster or slower.
@@ -67,7 +67,7 @@ The first row decides. Pilot accounts are run to grow and earn, so a voice that 
 - The spoken text stays in the ElevenLabs history. Most of it is about to be published anyway, but the setup screen tells the operator how to opt out of training: "Terms and privacy", "Data use", "Improve the models for everyone".
 - Each user brings their own key and account. A hosted edition with a shared key would need an agreement with ElevenLabs. The app names ElevenLabs in plain text and uses no logo.
 - The database needs an audio type for assets, so probably a migration.
-- Longer Reels take longer to draw. The slowest 12-second Reel takes about 20 seconds, so 45 seconds should fit the current limit of 135. To be measured.
+- Longer Reels take longer to draw. The slowest Reel of 45 seconds, over a detailed background, took 91 seconds on the owner's computer. The limit is 135, so a voice may last at most 45 seconds.
 - Publishing must be able to say that the voice is synthetic. Instagram's API has an optional [`is_ai_generated`](https://developers.facebook.com/docs/instagram-platform/instagram-graph-api/reference/ig-user/media) field. Meta says that content without a needed label [can lose reach](https://about.fb.com/news/2024/04/metas-approach-to-labeling-ai-generated-content-and-manipulated-media/).
 - When this ADR is accepted: update T6 and T19 in SECURITY.md, and AGENT_RUNTIME.md with the feature.
 

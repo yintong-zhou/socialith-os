@@ -3,6 +3,9 @@ import type { RenderPanel, RenderTemplate } from '../../shared/studio-render'
 /** Long enough to read a headline and a short line. The AI prompt (scenes.ts) and the hint of its panel say it too. */
 export const sceneSeconds = 3
 
+/** Where a scene sits in its Reel, in seconds. */
+export type SceneTiming = { start: number; length: number; total: number }
+
 function escapeText(text: string): string {
   return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
 }
@@ -93,8 +96,8 @@ const layoutCss: Record<RenderTemplate, string> = {
  * The disc and the meter go on across the scenes. The first headline is the hook, and the still a player shows
  * before it starts: it is there from the first frame.
  */
-function reelMotion(template: RenderTemplate, index: number, total: number): string {
-  const across = (from: number, to: number) => [index, index + 1].map((step) => from + (to - from) * step / total)
+function reelMotion(template: RenderTemplate, index: number, { start, length, total }: SceneTiming): string {
+  const across = (from: number, to: number) => [start, start + length].map((time) => from + (to - from) * time / total)
   const [discStart, discEnd] = across(.7, 1.06)
   const [meterStart, meterEnd] = across(0, 1)
   return `
@@ -106,8 +109,8 @@ function reelMotion(template: RenderTemplate, index: number, total: number): str
     h1, p { animation: ${template === 'split' ? 'wipe' : 'rise'} .6s cubic-bezier(.2, .8, .2, 1) both; }
     p { animation-delay: .2s; }
     article::before { animation: pop .5s cubic-bezier(.2, .8, .2, 1) both; }
-    .disc { animation: disc ${sceneSeconds}s linear both; }
-    .fill { animation: meter ${sceneSeconds}s linear both; }
+    .disc { animation: disc ${length}s linear both; }
+    .fill { animation: meter ${length}s linear both; }
     ${index === 0 ? 'h1 { animation: none; }' : ''}
   `
 }
@@ -140,7 +143,7 @@ export function carouselSlideMarkup(
 }
 
 export function reelSceneMarkup(
-  template: RenderTemplate, topic: string, scene: RenderPanel, index: number, total: number, backgroundUrl?: string
+  template: RenderTemplate, topic: string, scene: RenderPanel, index: number, total: number, timing: SceneTiming, backgroundUrl?: string
 ): string {
   return templateDocument(template, `
     main {
@@ -155,7 +158,7 @@ export function reelSceneMarkup(
     .fill { height: 100%; transform-origin: left center; background: #d2e991; }
     .disc { position: absolute; right: 84px; top: 370px; width: 365px; height: 365px;
       border: 2px solid #799b72; border-radius: 50%; opacity: .44; }
-    ${reelMotion(template, index, total)}
+    ${reelMotion(template, index, timing)}
   `, `<main>${backgroundLayer(backgroundUrl)}${template === 'editorial' ? '<div class="disc" aria-hidden="true"></div>' : ''}
     <header><span>${escapeText(topic)}</span><span>${index + 1} / ${total}</span></header>
     <article><h1>${escapeText(scene.headline)}</h1><p>${escapeText(scene.body)}</p></article>

@@ -7,13 +7,13 @@ import type { ReportStep } from '../../shared/activity'
 import { DEFAULT_RENDER_TEMPLATE, studioRenderInput, type StudioRenderInput } from '../../shared/studio-render'
 import { checkBackgroundDimensions, markJpeg, rasterizeBackground, type BackgroundImage } from './background'
 import { carouselSlideMarkup, reelSceneMarkup, sceneSeconds } from './pilot-templates'
+import { checkVoice, voicedSeconds, voiceFilter, type ReelVoice } from './voice'
 
 const runCommand = promisify(execFile)
 const carouselViewport = { width: 1080, height: 1350 }
 const reelViewport = { width: 1080, height: 1920 }
 const fps = 24
-const framesPerScene = fps * sceneSeconds
-/** Much longer than a Reel needs here, about 20 seconds, to leave room for slower computers. */
+/** Here a silent Reel needs about 20 seconds at most, and one with the longest voice about 90: the rest is for slower computers. */
 const renderTimeoutMs = 135_000
 const maxSlideBytes = 8_000_000
 
@@ -22,6 +22,8 @@ interface PilotOptions {
   outputParent: string
   input: StudioRenderInput
   background?: BackgroundImage
+  /** Reel only. Not part of `input`, so the app page cannot choose a recording (ADR 0010). */
+  voice?: ReelVoice
   report?: ReportStep
   signal?: AbortSignal
 }
@@ -81,36 +83,51 @@ async function renderCarousel(
 
 async function renderReel(
   page: Page, directory: string, { template = DEFAULT_RENDER_TEMPLATE, topic, panels }: StudioRenderInput,
-  ffmpeg: string, signal: AbortSignal, background?: RenderBackground, report?: ReportStep
+  ffmpeg: string, signal: AbortSignal, background?: RenderBackground, voice?: ReelVoice, report?: ReportStep
 ) {
   await page.setViewportSize(reelViewport)
   const frames = await mkdtemp(join(directory, 'frames-'))
   const video = join(directory, 'reel.mp4')
   try {
-    const total = panels.length * framesPerScene
-    report?.('rendering', { done: 0, total })
+    // In whole frames, so the picture and each piece of the voice change scene together.
+    const sceneFrames = panels.map((_, index) => {
+      const segment = voice?.segments[index]
+      return Math.ceil((segment ? voicedSeconds(segment) : sceneSeconds) * fps)
+    })
+    const total = sceneFrames.reduce((sum, count) => sum + count, 0)
+    let done = 0
+    report?.('rendering', { done, total })
     for (const [index, scene] of panels.entries()) {
-      await setTemplate(page, reelSceneMarkup(template, topic, scene, index, panels.length, background?.dataUrl), '.meter')
-      for (let frame = 0; frame < framesPerScene; frame++) {
+      const count = sceneFrames[index]!
+      const timing = { start: done / fps, length: count / fps, total: total / fps }
+      await setTemplate(page, reelSceneMarkup(template, topic, scene, index, panels.length, timing, background?.dataUrl), '.meter')
+      for (let frame = 0; frame < count; frame++) {
         signal.throwIfAborted()
-        const number = index * framesPerScene + frame
         await seek(page, (frame + 1) / fps)
-        const path = join(frames, `${String(number).padStart(4, '0')}.jpg`)
+        const path = join(frames, `${String(done).padStart(4, '0')}.jpg`)
         await page.screenshot({ path, type: 'jpeg', quality: 95, timeout: 10_000 })
         signal.throwIfAborted()
-        report?.('rendering', { done: number + 1, total })
+        done += 1
+        report?.('rendering', { done, total })
       }
     }
     report?.('encoding')
+    const recording = join(frames, 'voice.mp3')
+    if (voice) await writeFile(recording, voice.mp3, { flag: 'wx' })
     signal.throwIfAborted()
     await runCommand(ffmpeg, [
       '-nostdin', '-hide_banner', '-loglevel', 'error', '-n', '-protocol_whitelist', 'file',
       '-framerate', String(fps), '-start_number', '0', '-i', join(frames, '%04d.jpg'),
+      // Options apply to the next input only: the recording gets its own, and is read as MP3 whatever it contains.
+      ...(voice ? ['-protocol_whitelist', 'file', '-f', 'mp3', '-i', recording] : []),
       // JPEG frames are full range BT.601. Players read untagged HD video as BT.709, so convert and say so.
       '-vf', 'scale=out_color_matrix=bt709:out_range=tv:flags=accurate_rnd+full_chroma_int,format=yuv420p',
       '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv',
       '-map_metadata', '-1', ...(background ? ['-metadata', `comment=${background.fingerprint}`] : []),
-      '-an', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-movflags', '+faststart', video
+      ...(voice
+        ? ['-filter_complex', voiceFilter(voice.segments, sceneFrames.map((count) => count / fps)), '-map', '0:v', '-map', '[voice]', '-c:a', 'aac', '-b:a', '128k']
+        : ['-an']),
+      '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-movflags', '+faststart', video
     ], { cwd: directory, windowsHide: true, timeout: 60_000, signal })
     return video
   } finally {
@@ -133,11 +150,13 @@ function launchBrowser(signal: AbortSignal | undefined): Promise<Browser> {
 }
 
 /** Returns the owned staging directory and ordered media paths after the render succeeds. */
-export async function renderLocalMedia({ input, outputParent, ffmpegPath, background, report, signal: cancellation }: PilotOptions) {
+export async function renderLocalMedia({ input, outputParent, ffmpegPath, background, voice, report, signal: cancellation }: PilotOptions) {
   cancellation?.throwIfAborted()
   const request = studioRenderInput.parse(input)
   if (Boolean(request.background) !== Boolean(background)) throw new Error('Background input must be verified before rendering')
   if (background) checkBackgroundDimensions(background)
+  if (voice && request.format !== 'reel') throw new Error('Only a Reel has a voice')
+  if (voice) checkVoice(voice, request.panels.length)
   if (request.format === 'reel' && (!ffmpegPath || !isAbsolute(ffmpegPath))) throw new Error('Set an absolute path to FFmpeg')
   await mkdir(outputParent, { recursive: true })
   const directory = await mkdtemp(join(outputParent, 'render-'))
@@ -165,7 +184,7 @@ export async function renderLocalMedia({ input, outputParent, ffmpegPath, backgr
       const page = await context.newPage()
       const files = request.format === 'carousel'
         ? await renderCarousel(page, directory, request, signal, renderedBackground, report)
-        : [await renderReel(page, directory, request, ffmpegPath ?? '', signal, renderedBackground, report)]
+        : [await renderReel(page, directory, request, ffmpegPath ?? '', signal, renderedBackground, voice, report)]
       signal.throwIfAborted()
       return { directory, files }
     } finally {

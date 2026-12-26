@@ -1,4 +1,4 @@
-import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { chromium, type Browser } from 'playwright'
@@ -99,6 +99,51 @@ it('checks each Reel scene settled, then moves its animations one frame at a tim
   expect(first).toContain('h1 { animation: none; }')
   expect(second).not.toContain('h1 { animation: none; }')
   expect(first + second!).not.toContain('<script')
+})
+
+it('keeps a silent Reel without an audio track, and numbers its frames also when nobody follows the progress', async () => {
+  await renderLocalMedia({ input: { ...input, format: 'reel' }, outputParent: directory, ffmpegPath: join(directory, 'ffmpeg.exe') })
+  const names = page.screenshot.mock.calls.map(([{ path }]) => path!.slice(-8))
+  expect([names.length, new Set(names).size, names[0], names.at(-1)]).toEqual([144, 144, '0000.jpg', '0143.jpg'])
+  const args = command.mock.calls[0]![1]
+  expect(args).toContain('-an')
+  expect(args.filter((arg) => arg === '-i')).toHaveLength(1)
+})
+
+it('holds each scene for its piece of the voice, and gives FFmpeg a checked local MP3', async () => {
+  const mp3 = Uint8Array.from([0xff, 0xfb, ...new Uint8Array(16)])
+  // The first piece is shorter than a scene may be.
+  const voice = { mp3, segments: [{ start: 0, end: 2 }, { start: 2, end: 8 }] }
+  let recording: Buffer | undefined
+  command.mockImplementationOnce(async (_, args) => { recording = await readFile(args[args.lastIndexOf('-i') + 1]!); return {} })
+  const report = vi.fn()
+  const result = await renderLocalMedia({ input: { ...input, format: 'reel' }, outputParent: directory, ffmpegPath: join(directory, 'ffmpeg.exe'), voice, report })
+  expect(report.mock.calls.at(-2)).toEqual(['rendering', { done: 216, total: 216 }])
+  const [first, second] = page.setContent.mock.calls.map(([html]) => html)
+  // The meter follows the time, not the number of scenes: 3 seconds of 9.
+  expect(first).toContain(`to { transform: scaleX(${3 / 9}); }`)
+  expect(first).toContain('animation: meter 3s')
+  expect(second).toContain(`from { transform: scaleX(${3 / 9}); } to { transform: scaleX(1); }`)
+  expect(second).toContain('animation: meter 6s')
+  const args = command.mock.calls[0]![1]
+  const at = args.lastIndexOf('-i')
+  expect(args.slice(at - 4, at)).toEqual(['-protocol_whitelist', 'file', '-f', 'mp3'])
+  expect(args.join(' ')).toContain('apad=whole_dur=3.000000[s0]')
+  expect(args.join(' ')).toContain('-map 0:v -map [voice] -c:a aac')
+  expect(args).not.toContain('-an')
+  expect(recording!.equals(mp3)).toBe(true)
+  // The recording goes away with the frames.
+  expect(await readdir(result.directory)).toEqual([])
+})
+
+it('refuses a voice for a carousel, and one that is not an MP3, before launching the browser', async () => {
+  const segments = [{ start: 0, end: 2 }, { start: 2, end: 8 }]
+  const render = (format: 'reel' | 'carousel', mp3: Uint8Array) =>
+    renderLocalMedia({ input: { ...input, format }, outputParent: directory, ffmpegPath: join(directory, 'ffmpeg.exe'), voice: { mp3, segments } })
+  await expect(render('carousel', Uint8Array.from([0xff, 0xfb]))).rejects.toThrow('Only a Reel')
+  await expect(render('reel', Buffer.from('#EXTM3U'))).rejects.toThrow('not an MP3')
+  expect(chromium.launch).not.toHaveBeenCalled()
+  expect(await readdir(directory)).toEqual([])
 })
 
 it('rejects a cancelled request before launching the browser', async () => {

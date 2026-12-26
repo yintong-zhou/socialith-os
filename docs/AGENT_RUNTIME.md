@@ -131,9 +131,12 @@ Claude Code can also work as an MCP client: the operator runs it with MCP access
 - **What is sent.** The draft's caption and script, the niche brief, the linked idea and the planned slot, read and limited as for the content fields, and the text now in the form when there is some. Images and the background of the render are not sent.
 - **Limits of the renderer.** A Reel has 2 to 4 scenes of three seconds without sound, a carousel 2 to 8 slides. The prompt asks for texts well under the limits of the form, sized to fit every template. Main checks the answer against the form's limits. One text over them, or a wrong number of panels, makes the whole answer unusable: dropping a panel would drop the ending.
 - **Script.** For a Reel whose draft has no script, the same turn also writes one to read aloud, for the operator who films the Reel instead. The panel shows it, and only **Use as draft script** puts it in the draft.
-- **Nothing is saved.** The answer replaces the text of the form, which is locked during the run and stays as it was if the run fails. The operator edits it and starts the render. Opening another draft first asks about text that is not rendered yet.
+- **Voice-over text.** A switch for Reels, off at first, adds a spoken text of up to 120 characters to each scene ([ADR 0010](adr/0010-reel-voice-over.md)). The AI then writes it with the scenes, 10 to 12 words each, instead of the separate script. The operator can edit it, and **Use as draft script** joins the texts into the draft's script. It is not part of a render: the video stays silent until a voice is connected.
+- **Nothing is saved.** The answer replaces the text of the form, which is locked during the run and stays as it was if the run fails. The operator edits it and starts the render. Opening another draft first asks about text that is not rendered yet, and about spoken text that is not in the draft.
 
 The prompt follows `ig-reel` or `ig-carousel` and then `ig-human`, unless the operator turned them off ([SKILL_SPEC.md](SKILL_SPEC.md#skills-in-the-prompts)).
+
+**A voice in the video.** The render engine can already put a recording in a Reel, but nothing in the app calls it yet. [voice.ts](../apps/desktop/src/main/rendering/voice.ts) finds the piece of each scene from the timings of the recording. A scene lasts as long as its piece, and at least three seconds: a shorter piece is filled with silence, so the picture and the voice stay together. A voice lasts at most 45 seconds. The ElevenLabs request, its key and confirmation, and saving the audio in the workspace are still to do.
 
 ## Plan proposal
 

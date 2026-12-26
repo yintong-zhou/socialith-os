@@ -147,7 +147,7 @@ Prompts follow the editorial rules of the pinned skills, condensed in our own wo
 - **One run.** The skills of a stage apply in one prompt, in order. `ig-human` is not a second AI call.
 - **Format and language.** The first line of a caption is the hook and opens on the most surprising fact of the brief, except for a Reel, whose video already has a hook. The plain writing rules exist for English and for Italian.
 - **Left out on purpose.** The posting quotas of `ig-plan`, because the cadence comes from the brief, and every claim about reach. Upstream's `{{your number}}` placeholders, because the renderer would print them.
-- **The renderer sets the frame.** It shows a Reel scene for three seconds without sound and draws at most four, and at most eight slides, not ten. So `ig-reel` splits in two: rules for the text on screen, and rules for the script that the operator films.
+- **The renderer sets the frame.** It shows a Reel scene for three seconds without sound and draws at most four, and at most eight slides, not ten. So `ig-reel` splits in two: rules for the text on screen, and rules for the script that the operator films. The spoken text of each scene ([ADR 0010](adr/0010-reel-voice-over.md)) follows only the first set, because the length in the second is for a whole filmed Reel.
 - **Off means editorial rules only.** What the app checks in an answer, the ban on invented facts and the ban on promises of reach stay in the prompt whatever skills are on.
 - **Seen before, recorded after.** Each panel lists the skills of its run with the switch of **Settings › Skills**, which applies to every workspace. Main reads the switches once when the run starts, writes the prompt with them and records the same names in `run_history`.
 
