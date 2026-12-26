@@ -28,7 +28,7 @@ The issue asked three questions:
 2. **Does it run in the offline sandboxed browser?** Yes, the runtime does, even with the current CSP that forbids scripts in the page.
 3. **How is telemetry turned off?** `HYPERFRAMES_NO_TELEMETRY=1` or `DO_NOT_TRACK=1`. The usage data code is in the CLI and in Studio. The producer library contacted no analytics host in the spike, but by default it asks Google Fonts for the fonts of the page.
 
-Not tested: the producer inside Electron's main process or a packaged app, macOS and Linux, compositions with video clips or audio, an animated Reel over a background image.
+Not tested: the producer inside Electron's main process or a packaged app, macOS and Linux, compositions with video clips or audio.
 
 ## Decision
 
@@ -46,7 +46,9 @@ For fixed scenes of text, HyperFrames gives the same picture for the same time. 
 
 - No new dependency, license, download or network rule.
 - We write and maintain the animations. Effects that CSS cannot express are out of reach.
-- On a plain template the animation adds no drawing time: about 50 ms per frame with or without it. Today a detailed background image raises that to about 325 ms, so a 12-second Reel takes about 100 seconds. Two ways to shorten it were measured and are not part of this decision: JPEG frames instead of PNG (49 ms per frame over the same background), and the scenes drawn in parallel pages of the same browser (3.9 s instead of 14.5 s without a background; the frames were not byte-identical and the cause was not investigated).
+- On a plain template the animation adds no drawing time. The PNG frames used before did: over a detailed background image, a 12-second Reel without animation took 99 seconds in the app. Frames are now JPEG at quality 95, and the same Reel, animated, takes about 20 seconds. A plain one takes about 12.
+- JPEG frames need an explicit conversion to BT.709, which main asks FFmpeg for. Before, the MP4 had no color tags and players could show it slightly darker.
+- If drawing becomes slow again, the scenes can be drawn in parallel pages of the same browser: 3.9 s instead of 14.5 s in the spike. Those frames were not byte-identical and the cause was not investigated.
 - A future voice track needs scenes as long as their audio, instead of the fixed 3 seconds.
 - `AGENTS.md` (Stack, "Rendering") and [ADR 0001](0001-electron-desktop-shell.md) named Remotion or HyperFrames. Both now point here.
 

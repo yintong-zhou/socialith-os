@@ -20,10 +20,9 @@ const input: StudioRenderInput = { format: 'carousel', topic: 'Synthetic', panel
 const jpeg = Buffer.from([255, 216, 255, 219, 0, 4, 0, 0, 0, 0, 255, 217])
 const page = {
   setViewportSize: vi.fn(), viewportSize: () => ({ width: 1080, height: 1920 }),
-  setContent: vi.fn(), close: vi.fn(),
+  setContent: vi.fn<(html: string) => Promise<void>>(), close: vi.fn(), evaluate: vi.fn<(run: unknown, time: number) => Promise<void>>(),
   locator: (selector: string) => ({
-    boundingBox: async () => ({ x: 0, y: selector === 'header' ? 0 : selector === 'article' ? 20 : 40, width: 100, height: 10 }),
-    evaluate: vi.fn()
+    boundingBox: async () => ({ x: 0, y: selector === 'header' ? 0 : selector === 'article' ? 20 : 40, width: 100, height: 10 })
   }),
   screenshot: vi.fn(async ({ path }: { path?: string }) => {
     if (path) await writeFile(path, jpeg)
@@ -90,6 +89,16 @@ it('reports all frames across all scenes and encoding immediately before FFmpeg 
   expect(report.mock.invocationCallOrder.at(-1)).toBeLessThan(command.mock.invocationCallOrder[0] ?? 0)
   expect(command).toHaveBeenCalledWith(expect.any(String), expect.any(Array), expect.objectContaining({ signal: expect.any(AbortSignal) }))
   expect(await readdir(result.directory)).toEqual([])
+})
+
+it('checks each Reel scene settled, then moves its animations one frame at a time', async () => {
+  await renderLocalMedia({ input: { ...input, format: 'reel' }, outputParent: directory, ffmpegPath: join(directory, 'ffmpeg.exe') })
+  const scene = [3000, ...Array.from({ length: 72 }, (_, frame) => (frame + 1) / 24 * 1000)]
+  expect(page.evaluate.mock.calls.map(([, time]) => time)).toEqual([...scene, ...scene])
+  const [first, second] = page.setContent.mock.calls.map(([html]) => html)
+  expect(first).toContain('h1 { animation: none; }')
+  expect(second).not.toContain('h1 { animation: none; }')
+  expect(first + second!).not.toContain('<script')
 })
 
 it('rejects a cancelled request before launching the browser', async () => {

@@ -29,7 +29,7 @@ const panels = [
 async function probe(path: string) {
   const { stdout } = await runCommand(ffprobePath!, [
     '-v', 'error', '-protocol_whitelist', 'file',
-    '-show_entries', 'stream=codec_name,codec_type,width,height,pix_fmt,avg_frame_rate,nb_frames,duration:format_tags=comment',
+    '-show_entries', 'stream=codec_name,codec_type,width,height,pix_fmt,color_range,color_space,avg_frame_rate,nb_frames,duration:format_tags=comment',
     '-of', 'json', path
   ], { windowsHide: true, timeout: 10_000 })
   return JSON.parse(stdout) as unknown
@@ -111,7 +111,7 @@ it.skipIf(ffmpegPath === undefined && ffprobePath === undefined)('renders, previ
     const [reel] = await renderAndVerifyEditorialExport('reel', template, directory)
     expect(await probe(reel!)).toMatchObject({ streams: [{
       codec_type: 'video', codec_name: 'h264', width: 1080, height: 1920, pix_fmt: 'yuv420p',
-      avg_frame_rate: '24/1', nb_frames: '216', duration: '9.000000'
+      color_range: 'tv', color_space: 'bt709', avg_frame_rate: '24/1', nb_frames: '216', duration: '9.000000'
     }] })
     const { stdout } = await runCommand(ffmpegPath, [
       '-v', 'error', '-xerror', '-nostdin', '-protocol_whitelist', 'file', '-i', reel!,
@@ -120,6 +120,15 @@ it.skipIf(ffmpegPath === undefined && ffprobePath === undefined)('renders, previ
     const frames = stdout.split(/\r?\n/).filter((line) => /^\d/.test(line))
     expect(frames).toHaveLength(216)
     distinctFrames.reel.add(frames[0]!)
+    // Without the meter: the second scene moves, while the first shows its headline from the first frame.
+    const { stdout: pixels } = await runCommand(ffmpegPath, [
+      '-v', 'error', '-nostdin', '-protocol_whitelist', 'file', '-i', reel!, '-fps_mode', 'passthrough',
+      '-vf', "select='eq(n,0)+eq(n,71)+eq(n,73)+eq(n,143)',crop=1080:1500:0:0,scale=54:75,format=gray", '-f', 'rawvideo', '-'
+    ], { windowsHide: true, timeout: 30_000, encoding: 'buffer' })
+    const [opening, readable, entering, settled] = [0, 1, 2, 3].map((frame) => pixels.subarray(frame * 4050, (frame + 1) * 4050))
+    const difference = (one: Buffer, other: Buffer) => one.reduce((sum, value, at) => sum + Math.abs(value - other[at]!), 0) / one.length
+    expect(difference(entering!, settled!)).toBeGreaterThan(1)
+    expect(difference(opening!, readable!)).toBeLessThan(difference(entering!, settled!))
     const slides = await renderAndVerifyEditorialExport('carousel', template, directory)
     for (const slide of slides) {
       expect(await probe(slide)).toMatchObject({ streams: [{ codec_name: 'mjpeg', width: 1080, height: 1350 }] })

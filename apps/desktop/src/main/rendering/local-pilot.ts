@@ -6,15 +6,14 @@ import type { Browser, Page } from 'playwright'
 import type { ReportStep } from '../../shared/activity'
 import { DEFAULT_RENDER_TEMPLATE, studioRenderInput, type StudioRenderInput } from '../../shared/studio-render'
 import { checkBackgroundDimensions, markJpeg, rasterizeBackground, type BackgroundImage } from './background'
-import { carouselSlideMarkup, reelSceneMarkup } from './pilot-templates'
+import { carouselSlideMarkup, reelSceneMarkup, sceneSeconds } from './pilot-templates'
 
 const runCommand = promisify(execFile)
 const carouselViewport = { width: 1080, height: 1350 }
 const reelViewport = { width: 1080, height: 1920 }
 const fps = 24
-/** Long enough to read a headline and a short line. The AI prompt (scenes.ts) and the hint of its panel say it too. */
-const framesPerScene = fps * 3
-/** Four scenes over a detailed background take about 100 seconds: each frame is a full-size PNG. */
+const framesPerScene = fps * sceneSeconds
+/** Much longer than a Reel needs here, about 20 seconds, to leave room for slower computers. */
 const renderTimeoutMs = 135_000
 const maxSlideBytes = 8_000_000
 
@@ -31,8 +30,21 @@ type RenderBackground = { dataUrl: string; fingerprint: string }
 export class TemplateLayoutError extends Error {}
 export class BrowserUnavailableError extends Error {}
 
+/** Stops the CSS animations of the page at one moment. */
+async function seek(page: Page, seconds: number): Promise<void> {
+  await page.evaluate((time) => {
+    // Playwright runs this callback in Chromium. The main process uses Node's type libraries.
+    const { document } = globalThis as unknown as { document: { getAnimations(): { pause(): void; currentTime: number }[] } }
+    for (const animation of document.getAnimations()) {
+      animation.pause()
+      animation.currentTime = time
+    }
+  }, seconds * 1000)
+}
+
 async function setTemplate(page: Page, html: string, bottomSelector: string): Promise<void> {
   await page.setContent(html, { waitUntil: 'load' })
+  await seek(page, sceneSeconds)
   const [header, article, footer] = await Promise.all([
     page.locator('header').boundingBox(),
     page.locator('article').boundingBox(),
@@ -79,14 +91,12 @@ async function renderReel(
     report?.('rendering', { done: 0, total })
     for (const [index, scene] of panels.entries()) {
       await setTemplate(page, reelSceneMarkup(template, topic, scene, index, panels.length, background?.dataUrl), '.meter')
-      const meter = page.locator('.fill')
       for (let frame = 0; frame < framesPerScene; frame++) {
         signal.throwIfAborted()
         const number = index * framesPerScene + frame
-        const progress = (number + 1) / (panels.length * framesPerScene)
-        await meter.evaluate((element, value) => element.setAttribute('style', `transform: scaleX(${value})`), progress)
-        const path = join(frames, `${String(number).padStart(4, '0')}.png`)
-        await page.screenshot({ path, timeout: 10_000 })
+        await seek(page, (frame + 1) / fps)
+        const path = join(frames, `${String(number).padStart(4, '0')}.jpg`)
+        await page.screenshot({ path, type: 'jpeg', quality: 95, timeout: 10_000 })
         signal.throwIfAborted()
         report?.('rendering', { done: number + 1, total })
       }
@@ -95,10 +105,12 @@ async function renderReel(
     signal.throwIfAborted()
     await runCommand(ffmpeg, [
       '-nostdin', '-hide_banner', '-loglevel', 'error', '-n', '-protocol_whitelist', 'file',
-      '-framerate', String(fps), '-start_number', '0', '-i', join(frames, '%04d.png'),
+      '-framerate', String(fps), '-start_number', '0', '-i', join(frames, '%04d.jpg'),
+      // JPEG frames are full range BT.601. Players read untagged HD video as BT.709, so convert and say so.
+      '-vf', 'scale=out_color_matrix=bt709:out_range=tv:flags=accurate_rnd+full_chroma_int,format=yuv420p',
+      '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv',
       '-map_metadata', '-1', ...(background ? ['-metadata', `comment=${background.fingerprint}`] : []),
-      '-an', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20',
-      '-pix_fmt', 'yuv420p', '-movflags', '+faststart', video
+      '-an', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-movflags', '+faststart', video
     ], { cwd: directory, windowsHide: true, timeout: 60_000, signal })
     return video
   } finally {
