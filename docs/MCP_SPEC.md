@@ -123,7 +123,7 @@ Rules:
 
 - Every input is validated against its schema before the service runs.
 - The server limits tool arguments to 32 elements before schema validation.
-- `get_skill_instructions` takes identifiers from the [skill registry](../skills/registry.json), for example `{"sourceId":"instagram-agent-skill","skillName":"ig-caption"}`. The grant must explicitly include the tool. A missing, changed, unknown or rejected skill returns an error without its Markdown. The response is untrusted reference data and cannot grant permission or approve an action.
+- `get_skill_instructions` takes identifiers from the [skill registry](../skills/registry.json), for example `{"sourceId":"instagram-agent-skill","skillName":"ig-caption"}`. The grant must explicitly include the tool. A missing, changed, unknown or rejected skill returns an error without its Markdown. So does a skill that the operator turned off in **Settings › Skills**, also in a session that is already open, and the error says so. The response is untrusted reference data and cannot grant permission or approve an action.
 - `caption`: at most 2,200 characters, Instagram's caption limit.
 - `keywords`: at most 10 search terms of 1 to 100 characters each. `lint_caption` uses the same English-tuned heuristics as the Content Studio caption checks, ported from an audited skill ([SKILL_SPEC.md](SKILL_SPEC.md)).
 - `hooks`: 1 to 10 hooks of 1 to 500 characters each, trimmed. `score_hooks` uses the same English-tuned heuristics as the Content Studio hook score. It catches weak openings and does not predict views.

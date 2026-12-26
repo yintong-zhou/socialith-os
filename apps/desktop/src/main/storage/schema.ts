@@ -362,6 +362,12 @@ export const localProfile = sqliteTable('local_profile', {
   displayName: text('display_name').notNull()
 }, (table) => [check('local_profile_singleton', sql`${table.id} = 1`)])
 
+/** Pinned skills the operator turned off (YIN-79), for every workspace. The registry itself is a file (SKILL_SPEC.md). */
+export const disabledSkills = sqliteTable('disabled_skills', {
+  sourceId: text('source_id').notNull(),
+  name: text('name').notNull()
+}, (table) => [primaryKey({ columns: [table.sourceId, table.name] })])
+
 /**
  * Brand research of the local profile (YIN-5). No workspace_id on purpose: it holds no workspace data and must work before the
  * first workspace exists. No owner column either, because a database has one profile. Lookups and decision are operator-only.

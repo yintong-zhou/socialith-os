@@ -5,6 +5,7 @@ import { z } from 'zod'
 import icon from '../../resources/icon.png?asset'
 import { IPC } from '../shared/ipc'
 import { registerActivity } from './activity-ipc'
+import { registerSkills } from './skills-ipc'
 import { createRunTracker } from './services/run-tracker'
 import { registerAgent } from './agent-ipc'
 import { CONFIRM_PARTITION, setConfirmPage } from './confirm'
@@ -158,6 +159,7 @@ app.whenReady().then(() => {
     }
   })
   registerActivity(ipc, trustedOrigins, runs)
+  registerSkills(ipc, trustedOrigins, store)
   registerStudio(ipc, trustedOrigins, store, () => mainWindow, runs)
   registerWorkspaces(ipc, trustedOrigins, store, mcp, () => mainWindow)
   registerEditorial(ipc, trustedOrigins, store, () => mainWindow)

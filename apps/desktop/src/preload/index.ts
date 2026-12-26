@@ -108,6 +108,9 @@ const api: SocialithApi = {
   },
   listRuns: (workspaceId) => ipcRenderer.invoke(IPC.listRuns, workspaceId),
   cancelRun: (runId) => ipcRenderer.invoke(IPC.cancelRun, runId),
+  listPinnedSkills: () => ipcRenderer.invoke(IPC.listPinnedSkills),
+  setSkillEnabled: (skill, enabled) => ipcRenderer.invoke(IPC.setSkillEnabled, skill, enabled),
+  listInstalledSkills: () => ipcRenderer.invoke(IPC.listInstalledSkills),
   onRunUpdate: (listener) => {
     const forward = (_event: IpcRendererEvent, activity: RunActivity) => listener(activity)
     ipcRenderer.on(IPC.runUpdate, forward)

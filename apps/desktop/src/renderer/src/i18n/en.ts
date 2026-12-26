@@ -36,6 +36,7 @@ export const en = {
     profile: 'Profile',
     workspaces: 'Workspaces',
     ai: 'AI providers',
+    skills: 'Skills',
     mcp: 'MCP access',
     logs: 'Logs'
   },
@@ -367,6 +368,50 @@ export const en = {
     unlocking: 'Checking…',
     unlockWrong: 'Wrong password. Try again.',
     unlockError: 'The password could not be checked. Try again.'
+  },
+  skills: {
+    usedTitle: 'Used by SocialithOS',
+    usedHint: 'Third-party skills, audited and pinned to one version. When you turn one off, no AI gets its instructions or rules, in any workspace. An AI can read the full instructions only if you allow it the tool for that. The local checks stay on, in Content Studio and as MCP tools, because they are part of the app.',
+    loading: 'Loading skills…',
+    loadError: 'The skills could not be read.',
+    saveError: 'The change was not saved. Try again.',
+    linkError: 'The link could not be opened.',
+    retry: 'Retry',
+    commit: 'commit',
+    license: (name: string): string => `${name} license`,
+    audited: (date: string): string => `audited on ${date}`,
+    verdicts: { allowed: 'Allowed', restricted: 'With restrictions', rejected: 'Rejected' },
+    matches: 'Matches the audit',
+    differs: 'Differs from the audit',
+    differsHint: 'The copy in the app is not the audited one, so no AI gets its instructions. Reinstall SocialithOS.',
+    on: 'On',
+    off: 'Off',
+    toggle: (name: string): string => `Let the AI use ${name}`,
+    stagesLabel: 'For',
+    stages: {
+      research: 'research', plan: 'editorial plan', copy: 'post copy', carousel: 'carousels', reel: 'Reels', story: 'stories',
+      community: 'comments and messages', analytics: 'results', profile: 'profile'
+    },
+    uses: {
+      ideas: 'The idea proposals follow its rules.',
+      checks: 'Content Studio has local checks taken from it.',
+      none: 'No feature of the app uses it yet.'
+    },
+    details: (count: number): string => count === 0 ? 'Description' : `Description and restrictions (${count})`,
+    /** The registry is in English, so it needs no other text here. */
+    restrictionTexts: {},
+    accountTitle: 'Installed in your accounts',
+    accountHint: 'Found in the Claude and Codex folders of this computer. The list is read-only and stays here. It can include skills of plugins you turned off.',
+    accountAudit: 'The AI features of SocialithOS start with these skills turned off. To add one to the app, its license and files must first be audited and pinned to one version.',
+    accountError: 'The skill folders could not be read. Try again.',
+    refresh: 'Refresh',
+    search: 'Search by name or description',
+    accounts: { codex: 'Codex', claude: 'Claude' },
+    count: (shown: number, total: number): string => shown === total ? String(total) : `${shown} of ${total}`,
+    none: 'no skills found.',
+    noMatch: 'No skill matches the search.',
+    unreadable: 'Its description cannot be read.',
+    origins: { personal: 'Personal', builtIn: 'Built-in', plugin: 'Plugin' }
   },
   mcp: {
     title: 'MCP access',

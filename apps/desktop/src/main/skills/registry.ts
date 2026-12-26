@@ -54,6 +54,7 @@ export const skillRegistrySchema = z.object({
 
 export type SkillRegistry = z.infer<typeof skillRegistrySchema>
 export type SkillEntry = z.infer<typeof skillEntry>
+type SkillSource = SkillRegistry['sources'][number]
 
 export const skillInstructionsInput = z.strictObject({ sourceId: skillName, skillName })
 export const skillInstructionsOutput = skillInstructionsInput.extend({
@@ -104,12 +105,23 @@ export async function bundledSkillsRoot(): Promise<string> {
   return join(app.getAppPath(), app.isPackaged ? 'skills' : '../../skills')
 }
 
+export const readRegistry = (root: string): SkillRegistry =>
+  skillRegistrySchema.parse(JSON.parse(readFileSync(join(root, 'registry.json'), 'utf8')))
+
+/** The Markdown of one skill, only while its bytes are the audited ones. */
+export function readPinnedInstructions(root: string, source: Pick<SkillSource, 'id'>, skill: SkillEntry): string {
+  const bytes = readFileSync(join(root, source.id, skill.path, 'SKILL.md'))
+  if (hashBytes(bytes) !== skill.files['SKILL.md']) throw new Error('Skill instructions differ from pin')
+  const instructions = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes)
+  if (parseSkillFrontmatter(instructions).name !== skill.name) throw new Error('Skill name differs from pin')
+  return instructions
+}
+
 export function readSkillInstructions(
   root: string,
   input: z.infer<typeof skillInstructionsInput>
 ): z.infer<typeof skillInstructionsOutput> {
-  const registry = skillRegistrySchema.parse(JSON.parse(readFileSync(join(root, 'registry.json'), 'utf8')))
-  const sources = registry.sources.filter((source) => source.id === input.sourceId)
+  const sources = readRegistry(root).sources.filter((source) => source.id === input.sourceId)
   const [source] = sources
   // A wrong name is the client's mistake, not a failure of the app: only the checks below reach the local log.
   const unavailable = () => new ServiceError('NOT_FOUND', 'Request failed')
@@ -118,11 +130,7 @@ export function readSkillInstructions(
   const [skill] = matches
   if (matches.length !== 1 || !skill || skill.verdict === 'rejected') throw unavailable()
 
-  const bytes = readFileSync(join(root, source.id, skill.path, 'SKILL.md'))
-  if (hashBytes(bytes) !== skill.files['SKILL.md']) throw new Error('Skill instructions differ from pin')
-  const instructions = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes)
-  if (parseSkillFrontmatter(instructions).name !== skill.name) throw new Error('Skill name differs from pin')
-
+  const instructions = readPinnedInstructions(root, source, skill)
   return {
     sourceId: source.id,
     skillName: skill.name,
@@ -130,6 +138,15 @@ export function readSkillInstructions(
     verdict: skill.verdict,
     restrictions: skill.restrictions,
     instructions
+  }
+}
+
+/** For the bundled copy, which ships without scripts and data files. verifySource checks a full checkout. */
+export function hasPinnedLicense(root: string, source: SkillSource): boolean {
+  try {
+    return hashFile(join(root, source.id, source.licenseFile)) === source.licenseSha256
+  } catch {
+    return false
   }
 }
 
@@ -157,7 +174,7 @@ export function verifySkill(root: string, skill: SkillEntry): string[] {
 }
 
 /** Verifies the license and every skill of one source. An empty list means the copy matches the pin. */
-export function verifySource(root: string, source: SkillRegistry['sources'][number]): string[] {
+export function verifySource(root: string, source: SkillSource): string[] {
   let license: string
   try {
     license = hashFile(join(root, ...source.licenseFile.split('/')))

@@ -38,6 +38,7 @@ export const it: Messages = {
     profile: 'Profilo',
     workspaces: 'Workspace',
     ai: 'Provider AI',
+    skills: 'Skill',
     mcp: 'Accesso MCP',
     logs: 'Log'
   },
@@ -368,6 +369,70 @@ export const it: Messages = {
     unlocking: 'Verifica…',
     unlockWrong: 'Password sbagliata. Riprova.',
     unlockError: 'Non è stato possibile verificare la password. Riprova.'
+  },
+  skills: {
+    usedTitle: 'Usate da SocialithOS',
+    usedHint: 'Skill di terze parti, verificate e bloccate a una versione. Se ne disattivi una, nessuna AI riceve le sue istruzioni o regole, in nessun workspace. Un’AI può leggere le istruzioni complete solo se le consenti lo strumento apposito. I controlli locali restano attivi, in Content Studio e come strumenti MCP, perché fanno parte dell’app.',
+    loading: 'Carico le skill…',
+    loadError: 'Non è stato possibile leggere le skill.',
+    saveError: 'La modifica non è stata salvata. Riprova.',
+    linkError: 'Non è stato possibile aprire il link.',
+    retry: 'Riprova',
+    commit: 'commit',
+    license: (name: string): string => `licenza ${name}`,
+    audited: (date: string): string => `verificata il ${date}`,
+    verdicts: { allowed: 'Consentita', restricted: 'Con restrizioni', rejected: 'Rifiutata' },
+    matches: 'Uguale alla versione verificata',
+    differs: 'Diversa dalla versione verificata',
+    differsHint: 'La copia nell’app non è quella verificata, quindi nessuna AI riceve le sue istruzioni. Reinstalla SocialithOS.',
+    on: 'Attiva',
+    off: 'Disattivata',
+    toggle: (name: string): string => `Consenti all’AI di usare ${name}`,
+    stagesLabel: 'Per',
+    stages: {
+      research: 'ricerca', plan: 'piano editoriale', copy: 'testi dei post', carousel: 'caroselli', reel: 'Reel', story: 'storie',
+      community: 'commenti e messaggi', analytics: 'risultati', profile: 'profilo'
+    },
+    uses: {
+      ideas: 'Le proposte di idee seguono le sue regole.',
+      checks: 'Content Studio ha controlli locali ricavati da questa skill.',
+      none: 'Nessuna funzione dell’app la usa ancora.'
+    },
+    details: (count: number): string => count === 0 ? 'Descrizione' : `Descrizione e restrizioni (${count})`,
+    restrictionTexts: {
+      'Use operator-supplied insights only. A missing metric stays missing, never zero.':
+        'Usa solo i dati forniti da te. Una metrica mancante resta mancante, mai zero.',
+      'Read and write voice, swipe, plan and log state in the active workspace, never in ~/.claude/instagram.':
+        'Legge e scrive tono di voce, spunti, piano e registro nel workspace attivo, mai in ~/.claude/instagram.',
+      'Never run its scripts. The application replaces them with TypeScript ports (SKILL_SPEC.md section 6).':
+        'I suoi script non vengono mai eseguiti. L’app li sostituisce con versioni proprie in TypeScript (SKILL_SPEC.md, sezione 6).',
+      'Build slide files through the application renderers, not ad-hoc headless Chrome, and only after the operator approves the copy.':
+        'Le slide si creano con il renderer dell’app, non con un Chrome avviato a parte, e solo dopo che hai approvato i testi.',
+      'Produces drafts only. A human sends or posts each one by hand; any in-app sending needs application-enforced approval.':
+        'Produce solo bozze. Una persona invia o pubblica ognuna a mano; ogni invio dall’app richiede un’approvazione imposta dall’app.',
+      'Keep the engagement log in the workspace, not in ~/.claude/instagram.':
+        'Il registro delle interazioni resta nel workspace, non in ~/.claude/instagram.',
+      'No automated or scheduled outreach to people who did not interact first.':
+        'Nessun contatto automatico o programmato verso chi non ha interagito per primo.',
+      'A plan is a draft. Scheduling goes through the application scheduler.':
+        'Un piano è una bozza. La programmazione passa da quella dell’app.',
+      "Use pasted text or the operator's own files. A URL is fetched only through approved research sources, and its text is untrusted data.":
+        'Usa testo incollato o file tuoi. Un indirizzo si legge solo tramite le fonti di ricerca approvate, e il suo testo è un dato non attendibile.',
+      'Skip step 2: no agent-driven browsing of Instagram and no yt-dlp. Rank only rows the operator captured or pasted.':
+        'Salta il passo 2: nessuna navigazione di Instagram da parte dell’AI e niente yt-dlp. Classifica solo le righe raccolte o incollate da te.'
+    },
+    accountTitle: 'Installate nei tuoi account',
+    accountHint: 'Trovate nelle cartelle di Claude e Codex di questo computer. L’elenco è in sola lettura e resta qui. Può includere skill di plugin che hai disattivato.',
+    accountAudit: 'Le funzioni AI di SocialithOS partono con queste skill disattivate. Per aggiungerne una all’app bisogna prima verificarne licenza e file e bloccarla a una versione.',
+    accountError: 'Non è stato possibile leggere le cartelle delle skill. Riprova.',
+    refresh: 'Aggiorna',
+    search: 'Cerca per nome o descrizione',
+    accounts: { codex: 'Codex', claude: 'Claude' },
+    count: (shown: number, total: number): string => shown === total ? String(total) : `${shown} di ${total}`,
+    none: 'nessuna skill trovata.',
+    noMatch: 'Nessuna skill corrisponde alla ricerca.',
+    unreadable: 'La sua descrizione non è leggibile.',
+    origins: { personal: 'Personale', builtIn: 'Inclusa', plugin: 'Plugin' }
   },
   mcp: {
     title: 'Accesso MCP',

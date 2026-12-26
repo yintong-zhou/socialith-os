@@ -38,6 +38,7 @@ import {
 } from '../services/drafts'
 import { getNicheBrief, nicheBriefOutput, nicheBriefView, saveNicheBrief } from '../services/niche-validation'
 import { nicheBriefFields } from '../../shared/niche'
+import { isSkillEnabled } from '../skills/catalog'
 import { bundledSkillsRoot, readSkillInstructions, skillInstructionsInput, skillInstructionsOutput } from '../skills/registry'
 import { listAssets } from '../storage/assets'
 import type { Store } from '../storage/store'
@@ -223,7 +224,10 @@ function registerReadTools(server: McpServer, store: Store, workspaceId: string,
     },
     async (input) => {
       const root = skillsRoot ?? await bundledSkillsRoot()
-      return toolResult(skillInstructionsOutput, () => readSkillInstructions(root, input))
+      return toolResult(skillInstructionsOutput, () => {
+        if (!isSkillEnabled(store, input)) throw new ServiceError('NOT_FOUND', 'The operator turned this skill off in Settings')
+        return readSkillInstructions(root, input)
+      })
     }
   )
   server.registerTool(

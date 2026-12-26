@@ -20,6 +20,7 @@ import { performanceOutput, publicationsOutput, publicationsView } from '../serv
 import { createDraft, draftSchema } from '../services/drafts'
 import { setNicheDecision } from '../services/niche-validation'
 import { listPublications } from '../services/publications'
+import { setSkillEnabled } from '../skills/catalog'
 import { bundledSkillsRoot, skillRegistrySchema } from '../skills/registry'
 import { importAsset } from '../storage/assets'
 import {
@@ -217,6 +218,10 @@ describe('MCP protocol', () => {
       ...args, commit: source.commit, verdict: skill.verdict, restrictions: skill.restrictions,
       instructions: instructions.toString('utf8')
     })
+    // In a session that is already open.
+    setSkillEnabled(store, directory, args, false)
+    expectToolError(await client.callTool({ name, arguments: args }), 'The operator turned this skill off in Settings')
+    setSkillEnabled(store, directory, args, true)
     writeFileSync(markdownPath, 'Unexpected Markdown')
     expectToolError(await client.callTool({ name, arguments: args }), 'Request failed')
     expectToolError(await client.callTool({ name, arguments: { ...args, skillName: 'unknown' } }), 'Request failed')
@@ -226,7 +231,7 @@ describe('MCP protocol', () => {
     expectToolError(await client.callTool({ name, arguments: args }), 'Request failed')
 
     expect(store.db.select().from(agentAuditEvents).all()).toMatchObject(
-      ['failed', 'succeeded', 'failed', 'failed', 'failed'].map((outcome) => ({ operation: name, outcome, targetId: null }))
+      ['failed', 'succeeded', 'failed', 'failed', 'failed', 'failed'].map((outcome) => ({ operation: name, outcome, targetId: null }))
     )
   })
 

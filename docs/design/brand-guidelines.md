@@ -207,6 +207,7 @@ All pairs meet AA. Re-test any new pair, in both themes and in every state, befo
 | Settings | `settings-2` |
 | Settings › Profile | `user-round` |
 | Settings › AI providers | `bot` |
+| Settings › Skills | `puzzle` |
 | Settings › MCP access | `plug` |
 | AI suggestions | `sparkles` |
 

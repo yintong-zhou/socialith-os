@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Bot, BriefcaseBusiness, Plug, ScrollText, UserRound, type LucideIcon } from 'lucide-react'
+import { Bot, BriefcaseBusiness, Plug, Puzzle, ScrollText, UserRound, type LucideIcon } from 'lucide-react'
 import { KeptPages } from '@/components/layout/kept-pages'
 import { AgentPage } from '@/features/agent/agent-page'
 import { ProfileSection } from '@/features/profile/profile-section'
@@ -9,6 +9,7 @@ import type { LocalProfile } from '../../../../shared/profile'
 import type { StudioWorkspace } from '../../../../shared/studio'
 import { LogsPage } from './logs-page'
 import { McpSettingsPage } from './mcp-settings'
+import { SkillsPage } from './skills-page'
 import { WorkspacesPage } from './workspaces-page'
 
 type SectionProps = {
@@ -30,6 +31,7 @@ export const settingsSections = [
   { id: 'workspaces', icon: BriefcaseBusiness, render: (p: SectionProps) => <WorkspacesPage workspaces={p.workspaces} workspaceId={p.workspaceId}
     loading={p.workspacesLoading} onCreate={p.onCreateWorkspace} onChange={p.onWorkspacesChange} /> },
   { id: 'ai', icon: Bot, render: (p: SectionProps) => <AgentPage workspaceId={p.workspaceId} /> },
+  { id: 'skills', icon: Puzzle, render: () => <SkillsPage /> },
   { id: 'mcp', icon: Plug, render: (p: SectionProps) => <McpSettingsPage onWorkspacesChange={p.onWorkspacesChange} /> },
   { id: 'logs', icon: ScrollText, render: (p: SectionProps) => <LogsPage workspaceId={p.workspaceId} onOpenAi={p.onOpenAi} /> }
 ] as const satisfies readonly { id: string; icon: LucideIcon; render: (props: SectionProps) => ReactNode }[]

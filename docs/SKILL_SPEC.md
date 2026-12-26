@@ -37,6 +37,15 @@ $env:SOCIALITH_TEST_SKILL_SOURCE = '<path to the extracted checkout>'
 pnpm.cmd --filter @socialith/desktop exec vitest run src/main/skills
 ```
 
+### Settings page and switch
+
+**Settings › Skills** ([YIN-79](https://linear.app/yintong/issue/YIN-79)) has two lists.
+
+- **Used by SocialithOS** is this registry: source, commit, license, audit date, verdict, restrictions, description, content stages and current use. Stages and use are in [skills.ts](../apps/desktop/src/shared/skills.ts), and a test fails when a pinned skill has no entry or a restriction has no Italian text.
+  - **Audit check.** The page compares the license and `SKILL.md` with the pin each time it opens. The packaged app ships only those files, so `verifySource` stays a check for the repository. A copy that differs is marked, its description is hidden, and MCP refuses its instructions.
+  - **Switch.** Skills are on by default. Off means that no AI gets the skill's instructions through `get_skill_instructions` or its rules in a prompt, in every workspace and also in a session that is already open. The TypeScript checks of section 6 are app code and stay on, in Content Studio and as MCP tools such as `lint_caption`. The switches are stored in `disabled_skills` ([DATABASE.md](DATABASE.md)).
+- **Installed in your accounts** shows the names and descriptions found in the operator's Claude and Codex folders. AI runs start with them off: Codex with `skills.include_instructions=false`, which matters because `~/.agents/skills` does not depend on `CODEX_HOME`, and Claude Code with `--safe-mode` and `--disable-slash-commands`. The Claude Code terminal has no such option. It only has its own profile, apart from the folders listed here ([ADR 0005](adr/0005-embedded-claude-code-terminal.md)). To use a skill in the app, audit it with section 4 and pin it here. What main may read is in [SECURITY.md](SECURITY.md#skill-folders-of-the-operators-accounts).
+
 ## 3. Updating a pin
 
 A new commit is a new audit. Fetch the tarball for the exact commit into an empty directory under `.tmp/`, review the diff against the pinned commit with the checklist in section 4, update the entry and its hashes, and run the check above. Never pin a branch name or a tag alone.
@@ -122,7 +131,7 @@ Approved by the owner on 2026-12-20. Python subprocesses were rejected: every us
 | `ig-human/detect.py` | `apps/desktop/src/shared/writing-checks.ts`: the Content Studio writing checks on the caption and the script, and the `check_writing` MCP tool. Framed as writing checks, never as an AI detector. | Done |
 | `ig-viral/swipe.py` | | Not planned until research capture needs it |
 
-Prompts can also follow a skill's editorial rules, rewritten in our own words. Idea proposals ([AGENT_RUNTIME.md](AGENT_RUNTIME.md#idea-proposals), YIN-74) take from `ig-plan` the mix of proof, teach, opinion, story and offer, and the rule to propose an angle instead of a topic. No skill file is loaded into the prompt, `ig-viral` step 2 stays barred and `hooks.json` is not used.
+Prompts can also follow a skill's editorial rules, rewritten in our own words. Idea proposals ([AGENT_RUNTIME.md](AGENT_RUNTIME.md#idea-proposals), YIN-74) take from `ig-plan` the mix of proof, teach, opinion, story and offer, and the rule to propose an angle instead of a topic. With `ig-plan` turned off in Settings, the prompt leaves out how to mix the kinds and the angle rule. No skill file is loaded into the prompt, `ig-viral` step 2 stays barred and `hooks.json` is not used.
 
 Porting notes: Python counts code points and treats `\b`, `\w` and `\d` as Unicode, while JavaScript does not. The ports count with `Array.from` and use Unicode property classes, and the tests cover accented words and emoji. Review `hooks.json` line by line before a port ships it as data. `hookscore.py` does not read `hooks.json`; only `swipe.py` compiles its patterns, so that review waits until a hook formula classifier is scoped.
 

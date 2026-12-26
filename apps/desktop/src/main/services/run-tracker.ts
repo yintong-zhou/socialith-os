@@ -6,6 +6,7 @@ import { stepTimes, STORED_OUTCOMES, workTime } from '../../shared/activity'
 import { runHistory } from '../storage/schema'
 import type { Store } from '../storage/store'
 import { errorDetails, logEvent } from './app-log'
+import { plainText } from './plain-text'
 
 /** Below this the median says more about luck than about the next run. */
 const MIN_TYPICAL_RUNS = 3
@@ -24,14 +25,10 @@ type Running = { activity: RunActivity; controller: AbortController; sentAt: num
 /** `cancelled` tells work that stopped early from work that ended by itself, when the result alone cannot. */
 type TrackOptions<T> = { outcome: (result: T, cancelled: boolean) => RunOutcome }
 
-/** One line of plain text from the AI, without control or format characters such as bidi overrides. */
-const plain = (text: string | undefined): string | undefined =>
-  text?.replace(/[\p{Cc}\p{Cf}\s]+/gu, ' ').trim().slice(0, MAX_DETAIL_LENGTH) || undefined
-
 const sameSource = (a: RunSource | undefined, b: RunSource | undefined): boolean => a?.provider === b?.provider && a?.model === b?.model
 
 function readEntry(step: RunEntry['step'], at: number, { query, url, source }: RunStepDetail): RunEntry {
-  const [safeQuery, safeUrl] = [plain(query), plain(url)]
+  const [safeQuery, safeUrl] = [plainText(query, MAX_DETAIL_LENGTH), plainText(url, MAX_DETAIL_LENGTH)]
   return { step, at, ...(safeQuery && { query: safeQuery }), ...(safeUrl && { url: safeUrl }), ...(source && { source }) }
 }
 

@@ -6,6 +6,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { NicheBriefFields } from '../../shared/niche'
 import type { IdeaStatus } from '../../shared/research'
 import { MAX_PROMPT_LENGTH } from '../agents/codex'
+import { setSkillEnabled } from '../skills/catalog'
+import { bundledSkillsRoot } from '../skills/registry'
 import { openStore, type Store } from '../storage/store'
 import { ensureWorkspace } from './drafts'
 import { saveNicheBrief, setNicheDecision } from './niche-validation'
@@ -54,6 +56,19 @@ it('sends the brief and every existing title of the active workspace, with web s
   expect(request.prompt).toContain('Existing ideas: ["Archived idea","Saved idea"]')
   expect(request.prompt).toContain('Niche brief: {"niche":"Harbours","audience":"Hobbyists","positioning":"Practical","pillars":["Light","Gear","Places"]}')
   expect(request.prompt).not.toMatch(/Foreign|Excluded|excluded/)
+})
+
+it('leaves the rules of ig-plan out when the operator turned the skill off', async () => {
+  const session = provider({ ideas: [idea] })
+  await propose(session)
+  setSkillEnabled(store, await bundledSkillsRoot(), { sourceId: 'instagram-agent-skill', skillName: 'ig-plan' }, false)
+  expect(await propose(session)).toMatchObject({ status: 'completed' })
+  const [on, off] = session.start.mock.calls.map(([, { prompt }]) => prompt!)
+  for (const rule of ['An angle, not a topic', 'Mix them, with teach and opinion most often']) {
+    expect(on).toContain(rule)
+    expect(off).not.toContain(rule)
+  }
+  expect(off).toContain('kind: ')
 })
 
 it('returns checked ideas and saves nothing', async () => {

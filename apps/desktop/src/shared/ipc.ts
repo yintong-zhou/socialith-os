@@ -16,6 +16,7 @@ import type { PublicationInput, PublicationLibrary, SnapshotInput } from './publ
 import type { PlanSlot, PlanSlotInput, ProposeWeekRequest, ProposeWeekResult } from './plan'
 import type { LocalProfile } from './profile'
 import type { AddIdeaResult, IdeaInput, IdeaStatus, ProposeIdeasResult, ResearchIdea } from './research'
+import type { InstalledSkills, PinnedSource, SkillRef } from './skills'
 import type { DraftFields, MediaPreview, StudioAsset, StudioDraft, StudioLibrary, StudioResult, StudioTemplate, StudioVersion, StudioWorkspace, TemplateInput } from './studio'
 import type { StudioRenderInput } from './studio-render'
 
@@ -112,6 +113,9 @@ export const IPC = {
   claudeEvent: 'claude:event',
   listRuns: 'runs:list',
   cancelRun: 'runs:cancel',
+  listPinnedSkills: 'skills:list-pinned',
+  setSkillEnabled: 'skills:set-enabled',
+  listInstalledSkills: 'skills:list-installed',
   /** Main to renderer only: the state of one run after each change. */
   runUpdate: 'runs:update'
 } as const
@@ -255,6 +259,12 @@ export type SocialithApi = {
   listRuns: (workspaceId: string | null) => Promise<RunOverview>
   /** Works for every AI run and render, by the id the renderer gave it. */
   cancelRun: (runId: string) => Promise<void>
+  /** The pinned registry, with the check against the audited files and the operator's switches. */
+  listPinnedSkills: () => Promise<PinnedSource[]>
+  /** For every workspace. A skill that is off gives no AI its instructions or rules. */
+  setSkillEnabled: (skill: SkillRef, enabled: boolean) => Promise<void>
+  /** Names and descriptions from the fixed skill folders of the usual Claude and Codex profiles. Read-only, never sent or stored. */
+  listInstalledSkills: () => Promise<InstalledSkills>
   /** Returns the unsubscribe function. */
   onRunUpdate: (listener: (activity: RunActivity) => void) => () => void
 }
