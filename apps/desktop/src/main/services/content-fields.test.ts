@@ -69,7 +69,7 @@ describe('generateContentFields', () => {
     for (const excluded of ['formats', 'assessment', 'decision', 'comparison', 'competitors', 'sourceUrl', 'status', idea.id, idea.sourceUrl, idea.niche, 'Excluded']) {
       expect(prompt).not.toContain(excluded)
     }
-    expect(prompt).toContain("The account profile's voice leads; the selected tone only shades it.")
+    expect(prompt).toContain("The account profile's voice leads; the selected tone only shades it. Make that voice audible in at least one sentence")
     expect(prompt).toContain('The profile is not a source of facts about the post.')
     expect(prompt).toContain("never present its numbers or results as the account's own")
     expect(prompt).toContain('Use only facts in the draft brief or linked idea')
@@ -185,7 +185,7 @@ describe('readFields', () => {
 })
 
 describe('the rules of the skills', () => {
-  const [hook, noSecondHook, plain] = ['It is the hook', 'do not write a second one', 'Plain writing: everyday words']
+  const [hook, noSecondHook, plain] = ['Open on the most surprising fact', 'do not write a second one', 'Plain writing: everyday words']
   it('follow the format, the requested fields and the language', () => {
     const reel = promptFor(request, 'en', {}, skills)
     expect(reel).toContain(noSecondHook)

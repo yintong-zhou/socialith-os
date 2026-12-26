@@ -104,7 +104,7 @@ Content Studio's **Generate with AI** panel ([YIN-64](https://linear.app/yintong
 
 **Generate all** and each field's **Regenerate** start an ephemeral turn with no workspace tools and web search disabled. The turn passes the chosen `model`, `effort` and an `outputSchema` with only the requested fields. The prompt carries the draft's caption and script as quoted data, the format, the tone of voice, the UI language and the current field values, so one regenerated field stays consistent with the others. When a requested field already has text, the prompt asks for a clearly different version of it, and the panel says so if the model still returns the same text. It also carries up to three pieces of workspace context ([YIN-71](https://linear.app/yintong/issue/YIN-71), [YIN-75](https://linear.app/yintong/issue/YIN-75)), quoted as data too:
 
-- **Niche brief:** niche, audience, positioning, voice and pillars. The brief's voice leads and the selected tone only shades it. A brief marked No-go is left out. Its formats, assessment, decision and competitors are never sent.
+- **Niche brief:** niche, audience, positioning, voice and pillars. The brief's voice leads, must be heard in at least one sentence, and the selected tone only shades it. A brief marked No-go is left out. Its formats, assessment, decision and competitors are never sent.
 - **Linked idea:** title and evidence, for topic and angle. The prompt forbids copying its wording or presenting its numbers as the account's own. The source URL is never sent.
 - **Planned slot:** the angle, pillar and recurring format of the slot the draft fills. The angle is what the post is about. The prompt says that the plan is not a source of facts.
 

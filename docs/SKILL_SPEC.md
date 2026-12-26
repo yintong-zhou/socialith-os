@@ -145,7 +145,7 @@ Prompts follow the editorial rules of the pinned skills, condensed in our own wo
 
 - **Rules.** Each set is in [rules.ts](../apps/desktop/src/main/skills/rules.ts) with the skill and the commit it was written from. A test fails when the pinned commit changes, until the set is reviewed (section 3). No skill file is loaded into a prompt, `ig-viral` step 2 stays barred and `hooks.json` is not used.
 - **One run.** The skills of a stage apply in one prompt, in order. `ig-human` is not a second AI call.
-- **Format and language.** The first line of a caption is the hook, except for a Reel, whose video already has one. The plain writing rules exist for English and for Italian.
+- **Format and language.** The first line of a caption is the hook and opens on the most surprising fact of the brief, except for a Reel, whose video already has a hook. The plain writing rules exist for English and for Italian.
 - **Left out on purpose.** The posting quotas of `ig-plan`, because the cadence comes from the brief, and every claim about reach.
 - **Off means editorial rules only.** What the app checks in an answer, the ban on invented facts and the ban on promises of reach stay in the prompt whatever skills are on.
 - **Seen before, recorded after.** Each panel lists the skills of its run with the switch of **Settings › Skills**, which applies to every workspace. Main reads the switches once when the run starts, writes the prompt with them and records the same names in `run_history`.

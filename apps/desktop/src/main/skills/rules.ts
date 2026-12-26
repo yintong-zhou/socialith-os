@@ -21,7 +21,7 @@ const planRules = {
 const captionRules: Record<ContentField, (format: ContentFormat | null) => string> = {
   title: (format) => (format === 'reel'
     ? 'The video already has its hook, so do not write a second one: say plainly what the viewer gets from it or can do next.'
-    : 'It is the hook: short, concrete and complete before the cut.') + ' No greeting, no emoji as the first character, and no request if the description already makes one.',
+    : 'It is the hook: short, concrete and complete before the cut. Open on the most surprising fact, number, cost or mistake in the brief, not on the name of the topic; the search keyword can wait for the description. If the brief has none, make a plain claim it supports.') + ' No greeting, no emoji as the first character, and no request if the description already makes one.',
   description: () => 'Two to six short paragraphs with a blank line between them, no longer than the content needs. Use the phrase people would search for in a normal sentence. One request in the whole caption, title included: save it, send a message, or comment one word that is easy to type. Never promise something in return that the brief does not mention. Emoji only where punctuation would go.',
   hashtags: () => 'They label the topic: each one names something this post is about.'
 }
