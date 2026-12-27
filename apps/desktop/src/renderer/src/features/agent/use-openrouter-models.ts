@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import type { OpenRouterModel, OpenRouterModelsResult } from '../../../../shared/ai-provider'
 
 export type OpenRouterListStatus = Exclude<OpenRouterModelsResult['status'], 'completed'> | 'error'
@@ -10,7 +10,7 @@ export function useOpenRouterModels() {
   const [loading, setLoading] = useState(false)
   const running = useRef(false)
 
-  async function load() {
+  const load = useCallback(async () => {
     // A page can ask again before the first answer.
     if (running.current) return
     running.current = true
@@ -25,7 +25,7 @@ export function useOpenRouterModels() {
       else setStatus(listed.status)
     } catch { setStatus('error') }
     finally { running.current = false; setLoading(false) }
-  }
+  }, [])
 
   return { models, status, loading, load }
 }
