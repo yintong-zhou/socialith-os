@@ -75,6 +75,7 @@ it('exports the requested immutable version in order and leaves no partial packa
   const parent = join(directory, 'exports')
   mkdirSync(parent)
   const { folder } = await exportStudioPackage(store, plan, parent)
+  expect(folder).toMatch(/^review-only-socialith-v1-/)
   const manifest = JSON.parse(readFileSync(join(parent, folder, 'manifest.json'), 'utf8'))
   expect(manifest).toMatchObject({
     revision: 1, caption: 'Saved caption', script: 'Saved script', format: 'carousel',

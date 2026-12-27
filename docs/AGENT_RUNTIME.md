@@ -123,7 +123,7 @@ The prompt follows the rules of `ig-caption` and then `ig-human`, unless the ope
 
 Suggestions live in the panel's memory. **Apply to caption** only fills the caption field. Saving a revision is the write, and approval stays in the editorial review. The prompt forbids invented facts and promises of reach.
 
-Claude Code can also work as an MCP client: the operator runs it with MCP access to the workspace, grants `get_draft` and `update_draft`, and asks it to write into a saved draft's caption. `update_draft` adds a version, which Content Studio reports as a newer version.
+Claude Code can also work as an MCP client: the operator runs it with MCP access to the workspace, grants `get_draft` and `update_draft`, and asks it to write into a saved draft's caption. `update_draft` takes the ID of the version that Claude Code read. It adds a version, which Content Studio reports as a newer version, and is refused if the draft changed in the meantime.
 
 ## Scenes and slides
 

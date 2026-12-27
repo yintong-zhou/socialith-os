@@ -8,7 +8,7 @@ const now = Date.UTC(2027, 0, 20, 12)
 const endOfDay = now + 12 * HOUR
 
 const entry = (id: string, status: EditorialStatus, at?: number): EditorialEntry => ({
-  draftId: id, versionId: `${id}-version`, revision: 1, caption: id, status,
+  draftId: id, versionId: `${id}-version`, revision: 1, caption: id, status, publishedBefore: null,
   review: status === 'draft' ? null : {
     id: `${id}-review`, versionId: `${id}-version`, revision: 1, submittedAt: 0, decision: status === 'inReview' ? null : 'approved',
     decidedAt: null, planned: at === undefined ? null : { at, timeZone: 'UTC' }

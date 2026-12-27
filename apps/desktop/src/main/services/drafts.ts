@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, isNull, max, ne, type SQL } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, isNotNull, isNull, max, ne, type SQL } from 'drizzle-orm'
 import { z } from 'zod'
 import { assetIdsInput as assetIds, captionInput as caption, studioDraftFields, type StudioDraft } from '../../shared/studio'
 import { VOICE_MIME } from '../storage/assets'
@@ -10,7 +10,8 @@ const dateTime = z.iso.datetime()
 
 export const draftIdInput = z.strictObject({ draftId: id })
 export const createDraftInput = z.strictObject({ caption, assetIds: assetIds.optional() })
-export const updateDraftInput = draftIdInput.extend({ caption: caption.optional(), assetIds: assetIds.optional() })
+/** An agent must name the version it read, so an old read cannot replace newer text of the operator (YIN-77). */
+export const updateDraftInput = draftIdInput.extend({ expectedVersionId: id, caption: caption.optional(), assetIds: assetIds.optional() })
   .refine((input) => input.caption !== undefined || input.assetIds !== undefined, 'Provide a caption or asset IDs')
 const createVersionInput = studioDraftFields.partial({ platform: true, script: true, format: true, assetIds: true })
 const reviseVersionInput = studioDraftFields.partial().extend({ draftId: id, expectedVersionId: id.optional() })
@@ -165,7 +166,7 @@ export function reviseDraft(store: DraftStore, workspaceId: string, input: z.inp
     const draft = readDraft(tx, workspaceId, draftId)
     if (draft.archivedAt !== null) throw new ServiceError('ARCHIVED', 'Draft is archived')
     if (expectedVersionId && draft.version.id !== expectedVersionId) {
-      throw new ServiceError('CONFLICT', 'Draft has a newer version')
+      throw new ServiceError('CONFLICT', 'Draft has a newer version. Read it again before updating.')
     }
     const version = insertVersion(tx, {
       workspaceId,
@@ -189,6 +190,17 @@ export function listDrafts(store: Store, workspaceId: string): Draft[] {
   return readDrafts(store.db, workspaceId, isNull(contents.archivedAt))
 }
 
+/** The drafts archived last come first. */
+export function listArchivedDrafts(store: Store, workspaceId: string): Draft[] {
+  return readDrafts(store.db, workspaceId, isNotNull(contents.archivedAt))
+    .sort((a, b) => b.archivedAt!.localeCompare(a.archivedAt!))
+}
+
+/** Current captions by draft id, archived drafts too. Ids that are not drafts of the workspace are left out. */
+export function draftCaptions(store: Store, workspaceId: string, draftIds: string[]): Map<string, string> {
+  return new Map(readDrafts(store.db, workspaceId, inArray(contents.id, draftIds)).map(({ id, version }) => [id, version.caption]))
+}
+
 export function listDraftVersions(store: Store, workspaceId: string, draftId: string): Draft['version'][] {
   const versions = readDrafts(store.db, workspaceId, eq(contents.id, draftId), false)
   if (versions.length === 0) throw new ServiceError('NOT_FOUND', 'Draft not found')
@@ -210,5 +222,20 @@ export function archiveDraft(store: DraftStore, workspaceId: string, draftId: st
     tx.update(contents).set({ archivedAt })
       .where(and(eq(contents.workspaceId, workspaceId), eq(contents.id, draftId))).run()
     return { ...draft, archivedAt: toIsoDate(archivedAt) }
+  }, { behavior: 'immediate' })
+}
+
+/**
+ * Undoes `archiveDraft`, for the operator only: no MCP tool calls it. An archived draft cannot change, so its versions, reviews and
+ * approval come back as they were. Using an approval still checks its fingerprint.
+ */
+export function restoreDraft(store: DraftStore, workspaceId: string, draftId: string): Draft {
+  parseDraftInput(draftIdInput, { draftId })
+  return store.db.transaction((tx) => {
+    const draft = readDraft(tx, workspaceId, draftId)
+    if (draft.archivedAt === null) return draft
+    tx.update(contents).set({ archivedAt: null })
+      .where(and(eq(contents.workspaceId, workspaceId), eq(contents.id, draftId))).run()
+    return { ...draft, archivedAt: null }
   }, { behavior: 'immediate' })
 }

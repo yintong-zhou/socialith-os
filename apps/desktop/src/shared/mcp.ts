@@ -33,4 +33,6 @@ export type McpAuditEvent = {
   operation: string
   outcome: 'succeeded' | 'denied' | 'failed'
   createdAt: number
+  /** Current caption of the draft that the call wrote. Null when the event names no draft of the workspace. */
+  draftCaption: string | null
 }

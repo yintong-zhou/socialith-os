@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils'
 import { wallTime, wallTimeFormatter } from '../../../../shared/editorial'
 import { itemsByDay, monthGrid, type CalendarItem } from '../../../../shared/editorial-grid'
 import type { PlanSlot } from '../../../../shared/plan'
-import { SlotBadge } from './plan-slot'
+import { PublishedBefore, SlotBadge } from './plan-slot'
 
 const visible = 3
 const steps: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }
@@ -79,17 +79,19 @@ export function MonthGrid({ items, month, timeZone, label, onOpen, onOpenSlot }:
                     </time>
                     {shown.length > 0 && (
                       <ul className="space-y-1">
-                        {shown.map(({ at: planned, entry, slot }) => (
+                        {shown.map(({ at: planned, publishedBefore, entry, slot }) => (
                           <li key={slot ? slot.id : entry.draftId}>
                             <button type="button" tabIndex={tab} onClick={() => slot ? onOpenSlot(slot) : onOpen(entry.draftId)}
-                              className={cn('grid w-full gap-1 rounded-input border bg-surface px-1.5 py-1 text-left text-caption text-text hover:bg-primary-soft',
+                              className={cn('grid w-full gap-1 rounded-input border bg-surface px-1.5 py-1 text-left text-caption text-text hover:bg-primary-soft @max-[55rem]:[&>span>svg]:hidden',
                                 slot && 'border-dashed border-border-control')}>
-                              {/* Under 55rem a day is too thin for the longest status: the badge keeps its icon and its name for screen readers. */}
+                              {/* Under 55rem a day is too thin for the longest status: the badge keeps its icon and its name for screen readers,
+                                  and the published marker leaves the room of its icon to the words. */}
                               <span className="flex flex-wrap items-center justify-between gap-1 @max-[55rem]:[&_svg+span]:sr-only">
                                 <time dateTime={new Date(planned).toISOString()}>{time.format(planned)}</time>
                                 {slot ? <SlotBadge slot={slot} /> : <StatusBadge status={entry.status} label={m.status[entry.status]} />}
                               </span>
                               <span className="truncate">{slot ? slot.angle : entry.caption.trim().split('\n')[0] || m.studio.untitled}</span>
+                              <PublishedBefore value={publishedBefore} />
                             </button>
                           </li>
                         ))}

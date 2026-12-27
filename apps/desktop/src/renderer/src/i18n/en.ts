@@ -886,7 +886,7 @@ export const en = {
     errors: {
       workspaceMissing: 'This workspace is no longer available.',
       draftMissing: 'This draft or revision is no longer available.',
-      draftArchived: 'This draft was archived. Open another draft to continue.',
+      draftArchived: 'This draft was archived. Restore it in Publishing, or open another draft.',
       draftChanged: 'A newer revision exists. Review it before saving your edits.',
       assetMissing: 'A media file is missing or changed. Attach a valid copy.',
       unsupportedMedia: 'Choose a valid JPEG, PNG or MP4 that matches its file extension.',
@@ -982,7 +982,14 @@ export const en = {
     listView: 'List',
     monthView: 'Month',
     moreEntries: (count: number): string => `+${count} more`,
-    fewerEntries: 'Show fewer'
+    fewerEntries: 'Show fewer',
+    publishedBefore: (version: number, date: string): string => `Version ${version} published ${date}`,
+    archived: (count: number): string => `Archived drafts (${count})`,
+    archivedHint: 'An MCP client can archive a draft. Restoring it brings back its versions, reviews and planned time.',
+    archivedOn: (date: string): string => `Archived ${date}`,
+    restore: 'Restore',
+    restoreDraft: (caption: string): string => `Restore ${caption}`,
+    restored: 'Draft restored.'
   },
   publications: {
     title: 'Published posts',

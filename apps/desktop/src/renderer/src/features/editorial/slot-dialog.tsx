@@ -2,16 +2,17 @@ import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { intlLocale, useI18n } from '@/i18n'
+import type { EditorialEntry } from '../../../../shared/editorial'
 import type { NicheBrief } from '../../../../shared/niche'
 import type { PlanSlot } from '../../../../shared/plan'
 import type { ResearchIdea } from '../../../../shared/research'
 import type { StudioError, StudioResult } from '../../../../shared/studio'
-import { SlotBadge } from './plan-slot'
+import { PublishedBefore, SlotBadge } from './plan-slot'
 import { SlotFields, slotForm, slotInput, storedInput } from './slot-fields'
 
 /** Adds one slot of the plan, or shows its details, to edit it or take it to Content Studio. It approves and publishes nothing. */
-export function SlotDialog({ workspaceId, slot, timeZone, onClose, onChanged, onStudio, onReview, onOpenStrategy }: {
-  workspaceId: string; slot: PlanSlot | null; timeZone: string
+export function SlotDialog({ workspaceId, slot, publishedBefore, timeZone, onClose, onChanged, onStudio, onReview, onOpenStrategy }: {
+  workspaceId: string; slot: PlanSlot | null; publishedBefore: EditorialEntry['publishedBefore']; timeZone: string
   onClose: () => void; onChanged: () => void
   /** Starts the draft of the slot in Content Studio, or opens the one it has. */
   onStudio: (slot: PlanSlot) => void; onReview: (draftId: string) => void; onOpenStrategy: () => void
@@ -76,6 +77,7 @@ export function SlotDialog({ workspaceId, slot, timeZone, onClose, onChanged, on
         <div className="mt-4 grid gap-5">
           <div className="grid justify-items-start gap-2">
             <SlotBadge slot={slot} />
+            <PublishedBefore value={publishedBefore} />
             <p className="break-words text-card-title">{slot.angle}</p>
           </div>
           <dl className="grid gap-x-4 gap-y-3 sm:grid-cols-2">

@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { METRICS, type MetricValues, type SnapshotInput } from '../../shared/publications'
 import { metricValues } from '../storage/schema'
 import { openStore, type Store } from '../storage/store'
-import { archiveDraft, createDraft, ensureWorkspace, reviseDraft } from './drafts'
+import { archiveDraft, createDraft, ensureWorkspace, restoreDraft, reviseDraft } from './drafts'
 import { decideEditorialReview, listEditorialCalendar, readEditorialDetail, submitEditorialReview } from './editorial'
 import { listPublications, recordPublication, removePublication, saveMetricSnapshot, setPublicationAccount, setPublicationBoosted } from './publications'
 import { listWorkspaces, removeAccount, saveAccount } from './workspaces'
@@ -105,6 +105,48 @@ it('keeps a live version published when its planned time changes, and frees the 
 
   reviseDraft(store, workspaceId, { draftId, caption: 'New revision' })
   expect(status()).toEqual(['draft', 'draft'])
+})
+
+it('keeps showing the live version after an edit, until the next one is live too or the record is removed', async () => {
+  const { workspaceId, draftId, input } = await setup()
+  const entry = () => {
+    const [listed] = listEditorialCalendar(store, workspaceId)
+    expect(readEditorialDetail(store, workspaceId, draftId).entry).toEqual(listed)
+    return listed!
+  }
+  const first = recordPublication(store, workspaceId, input, after(1)).publications[0]!.id
+  expect(entry()).toMatchObject({ status: 'published', publishedBefore: null })
+
+  const live = { revision: 1, at: publishedAt, timeZone: 'UTC' }
+  const { version } = reviseDraft(store, workspaceId, { draftId, caption: 'Second version' })
+  expect(entry()).toMatchObject({ status: 'draft', publishedBefore: live })
+  const ref = { draftId, versionId: version.id }
+  const reviewId = (await submitEditorialReview(store, workspaceId, ref, null)).entry.review!.id
+  expect(entry()).toMatchObject({ status: 'inReview', publishedBefore: live })
+  await decideEditorialReview(store, workspaceId, { ...ref, reviewId }, 'approved', async () => true)
+  expect(entry()).toMatchObject({ status: 'approved', publishedBefore: live })
+
+  const again = { ...input, reviewId, permalink: 'https://www.instagram.com/p/Synthetic02/', publishedAt: utc(after(2)) }
+  recordPublication(store, workspaceId, again, after(3))
+  expect(entry()).toMatchObject({ status: 'published', publishedBefore: live })
+  // The newest of the earlier versions.
+  reviseDraft(store, workspaceId, { draftId, caption: 'Third version' })
+  expect(entry()).toMatchObject({ status: 'draft', publishedBefore: { revision: 2, at: after(2) } })
+
+  for (const { id } of listPublications(store, workspaceId).publications) if (id !== first) removePublication(store, workspaceId, id)
+  expect(entry().publishedBefore).toEqual(live)
+  removePublication(store, workspaceId, first)
+  expect(entry().publishedBefore).toBeNull()
+})
+
+it('restores an archived published post as published, without a new review', async () => {
+  const { workspaceId, draftId, input } = await setup()
+  recordPublication(store, workspaceId, input, after(1))
+  const before = readEditorialDetail(store, workspaceId, draftId)
+  archiveDraft(store, workspaceId, draftId)
+  restoreDraft(store, workspaceId, draftId)
+  expect(before).toMatchObject({ entry: { status: 'published' }, history: [{ revision: 1 }] })
+  expect(readEditorialDetail(store, workspaceId, draftId)).toEqual(before)
 })
 
 it('refuses a time before the approval or in the future, but accepts the minute of the approval', async () => {

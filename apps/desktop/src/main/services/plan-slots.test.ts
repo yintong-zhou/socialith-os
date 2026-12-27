@@ -2,10 +2,10 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import type { PlanSlotInput } from '../../shared/plan'
+import { openSlots, type PlanSlotInput } from '../../shared/plan'
 import { openStore, type Store } from '../storage/store'
-import { archiveDraft, ensureWorkspace, reviseDraft } from './drafts'
-import { decideEditorialReview, readEditorialDetail, submitEditorialReview } from './editorial'
+import { archiveDraft, ensureWorkspace, restoreDraft, reviseDraft } from './drafts'
+import { decideEditorialReview, listEditorialCalendar, readEditorialDetail, submitEditorialReview } from './editorial'
 import { saveNicheBrief } from './niche-validation'
 import { deletePlanSlot, listPlanSlots, savePlanSlot } from './plan-slots'
 import { addResearchIdea } from './research'
@@ -105,6 +105,19 @@ it('gives a slot one draft, keeps it from deletion and stores no draft when the 
     return true
   })).rejects.toThrow(code('slotHasDraft'))
   expect(() => store.client.prepare('UPDATE plan_slots SET draft_id = ? WHERE id = ?').run(draft.id, second.id)).toThrow(/UNIQUE/)
+})
+
+it('hides the slot of an archived draft and shows it again after a restore', () => {
+  const slot = savePlanSlot(store, workspaceId, null, input)
+  const { id } = createStudioDraft(store, workspaceId, fields, undefined, slot.id)
+  const open = () => openSlots(listPlanSlots(store, workspaceId), listEditorialCalendar(store, workspaceId))
+  const before = open()
+  expect(before).toEqual([{ ...slot, draftId: id }])
+  archiveDraft(store, workspaceId, id)
+  expect(open()).toEqual([])
+  restoreDraft(store, workspaceId, id)
+  expect(open()).toEqual(before)
+  expect(readEditorialDetail(store, workspaceId, id)).toMatchObject({ entry: { status: 'draft', review: null }, slotTime: plannedAt })
 })
 
 it('keeps slots, ideas and drafts inside their workspace', async () => {

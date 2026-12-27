@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { openStore, type Store } from '../storage/store'
-import { archiveDraft, createDraft, ensureWorkspace, reviseDraft } from './drafts'
+import { archiveDraft, createDraft, ensureWorkspace, listArchivedDrafts, restoreDraft, reviseDraft } from './drafts'
 import { decideEditorialReview, exportApprovedPackage, listEditorialCalendar, readEditorialDetail, submitEditorialReview } from './editorial'
 import { resolvePlannedTime } from './editorial-time'
 import { importStudioAsset } from './studio-media'
@@ -63,6 +63,7 @@ it('requires a current human approval before preparing a manual publication pack
   expect(accepted?.entry.status).toBe('approved')
   const publishedPackage = await exportApprovedPackage(store, workspaceId, review, choose)
   expect(choose).toHaveBeenCalledOnce()
+  expect(publishedPackage!.folder).toMatch(/^socialith-v1-/)
   expect(JSON.parse(readFileSync(join(folder, publishedPackage!.folder, 'manifest.json'), 'utf8'))).toMatchObject({
     editorialApproval: { reviewId: review.reviewId, plannedAt: Date.parse('2027-01-19T08:30:00Z'), timeZone: 'Europe/Rome' }
   })
@@ -97,6 +98,29 @@ it('keeps decisions in history and invalidates approval when the date or draft v
     .toEqual(['approved', 'approved', 'changesRequested'])
   await expect(exportApprovedPackage(store, workspaceId, thirdRef, async () => directory))
     .rejects.toMatchObject({ code: 'reviewChanged' })
+})
+
+it('restores an archived post with the approval it had, still bound to its version', async () => {
+  const { workspaceId, ref } = await setup()
+  const folder = join(directory, 'exports')
+  mkdirSync(folder)
+  const sent = await submitEditorialReview(store, workspaceId, ref, plan)
+  const review = { ...ref, reviewId: sent.entry.review!.id }
+  await decideEditorialReview(store, workspaceId, review, 'approved', confirm)
+  const approved = readEditorialDetail(store, workspaceId, ref.draftId)
+  expect(approved.entry).toMatchObject({ status: 'approved', review: { id: review.reviewId, planned: { at: Date.parse('2027-01-19T08:30:00Z') } } })
+
+  archiveDraft(store, workspaceId, ref.draftId)
+  expect(listEditorialCalendar(store, workspaceId)).toEqual([])
+  expect(listArchivedDrafts(store, workspaceId)).toMatchObject([{ id: ref.draftId, version: { id: ref.versionId } }])
+  await expect(exportApprovedPackage(store, workspaceId, review, async () => folder)).rejects.toMatchObject({ code: 'ARCHIVED' })
+
+  restoreDraft(store, workspaceId, ref.draftId)
+  expect(readEditorialDetail(store, workspaceId, ref.draftId)).toEqual(approved)
+  expect(listEditorialCalendar(store, workspaceId)).toEqual([approved.entry])
+  expect(await exportApprovedPackage(store, workspaceId, review, async () => folder)).not.toBeNull()
+  reviseDraft(store, workspaceId, { draftId: ref.draftId, caption: 'Edited after the restore' })
+  await expect(exportApprovedPackage(store, workspaceId, review, async () => folder)).rejects.toMatchObject({ code: 'reviewChanged' })
 })
 
 it('rechecks approval when the draft changes during confirmation or destination selection', async () => {

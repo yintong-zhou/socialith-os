@@ -904,7 +904,7 @@ export const it: Messages = {
     errors: {
       workspaceMissing: 'Questo workspace non è più disponibile.',
       draftMissing: 'Questa bozza o revisione non è più disponibile.',
-      draftArchived: 'La bozza è stata archiviata. Apri un’altra bozza per continuare.',
+      draftArchived: 'La bozza è stata archiviata. Ripristinala in Pubblicazione o apri un’altra bozza.',
       draftChanged: 'Esiste una revisione più recente. Controllala prima di salvare.',
       assetMissing: 'Un file manca o è cambiato. Allega una copia valida.',
       unsupportedMedia: 'Scegli un JPEG, PNG o MP4 valido e con l’estensione corretta.',
@@ -1000,7 +1000,14 @@ export const it: Messages = {
     listView: 'Elenco',
     monthView: 'Mese',
     moreEntries: (count: number): string => `Altri ${count}`,
-    fewerEntries: 'Mostra meno'
+    fewerEntries: 'Mostra meno',
+    publishedBefore: (version: number, date: string): string => `Versione ${version} pubblicata il ${date}`,
+    archived: (count: number): string => `Bozze archiviate (${count})`,
+    archivedHint: 'Un client MCP può archiviare una bozza. Se la ripristini tornano le sue versioni, le revisioni e l’orario previsto.',
+    archivedOn: (date: string): string => `Archiviata il ${date}`,
+    restore: 'Ripristina',
+    restoreDraft: (caption: string): string => `Ripristina ${caption}`,
+    restored: 'Bozza ripristinata.'
   },
   publications: {
     title: 'Post pubblicati',

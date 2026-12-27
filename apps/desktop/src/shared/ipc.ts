@@ -62,6 +62,8 @@ export const IPC = {
   submitEditorialReview: 'editorial:submit-review',
   decideEditorialReview: 'editorial:decide-review',
   exportApprovedPackage: 'editorial:export-approved-package',
+  listArchivedDrafts: 'editorial:list-archived',
+  restoreDraft: 'editorial:restore-draft',
   listPlanSlots: 'plan:list-slots',
   savePlanSlot: 'plan:save-slot',
   deletePlanSlot: 'plan:delete-slot',
@@ -181,6 +183,10 @@ export type SocialithApi = {
     workspaceId: string, ref: EditorialReviewRef, decision: EditorialDecision, locale: 'en' | 'it'
   ) => Promise<StudioResult<EditorialDetail | null>>
   exportApprovedPackage: (workspaceId: string, ref: EditorialReviewRef) => Promise<StudioResult<{ folder: string } | null>>
+  /** The last archived first. An MCP client archives; only the operator restores. */
+  listArchivedDrafts: (workspaceId: string) => Promise<StudioResult<StudioDraft[]>>
+  /** Versions, reviews and approval come back as they were. */
+  restoreDraft: (workspaceId: string, draftId: string) => Promise<StudioResult<EditorialDetail>>
   listPlanSlots: (workspaceId: string) => Promise<StudioResult<PlanSlot[]>>
   /** Adds a slot when `slotId` is null. A slot is a plan: it approves and publishes nothing. */
   savePlanSlot: (workspaceId: string, slotId: string | null, input: PlanSlotInput) => Promise<StudioResult<PlanSlot>>

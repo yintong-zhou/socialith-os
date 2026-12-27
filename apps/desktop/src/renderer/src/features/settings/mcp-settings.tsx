@@ -176,7 +176,12 @@ export function McpSettingsPage({ onWorkspacesChange }: { onWorkspacesChange: (i
             <ul className="divide-y divide-border">
               {events.map((event) => (
                 <li key={event.id} className="grid gap-1 py-2 text-sm @md:grid-cols-3">
-                  <span>{labels.actions[event.operation as keyof typeof labels.actions] ?? event.operation}</span>
+                  <span className="grid min-w-0">
+                    {labels.actions[event.operation as keyof typeof labels.actions] ?? event.operation}
+                    {event.draftCaption !== null && (
+                      <span className="truncate text-text-secondary">{event.draftCaption.trim().split('\n')[0] || m.studio.untitled}</span>
+                    )}
+                  </span>
                   <span>{labels.outcomes[event.outcome]} · {labels.actors[event.actorType]} {event.actorId.slice(0, 8)}</span>
                   <time className="text-text-secondary" dateTime={new Date(event.createdAt).toISOString()}>
                     {date.format(event.createdAt)}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { EditorialEntry, EditorialStatus } from './editorial'
-import { calendarItems, itemsByDay, monthGrid, unplannedEntries } from './editorial-grid'
+import { calendarItems, itemsByDay, monthGrid, unplannedEntries, unplannedInPlan } from './editorial-grid'
 import { openSlots, type PlanSlot } from './plan'
 
 const keys = (weeks: ReturnType<typeof monthGrid>): string[] => weeks.flat().map(({ key }) => key)
@@ -8,7 +8,7 @@ const inMonth = (weeks: ReturnType<typeof monthGrid>): string[] => weeks.flat().
 
 function entry(draftId: string, at: number | null, status: EditorialStatus = 'approved'): EditorialEntry {
   return {
-    draftId, versionId: `${draftId}-v`, revision: 1, caption: draftId, status,
+    draftId, versionId: `${draftId}-v`, revision: 1, caption: draftId, status, publishedBefore: null,
     review: { id: `${draftId}-r`, versionId: `${draftId}-v`, revision: 1, submittedAt: 0, decision: null, decidedAt: null,
       planned: at === null ? null : { at, timeZone: 'UTC' } }
   }
@@ -92,6 +92,21 @@ describe('calendarItems and itemsByDay', () => {
     const open = openSlots(slots, entries)
     expect(calendarItems(entries, open).map((item) => item.slot?.id ?? item.entry?.draftId)).toEqual(['draft', 'timed'])
     expect(unplannedEntries(entries, open).map(({ draftId }) => draftId)).toEqual(['review', 'loose'])
+  })
+
+  it('shows an edited published post once in the plan: on the day of its slot, or without a time', () => {
+    const publishedBefore = { at: Date.UTC(2026, 10, 20), timeZone: 'UTC', revision: 1 }
+    const edited = (id: string): EditorialEntry => ({ ...entry(id, null, 'draft'), publishedBefore })
+    const entries = [edited('this month'), edited('other month'), edited('no slot'), entry('loose', null, 'draft'), entry('review', null, 'inReview')]
+    const slots = ([['this month', 11], ['other month', 5]] as const).map(([id, month]): PlanSlot => ({
+      id, planned: { at: Date.UTC(2026, month, 1), timeZone: 'UTC' }, pillar: 'Light', recurringFormat: 'Quick lesson', postType: 'reel', angle: id, idea: null, draftId: id
+    }))
+    const open = openSlots(slots, entries)
+    expect(calendarItems(entries, open).map((item) => [item.slot?.id, item.publishedBefore]))
+      .toEqual([['other month', publishedBefore], ['this month', publishedBefore]])
+    expect(unplannedInPlan(entries, open).map(({ draftId }) => draftId)).toEqual(['no slot', 'review'])
+    // Publishing lists the loose drafts too.
+    expect(unplannedEntries(entries, open).map(({ draftId }) => draftId)).toEqual(['no slot', 'loose', 'review'])
   })
 
   it('puts slots between the posts of the same day', () => {

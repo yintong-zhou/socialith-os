@@ -6,7 +6,7 @@ import { IPC } from '../../shared/ipc'
 import type { McpAuditEvent, McpSettings, McpTool } from '../../shared/mcp'
 import { createHandler, failedAs, type IpcHandlers } from '../ipc'
 import { errorDetails, logEvent } from '../services/app-log'
-import { ensureWorkspace, getWorkspace } from '../services/drafts'
+import { draftCaptions, ensureWorkspace, getWorkspace } from '../services/drafts'
 import { listWorkspaces } from '../services/workspaces'
 import { agentAuditEvents } from '../storage/schema'
 import type { Store } from '../storage/store'
@@ -136,9 +136,11 @@ export function createMcpSettings(store: Store) {
 
   function audit(workspaceId: string): McpAuditEvent[] {
     getWorkspace(store, workspaceId)
-    const { id, actorType, actorId, operation, outcome, createdAt } = agentAuditEvents
-    return store.db.select({ id, actorType, actorId, operation, outcome, createdAt }).from(agentAuditEvents)
+    const { id, actorType, actorId, operation, outcome, targetId, createdAt } = agentAuditEvents
+    const events = store.db.select({ id, actorType, actorId, operation, outcome, targetId, createdAt }).from(agentAuditEvents)
       .where(eq(agentAuditEvents.workspaceId, workspaceId)).orderBy(desc(createdAt), desc(id)).limit(50).all()
+    const captions = draftCaptions(store, workspaceId, events.flatMap(({ targetId }) => targetId ?? []))
+    return events.map(({ targetId, ...event }) => ({ ...event, draftCaption: captions.get(targetId ?? '') ?? null }))
   }
 
   return {

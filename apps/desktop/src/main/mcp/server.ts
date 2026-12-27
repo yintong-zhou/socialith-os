@@ -307,7 +307,7 @@ function registerWriteTools(server: McpServer, store: Store, workspaceId: string
   server.registerTool(
     'update_draft',
     {
-      description: 'Add a new version to an active draft.',
+      description: 'Add a new version to an active draft. Pass the version.id you read as expectedVersionId: the update is refused if the draft has changed since.',
       inputSchema: updateDraftInput,
       outputSchema: draftSchema,
       annotations: versionWrite
