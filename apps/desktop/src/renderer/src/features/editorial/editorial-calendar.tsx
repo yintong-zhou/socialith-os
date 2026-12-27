@@ -67,7 +67,9 @@ function Agenda({ rows, title, empty, now, timeZone, allMonths = false, busyId, 
                 <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
                   <div className="min-w-0">
                     <p className="truncate font-medium">{slot ? slot.angle : entry.caption.trim().split('\n')[0] || m.studio.untitled}</p>
-                    <p className="text-caption text-text-muted">{slot ? <SlotSummary slot={slot} /> : m.studio.version(entry.revision)}</p>
+                    <p className="text-caption text-text-muted">{slot ? <SlotSummary slot={slot} /> : m.studio.version(entry.revision)}
+                      {/* A published post may have gone out on another account: Analytics has the real one. */}
+                      {entry?.review?.account && entry.status !== 'published' && ` · @${entry.review.account.handle}`}</p>
                     {entry && isOverdue(entry, now) && <OverdueMark />}
                     <PublishedBefore value={publishedBefore} />
                   </div>

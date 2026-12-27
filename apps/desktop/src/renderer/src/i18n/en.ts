@@ -936,7 +936,8 @@ export const en = {
       workspaceNameTaken: 'Another workspace has this name.',
       workspaceInUse: 'A file of this workspace is open, so nothing was deleted. Close previews and agent sessions, then try again.',
       accountExists: 'This account is already in this workspace.',
-      accountMissing: 'This account is no longer in this workspace.'
+      accountMissing: 'This account is no longer in this workspace.',
+      accountRequired: 'Choose the account this post is for.'
     }
   },
   workspaces: {
@@ -957,7 +958,8 @@ export const en = {
     editAccount: (name: string): string => `Edit ${name}`,
     removeAccount: (name: string): string => `Remove ${name}`,
     confirmRemove: (name: string): string => `Remove ${name}`,
-    removeHint: 'Its recorded posts and metrics stay in this workspace, without an account.'
+    removeHint: 'Its recorded posts and metrics stay in this workspace, without an account. Posts in review or approved for it need a new review.',
+    renameHint: 'Posts in review or approved for the current username need a new review.'
   },
   editorial: {
     publishingIntro: 'Review, approve, export and record your posts. You plan them in Strategy.',
@@ -978,10 +980,13 @@ export const en = {
     requestChanges: 'Request changes',
     superseded: 'Superseded',
     changePlan: 'Change planned time',
+    planAndAccount: 'Planned time and account',
+    changePlanAndAccount: 'Change planned time or account',
+    accountChanged: (name: string): string => `This version was sent for ${name}, which was renamed or removed. Send it for review again.`,
     resubmit: 'Submit for a new review',
     history: 'Review history',
     target: 'Destination',
-    manualTarget: (workspace: string): string => `${workspace} · Instagram manual publishing`,
+    manualTarget: (workspace: string, account?: string): string => `${workspace}${account ? ` · @${account}` : ''} · Instagram manual publishing`,
     preparePost: 'Export for manual publishing',
     recordPublished: 'Record as published',
     close: 'Close review',
@@ -1022,6 +1027,7 @@ export const en = {
     publishedOn: (date: string, zone: string): string => `Published ${date} (${zone})`,
     account: 'Account',
     chooseAccount: 'Choose an account',
+    approvedFor: (name: string): string => `This version was approved for ${name}.`,
     allAccounts: 'All accounts',
     noAccount: 'No account',
     noneForAccount: 'No posts recorded for this selection.',

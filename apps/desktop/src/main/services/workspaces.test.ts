@@ -90,7 +90,7 @@ async function populated(name: string) {
   saveAccount(store, workspaceId, null, account('northwind'))
   const accountId = accountsOf(workspaceId)[0]!.id
   const ref = { draftId: draft.id, versionId: draft.version.id }
-  const reviewId = (await submitEditorialReview(store, workspaceId, ref, null)).entry.review!.id
+  const reviewId = (await submitEditorialReview(store, workspaceId, ref, null, accountId)).entry.review!.id
   await decideEditorialReview(store, workspaceId, { ...ref, reviewId }, 'approved', async () => true)
   const publishedAt = approvedAt + HOUR
   const { publications } = recordPublication(store, workspaceId, {

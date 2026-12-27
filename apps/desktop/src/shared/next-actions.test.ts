@@ -11,7 +11,7 @@ const entry = (id: string, status: EditorialStatus, at?: number): EditorialEntry
   draftId: id, versionId: `${id}-version`, revision: 1, caption: id, status, publishedBefore: null, time: at === undefined ? null : { at, timeZone: 'UTC' },
   review: status === 'draft' ? null : {
     id: `${id}-review`, versionId: `${id}-version`, revision: 1, submittedAt: 0, decision: status === 'inReview' ? null : 'approved',
-    decidedAt: null, planned: at === undefined ? null : { at, timeZone: 'UTC' }
+    decidedAt: null, planned: at === undefined ? null : { at, timeZone: 'UTC' }, account: null
   }
 })
 

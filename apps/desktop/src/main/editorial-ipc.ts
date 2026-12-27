@@ -4,10 +4,12 @@ import { confirmInApp } from './confirm'
 import { editorialDecision, editorialDraftRef, editorialPlan, editorialReviewRef, type PlannedTime } from '../shared/editorial'
 import { IPC } from '../shared/ipc'
 import { planSlotInput } from '../shared/plan'
-import { studioId, type StudioVersion } from '../shared/studio'
+import { studioId } from '../shared/studio'
 import { createHandler, type IpcHandlers } from './ipc'
 import { archiveDraft, getWorkspace, listArchivedDrafts, restoreDraft } from './services/drafts'
-import { approvedCaption, decideEditorialReview, exportApprovedPackage, listEditorialCalendar, readEditorialDetail, submitEditorialReview } from './services/editorial'
+import {
+  approvedCaption, decideEditorialReview, exportApprovedPackage, listEditorialCalendar, readEditorialDetail, submitEditorialReview, type ApprovalDetails
+} from './services/editorial'
 import { deletePlanSlot, listPlanSlots, savePlanSlot } from './services/plan-slots'
 import { chooseStudioPath, studioResult } from './studio-ipc'
 import type { Store } from './storage/store'
@@ -15,12 +17,14 @@ import type { Store } from './storage/store'
 const confirmation = {
   en: {
     title: 'Editorial approval', cancel: 'Cancel', approve: 'Approve version',
-    message: (workspace: string, revision: number) => `Approve version ${revision} for manual Instagram publishing in ${workspace}?`,
+    message: (workspace: string, revision: number, account: string | null) =>
+      `Approve version ${revision} for manual Instagram publishing${account ? ` as @${account}` : ''} in ${workspace}?`,
     unscheduled: 'No planned time'
   },
   it: {
     title: 'Approvazione editoriale', cancel: 'Annulla', approve: 'Approva versione',
-    message: (workspace: string, revision: number) => `Approvare la versione ${revision} per la pubblicazione manuale su Instagram in ${workspace}?`,
+    message: (workspace: string, revision: number, account: string | null) =>
+      `Approvare la versione ${revision} per la pubblicazione manuale su Instagram${account ? ` come @${account}` : ''} in ${workspace}?`,
     unscheduled: 'Nessun orario previsto'
   }
 }
@@ -43,14 +47,13 @@ async function confirmSlotDeletion(
 }
 
 async function confirmEditorialApproval(
-  owner: BrowserWindow | null, locale: keyof typeof confirmation,
-  { workspaceName, version, planned }: { workspaceName: string; version: StudioVersion; planned: PlannedTime | null }
+  owner: BrowserWindow | null, locale: keyof typeof confirmation, { workspaceName, account, version, planned }: ApprovalDetails
 ): Promise<boolean> {
   if (!owner) return false
   const labels = confirmation[locale]
   const time = planned ? plannedText(planned, locale) : labels.unscheduled
   return confirmInApp(owner, {
-    title: labels.title, message: labels.message(workspaceName, version.number),
+    title: labels.title, message: labels.message(workspaceName, version.number, account),
     detail: `${time}\n\n${version.caption.slice(0, 240)}`,
     cancel: labels.cancel, confirm: labels.approve, locale
   })
@@ -69,8 +72,8 @@ export function registerEditorial(
     studioResult(() => deletePlanSlot(store, workspaceId, slotId, (slot) => confirmSlotDeletion(window(), locale, slot)))))
   ipc.handle(IPC.readEditorialDetail, createHandler(origins, z.tuple([studioId, studioId]), (workspaceId, draftId) =>
     studioResult(() => readEditorialDetail(store, workspaceId, draftId))))
-  ipc.handle(IPC.submitEditorialReview, createHandler(origins, z.tuple([studioId, editorialDraftRef, editorialPlan]), (workspaceId, ref, plan) =>
-    studioResult(() => submitEditorialReview(store, workspaceId, ref, plan))))
+  ipc.handle(IPC.submitEditorialReview, createHandler(origins, z.tuple([studioId, editorialDraftRef, editorialPlan, studioId.nullable()]),
+    (workspaceId, ref, plan, accountId) => studioResult(() => submitEditorialReview(store, workspaceId, ref, plan, accountId))))
   ipc.handle(IPC.decideEditorialReview, createHandler(origins, z.tuple([studioId, editorialReviewRef, editorialDecision, z.enum(['en', 'it'])]),
     (workspaceId, ref, decision, locale) => studioResult(() =>
       decideEditorialReview(store, workspaceId, ref, decision, (details) => confirmEditorialApproval(window(), locale, details)))))

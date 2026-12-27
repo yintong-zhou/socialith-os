@@ -156,6 +156,8 @@ function AppShell({ profile, onProfileChange, theme, onToggleTheme }: AppShellPr
   /** Keeps the active workspace selected by id. As a mere first in the list, a rename could move another one into its place. */
   function changeWorkspaces(items: StudioWorkspace[]): void {
     setWorkspaces(items)
+    // A renamed or removed account takes back the approvals that name it.
+    setCalendarRefresh((value) => value + 1)
     const next = items.find(({ id }) => id === workspaceId) ?? items[0]
     if (next?.id !== selectedId) selectWorkspace(next?.id ?? '')
   }

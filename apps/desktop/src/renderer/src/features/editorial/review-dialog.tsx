@@ -2,29 +2,40 @@ import { Archive, Copy, PencilLine } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { DateTimeInput } from '@/components/ui/date-time-input'
+import { NativeSelect } from '@/components/ui/native-select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { AssetPanel } from '@/features/content-studio/asset-panel'
 import { RenderProvenance } from '@/features/content-studio/render-provenance'
 import { intlLocale, useI18n } from '@/i18n'
 import { isOverdue, postState, wallTime, wallTimeFormatter, type EditorialDecision, type EditorialDetail, type EditorialPlan } from '../../../../shared/editorial'
+import type { SocialAccount } from '../../../../shared/accounts'
 import type { StudioError, StudioResult, StudioWorkspace } from '../../../../shared/studio'
 import { OverdueMark, PublishedBefore, StateBadge } from './plan-slot'
 import { deviceTimeZone, TimeZoneSelect } from './time-zone-select'
 
-function ReviewPlanForm({ detail, disabled, submit }: {
-  detail: EditorialDetail; disabled: boolean; submit: (plan: EditorialPlan) => void
+function ReviewPlanForm({ detail, accounts, disabled, submit }: {
+  detail: EditorialDetail; accounts: SocialAccount[]; disabled: boolean; submit: (plan: EditorialPlan, accountId: string | null) => void
 }) {
-  const { m: { editorial, plan } } = useI18n()
+  const { m: { editorial, plan, publications } } = useI18n()
   const timeId = useId()
   // A slot follows the last time sent to review, so its own time is the most recent choice.
   const previous = detail.slotTime ?? detail.history[0]?.planned
   const [zone, setZone] = useState(previous?.timeZone ?? deviceTimeZone)
   const [time, setTime] = useState(previous ? wallTime(wallTimeFormatter(previous.timeZone), previous.at).slice(0, 16) : '')
+  const last = detail.history[0]?.account?.id
+  const [accountId, setAccountId] = useState(accounts.find(({ id }) => id === last)?.id ?? (accounts.length === 1 ? accounts[0]!.id : ''))
   return (
     <form className="flex flex-wrap items-end gap-3" onSubmit={(event) => {
       event.preventDefault()
-      submit(time ? { local: time, timeZone: zone } : null)
+      submit(time ? { local: time, timeZone: zone } : null, accountId || null)
     }}>
+      {accounts.length > 0 && <label className="grid min-w-0 gap-1 text-label">
+        {publications.account}
+        <NativeSelect required value={accountId} disabled={disabled} onChange={(event) => setAccountId(event.target.value)}>
+          <option value="">{publications.chooseAccount}</option>
+          {accounts.map(({ id, handle }) => <option key={id} value={id}>@{handle}</option>)}
+        </NativeSelect>
+      </label>}
       <div className="grid min-w-0 gap-1 text-label">
         <label htmlFor={timeId}>{editorial.plannedTime}</label>
         <DateTimeInput id={timeId} value={time} onValueChange={setTime} disabled={disabled} />
@@ -55,7 +66,7 @@ function ReviewHistory({ detail }: { detail: EditorialDetail }) {
           }).format(item.planned.at)
           return (
             <li key={item.id} className="flex flex-wrap justify-between gap-2 py-2 text-label">
-              <span>{m.studio.version(item.revision)} · {label}</span>
+              <span className="min-w-0 break-words">{[m.studio.version(item.revision), label, item.account && `@${item.account.handle}`].filter(Boolean).join(' · ')}</span>
               <span className="text-text-secondary">{date.format(item.decidedAt ?? item.submittedAt)}</span>
               {planned && <span className="basis-full text-text-muted">{planned} ({item.planned?.timeZone})</span>}
             </li>
@@ -125,6 +136,9 @@ export function EditorialReviewDialog({ workspace, draftId, onClose, onEdit }: {
     if (ref) void run(() => window.socialith.decideEditorialReview(workspace.id, ref, decision, locale), show)
   }
 
+  // Sent for an account that is no longer the one it names: the version is a draft again.
+  const last = detail?.history[0]
+  const lostAccount = !review && last?.versionId === detail?.version.id && last?.account?.current === false ? last.account.handle : undefined
   const stale = error === 'reviewChanged' || error === 'draftArchived'
   const planned = detail?.entry.time
   const planLabel = planned ? new Intl.DateTimeFormat(intlLocale[locale], {
@@ -146,7 +160,7 @@ export function EditorialReviewDialog({ workspace, draftId, onClose, onEdit }: {
             {isOverdue(detail.entry, now) && <OverdueMark />}
             <span className="text-label">{studio.version(detail.version.number)}</span>
             <PublishedBefore value={detail.entry.publishedBefore} />
-            <span className="min-w-0 break-words text-text-secondary">{editorial.target}: {editorial.manualTarget(workspace.name)}</span>
+            <span className="min-w-0 break-words text-text-secondary">{editorial.target}: {editorial.manualTarget(workspace.name, detail.entry.status === 'published' ? undefined : review?.account?.handle)}</span>
             {(review || planned) && <span className="text-text-secondary">{planLabel}</span>}
           </div>
           <div className="grid items-start gap-4 md:grid-cols-2">
@@ -175,6 +189,7 @@ export function EditorialReviewDialog({ workspace, draftId, onClose, onEdit }: {
               <p role="status" className="text-success">{notice}</p>
             </div>
           )}
+          {!stale && lostAccount && <p className="break-words text-warning">{editorial.accountChanged(`@${lostAccount}`)}</p>}
           {!stale && detail.entry.status === 'inReview' && (
             <div className="flex flex-wrap gap-2">
               <Button disabled={busy} onClick={() => decide('approved')}>{editorial.approve}</Button>
@@ -183,9 +198,11 @@ export function EditorialReviewDialog({ workspace, draftId, onClose, onEdit }: {
           )}
           {!stale && detail.entry.status !== 'published' && (
             <details key={review?.id ?? detail.version.id} open={detail.entry.status === 'draft'} className="rounded-input border p-3">
-              <summary className="cursor-pointer [details[open]>&]:mb-3 text-label">{detail.entry.status === 'draft' ? editorial.plannedTime : editorial.changePlan}</summary>
-              <ReviewPlanForm detail={detail} disabled={busy} submit={(plan) => void run(() =>
-                window.socialith.submitEditorialReview(workspace.id, { draftId, versionId: detail.version.id }, plan), show)} />
+              <summary className="cursor-pointer [details[open]>&]:mb-3 text-label">{workspace.accounts.length
+                ? detail.entry.status === 'draft' ? editorial.planAndAccount : editorial.changePlanAndAccount
+                : detail.entry.status === 'draft' ? editorial.plannedTime : editorial.changePlan}</summary>
+              <ReviewPlanForm detail={detail} accounts={workspace.accounts} disabled={busy} submit={(plan, accountId) => void run(() =>
+                window.socialith.submitEditorialReview(workspace.id, { draftId, versionId: detail.version.id }, plan, accountId), show)} />
             </details>
           )}
           <ReviewHistory detail={detail} />

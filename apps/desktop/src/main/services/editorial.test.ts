@@ -1,13 +1,16 @@
+import { createHash } from 'node:crypto'
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { postState } from '../../shared/editorial'
+import { editorialReviews } from '../storage/schema'
 import { openStore, type Store } from '../storage/store'
 import { archiveDraft, createDraft, ensureWorkspace, listArchivedDrafts, restoreDraft, reviseDraft } from './drafts'
 import { approvedCaption, decideEditorialReview, exportApprovedPackage, listEditorialCalendar, readEditorialDetail, submitEditorialReview } from './editorial'
 import { resolvePlannedTime } from './editorial-time'
 import { importStudioAsset } from './studio-media'
+import { listWorkspaces, removeAccount, saveAccount } from './workspaces'
 
 const pixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0ioAAAAASUVORK5CYII=', 'base64')
 const plan = { local: '2027-01-19T09:30', timeZone: 'Europe/Rome' }
@@ -31,7 +34,12 @@ async function setup() {
   writeFileSync(path, pixel)
   const asset = await importStudioAsset(store, workspaceId, path)
   const draft = createDraft(store, workspaceId, { format: 'image', assetIds: [asset.id], caption: 'Original caption' })
-  return { workspaceId, ref: { draftId: draft.id, versionId: draft.version.id } }
+  return { workspaceId, asset, ref: { draftId: draft.id, versionId: draft.version.id } }
+}
+
+function addAccount(workspaceId: string, handle: string): string {
+  saveAccount(store, workspaceId, null, { platform: 'instagram', handle, focus: '' })
+  return listWorkspaces(store).find(({ id }) => id === workspaceId)!.accounts.find((account) => account.handle === handle)!.id
 }
 
 it('resolves wall time across offsets and rejects gaps, overlaps and invalid dates', () => {
@@ -134,6 +142,72 @@ it('gives the caption to copy only for a current approval', async () => {
   expect(() => approvedCaption(store, ensureWorkspace(store, 'Other workspace').id, review)).toThrow(expect.objectContaining({ code: 'NOT_FOUND' }))
   reviseDraft(store, workspaceId, { draftId: ref.draftId, caption: 'Edited' })
   expect(() => approvedCaption(store, workspaceId, review)).toThrow(expect.objectContaining({ code: 'reviewChanged' }))
+})
+
+it('names the target account in the approval, and asks again for another one', async () => {
+  const { workspaceId, ref } = await setup()
+  const other = ensureWorkspace(store, 'Other workspace').id
+  const [first, second, foreign] = [addAccount(workspaceId, 'first'), addAccount(workspaceId, 'second'), addAccount(other, 'foreign')]
+  const send = (accountId: string | null) => submitEditorialReview(store, workspaceId, ref, plan, accountId)
+  await expect(send(null)).rejects.toMatchObject({ code: 'accountRequired' })
+  await expect(send(foreign)).rejects.toMatchObject({ code: 'accountMissing' })
+  expect(readEditorialDetail(store, workspaceId, ref.draftId).history).toEqual([])
+
+  const sent = await send(first)
+  expect(sent.entry).toMatchObject({ status: 'inReview', review: { account: { id: first, handle: 'first', current: true } } })
+  const review = { ...ref, reviewId: sent.entry.review!.id }
+  const asked = vi.fn(confirm)
+  await decideEditorialReview(store, workspaceId, review, 'approved', asked)
+  expect(asked).toHaveBeenCalledWith(expect.objectContaining({ account: 'first' }))
+  const { folder } = (await exportApprovedPackage(store, workspaceId, review, async () => directory))!
+  expect(JSON.parse(readFileSync(join(directory, folder, 'manifest.json'), 'utf8'))).toMatchObject({ editorialApproval: { account: 'first' } })
+
+  expect((await send(first)).history).toHaveLength(1)
+  const moved = await send(second)
+  expect(moved).toMatchObject({ entry: { status: 'inReview' }, history: [{ account: { handle: 'second' } }, { decision: 'approved', account: { handle: 'first' } }] })
+  await expect(exportApprovedPackage(store, workspaceId, review, async () => directory)).rejects.toMatchObject({ code: 'reviewChanged' })
+})
+
+it.each(['renamed', 'removed'])('takes the approval back when its account is %s, and keeps the planned day', async (change) => {
+  const { workspaceId, ref } = await setup()
+  const accountId = addAccount(workspaceId, 'first')
+  const save = (handle: string, focus = '') => saveAccount(store, workspaceId, accountId, { platform: 'instagram', handle, focus })
+  const drop = () => { if (change === 'renamed') save('second'); else removeAccount(store, workspaceId, accountId) }
+  const current = () => listEditorialCalendar(store, workspaceId)[0]!
+  const send = async () => ({ ...ref, reviewId: (await submitEditorialReview(store, workspaceId, ref, plan, accountId)).entry.review!.id })
+
+  const review = await send()
+  await decideEditorialReview(store, workspaceId, review, 'approved', confirm)
+  save('first', 'Behind the scenes')
+  expect(approvedCaption(store, workspaceId, review)).toBe('Original caption')
+  const { time } = current()
+  drop()
+  expect(current()).toMatchObject({ status: 'draft', review: null, time })
+  expect(readEditorialDetail(store, workspaceId, ref.draftId).history).toMatchObject([{ decision: 'approved', account: { handle: 'first', current: false } }])
+  expect(() => approvedCaption(store, workspaceId, review)).toThrow(expect.objectContaining({ code: 'reviewChanged' }))
+  await expect(exportApprovedPackage(store, workspaceId, review, async () => directory)).rejects.toMatchObject({ code: 'reviewChanged' })
+})
+
+it('refuses the approval when its account changes while the operator confirms', async () => {
+  const { workspaceId, ref } = await setup()
+  const accountId = addAccount(workspaceId, 'first')
+  const review = { ...ref, reviewId: (await submitEditorialReview(store, workspaceId, ref, null, accountId)).entry.review!.id }
+  await expect(decideEditorialReview(store, workspaceId, review, 'approved', async () => {
+    saveAccount(store, workspaceId, accountId, { platform: 'instagram', handle: 'second', focus: '' })
+    return true
+  })).rejects.toMatchObject({ code: 'reviewChanged' })
+})
+
+it('keeps the approvals given before accounts were part of them', async () => {
+  const { workspaceId, ref, asset } = await setup()
+  const review = { ...ref, reviewId: (await submitEditorialReview(store, workspaceId, ref, null)).entry.review!.id }
+  await decideEditorialReview(store, workspaceId, review, 'approved', confirm)
+  // The shape written by earlier versions: a change here would take back every approval already given.
+  const before = [1, 'instagram-manual', workspaceId, ref.draftId, ref.versionId, 'Original caption', '', 'image', [[asset.id, asset.sha256]], null, null]
+  expect(store.db.select().from(editorialReviews).get()?.fingerprint).toBe(createHash('sha256').update(JSON.stringify(before)).digest('hex'))
+  addAccount(workspaceId, 'first')
+  expect(listEditorialCalendar(store, workspaceId)[0]).toMatchObject({ status: 'approved', review: { account: null } })
+  expect(approvedCaption(store, workspaceId, review)).toBe('Original caption')
 })
 
 it('restores an archived post with the approval it had, still bound to its version', async () => {

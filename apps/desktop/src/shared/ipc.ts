@@ -180,7 +180,7 @@ export type SocialithApi = {
   generateScenes: (turnId: string, workspaceId: string, request: GenerateScenesRequest, locale: 'en' | 'it') => Promise<GenerateScenesResult>
   listEditorialCalendar: (workspaceId: string) => Promise<StudioResult<EditorialEntry[]>>
   readEditorialDetail: (workspaceId: string, draftId: string) => Promise<StudioResult<EditorialDetail>>
-  submitEditorialReview: (workspaceId: string, ref: EditorialDraftRef, plan: EditorialPlan) => Promise<StudioResult<EditorialDetail>>
+  submitEditorialReview: (workspaceId: string, ref: EditorialDraftRef, plan: EditorialPlan, accountId: string | null) => Promise<StudioResult<EditorialDetail>>
   decideEditorialReview: (
     workspaceId: string, ref: EditorialReviewRef, decision: EditorialDecision, locale: 'en' | 'it'
   ) => Promise<StudioResult<EditorialDetail | null>>

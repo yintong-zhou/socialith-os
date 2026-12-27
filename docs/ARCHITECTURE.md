@@ -107,7 +107,7 @@ erDiagram
 | **Content** | An idea or piece of work and its lifecycle. | Owned by one workspace. Its content lives in versions. |
 | **ContentVersion** | One immutable snapshot of the piece. | Immutable once submitted for approval. Has a hash over the caption, the asset hashes, the target account and the schedule. |
 | **Asset** | A file used by a version (image, video, template output). | Stored under the workspace, addressed by content hash, with its origin (generated or imported) recorded. |
-| **Approval** | A human decision on one specific version. | Bound to the version hash. Created only by a human action in the UI. There is no MCP tool and no agent path that creates one. Any change to the version invalidates it. |
+| **Approval** | A human decision on one specific version. | Bound to the version hash. Created only by a human action in the UI. There is no MCP tool and no agent path that creates one. Any change to the version invalidates it, and so does renaming or removing the account it names. |
 | **Job** | A persistent unit of background work: render, publish, snapshot. | State machine with bounded retries and an idempotency key. Survives restarts. Duplicate jobs for the same target are prevented. |
 | **Publication** | A version published (or to be published) to an account. | Mode is `api` or `manual`. The external identifier is stored before the publish call is retried. Marked published only with a confirmation, and the confirmation source is recorded (API-confirmed or a permalink entered by the user). |
 | **MetricSnapshot** | Insights for a publication at a point in time (24 h, 72 h, 7 d). | Each value has a source (`api`, `manual`, `synthetic`) and a quality (`actual`, `estimated`, `missing`). A missing value is empty with a status, never zero. Money is stored as integer minor units. |
@@ -119,7 +119,7 @@ erDiagram
 
 ### 3.3 Lifecycle of a publication
 
-This is a proposal for the state names. YIN-31, YIN-33 and YIN-34 own the final state machine. A post published by hand (YIN-49) skips it: its row is created once the post is live, with the permalink as confirmation. The operator names the account it went out on when recording it; older records have none until the operator chooses one.
+This is a proposal for the state names. YIN-31, YIN-33 and YIN-34 own the final state machine. A post published by hand (YIN-49) skips it: its row is created once the post is live, with the permalink as confirmation. The record starts from the account the approval names (YIN-82), and the operator can change it, because it states where the post really went. Older records have none until the operator chooses one.
 
 ```mermaid
 stateDiagram-v2
@@ -177,6 +177,5 @@ The local edition stays the core. The cloud edition (YIN-44, YIN-45) is not buil
 
 ## 6. Open questions
 
-1. Should an approval name its target account? A workspace can hold several accounts, but the approval fingerprint covers only the manual Instagram destination, and the account is chosen when the post is recorded. Needed before publishing through the API.
-2. Are agent transcripts stored, and for how long? This is both a privacy and an audit question.
-3. External MCP clients use Streamable HTTP on IPv4 loopback. [ADR 0002](adr/0002-mcp-transport.md) records the decision for boundary B4.
+1. Are agent transcripts stored, and for how long? This is both a privacy and an audit question.
+2. External MCP clients use Streamable HTTP on IPv4 loopback. [ADR 0002](adr/0002-mcp-transport.md) records the decision for boundary B4.

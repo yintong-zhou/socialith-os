@@ -135,7 +135,7 @@ function installApprovedPackage(staging: string, directory: string, folder: stri
 
 export async function exportStudioPackage(
   store: Store, { workspaceId, draftId, version, assets }: Awaited<ReturnType<typeof prepareStudioPackage>>, directory: string,
-  release?: { reviewId: string; plannedAt: number | null; timeZone: string | null; finalize: (install: () => void) => void }
+  release?: { reviewId: string; plannedAt: number | null; timeZone: string | null; account: string | null; finalize: (install: () => void) => void }
 ): Promise<{ folder: string }> {
   const stagingParent = release ? join(store.dataDir, 'tmp') : directory
   if (release) await mkdir(stagingParent, { recursive: true })
@@ -149,7 +149,7 @@ export async function exportStudioPackage(
     const manifest = {
       schemaVersion: 1, workspaceId, draftId, versionId: version.id, revision: version.number,
       format: version.format, caption: version.caption, script: version.script, media,
-      ...(release && { editorialApproval: { reviewId: release.reviewId, plannedAt: release.plannedAt, timeZone: release.timeZone } })
+      ...(release && { editorialApproval: { reviewId: release.reviewId, plannedAt: release.plannedAt, timeZone: release.timeZone, account: release.account } })
     }
     await writeFile(join(staging, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n', { flag: 'wx' })
     // To paste when posting by hand: in the manifest the line breaks are escaped.

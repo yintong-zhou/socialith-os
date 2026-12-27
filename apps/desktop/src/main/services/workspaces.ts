@@ -68,10 +68,10 @@ export function deleteWorkspace(store: Store, workspaceId: string): void {
 
 const scoped = (workspaceId: string, id: string) => and(eq(socialAccounts.id, id), eq(socialAccounts.workspaceId, workspaceId))
 
-export function requireAccount(db: Pick<Database, 'select'>, workspaceId: string, accountId: string): void {
-  if (!db.select({ id: socialAccounts.id }).from(socialAccounts).where(scoped(workspaceId, accountId)).get()) {
-    throw new StudioFailure('accountMissing')
-  }
+export function requireAccount(db: Pick<Database, 'select'>, workspaceId: string, accountId: string): typeof socialAccounts.$inferSelect {
+  const account = db.select().from(socialAccounts).where(scoped(workspaceId, accountId)).get()
+  if (!account) throw new StudioFailure('accountMissing')
+  return account
 }
 
 /** Adds an account, or changes the one named by `accountId`. */
