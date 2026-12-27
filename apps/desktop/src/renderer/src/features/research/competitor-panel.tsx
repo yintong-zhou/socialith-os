@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
+import { RunProgress } from '@/features/activity/run-progress'
 import { useChoiceLabel, useCliStatus } from '@/features/agent/model-select'
 import { useI18n } from '@/i18n'
 import { sectionChoice, type AiDefaults } from '../../../../shared/ai-defaults'
@@ -55,6 +56,8 @@ export function CompetitorPanel({ workspaceId, onOpenAgent }: { workspaceId: str
   const [selectedId, setSelectedId] = useState('')
   const [niche, setNiche] = useState('')
   const [running, setRunning] = useState(false)
+  /** The last run, also after its end. `turn` is set only while its answer is awaited. */
+  const [runId, setRunId] = useState<string>()
   const [status, setStatus] = useState<Exclude<ComparisonResult['status'], 'completed'> | 'error'>()
   const turn = useRef<string | undefined>(undefined)
   useEffect(() => {
@@ -76,6 +79,7 @@ export function CompetitorPanel({ workspaceId, onOpenAgent }: { workspaceId: str
     if (turn.current || !niche.trim() || !history) return
     const id = crypto.randomUUID()
     turn.current = id
+    setRunId(id)
     setRunning(true)
     setStatus(undefined)
     try {
@@ -102,9 +106,6 @@ export function CompetitorPanel({ workspaceId, onOpenAgent }: { workspaceId: str
       <Button type="submit" disabled={!history || running || !niche.trim()} loading={running}>
         {running ? labels.searching : labels.search}
       </Button>
-      {running && <Button variant="secondary" onClick={() => {
-        if (turn.current) void window.socialith.cancelAgentTurn(turn.current).catch(() => setStatus('error'))
-      }}>{m.research.cancel}</Button>}
     </form>
     {defaults && <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
       <p className="min-w-0 text-sm break-words text-text-secondary">
@@ -112,7 +113,8 @@ export function CompetitorPanel({ workspaceId, onOpenAgent }: { workspaceId: str
       </p>
       <Button variant="ghost" className="min-h-8 px-2" disabled={running} onClick={onOpenAgent}>{labels.changeModel}</Button>
     </div>}
-    {status && <p role="status" className="text-sm">{status === 'no_results' || status === 'invalid_result' ? outcomes[status] : outcomes[status] ?? cliStatus(status, provider)}</p>}
+    <RunProgress runId={runId} />
+    {status && status !== 'cancelled' && <p role="status" className="text-sm">{status === 'no_results' || status === 'invalid_result' ? outcomes[status] : outcomes[status] ?? cliStatus(status, provider)}</p>}
     {(status === 'not_configured' || status === 'authentication_required' || status === 'unavailable') &&
       <Button variant="secondary" className="justify-self-start" onClick={onOpenAgent}>{labels.setup}</Button>}
     {!history && status === 'error' &&

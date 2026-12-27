@@ -153,7 +153,7 @@ describe('storage', () => {
 
     const upgraded = open(dataDir)
     expect(appliedMigrationNames(upgraded)).toEqual(migrationNames)
-    expect(state(upgraded)).toEqual({ workspaces: [workspace], assets: [{ ...asset, backgroundProvenance: null }] })
+    expect(state(upgraded)).toEqual({ workspaces: [workspace], assets: [{ ...asset, backgroundProvenance: null, voice: null }] })
     expect(readFileSync(path)).toEqual(readFileSync(file))
     expect(count(upgraded.client, 'SELECT count(*) n FROM contents')).toBe(0)
     expect(readdirSync(join(dataDir, 'backups'))).toHaveLength(1)

@@ -2,6 +2,9 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { useKeepPage } from '@/components/layout/kept-pages'
 import { Button } from '@/components/ui/button'
 import { NativeSelect } from '@/components/ui/native-select'
+import { Skeleton } from '@/components/ui/skeleton'
+import { RunProgress } from '@/features/activity/run-progress'
+import { RunSkills } from '@/features/activity/run-skills'
 import { useCliStatus } from '@/features/agent/model-select'
 import { StudioModel, useStudioModel } from '@/features/content-studio/studio-model'
 import { intlLocale, useI18n } from '@/i18n'
@@ -110,6 +113,8 @@ export function WeekDialog({ workspaceId, open, onOpen, timeZone: calendarTimeZo
   const [source, setSource] = useState<Source>()
   const [loadFailed, setLoadFailed] = useState(false)
   const [running, setRunning] = useState(false)
+  /** The last run, also after its end. `turn` is set only while its answer is awaited. */
+  const [runId, setRunId] = useState<string>()
   const [outcome, setOutcome] = useState<{ status: Exclude<ProposeWeekResult['status'], 'completed'> | 'error'; provider: CliProvider }>()
   const [proposals, setProposals] = useState<Proposal[]>()
   const [skipped, setSkipped] = useState(0)
@@ -148,6 +153,7 @@ export function WeekDialog({ workspaceId, open, onOpen, timeZone: calendarTimeZo
     const { provider, model: name, effort } = model.choice
     const id = crypto.randomUUID()
     turn.current = id
+    setRunId(id)
     setRunning(true)
     setOutcome(undefined)
     try {
@@ -192,13 +198,17 @@ export function WeekDialog({ workspaceId, open, onOpen, timeZone: calendarTimeZo
   const weekOf = ({ input }: Proposal) => period === 'week' ? '' : upcomingWeeks(input.planned.local.slice(0, 10), weekStart, 1)[0]!
   const groups = [...new Set(proposals?.map(weekOf))].sort().map((week) => ({ week, items: proposals!.filter((proposal) => weekOf(proposal) === week) }))
   const brief = source?.brief
-  const outcomeText = outcome && (outcome.status === 'invalid_result' ? t.invalid : outcome.status === 'too_long' ? t.tooLong : outcome.status === 'no_brief' ? plan.noBrief
+  const outcomeText = outcome && outcome.status !== 'cancelled' && (outcome.status === 'invalid_result' ? t.invalid : outcome.status === 'too_long' ? t.tooLong : outcome.status === 'no_brief' ? plan.noBrief
     : outcome.status === 'no_go' ? t.noGo : cliStatus(outcome.status, outcome.provider))
   const close = <Button variant="ghost" disabled={saving} onClick={onClose}>{studio.cancel}</Button>
+  const progress = <RunProgress runId={runId} />
   return <>
-    {!open && <div className="flex flex-wrap items-center gap-3">
-      <p role="status" className="text-sm">{running ? t.running : proposals ? t.ready(chosenName) : outcomeText}</p>
-      <Button variant="secondary" onClick={() => onOpen(true)}>{t.reopen}</Button>
+    {!open && <div className="grid gap-3">
+      {progress}
+      <div className="flex flex-wrap items-center gap-3">
+        <p role="status" className="text-sm empty:absolute">{proposals ? t.ready(chosenName) : outcomeText}</p>
+        <Button variant="secondary" onClick={() => onOpen(true)}>{t.reopen}</Button>
+      </div>
     </div>}
     <dialog ref={dialog} aria-labelledby="plan-week-title" onCancel={(event) => {
       event.preventDefault()
@@ -211,7 +221,7 @@ export function WeekDialog({ workspaceId, open, onOpen, timeZone: calendarTimeZo
       <p className="mt-1 mb-4 text-text-secondary">{t.hint}</p>
       {loadFailed ? (
         <div className="grid justify-items-start gap-3"><p role="alert" className="text-danger">{studio.errors.operationFailed}</p>{close}</div>
-      ) : !source ? <p role="status">{studio.loading}</p> : !brief || brief.decision === 'no_go' ? (
+      ) : !source ? <Skeleton label={studio.loading} rows={5} className="[&>div]:h-10" /> : !brief || brief.decision === 'no_go' ? (
         <div className="space-y-4">
           <p>{brief ? t.noGo : plan.noBrief}</p>
           <div className="flex flex-wrap gap-2"><Button onClick={onOpenStrategy}>{plan.openStrategy}</Button>{close}</div>
@@ -219,6 +229,7 @@ export function WeekDialog({ workspaceId, open, onOpen, timeZone: calendarTimeZo
       ) : proposals ? (
         <div className="grid gap-3">
           <h3 ref={focusOnMount} tabIndex={-1} className="text-card-title outline-none">{t.results(chosenName)}</h3>
+          {open && progress}
           {skipped > 0 && <p className="text-caption text-text-secondary">{t.skipped(skipped)}</p>}
           {proposals.length > 0 ? <>
             <p className="text-caption text-text-secondary">{t.times(timeZone)}</p>
@@ -246,8 +257,8 @@ export function WeekDialog({ workspaceId, open, onOpen, timeZone: calendarTimeZo
             })}
           </> : <p>{t.nothing}</p>}
           <div className="flex flex-wrap gap-2">
-            {proposals.length > 0 && <Button disabled={!chosen.length || saving || editing !== undefined} loading={saving} onClick={() => void save()}>{t.add(chosen.length)}</Button>}
-            <Button variant="secondary" disabled={saving} onClick={() => { setProposals(undefined); setEditing(undefined); setFailed(undefined) }}>{t.again}</Button>
+            {proposals.length > 0 && <Button disabled={!chosen.length || saving || editing !== undefined} loading={saving} onClick={() => void save()}>{saving ? studio.saving : t.add(chosen.length)}</Button>}
+            <Button variant="secondary" disabled={saving} onClick={() => { setProposals(undefined); setEditing(undefined); setFailed(undefined); setRunId(undefined) }}>{t.again}</Button>
             {close}
           </div>
         </div>
@@ -258,6 +269,7 @@ export function WeekDialog({ workspaceId, open, onOpen, timeZone: calendarTimeZo
               const [, of, from] = /^(week|month):(.+)$/.exec(event.target.value) ?? []
               if (from) setChosen({ period: of === 'month' ? 'month' : 'week', start: from })
               setOutcome(undefined)
+              setRunId(undefined)
             }}>
               {PLAN_PERIODS.map((of) => <optgroup key={of} label={t.periods[of]}>
                 {starts[of].map((from, index) => <option key={from} value={`${of}:${from}`}>{t.current[of][index]?.(name(of, from)) ?? name(of, from)}</option>)}
@@ -273,14 +285,13 @@ export function WeekDialog({ workspaceId, open, onOpen, timeZone: calendarTimeZo
               <li>{t.sentSlots(periodSlots(slots, entries, periodDays(start, period), timeZone).length)}</li>
             </ul>
           </div>
+          <RunSkills stage="plan" busy={running} />
           {outcomeText && <p role="status" className="text-sm">{outcomeText}</p>}
           <div className="flex flex-wrap gap-2">
             <Button disabled={running || !model.choice} loading={running} onClick={() => void propose()}>{running ? t.running : t.run}</Button>
-            {running ? <>
-              <Button variant="secondary" onClick={() => { if (turn.current) void window.socialith.cancelAgentTurn(turn.current).catch(() => {}) }}>{t.stop}</Button>
-              <Button variant="ghost" onClick={() => onOpen(false)}>{t.background}</Button>
-            </> : close}
+            {running ? <Button variant="ghost" onClick={() => onOpen(false)}>{t.background}</Button> : close}
           </div>
+          {open && progress}
         </div>
       )}
     </dialog>

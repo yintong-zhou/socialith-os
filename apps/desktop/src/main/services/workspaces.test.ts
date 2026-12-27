@@ -6,7 +6,7 @@ import { accountInput } from '../../shared/accounts'
 import { METRICS, type MetricValues } from '../../shared/publications'
 import { auditAgent } from '../mcp/access'
 import { assetPath } from '../storage/assets'
-import { competitorComparisons, researchIdeas } from '../storage/schema'
+import { competitorComparisons, researchIdeas, runHistory } from '../storage/schema'
 import { openStore, type Store } from '../storage/store'
 import { ensureWorkspace } from './drafts'
 import { decideEditorialReview, submitEditorialReview } from './editorial'
@@ -76,6 +76,9 @@ async function populated(name: string) {
   saveStudioTemplate(store, workspaceId, { name: 'Template', caption: '', script: '', format: null })
   const comparisonId = crypto.randomUUID()
   store.db.insert(competitorComparisons).values({ id: comparisonId, workspaceId, niche: 'Niche', competitors: [] }).run()
+  store.db.insert(runHistory).values({
+    id: crypto.randomUUID(), workspaceId, kind: 'render', outcome: 'completed', startedAt: approvedAt, durationMs: 1000, steps: []
+  }).run()
   const format = { name: 'Format', description: 'Description', cadence: 'weekly' }
   saveNicheBrief(store, workspaceId, {
     niche: 'Niche', audience: 'Audience', positioning: 'Positioning', voice: 'Voice', pillars: ['A', 'B', 'C'], formats: [format, format, format], comparisonId

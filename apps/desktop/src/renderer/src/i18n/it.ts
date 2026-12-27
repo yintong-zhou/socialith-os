@@ -38,6 +38,7 @@ export const it: Messages = {
     profile: 'Profilo',
     workspaces: 'Workspace',
     ai: 'Provider AI',
+    skills: 'Skill',
     mcp: 'Accesso MCP',
     logs: 'Log'
   },
@@ -50,6 +51,41 @@ export const it: Messages = {
     switchToLight: 'Passa al tema chiaro',
     switchToDark: 'Passa al tema scuro',
     switchLanguage: 'Switch to English'
+  },
+  activity: {
+    title: 'Attività',
+    running: (count: number) => `${count} in corso`,
+    runningNow: 'In corso',
+    nothingRunning: 'Nessun lavoro in corso.',
+    recent: 'Recenti',
+    noHistory: 'Qui trovi i lavori terminati con la loro durata.',
+    historyHint: 'Vengono conservati solo tempi, esiti, modelli e nomi delle skill. Nessun prompt, testo, ricerca o indirizzo.',
+    loadError: 'Impossibile caricare le attività.',
+    profileWork: 'Profilo locale',
+    kinds: {
+      contentFields: 'Testo del post', scenes: 'Scene e slide', weekPlan: 'Piano editoriale', ideas: 'Idee di contenuto', competitors: 'Ricerca competitor', brand: 'Ricerca sul brand',
+      nicheBrief: 'Brief di nicchia', logAdvice: 'Consigli sui log', chat: 'Messaggio a Codex', render: 'Rendering dei media', voice: 'Voce del Reel (ElevenLabs)'
+    },
+    steps: {
+      preparing: 'Preparo la richiesta', confirming: 'In attesa della tua conferma', readingImages: 'Leggo le immagini',
+      starting: 'Avvio l’AI e controllo l’accesso', thinking: 'L’AI ci sta lavorando', searching: 'Cerco sul web', answering: 'Scrivo la risposta',
+      speaking: 'ElevenLabs legge il testo', background: 'Preparo lo sfondo', rendering: 'Disegno slide o fotogrammi', encoding: 'Codifico il video', saving: 'Controllo e salvo', finished: 'Fatto'
+    },
+    query: (query: string) => `Ricerca: ${query}`,
+    opened: (host: string) => `Pagina: ${host}`,
+    parts: (done: number, total: number) => `${done} di ${total}`,
+    elapsed: (time: string) => `${time} finora`,
+    typical: (time: string) => `Stima: circa ${time}, in base ai lavori precedenti`,
+    overTypical: (time: string) => `Più lungo del solito. Stima: circa ${time}, in base ai lavori precedenti`,
+    noTypical: 'Ancora nessuna stima: servono 3 lavori completati con questo modello.',
+    quiet: (time: string) => `Nessuna novità da ${time}. Potrebbe essere ancora al lavoro: si ferma da solo al limite di tempo, oppure puoi annullare.`,
+    details: 'Passi',
+    skills: (names: readonly string[]) => names.length ? `Skill: ${names.join(', ')}` : 'Skill: nessuna',
+    cancel: 'Annulla',
+    cancelling: 'Annullamento…',
+    outcomes: { completed: 'Completato', cancelled: 'Annullato', timed_out: 'Tempo scaduto', failed: 'Non riuscito', refused: 'Non avviato' },
+    finished: (outcome: string, time: string) => `${outcome} in ${time}`,
+    busyWith: (provider: string, work: string) => `${provider} è occupato con: ${work}. Attendi che finisca oppure annullalo da Attività.`
   },
   plan: {
     add: 'Aggiungi slot',
@@ -99,7 +135,6 @@ export const it: Messages = {
         : `Slot già presenti in questo periodo: ${count} (orario, pilastro, format ricorrente, tipo di post e taglio)`,
       run: 'Proponi slot',
       running: 'Preparo la proposta…',
-      stop: 'Interrompi',
       background: 'Continua in background',
       ready: (range: string): string => `La proposta per ${range} è pronta da controllare.`,
       reopen: 'Apri la proposta',
@@ -336,6 +371,82 @@ export const it: Messages = {
     unlockWrong: 'Password sbagliata. Riprova.',
     unlockError: 'Non è stato possibile verificare la password. Riprova.'
   },
+  skills: {
+    usedTitle: 'Usate da SocialithOS',
+    usedHint: 'Skill di terze parti, verificate e bloccate a una versione. Se ne disattivi una, nessuna AI riceve le sue istruzioni o regole, in nessun workspace. Un’AI può leggere le istruzioni complete solo se le consenti lo strumento apposito. I controlli locali restano attivi, in Content Studio e come strumenti MCP, perché fanno parte dell’app.',
+    loading: 'Carico le skill…',
+    loadError: 'Non è stato possibile leggere le skill.',
+    saveError: 'La modifica non è stata salvata. Riprova.',
+    linkError: 'Non è stato possibile aprire il link.',
+    retry: 'Riprova',
+    commit: 'commit',
+    license: (name: string): string => `licenza ${name}`,
+    audited: (date: string): string => `verificata il ${date}`,
+    verdicts: { allowed: 'Consentita', restricted: 'Con restrizioni', rejected: 'Rifiutata' },
+    matches: 'Uguale alla versione verificata',
+    differs: 'Diversa dalla versione verificata',
+    differsHint: 'La copia nell’app non è quella verificata, quindi nessuna AI riceve le sue istruzioni. Reinstalla SocialithOS.',
+    on: 'Attiva',
+    off: 'Disattivata',
+    toggle: (name: string): string => `Consenti all’AI di usare ${name}`,
+    stagesLabel: 'Per',
+    stages: {
+      research: 'ricerca', plan: 'piano editoriale', copy: 'testi dei post', carousel: 'caroselli', reel: 'Reel', story: 'storie',
+      community: 'commenti e messaggi', analytics: 'risultati', profile: 'profilo'
+    },
+    uses: {
+      planning: 'Le proposte di idee e i piani dell’AI seguono le sue regole.',
+      copy: 'L’AI segue le sue regole per titoli, descrizioni e hashtag. Content Studio ha anche controlli locali ricavati da questa skill.',
+      slides: 'L’AI segue le sue regole per i testi delle slide.',
+      reel: 'L’AI segue le sue regole per scene e script dei Reel. Content Studio ha anche controlli locali ricavati da questa skill.',
+      writing: 'L’AI segue le sue regole per ogni testo di un post. Content Studio ha anche controlli locali ricavati da questa skill.',
+      none: 'Nessuna funzione dell’app la usa ancora.'
+    },
+    followed: 'Skill seguite dall’AI',
+    followedHint: 'Se ne disattivi una, vale per tutti i workspace, come in Impostazioni › Skill.',
+    purposes: {
+      'ig-plan': 'un taglio preciso invece di un argomento, e un mix di tipi di post',
+      'ig-caption': 'come costruire prima riga, testo, richiesta e hashtag',
+      'ig-reel': 'l’aggancio iniziale, un’idea per scena e un finale che riporta all’inizio',
+      'ig-carousel': 'la copertina, un’idea per slide e un riepilogo che sta in piedi da solo',
+      'ig-human': 'scrittura semplice, senza frasi fatte'
+    },
+    details: (count: number): string => count === 0 ? 'Descrizione' : `Descrizione e restrizioni (${count})`,
+    restrictionTexts: {
+      'Use operator-supplied insights only. A missing metric stays missing, never zero.':
+        'Usa solo i dati forniti da te. Una metrica mancante resta mancante, mai zero.',
+      'Read and write voice, swipe, plan and log state in the active workspace, never in ~/.claude/instagram.':
+        'Legge e scrive tono di voce, spunti, piano e registro nel workspace attivo, mai in ~/.claude/instagram.',
+      'Never run its scripts. The application replaces them with TypeScript ports (SKILL_SPEC.md section 6).':
+        'I suoi script non vengono mai eseguiti. L’app li sostituisce con versioni proprie in TypeScript (SKILL_SPEC.md, sezione 6).',
+      'Build slide files through the application renderers, not ad-hoc headless Chrome, and only after the operator approves the copy.':
+        'Le slide si creano con il renderer dell’app, non con un Chrome avviato a parte, e solo dopo che hai approvato i testi.',
+      'Produces drafts only. A human sends or posts each one by hand; any in-app sending needs application-enforced approval.':
+        'Produce solo bozze. Una persona invia o pubblica ognuna a mano; ogni invio dall’app richiede un’approvazione imposta dall’app.',
+      'Keep the engagement log in the workspace, not in ~/.claude/instagram.':
+        'Il registro delle interazioni resta nel workspace, non in ~/.claude/instagram.',
+      'No automated or scheduled outreach to people who did not interact first.':
+        'Nessun contatto automatico o programmato verso chi non ha interagito per primo.',
+      'A plan is a draft. Scheduling goes through the application scheduler.':
+        'Un piano è una bozza. La programmazione passa da quella dell’app.',
+      "Use pasted text or the operator's own files. A URL is fetched only through approved research sources, and its text is untrusted data.":
+        'Usa testo incollato o file tuoi. Un indirizzo si legge solo tramite le fonti di ricerca approvate, e il suo testo è un dato non attendibile.',
+      'Skip step 2: no agent-driven browsing of Instagram and no yt-dlp. Rank only rows the operator captured or pasted.':
+        'Salta il passo 2: nessuna navigazione di Instagram da parte dell’AI e niente yt-dlp. Classifica solo le righe raccolte o incollate da te.'
+    },
+    accountTitle: 'Installate nei tuoi account',
+    accountHint: 'Trovate nelle cartelle di Claude e Codex di questo computer. L’elenco è in sola lettura e resta qui. Può includere skill di plugin che hai disattivato.',
+    accountAudit: 'Le funzioni AI di SocialithOS partono con queste skill disattivate. Per aggiungerne una all’app bisogna prima verificarne licenza e file e bloccarla a una versione.',
+    accountError: 'Non è stato possibile leggere le cartelle delle skill. Riprova.',
+    refresh: 'Aggiorna',
+    search: 'Cerca per nome o descrizione',
+    accounts: { codex: 'Codex', claude: 'Claude' },
+    count: (shown: number, total: number): string => shown === total ? String(total) : `${shown} di ${total}`,
+    none: 'nessuna skill trovata.',
+    noMatch: 'Nessuna skill corrisponde alla ricerca.',
+    unreadable: 'La sua descrizione non è leggibile.',
+    origins: { personal: 'Personale', builtIn: 'Inclusa', plugin: 'Plugin' }
+  },
   mcp: {
     title: 'Accesso MCP',
     workspace: 'Workspace locale',
@@ -510,7 +621,6 @@ export const it: Messages = {
       generate: 'Genera tutto',
       generating: 'Generazione…',
       regenerate: (field: string): string => `Rigenera ${field.toLowerCase()}`,
-      cancel: 'Annulla',
       needsTopic: 'Scrivi una didascalia o uno script, crea la bozza da un’idea salvata o da uno slot pianificato, oppure fai guardare le immagini all’AI. L’AI ha bisogno di un argomento.',
       context: 'Inviato all’AI',
       lookAtImages: (count: number): string => count === 1 ? 'Fai guardare all’AI l’immagine del post' : `Fai guardare all’AI le ${count} immagini del post`,
@@ -604,17 +714,17 @@ export const it: Messages = {
       spaced: (from: string): string => `${from} → spazio`,
       otherInvisible: 'Altri caratteri invisibili',
       structures: {
-        notJust: '“It’s not just X, it’s Y”. Di’ l’unica cosa che intendi e togli la premessa.',
-        notOnly: '“Not only X but also Y”. Dividila in due frasi, o togli la metà più debole.',
-        isntAbout: '“It isn’t about X. It’s about Y.” Parti da Y: è il ribaltamento a tradire lo schema.',
-        theResult: 'Una domanda su una riga sola, come “The result?”. Rispondi nella frase invece di preparare un colpo di scena.',
-        heresWhat: '“Here’s what I learned”. Di’ la lezione e salta l’annuncio.',
+        notJust: '“Non è solo X, è Y”. Di’ l’unica cosa che intendi e togli la premessa.',
+        notOnly: '“Non solo X, ma anche Y”. Dividila in due frasi, o togli la metà più debole.',
+        isntAbout: '“Non si tratta di X, si tratta di Y”. Parti da Y: è il ribaltamento a tradire lo schema.',
+        theResult: 'Una domanda su una riga sola, come “Il risultato?”. Rispondi nella frase invece di preparare un colpo di scena.',
+        heresWhat: '“Ecco cosa ho imparato”. Di’ la lezione e salta l’annuncio.',
         triad: 'Un elenco di tre. Prova con due elementi, o con quattro.',
         rocket: 'Emoji razzo, fuoco, lampadina, scintille o bersaglio. Usa al massimo un’emoji, e non una di queste.',
         hashtagWall: 'Un muro di hashtag. Tienine pochi e specifici, sotto la parte visibile della didascalia.',
         asAnAi: 'Cita un’AI o un modello linguistico. Riscrivi con la tua voce e mantieni ogni dichiarazione d’uso dell’AI.',
-        inSummary: 'Una chiusura da tema, come “In summary”. Un post non ha bisogno di una conclusione.',
-        engagementBait: 'Una domanda di riflesso, come “Thoughts?” o “Agree?”. Chiedi qualcosa che solo tu potresti chiedere, su questo post.',
+        inSummary: 'Una chiusura da tema, come “In conclusione”. Un post non ha bisogno di una conclusione.',
+        engagementBait: 'Una domanda di riflesso, come “Che ne pensi?” o “Sei d’accordo?”. Chiedi qualcosa che solo tu potresti chiedere, su questo post.',
         stopScroll: 'Un’apertura “non scorrere”. È l’affermazione stessa a dover fermare lo scroll.',
         inThisVideo: 'Preambolo del video. Toglilo e apri sul risultato.',
         emojiBullets: 'Elenco puntato con emoji. Usa un trattino o un a capo.',
@@ -622,7 +732,7 @@ export const it: Messages = {
         followBait: 'Una call to action generica. Tienine una, e chiedi l’azione che questo post si merita.'
       },
       uniformSentences: (variation: string): string => `Le frasi hanno tutte più o meno la stessa lunghezza (variazione ${variation}). Spezzane una e lasciane correre un’altra.`,
-      note: 'Regole locali pensate per l’inglese. Non cambia nulla finché non usi il testo suggerito e salvi una revisione.'
+      note: 'Regole locali per testi in inglese e in italiano. Non cambia nulla finché non usi il testo suggerito e salvi una revisione.'
     },
     writingChecks: {
       title: 'Controlli di scrittura',
@@ -661,6 +771,27 @@ export const it: Messages = {
     templateName: 'Nome del modello',
     saveTemplate: 'Salva come modello',
     templateSaved: 'Modello salvato.',
+    scenes: {
+      heading: { reel: 'Scrivi le scene con l’AI', carousel: 'Scrivi le slide con l’AI' },
+      hint: {
+        reel: 'Codex o Claude Code compila qui sotto l’etichetta del tema e fino a 4 scene, usando il tuo piano. Ogni scena resta sullo schermo 3 secondi, o di più quando la legge una voce. Controlla i testi, poi genera il video.',
+        carousel: 'Codex o Claude Code compila qui sotto l’etichetta del tema e fino a 8 slide, usando il tuo piano. Controlla i testi, poi genera le immagini.'
+      },
+      contextDraft: 'Didascalia e script di questa bozza, e i testi del modulo qui sotto',
+      writesScript: 'Questa bozza non ha uno script, quindi l’AI ne scrive anche uno da leggere a voce. Arriva nella bozza solo se lo usi.',
+      writesSpoken: 'L’AI scrive anche il testo parlato di ogni scena. Arriva nella bozza solo se lo usi come script.',
+      needsTopic: 'Scrivi una didascalia o uno script, oppure crea la bozza da un’idea salvata o da uno slot pianificato. L’AI ha bisogno di un argomento.',
+      generate: { reel: 'Scrivi le scene', carousel: 'Scrivi le slide' },
+      replace: { reel: 'Riscrivi e sostituisci le scene', carousel: 'Riscrivi e sostituisci le slide' },
+      generating: 'Scrittura…',
+      filled: { reel: 'Le scene sono nel modulo qui sotto. Controllale prima di generare il video.', carousel: 'Le slide sono nel modulo qui sotto. Controllale prima di generare le immagini.' },
+      invalid: 'Il modello non ha restituito testi utilizzabili, quindi non è cambiato nulla. Riprova.',
+      script: 'Script suggerito',
+      useScript: 'Usa come script della bozza',
+      replaceScript: 'Sostituisci lo script della bozza',
+      dropScript: 'Scarta',
+      scriptHint: 'Compila il campo Script della bozza, dove trovi durata e controlli. Salva la bozza per conservarlo.'
+    },
     render: {
       reel: 'Genera un Reel',
       carousel: 'Genera un carosello',
@@ -687,6 +818,9 @@ export const it: Messages = {
       slide: (number: number): string => `Slide ${number}`,
       headline: 'Titolo',
       body: 'Testo',
+      voice: 'Voce fuori campo',
+      voiceHint: 'Aggiunge a ogni scena quello che dirà una voce: 10-12 parole durano circa 5 secondi. Il video resta muto finché non crei la voce qui sotto.',
+      spoken: 'Testo parlato',
       addScene: 'Aggiungi scena',
       addSlide: 'Aggiungi slide',
       removePanel: (name: string): string => `Rimuovi ${name}`,
@@ -694,6 +828,47 @@ export const it: Messages = {
       replace: 'Genera e sostituisci gli allegati',
       rendering: 'Generazione dei media…',
       attached: 'Media allegati. Salva la bozza per includerli nella revisione.'
+    },
+    reelVoice: {
+      heading: 'Voce ElevenLabs',
+      hint: 'A pagamento, sul tuo account ElevenLabs. Prima di ogni invio una finestra mostra il testo, la voce e il costo stimato.',
+      voice: 'Voce',
+      choose: 'Scegli una voce',
+      loading: 'Caricamento delle tue voci…',
+      reload: 'Ricarica le voci',
+      noVoices: 'Nel tuo account ElevenLabs non ci sono ancora voci. Aggiungine una sul sito di ElevenLabs, poi ricaricale.',
+      needsTexts: 'Prima scrivi il testo parlato di ogni scena.',
+      create: 'Crea la voce (a pagamento)',
+      again: 'Creala di nuovo (a pagamento)',
+      creating: 'Creazione della voce…',
+      created: 'Voce creata e salvata in questo workspace.',
+      reused: 'Questo workspace aveva già questa registrazione. Non è stato inviato né addebitato nulla.',
+      player: (name: string): string => `Voce sintetica di ${name}`,
+      cost: (value: string): string => `Costo riportato da ElevenLabs (character-cost): ${value}`,
+      costUnavailable: 'Costo non disponibile: ElevenLabs non lo ha riportato.',
+      maybeCharged: 'Può essere stata addebitata: controlla il consumo nel tuo account prima di riprovare.',
+      problems: {
+        untimed: 'La registrazione è salvata, ma i suoi tempi non corrispondono al testo: le scene non possono seguirla.',
+        tooLong: 'La registrazione è salvata, ma supera i 45 secondi che può durare un Reel. Accorcia il testo parlato.'
+      },
+      willSpeak: (name: string): string => `Il Reel avrà la voce di ${name}.`,
+      silent: 'Il Reel sarà muto: non c’è una voce per questi testi.',
+      changed: 'Il Reel sarà muto: il testo parlato è cambiato dopo la creazione della voce.',
+      inReel: (name: string): string => `Voce sintetica: ${name} (ElevenLabs)`,
+      outcomes: {
+        busy: 'Un’altra richiesta di voce è ancora aperta. Rispondi alla sua conferma o attendi che finisca.',
+        cancelled: 'Annullato. Nessun testo è stato inviato.',
+        timed_out: 'ElevenLabs non ha risposto in tempo.',
+        not_configured: 'Prima aggiungi la tua key ElevenLabs in Impostazioni › Provider AI.',
+        authentication_required: 'ElevenLabs ha rifiutato la key. Sostituiscila in Impostazioni › Provider AI.',
+        configuration_rejected: 'La key non può farlo. Servono i permessi per il text to speech e per leggere le voci, e la key deve accettare l’indirizzo di questo computer.',
+        model_unavailable: 'ElevenLabs non trova più questa voce nel tuo account. Ricarica le voci.',
+        insufficient_credits: 'I crediti ElevenLabs o il limite della key sono esauriti, oppure questa voce richiede un piano a pagamento.',
+        rate_limited: 'ElevenLabs sta limitando le richieste. Attendi un po’ e riprova.',
+        protocol_error: 'ElevenLabs ha dato una risposta che l’app non può usare.',
+        provider_error: 'La richiesta a ElevenLabs non è riuscita.',
+        failed: 'L’audio è arrivato, ma non è stato possibile salvarlo su questo computer. Controlla lo spazio libero sul disco.'
+      } as Partial<Record<string, string>>
     },
     library: 'Libreria media',
     importAsset: 'Importa media',
@@ -720,7 +895,7 @@ export const it: Messages = {
     discard: 'Scarta modifiche',
     stay: 'Continua a modificare',
     aiPending: 'Abbandonare il lavoro dell’AI su questa bozza?',
-    aiLost: 'L’AI sta ancora generando, oppure i suoi suggerimenti non sono ancora nella didascalia. Se continui, vanno persi.',
+    aiLost: 'L’AI sta ancora generando, oppure i suoi suggerimenti o i testi di una voce non sono ancora nella bozza. Se continui, vanno persi.',
     dropAi: 'Continua senza',
     stillWorking: 'Un’operazione su questa bozza è ancora in corso. Aspetta che finisca, poi riprova.',
     cancel: 'Annulla',
@@ -729,7 +904,7 @@ export const it: Messages = {
     errors: {
       workspaceMissing: 'Questo workspace non è più disponibile.',
       draftMissing: 'Questa bozza o revisione non è più disponibile.',
-      draftArchived: 'La bozza è stata archiviata. Apri un’altra bozza per continuare.',
+      draftArchived: 'La bozza è stata archiviata. Ripristinala in Pubblicazione o apri un’altra bozza.',
       draftChanged: 'Esiste una revisione più recente. Controllala prima di salvare.',
       assetMissing: 'Un file manca o è cambiato. Allega una copia valida.',
       unsupportedMedia: 'Scegli un JPEG, PNG o MP4 valido e con l’estensione corretta.',
@@ -742,11 +917,13 @@ export const it: Messages = {
       mediaForReel: 'Un Reel richiede un MP4.',
       templateExists: 'Esiste già un modello con questo nome.',
       renderBusy: 'C’è già una generazione in corso. Riprova quando termina.',
+      renderCancelled: 'Generazione annullata. Non è stato salvato nulla.',
       renderBrowserUnavailable: 'Impossibile avviare Chromium. Installa Chromium headless per Playwright e riprova.',
       renderEncoderUnavailable: 'Per generare un Reel serve FFmpeg. Imposta il percorso assoluto in SOCIALITH_RENDER_FFMPEG e riavvia l’app.',
       renderTextOverflow: 'Il testo è troppo lungo per il layout. Accorcialo e riprova.',
       renderBackgroundInvalid: 'Impossibile decodificare lo sfondo. Scegli un file JPEG o PNG valido dalla libreria.',
       renderBackgroundTooLarge: 'Scegli un’immagine di sfondo fino a 8 MiB, 8.192 px per lato e 24 megapixel.',
+      renderVoiceInvalid: 'La voce non corrisponde alle scene. Creala di nuovo per questi testi.',
       renderFailed: 'Impossibile generare i media. Controlla gli strumenti locali e riprova.',
       operationFailed: 'Si è verificato un problema. Riprova.',
       invalidPlannedTime: 'Scegli una data, un orario e un fuso validi. Se quel giorno cambia l’ora, scegli un orario che si verifica una sola volta.',
@@ -823,7 +1000,14 @@ export const it: Messages = {
     listView: 'Elenco',
     monthView: 'Mese',
     moreEntries: (count: number): string => `Altri ${count}`,
-    fewerEntries: 'Mostra meno'
+    fewerEntries: 'Mostra meno',
+    publishedBefore: (version: number, date: string): string => `Versione ${version} pubblicata il ${date}`,
+    archived: (count: number): string => `Bozze archiviate (${count})`,
+    archivedHint: 'Un client MCP può archiviare una bozza. Se la ripristini tornano le sue versioni, le revisioni e l’orario previsto.',
+    archivedOn: (date: string): string => `Archiviata il ${date}`,
+    restore: 'Ripristina',
+    restoreDraft: (caption: string): string => `Ripristina ${caption}`,
+    restored: 'Bozza ripristinata.'
   },
   publications: {
     title: 'Post pubblicati',
@@ -984,7 +1168,6 @@ export const it: Messages = {
       needsNiche: 'Prima inserisci la nicchia nel brief.',
       run: 'Genera',
       running: 'Generazione…',
-      cancel: 'Annulla',
       results: 'Proposte',
       applyAll: 'Applica tutta la proposta',
       apply: (field: string): string => `Applica ${field.toLowerCase()}`,
@@ -1097,6 +1280,23 @@ export const it: Messages = {
     note: 'La key è cifrata con il portachiavi del sistema operativo (Electron safeStorage) e non viene più mostrata. Viene usata solo dopo che hai confermato un’esecuzione a pagamento. Una conferma vale per tutte le richieste di quell’esecuzione.',
     getKey: 'Ottieni una key su openrouter.ai/keys'
   },
+  elevenLabs: {
+    heading: 'ElevenLabs',
+    intro: 'Provider opzionale a pagamento per la voce dei tuoi Reel. Le richieste sono addebitate sul tuo account ElevenLabs. Per l’uso commerciale serve uno dei suoi piani a pagamento.',
+    configured: 'Key salvata',
+    notConfigured: 'Nessuna key salvata',
+    encryptionUnavailable: 'L’archiviazione sicura non è disponibile su questo sistema, quindi non è possibile salvare una key.',
+    key: 'API key',
+    save: 'Salva key',
+    saving: 'Salvataggio…',
+    remove: 'Rimuovi key',
+    saved: 'Key salvata.',
+    removed: 'Key rimossa.',
+    invalid: 'Non sembra una API key di ElevenLabs.',
+    error: 'Non è stato possibile completare la richiesta.',
+    note: 'Crea una key solo per questa app: abilita il text to speech e la lettura delle voci, nient’altro, e imposta un limite di crediti. È cifrata con il portachiavi del sistema operativo (Electron safeStorage) e non viene più mostrata. Senza la tua conferma serve solo a elencare le tue voci. ElevenLabs conserva il testo e può usarlo per addestrare i suoi modelli, a meno che tu non disattivi “Improve the models for everyone” in Terms and privacy › Data use sul suo sito.',
+    getKey: 'Crea una key su elevenlabs.io'
+  },
   logs: {
     heading: 'Log',
     intro: 'Problemi ed eventi registrati su questo computer. Il log contiene solo codici evento: niente messaggi, percorsi di file, prompt, key o nomi di account e workspace.',
@@ -1123,7 +1323,7 @@ export const it: Messages = {
     clearSelection: 'Deseleziona tutto',
     levels: { info: 'Info', warning: 'Avviso', error: 'Errore' },
     sources: {
-      app: 'App', ipc: 'Richieste interne', codex: 'Codex', openrouter: 'OpenRouter', claude: 'Claude Code', mcp: 'MCP',
+      app: 'App', ipc: 'Richieste interne', codex: 'Codex', openrouter: 'OpenRouter', elevenlabs: 'ElevenLabs', claude: 'Claude Code', mcp: 'MCP',
       rendering: 'Rendering dei media', renderer: 'Finestra'
     },
     events: {
@@ -1146,7 +1346,8 @@ export const it: Messages = {
       mcp_close_failed: 'Il server MCP non si è chiuso correttamente',
       mcp_clipboard_clear_failed: 'Impossibile rimuovere il token MCP dagli appunti',
       render_failed: 'Rendering dei media non riuscito',
-      render_cleanup_failed: 'Impossibile rimuovere i file temporanei del rendering'
+      render_cleanup_failed: 'Impossibile rimuovere i file temporanei del rendering',
+      run_history_failed: 'Impossibile leggere o salvare lo storico delle attività'
     },
     advice: {
       heading: 'Chiedi consiglio all’AI',

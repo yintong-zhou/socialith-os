@@ -3,12 +3,14 @@ import { createReadStream, createWriteStream, mkdirSync, renameSync, rmSync } fr
 import { dirname, join } from 'node:path'
 import { Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
-import { and, eq } from 'drizzle-orm'
+import { and, eq, ne } from 'drizzle-orm'
 import { assets, type Asset, uuidv7 } from './schema'
 import type { Store } from './store'
 
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const SHA256 = /^[0-9a-f]{64}$/
+/** Recordings for a Reel (YIN-81). The app writes them itself: they are never imported, attached or listed as media. */
+export const VOICE_MIME = 'audio/mpeg'
 
 /** Relative path of an asset file inside the data folder (and inside a backup). */
 export function assetRelPath(workspaceId: string, sha256: string): string {
@@ -25,6 +27,7 @@ export interface AssetInput {
   origin: Asset['origin']
   originalName?: string
   backgroundProvenance?: NonNullable<Asset['backgroundProvenance']>
+  voice?: NonNullable<Asset['voice']>
 }
 
 type AssetSource = { sourcePath: string; input: AssetInput | ((stagedPath: string) => Promise<AssetInput>) }
@@ -105,8 +108,9 @@ export async function importAssets(store: Store, workspaceId: string, sources: r
   }
 }
 
+/** The media of a workspace, without its voice recordings. */
 export function listAssets(store: Store, workspaceId: string): Asset[] {
-  return store.db.select().from(assets).where(eq(assets.workspaceId, workspaceId)).all()
+  return store.db.select().from(assets).where(and(eq(assets.workspaceId, workspaceId), ne(assets.mime, VOICE_MIME))).all()
 }
 
 export function getAsset(store: Store, workspaceId: string, assetId: string): Asset | undefined {

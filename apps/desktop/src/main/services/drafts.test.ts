@@ -2,10 +2,12 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { asc, eq } from 'drizzle-orm'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { assets, contents, contentVersionAssets, contentVersions, uuidv7, workspaces } from '../storage/schema'
 import { openStore, type Store } from '../storage/store'
-import { archiveDraft, createDraft, ensureWorkspace, getDraft, getWorkspace, listDrafts, reviseDraft } from './drafts'
+import {
+  archiveDraft, createDraft, draftCaptions, ensureWorkspace, getDraft, getWorkspace, listArchivedDrafts, listDrafts, restoreDraft, reviseDraft
+} from './drafts'
 
 let dataDir: string
 let store: Store
@@ -105,10 +107,50 @@ describe('draft service', () => {
       expect(() => getDraft(store, workspaceId, draftId)).toThrow(missing)
       expect(() => reviseDraft(store, workspaceId, { draftId, caption: 'Invalid' })).toThrow(missing)
       expect(() => archiveDraft(store, workspaceId, draftId)).toThrow(missing)
+      expect(() => restoreDraft(store, workspaceId, draftId)).toThrow(missing)
     }
     expect(listDrafts(store, workspaceId)).toEqual([])
     expect(listDrafts(store, other.id)).toEqual([foreignDraft])
     expect(store.db.select({ id: contents.id }).from(contents).all()).toEqual([{ id: foreignDraft.id }])
+  })
+
+  it('lists archived drafts of the workspace, the last archived first, and restores one as it was', () => {
+    const { id: workspaceId } = ensureWorkspace(store, 'Studio')
+    const other = ensureWorkspace(store, 'Other')
+    const first = createDraft(store, workspaceId, { caption: 'First' })
+    const second = createDraft(store, workspaceId, { caption: 'Second' })
+    const active = createDraft(store, workspaceId, { caption: 'Active' })
+    const foreign = createDraft(store, other.id, { caption: 'Foreign' })
+    const revised = reviseDraft(store, workspaceId, { draftId: first.id, caption: 'First, revised' })
+    const time = vi.spyOn(Date, 'now')
+    try {
+      time.mockReturnValue(1_000)
+      archiveDraft(store, workspaceId, second.id)
+      archiveDraft(store, other.id, foreign.id)
+      // Created before `second` but archived after it.
+      time.mockReturnValue(2_000)
+      archiveDraft(store, workspaceId, first.id)
+    } finally {
+      time.mockRestore()
+    }
+
+    const archived = listArchivedDrafts(store, workspaceId)
+    expect(archived).toEqual([
+      { ...revised, archivedAt: '1970-01-01T00:00:02.000Z' }, { ...second, archivedAt: '1970-01-01T00:00:01.000Z' }
+    ])
+    expect(draftCaptions(store, workspaceId, [first.id, active.id, foreign.id, workspaceId, first.id]))
+      .toEqual(new Map([[active.id, 'Active'], [first.id, 'First, revised']]))
+    expect(draftCaptions(store, workspaceId, [])).toEqual(new Map())
+
+    expect(() => restoreDraft(store, workspaceId, foreign.id)).toThrow(expect.objectContaining({ code: 'NOT_FOUND' }))
+    expect(listArchivedDrafts(store, other.id).map(({ id }) => id)).toEqual([foreign.id])
+
+    expect(restoreDraft(store, workspaceId, first.id)).toEqual(revised)
+    expect(getDraft(store, workspaceId, first.id)).toEqual(revised)
+    expect(restoreDraft(store, workspaceId, first.id)).toEqual(revised)
+    expect(listArchivedDrafts(store, workspaceId)).toEqual([archived[1]])
+    expect(listDrafts(store, workspaceId).map(({ id }) => id).sort()).toEqual([first.id, active.id].sort())
+    expect(reviseDraft(store, workspaceId, { draftId: first.id, caption: 'Editable again' }).version.number).toBe(3)
   })
 
   it('enforces workspace scope in foreign keys and cascades a workspace deletion', () => {

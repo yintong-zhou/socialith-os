@@ -81,6 +81,42 @@ describe('claudeTurnArgs', () => {
 })
 
 describe('runClaudeProtocol', () => {
+  it('reports search, thinking and structured answer steps without duplicating a query', async () => {
+    const claude = new FakeClaude()
+    claude.started = { ...claude.started, tools: ['StructuredOutput', 'WebSearch'] }
+    claude.replies = [
+      { type: 'assistant', message: { content: [{ type: 'tool_use', name: 'WebSearch', input: { query: 'synthetic query' } }] } },
+      { type: 'user', tool_use_result: { query: 'synthetic query', results: [] } },
+      { type: 'assistant', message: { content: [{ type: 'tool_use', name: 'WebSearch', input: { query: 42 } }] } },
+      { type: 'assistant', message: null }, { type: 'future_message' },
+      { type: 'assistant', message: { content: [{ type: 'tool_use', name: 'StructuredOutput', input: { ok: true } }] } },
+      { type: 'future_message' }, result()
+    ]
+    const onStep = vi.fn()
+    expect(await run(claude, { webSearch: true, onStep }).status).toBe('completed')
+    const changes = onStep.mock.calls.filter(([step, detail], i, calls) => detail || i === 0 || step !== calls[i - 1]?.[0])
+    expect(changes).toEqual([['thinking'], ['searching', { query: 'synthetic query' }], ['thinking'], ['answering']])
+    expect(onStep.mock.calls.filter(([, detail]) => detail?.query)).toHaveLength(1)
+    expect(onStep.mock.calls.filter(([step]) => step === 'answering').length).toBeGreaterThan(1)
+  })
+
+  it('keeps searching until the last of the parallel searches has answered', async () => {
+    const claude = new FakeClaude()
+    claude.started = { ...claude.started, tools: ['StructuredOutput', 'WebSearch'] }
+    const search = (query: string) => ({ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'WebSearch', input: { query } }] } })
+    const found = { type: 'user', tool_use_result: { query: 'any', results: [] } }
+    claude.replies = [search('first'), search('second'), found, search('third'), found, { type: 'rate_limit_event', rate_limit_info: { status: 'allowed' } }, found, result()]
+    const onStep = vi.fn()
+    expect(await run(claude, { webSearch: true, onStep }).status).toBe('completed')
+    const steps = onStep.mock.calls.map(([step]) => step as string)
+    expect(steps.filter((step, i) => step !== steps[i - 1])).toEqual(['thinking', 'searching', 'thinking', 'answering'])
+    expect(onStep.mock.calls.flatMap(([, detail]) => detail?.query ?? [])).toEqual(['first', 'second', 'third'])
+  })
+
+  it('never fails a turn because a progress observer throws', async () => {
+    expect(await run(new FakeClaude(), { onStep: () => { throw new Error('synthetic') } }).status).toBe('completed')
+  })
+
   it('lists exact model ids without sending a prompt', async () => {
     const claude = new FakeClaude()
     let models: CodexModel[] = []

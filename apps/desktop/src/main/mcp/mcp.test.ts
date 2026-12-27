@@ -17,9 +17,10 @@ import { PERFORMANCE_METRICS, performance, type PostGroup } from '../../shared/p
 import { SNAPSHOT_WINDOWS, snapshotRange, type MetricSource, type MetricValue, type MetricValues, type SnapshotWindow } from '../../shared/publications'
 import type { ContentFormat } from '../../shared/studio'
 import { performanceOutput, publicationsOutput, publicationsView } from '../services/analytics'
-import { createDraft, draftSchema } from '../services/drafts'
+import { createDraft, draftSchema, getDraft, reviseDraft } from '../services/drafts'
 import { setNicheDecision } from '../services/niche-validation'
 import { listPublications } from '../services/publications'
+import { setSkillEnabled } from '../skills/catalog'
 import { bundledSkillsRoot, skillRegistrySchema } from '../skills/registry'
 import { importAsset } from '../storage/assets'
 import {
@@ -217,6 +218,10 @@ describe('MCP protocol', () => {
       ...args, commit: source.commit, verdict: skill.verdict, restrictions: skill.restrictions,
       instructions: instructions.toString('utf8')
     })
+    // In a session that is already open.
+    setSkillEnabled(store, directory, args, false)
+    expectToolError(await client.callTool({ name, arguments: args }), 'The operator turned this skill off in Settings')
+    setSkillEnabled(store, directory, args, true)
     writeFileSync(markdownPath, 'Unexpected Markdown')
     expectToolError(await client.callTool({ name, arguments: args }), 'Request failed')
     expectToolError(await client.callTool({ name, arguments: { ...args, skillName: 'unknown' } }), 'Request failed')
@@ -226,7 +231,7 @@ describe('MCP protocol', () => {
     expectToolError(await client.callTool({ name, arguments: args }), 'Request failed')
 
     expect(store.db.select().from(agentAuditEvents).all()).toMatchObject(
-      ['failed', 'succeeded', 'failed', 'failed', 'failed'].map((outcome) => ({ operation: name, outcome, targetId: null }))
+      ['failed', 'succeeded', 'failed', 'failed', 'failed', 'failed'].map((outcome) => ({ operation: name, outcome, targetId: null }))
     )
   })
 
@@ -246,7 +251,7 @@ describe('MCP protocol', () => {
     })
     expect(await call(client, 'get_draft', { draftId })).toEqual(draft)
 
-    const revised = draftSchema.parse(await call(client, 'update_draft', { draftId, caption: 'Second caption' }))
+    const revised = draftSchema.parse(await call(client, 'update_draft', { draftId, expectedVersionId: draft.version.id, caption: 'Second caption' }))
     expect(revised).toMatchObject({
       id: draftId,
       version: { number: 2, caption: 'Second caption', assetIds }
@@ -254,7 +259,7 @@ describe('MCP protocol', () => {
     expect(revised.version.id).not.toBe(draft.version.id)
 
     const reorderedIds = [first.id, second.id]
-    const reordered = await call(client, 'update_draft', { draftId, assetIds: reorderedIds })
+    const reordered = await call(client, 'update_draft', { draftId, expectedVersionId: revised.version.id, assetIds: reorderedIds })
     expect(reordered).toMatchObject({
       id: draftId,
       version: { number: 3, caption: 'Second caption', assetIds: reorderedIds }
@@ -263,6 +268,25 @@ describe('MCP protocol', () => {
     expect(await readJsonResource(client, draftUri(draftId))).toEqual(reordered)
     const { resources } = await client.listResources()
     expect(resources.map(({ uri }) => uri).sort()).toEqual([draftUri(draftId), workspaceUri])
+  })
+
+  it('refuses to replace a version that the client has not read', async (context) => {
+    const { store, workspace } = fixture(context)
+    const client = await connectInProcess(context, store, workspace.id)
+    const read = draftSchema.parse(await call(client, 'create_draft', { caption: 'Read by the agent' }))
+    const draftId = read.id
+    const newer = reviseDraft(store, workspace.id, { draftId, caption: 'Newer text of the operator' })
+
+    const update = { draftId, caption: 'Agent text' }
+    expectToolError(await client.callTool({ name: 'update_draft', arguments: { ...update, expectedVersionId: read.version.id } }),
+      'Draft has a newer version. Read it again before updating.')
+    expect(getDraft(store, workspace.id, draftId)).toEqual(newer)
+    expect(store.db.select().from(agentAuditEvents).all().at(-1)).toMatchObject({ operation: 'update_draft', outcome: 'failed', targetId: null })
+
+    const current = draftSchema.parse(await call(client, 'get_draft', { draftId }))
+    expect(await call(client, 'update_draft', { ...update, expectedVersionId: current.version.id }))
+      .toMatchObject({ version: { number: 3, caption: 'Agent text' } })
+    expect(store.db.select().from(agentAuditEvents).all().at(-1)).toMatchObject({ operation: 'update_draft', outcome: 'succeeded', targetId: draftId })
   })
 
   it('archives a draft idempotently and refuses subsequent revisions', async (context) => {
@@ -276,7 +300,8 @@ describe('MCP protocol', () => {
     expect(archived.archivedAt).toEqual(expect.any(String))
     expect(archived.version).toEqual(draft.version)
     expect(await call(client, 'archive_draft', { draftId })).toEqual(archived)
-    expectToolError(await client.callTool({ name: 'update_draft', arguments: { draftId, caption: 'Revision' } }), /archived/i)
+    const revision = { draftId, expectedVersionId: draft.version.id, caption: 'Revision' }
+    expectToolError(await client.callTool({ name: 'update_draft', arguments: revision }), /archived/i)
 
     expect(await call(client, 'get_draft', { draftId })).toEqual(archived)
     expect(await call(client, 'list_drafts')).toEqual({ drafts: [] })
@@ -302,7 +327,7 @@ describe('MCP protocol', () => {
     expect((await client.listResources()).resources.map(({ uri }) => uri)).toEqual([workspaceUri])
 
     for (const tool of ['get_draft', 'archive_draft', 'update_draft']) {
-      const args = tool === 'update_draft' ? { draftId, caption: 'Blocked' } : { draftId }
+      const args = tool === 'update_draft' ? { draftId, expectedVersionId: foreignDraft.version.id, caption: 'Blocked' } : { draftId }
       expectToolError(await client.callTool({ name: tool, arguments: args }), /draft not found/i)
     }
     const uri = draftUri(draftId)
@@ -315,7 +340,7 @@ describe('MCP protocol', () => {
     const localDraft = draftSchema.parse(await call(client, 'create_draft', { caption: 'Local' }))
     expectToolError(await client.callTool({
       name: 'update_draft',
-      arguments: { draftId: localDraft.id, ...foreignAttachment }
+      arguments: { draftId: localDraft.id, expectedVersionId: localDraft.version.id, ...foreignAttachment }
     }), /asset.*workspace/i)
     expect(await call(client, 'get_draft', { draftId: localDraft.id })).toEqual(localDraft)
     expect(await call(otherClient, 'get_draft', { draftId })).toEqual(foreignDraft)
@@ -334,7 +359,9 @@ describe('MCP protocol', () => {
       { name: 'create_draft', arguments: { caption, workspaceId: otherWorkspace.id } },
       { name: 'get_workspace', arguments: { workspaceId: otherWorkspace.id } },
       { name: 'get_draft', arguments: { draftId: 'invalid' } },
-      { name: 'update_draft', arguments: { draftId: draft.id, caption: caption + 'x' } }
+      { name: 'update_draft', arguments: { draftId: draft.id, expectedVersionId: draft.version.id, caption: caption + 'x' } },
+      { name: 'update_draft', arguments: { draftId: draft.id, caption: 'No version' } },
+      { name: 'update_draft', arguments: { draftId: draft.id, expectedVersionId: draft.version.id } }
     ]
     for (const input of invalidCalls) {
       expectToolError(await client.callTool(input), /input validation error/i)

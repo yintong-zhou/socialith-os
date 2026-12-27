@@ -1,8 +1,9 @@
 import type { AccountInput } from './accounts'
+import type { RunActivity, RunOverview } from './activity'
 import type { AppLockStatus, RemovePasswordResult, SetPasswordResult, SignOutResult, UnlockResult } from './app-lock'
 import type { AgentSettings, AgentText, AgentTurnRequest, AgentTurnStatus, ClaudeEvent, ClaudeSessionRequest, ClaudeSettings, ClaudeStartStatus } from './agent'
 import type { AiDefaults, AiDefaultsPatch } from './ai-defaults'
-import type { CliProvider, OpenRouterModelsResult, OpenRouterStatus, SecretSaveResult } from './ai-provider'
+import type { CliProvider, OpenRouterModelsResult, ApiKeyStatus, SecretSaveResult } from './ai-provider'
 import type { BrandCheck, BrandInput, BrandResearchResult, BrandReview } from './brand'
 import type { Comparison, ComparisonResult } from './competitors'
 import type { NicheBrief, NicheBriefInput, NicheDecision, NicheSide, NicheSuggestionRequest, NicheSuggestionResult } from './niche'
@@ -15,8 +16,11 @@ import type { PublicationInput, PublicationLibrary, SnapshotInput } from './publ
 import type { PlanSlot, PlanSlotInput, ProposeWeekRequest, ProposeWeekResult } from './plan'
 import type { LocalProfile } from './profile'
 import type { AddIdeaResult, IdeaInput, IdeaStatus, ProposeIdeasResult, ResearchIdea } from './research'
+import type { GenerateScenesRequest, GenerateScenesResult } from './scenes'
+import type { InstalledSkills, PinnedSource, SkillRef } from './skills'
 import type { DraftFields, MediaPreview, StudioAsset, StudioDraft, StudioLibrary, StudioResult, StudioTemplate, StudioVersion, StudioWorkspace, TemplateInput } from './studio'
 import type { StudioRenderInput } from './studio-render'
+import type { CreateVoiceRequest, CreateVoiceResult, ListVoicesResult } from './voice'
 
 // The IPC allowlist (SECURITY.md §6): one channel per operation, listed only here.
 // The preload exposes each one as a named function; main registers one validated handler per channel.
@@ -52,11 +56,14 @@ export const IPC = {
   exportStudioPackage: 'studio:export-package',
   listGenerationModels: 'studio:list-generation-models',
   generateContentFields: 'studio:generate-fields',
+  generateScenes: 'studio:generate-scenes',
   listEditorialCalendar: 'editorial:list-calendar',
   readEditorialDetail: 'editorial:read-detail',
   submitEditorialReview: 'editorial:submit-review',
   decideEditorialReview: 'editorial:decide-review',
   exportApprovedPackage: 'editorial:export-approved-package',
+  listArchivedDrafts: 'editorial:list-archived',
+  restoreDraft: 'editorial:restore-draft',
   listPlanSlots: 'plan:list-slots',
   savePlanSlot: 'plan:save-slot',
   deletePlanSlot: 'plan:delete-slot',
@@ -86,6 +93,11 @@ export const IPC = {
   setOpenRouterKey: 'openrouter:set-key',
   clearOpenRouterKey: 'openrouter:clear-key',
   listOpenRouterModels: 'openrouter:list-models',
+  inspectElevenLabs: 'elevenlabs:inspect',
+  setElevenLabsKey: 'elevenlabs:set-key',
+  clearElevenLabsKey: 'elevenlabs:clear-key',
+  listVoices: 'voice:list',
+  createVoice: 'voice:create',
   readAiDefaults: 'ai-defaults:read',
   saveAiDefaults: 'ai-defaults:save',
   readLogs: 'logs:read',
@@ -108,7 +120,14 @@ export const IPC = {
   resizeClaudeSession: 'claude:resize',
   endClaudeSession: 'claude:end',
   /** Main to renderer only: terminal output and session end. */
-  claudeEvent: 'claude:event'
+  claudeEvent: 'claude:event',
+  listRuns: 'runs:list',
+  cancelRun: 'runs:cancel',
+  listPinnedSkills: 'skills:list-pinned',
+  setSkillEnabled: 'skills:set-enabled',
+  listInstalledSkills: 'skills:list-installed',
+  /** Main to renderer only: the state of one run after each change. */
+  runUpdate: 'runs:update'
 } as const
 
 /** What the preload exposes on `window.socialith`. */
@@ -147,13 +166,16 @@ export type SocialithApi = {
   ) => Promise<StudioResult<StudioDraft>>
   saveStudioTemplate: (workspaceId: string, input: TemplateInput) => Promise<StudioResult<StudioTemplate>>
   importStudioAsset: (workspaceId: string) => Promise<StudioResult<StudioAsset | null>>
-  renderStudioMedia: (workspaceId: string, input: StudioRenderInput) => Promise<StudioResult<StudioAsset[]>>
+  /** `runId` names the render in onRunUpdate and cancelRun. */
+  renderStudioMedia: (runId: string, workspaceId: string, input: StudioRenderInput) => Promise<StudioResult<StudioAsset[]>>
   readStudioPreview: (workspaceId: string, assetId: string) => Promise<StudioResult<MediaPreview>>
   exportStudioPackage: (workspaceId: string, draftId: string, versionId: string) => Promise<StudioResult<{ folder: string } | null>>
   /** Codex or Claude Code sign-in check that also lists models. Cancel with cancelAgentTurn. */
   listGenerationModels: (turnId: string, workspaceId: string, provider: CliProvider, locale: 'en' | 'it') => Promise<ModelListResult>
   /** Returns suggestions only: nothing is saved, approved or published. Cancel with cancelAgentTurn. */
   generateContentFields: (turnId: string, workspaceId: string, request: GenerateFieldsRequest, locale: 'en' | 'it') => Promise<GenerateFieldsResult>
+  /** Text for the render form, and a script when asked. Suggestions only. Cancel with cancelAgentTurn. */
+  generateScenes: (turnId: string, workspaceId: string, request: GenerateScenesRequest, locale: 'en' | 'it') => Promise<GenerateScenesResult>
   listEditorialCalendar: (workspaceId: string) => Promise<StudioResult<EditorialEntry[]>>
   readEditorialDetail: (workspaceId: string, draftId: string) => Promise<StudioResult<EditorialDetail>>
   submitEditorialReview: (workspaceId: string, ref: EditorialDraftRef, plan: EditorialPlan) => Promise<StudioResult<EditorialDetail>>
@@ -161,6 +183,10 @@ export type SocialithApi = {
     workspaceId: string, ref: EditorialReviewRef, decision: EditorialDecision, locale: 'en' | 'it'
   ) => Promise<StudioResult<EditorialDetail | null>>
   exportApprovedPackage: (workspaceId: string, ref: EditorialReviewRef) => Promise<StudioResult<{ folder: string } | null>>
+  /** The last archived first. An MCP client archives; only the operator restores. */
+  listArchivedDrafts: (workspaceId: string) => Promise<StudioResult<StudioDraft[]>>
+  /** Versions, reviews and approval come back as they were. */
+  restoreDraft: (workspaceId: string, draftId: string) => Promise<StudioResult<EditorialDetail>>
   listPlanSlots: (workspaceId: string) => Promise<StudioResult<PlanSlot[]>>
   /** Adds a slot when `slotId` is null. A slot is a plan: it approves and publishes nothing. */
   savePlanSlot: (workspaceId: string, slotId: string | null, input: PlanSlotInput) => Promise<StudioResult<PlanSlot>>
@@ -200,11 +226,19 @@ export type SocialithApi = {
   /** Suggestions only, nothing is saved. Main confirms paid OpenRouter calls in a native dialog. */
   suggestNicheBrief: (requestId: string, workspaceId: string, request: NicheSuggestionRequest, locale: 'en' | 'it') => Promise<NicheSuggestionResult>
   cancelNicheSuggestion: (requestId: string) => Promise<void>
-  inspectOpenRouter: () => Promise<OpenRouterStatus>
+  inspectOpenRouter: () => Promise<ApiKeyStatus>
   /** Set-only: main never returns the key (ADR 0006). */
-  setOpenRouterKey: (key: string) => Promise<OpenRouterStatus & { saved: SecretSaveResult }>
-  clearOpenRouterKey: () => Promise<OpenRouterStatus>
+  setOpenRouterKey: (key: string) => Promise<ApiKeyStatus & { saved: SecretSaveResult }>
+  clearOpenRouterKey: () => Promise<ApiKeyStatus>
   listOpenRouterModels: () => Promise<OpenRouterModelsResult>
+  inspectElevenLabs: () => Promise<ApiKeyStatus>
+  /** Set-only: main never returns the key (ADR 0010). */
+  setElevenLabsKey: (key: string) => Promise<ApiKeyStatus & { saved: SecretSaveResult }>
+  clearElevenLabsKey: () => Promise<ApiKeyStatus>
+  /** Voices of the operator's own account. Free, and no text is sent. */
+  listVoices: (workspaceId: string) => Promise<ListVoicesResult>
+  /** Paid. Main confirms it in its own window, unless the workspace already has this recording. */
+  createVoice: (runId: string, workspaceId: string, request: CreateVoiceRequest, locale: 'en' | 'it') => Promise<CreateVoiceResult>
   readAiDefaults: () => Promise<AiDefaults>
   /** Changes only the providers and sections present and returns everything saved. Null resets one. Main refuses a provider the section does not support. */
   saveAiDefaults: (patch: AiDefaultsPatch) => Promise<AiDefaults>
@@ -245,4 +279,16 @@ export type SocialithApi = {
   endClaudeSession: (sessionId: string) => Promise<void>
   /** Returns the unsubscribe function. */
   onClaudeEvent: (listener: (event: ClaudeEvent) => void) => () => void
+  /** Everything that runs, plus the recent history of the workspace and of the local profile. */
+  listRuns: (workspaceId: string | null) => Promise<RunOverview>
+  /** Works for every AI run and render, by the id the renderer gave it. */
+  cancelRun: (runId: string) => Promise<void>
+  /** The pinned registry, with the check against the audited files and the operator's switches. */
+  listPinnedSkills: () => Promise<PinnedSource[]>
+  /** For every workspace. A skill that is off gives no AI its instructions or rules. */
+  setSkillEnabled: (skill: SkillRef, enabled: boolean) => Promise<void>
+  /** Names and descriptions from the fixed skill folders of the usual Claude and Codex profiles. Read-only, never sent or stored. */
+  listInstalledSkills: () => Promise<InstalledSkills>
+  /** Returns the unsubscribe function. */
+  onRunUpdate: (listener: (activity: RunActivity) => void) => () => void
 }

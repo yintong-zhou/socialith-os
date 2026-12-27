@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
+import { Skeleton } from '@/components/ui/skeleton'
 import { intlLocale, useI18n } from '@/i18n'
 import type { DraftFields, StudioError, StudioLibrary, StudioResult, StudioVersion } from '../../../../shared/studio'
 import type { PlanSlot } from '../../../../shared/plan'
@@ -63,7 +64,7 @@ export function WorkspaceForm({ onCreate, onCancel }: { onCreate: (name: string)
         {studio.workspaceName}
         <Input value={name} onChange={(event) => setName(event.target.value)} maxLength={80} disabled={busy} required />
       </label>
-      <Button type="submit" disabled={busy || !name.trim()} loading={busy}>{studio.createWorkspace}</Button>
+      <Button type="submit" disabled={busy || !name.trim()} loading={busy}>{busy ? studio.saving : studio.createWorkspace}</Button>
       {onCancel && <Button variant="ghost" disabled={busy} onClick={onCancel}>{studio.cancel}</Button>}
       {failed && <p className="basis-full text-danger" role="alert">{studio.errors.operationFailed}</p>}
     </form>
@@ -134,7 +135,12 @@ function WorkspaceStudio({ workspaceId, workspaceName, ref, onReview, start, onS
   const [status, setStatus] = useState('')
   const [continuation, setContinuation] = useState<(() => void) | null>(null)
   const [renderCount, setRenderCount] = useState(0)
-  const [aiWork, setAiWork] = useState(false)
+  /** The two AI panels report on their own, so neither clears the work of the other. */
+  const [textWork, setTextWork] = useState(false)
+  const [sceneWork, setSceneWork] = useState(false)
+  const aiWork = textWork || sceneWork
+  const [scenesRunning, setScenesRunning] = useState(false)
+  const [voiceRunning, setVoiceRunning] = useState(false)
   /** Changes with the draft being edited, not with its first save: that one must not end an AI run. */
   const [editing, setEditing] = useState(0)
   const preview = useRef<HTMLElement>(null)
@@ -266,17 +272,17 @@ function WorkspaceStudio({ workspaceId, workspaceName, ref, onReview, start, onS
       if (result) setLibrary((previous) => previous && { ...previous, assets: [result, ...previous.assets.filter(({ id }) => id !== result.id)] })
     })
   }
-  const renderMedia = (input: StudioRenderInput): void => {
-    void run('render', () => window.socialith.renderStudioMedia(workspaceId, input)).then((generated) => {
-      if (!generated?.length) return
-      const assetIds = generated.map(({ id }) => id)
-      setLibrary((previous) => previous && {
-        ...previous, assets: [...generated, ...previous.assets.filter(({ id }) => !assetIds.includes(id))]
-      })
-      setFields((current) => ({ ...current, assetIds }))
-      setRenderCount((current) => current + 1)
-      setStatus(studio.render.attached)
+  const renderMedia = async (runId: string, input: StudioRenderInput): Promise<boolean> => {
+    const generated = await run('render', () => window.socialith.renderStudioMedia(runId, workspaceId, input))
+    if (!generated?.length) return false
+    const assetIds = generated.map(({ id }) => id)
+    setLibrary((previous) => previous && {
+      ...previous, assets: [...generated, ...previous.assets.filter(({ id }) => !assetIds.includes(id))]
     })
+    setFields((current) => ({ ...current, assetIds }))
+    setRenderCount((current) => current + 1)
+    setStatus(studio.render.attached)
+    return true
   }
   const saveTemplate = async (name: string): Promise<boolean> => {
     const result = await run('template', () =>
@@ -292,7 +298,7 @@ function WorkspaceStudio({ workspaceId, workspaceName, ref, onReview, start, onS
       <Button variant="secondary" onClick={() => { setLoadError(undefined); setAttempt(attempt + 1) }}>{studio.retry}</Button>
     </p>
   )
-  if (!library) return <p role="status">{studio.loading}</p>
+  if (!library) return <Skeleton label={studio.loading} rows={8} className="[&>div]:h-10" />
   const date = new Intl.DateTimeFormat(intlLocale[locale], { dateStyle: 'medium', timeStyle: 'short' })
   const disabled = pending !== undefined
 
@@ -342,12 +348,15 @@ function WorkspaceStudio({ workspaceId, workspaceName, ref, onReview, start, onS
         <div className="min-w-0 space-y-5">
           <DraftForm key={editing} workspaceId={workspaceId} fields={activeFields} idea={idea} slot={slot}
             imageIds={activeFields.assetIds.filter((id) => library.assets.some((asset) => asset.id === id && asset.mime.startsWith('image/')))}
-            onChange={setFields} onAiWork={setAiWork} templates={library.templates} onSaveTemplate={saveTemplate}
-            disabled={disabled} readOnly={viewing !== null} error={error} />
-          {!viewing && (fields.format === 'reel' || fields.format === 'carousel') && (
-            <RenderForm key={`${editing}:${fields.format}`} format={fields.format} onRender={renderMedia}
+            onChange={setFields} onAiWork={setTextWork} templates={library.templates} onSaveTemplate={saveTemplate}
+            formatLocked={scenesRunning || voiceRunning} disabled={disabled} readOnly={viewing !== null} error={error} />
+          {/* Hidden, not removed: looking at an older version must not end a run or drop the text of the form. */}
+          {(fields.format === 'reel' || fields.format === 'carousel') && <div hidden={viewing !== null}>
+            <RenderForm key={`${editing}:${fields.format}`} format={fields.format} onRender={renderMedia} draft={{ workspaceId, fields, idea, slot }}
+              onScript={(script) => setFields((current) => ({ ...current, script }))} onAiWork={setSceneWork}
+              aiRunning={scenesRunning} onAiRunning={setScenesRunning} voiceRunning={voiceRunning} onVoiceRunning={setVoiceRunning}
               assets={library.assets} disabled={disabled} rendering={pending === 'render'} replacing={fields.assetIds.length > 0} />
-          )}
+          </div>}
           {(viewing || !dirty) && <RenderProvenance version={version ?? undefined} />}
         </div>
         <div className="min-w-0 space-y-5">
@@ -369,7 +378,8 @@ function WorkspaceStudio({ workspaceId, workspaceName, ref, onReview, start, onS
           {pending !== 'export' && <Download aria-hidden />}{pending === 'export' ? studio.exporting : studio.export}
         </Button>
         {dirty && !viewing && <p className="text-caption text-text-muted">{studio.saveBeforeExport}</p>}
-        {error && <p className="text-danger" role="alert">{studio.errors[error]}</p>}
+        {error && (error === 'renderCancelled' ? <p className="text-text-secondary" role="status">{studio.errors[error]}</p>
+          : <p className="text-danger" role="alert">{studio.errors[error]}</p>)}
         {error === 'draftChanged' && <Button variant="secondary" onClick={loadLatest}>{studio.loadLatest}</Button>}
         {newerVersions && selection && <Button variant="secondary" onClick={() => {
           setSelection({ id: selection.id, versions: newerVersions })

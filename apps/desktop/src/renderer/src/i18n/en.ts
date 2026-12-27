@@ -36,6 +36,7 @@ export const en = {
     profile: 'Profile',
     workspaces: 'Workspaces',
     ai: 'AI providers',
+    skills: 'Skills',
     mcp: 'MCP access',
     logs: 'Logs'
   },
@@ -48,6 +49,41 @@ export const en = {
     switchToLight: 'Switch to light theme',
     switchToDark: 'Switch to dark theme',
     switchLanguage: 'Passa all’italiano'
+  },
+  activity: {
+    title: 'Activity',
+    running: (count: number) => count === 1 ? '1 running' : `${count} running`,
+    runningNow: 'Running now',
+    nothingRunning: 'Nothing is running.',
+    recent: 'Recent',
+    noHistory: 'Finished work appears here with its duration.',
+    historyHint: 'Only times, outcomes, models and skill names are kept. No prompts, texts, searches or addresses.',
+    loadError: 'The activity could not be loaded.',
+    profileWork: 'Local profile',
+    kinds: {
+      contentFields: 'Post text', scenes: 'Scenes and slides', weekPlan: 'Editorial plan', ideas: 'Content ideas', competitors: 'Competitor search', brand: 'Brand research',
+      nicheBrief: 'Niche brief', logAdvice: 'Log advice', chat: 'Codex message', render: 'Media render', voice: 'Reel voice (ElevenLabs)'
+    },
+    steps: {
+      preparing: 'Preparing the request', confirming: 'Waiting for your confirmation', readingImages: 'Reading the images',
+      starting: 'Starting the AI and checking sign-in', thinking: 'The AI is working on it', searching: 'Searching the web', answering: 'Writing the answer',
+      speaking: 'ElevenLabs is reading the text', background: 'Preparing the background', rendering: 'Drawing slides or frames', encoding: 'Encoding the video', saving: 'Checking and saving', finished: 'Done'
+    },
+    query: (query: string) => `Search: ${query}`,
+    opened: (host: string) => `Page: ${host}`,
+    parts: (done: number, total: number) => `${done} of ${total}`,
+    elapsed: (time: string) => `${time} so far`,
+    typical: (time: string) => `Estimate: about ${time}, from your past runs`,
+    overTypical: (time: string) => `Longer than usual. Estimate: about ${time}, from your past runs`,
+    noTypical: 'No estimate yet: it needs 3 completed runs with this model.',
+    quiet: (time: string) => `No news for ${time}. It may still be working: it stops by itself at the time limit, or you can cancel.`,
+    details: 'Steps',
+    skills: (names: readonly string[]) => names.length ? `Skills: ${names.join(', ')}` : 'Skills: none',
+    cancel: 'Cancel',
+    cancelling: 'Cancelling…',
+    outcomes: { completed: 'Completed', cancelled: 'Cancelled', timed_out: 'Out of time', failed: 'Failed', refused: 'Not started' },
+    finished: (outcome: string, time: string) => `${outcome} in ${time}`,
+    busyWith: (provider: string, work: string) => `${provider} is busy with: ${work}. Wait for it to finish, or cancel it from Activity.`
   },
   plan: {
     add: 'Add slot',
@@ -98,7 +134,6 @@ export const en = {
         : `Slots already in this period: ${count} (time, pillar, recurring format, post type and angle)`,
       run: 'Propose slots',
       running: 'Proposing…',
-      stop: 'Stop',
       background: 'Continue in background',
       ready: (range: string): string => `The proposal for ${range} is ready to check.`,
       reopen: 'Open the proposal',
@@ -335,6 +370,63 @@ export const en = {
     unlockWrong: 'Wrong password. Try again.',
     unlockError: 'The password could not be checked. Try again.'
   },
+  skills: {
+    usedTitle: 'Used by SocialithOS',
+    usedHint: 'Third-party skills, audited and pinned to one version. When you turn one off, no AI gets its instructions or rules, in any workspace. An AI can read the full instructions only if you allow it the tool for that. The local checks stay on, in Content Studio and as MCP tools, because they are part of the app.',
+    loading: 'Loading skills…',
+    loadError: 'The skills could not be read.',
+    saveError: 'The change was not saved. Try again.',
+    linkError: 'The link could not be opened.',
+    retry: 'Retry',
+    commit: 'commit',
+    license: (name: string): string => `${name} license`,
+    audited: (date: string): string => `audited on ${date}`,
+    verdicts: { allowed: 'Allowed', restricted: 'With restrictions', rejected: 'Rejected' },
+    matches: 'Matches the audit',
+    differs: 'Differs from the audit',
+    differsHint: 'The copy in the app is not the audited one, so no AI gets its instructions. Reinstall SocialithOS.',
+    on: 'On',
+    off: 'Off',
+    toggle: (name: string): string => `Let the AI use ${name}`,
+    stagesLabel: 'For',
+    stages: {
+      research: 'research', plan: 'editorial plan', copy: 'post copy', carousel: 'carousels', reel: 'Reels', story: 'stories',
+      community: 'comments and messages', analytics: 'results', profile: 'profile'
+    },
+    uses: {
+      planning: 'The idea proposals and the AI plans follow its rules.',
+      copy: 'The AI follows its rules for titles, descriptions and hashtags. Content Studio also has local checks taken from it.',
+      slides: 'The AI follows its rules for the text of carousel slides.',
+      reel: 'The AI follows its rules for Reel scenes and scripts. Content Studio also has local checks taken from it.',
+      writing: 'The AI follows its rules for every text of a post. Content Studio also has local checks taken from it.',
+      none: 'No feature of the app uses it yet.'
+    },
+    /** Shown before an AI run, next to the switch of each skill it follows. */
+    followed: 'Skills the AI follows',
+    followedHint: 'Turning one off applies to every workspace, as in Settings › Skills.',
+    purposes: {
+      'ig-plan': 'an angle instead of a topic, and a mix of kinds of post',
+      'ig-caption': 'how the first line, the body, the request and the hashtags are built',
+      'ig-reel': 'the hook, one idea per scene, and an ending that leads back to the start',
+      'ig-carousel': 'the cover, one idea per slide, and a recap that stands on its own',
+      'ig-human': 'plain writing, without stock phrases'
+    },
+    details: (count: number): string => count === 0 ? 'Description' : `Description and restrictions (${count})`,
+    /** The registry is in English, so it needs no other text here. */
+    restrictionTexts: {},
+    accountTitle: 'Installed in your accounts',
+    accountHint: 'Found in the Claude and Codex folders of this computer. The list is read-only and stays here. It can include skills of plugins you turned off.',
+    accountAudit: 'The AI features of SocialithOS start with these skills turned off. To add one to the app, its license and files must first be audited and pinned to one version.',
+    accountError: 'The skill folders could not be read. Try again.',
+    refresh: 'Refresh',
+    search: 'Search by name or description',
+    accounts: { codex: 'Codex', claude: 'Claude' },
+    count: (shown: number, total: number): string => shown === total ? String(total) : `${shown} of ${total}`,
+    none: 'no skills found.',
+    noMatch: 'No skill matches the search.',
+    unreadable: 'Its description cannot be read.',
+    origins: { personal: 'Personal', builtIn: 'Built-in', plugin: 'Plugin' }
+  },
   mcp: {
     title: 'MCP access',
     workspace: 'Local workspace',
@@ -510,7 +602,6 @@ export const en = {
       generate: 'Generate all',
       generating: 'Generating…',
       regenerate: (field: string): string => `Regenerate ${field.toLowerCase()}`,
-      cancel: 'Cancel',
       needsTopic: 'Write a caption or script, start the draft from a saved idea or a planned slot, or let the AI look at the images. The AI needs a topic.',
       context: 'Sent to the AI',
       lookAtImages: (count: number): string => count === 1 ? 'Let the AI look at the image of the post' : `Let the AI look at the ${count} images of the post`,
@@ -622,7 +713,7 @@ export const en = {
         followBait: 'A generic call to action. Keep one, and ask for the action this post earns.'
       },
       uniformSentences: (variation: string): string => `Sentences are all about the same length (variation ${variation}). Break one in half and let another run long.`,
-      note: 'Local rules tuned for English. Nothing changes until you use the suggested text and save a revision.'
+      note: 'Local rules for English and Italian text. Nothing changes until you use the suggested text and save a revision.'
     },
     writingChecks: {
       title: 'Writing checks',
@@ -661,6 +752,28 @@ export const en = {
     templateName: 'Template name',
     saveTemplate: 'Save as template',
     templateSaved: 'Template saved.',
+    /** The AI panel of the render form. What it sends is described with the strings of `ai` above. */
+    scenes: {
+      heading: { reel: 'Write the scenes with AI', carousel: 'Write the slides with AI' },
+      hint: {
+        reel: 'Codex or Claude Code fills in the topic label and up to 4 scenes below, using your own plan. Each scene stays on screen for 3 seconds, or longer when a voice reads it. Check the text, then render it.',
+        carousel: 'Codex or Claude Code fills in the topic label and up to 8 slides below, using your own plan. Check the text, then render it.'
+      },
+      contextDraft: 'This draft’s caption and script, and the text of the form below',
+      writesScript: 'This draft has no script, so the AI also writes one to read aloud. It reaches the draft only if you use it.',
+      writesSpoken: 'The AI also writes the spoken text of each scene. It reaches the draft only if you use it as its script.',
+      needsTopic: 'Write a caption or script, or start the draft from a saved idea or a planned slot. The AI needs a topic.',
+      generate: { reel: 'Write scenes', carousel: 'Write slides' },
+      replace: { reel: 'Rewrite and replace scenes', carousel: 'Rewrite and replace slides' },
+      generating: 'Writing…',
+      filled: { reel: 'The scenes are in the form below. Check them before you render.', carousel: 'The slides are in the form below. Check them before you render.' },
+      invalid: 'The model did not return usable text, so nothing changed. Try again.',
+      script: 'Suggested script',
+      useScript: 'Use as draft script',
+      replaceScript: 'Replace the draft script',
+      dropScript: 'Drop it',
+      scriptHint: 'Fills the Script field of the draft, which shows its timing and checks. Save the draft to keep it.'
+    },
     render: {
       reel: 'Render a Reel',
       carousel: 'Render a carousel',
@@ -687,6 +800,9 @@ export const en = {
       slide: (number: number): string => `Slide ${number}`,
       headline: 'Headline',
       body: 'Body text',
+      voice: 'Voice-over',
+      voiceHint: 'Adds what a voice says in each scene: 10 to 12 words are about 5 seconds. The video stays silent until you create the voice below.',
+      spoken: 'Spoken text',
       addScene: 'Add scene',
       addSlide: 'Add slide',
       removePanel: (name: string): string => `Remove ${name}`,
@@ -694,6 +810,47 @@ export const en = {
       replace: 'Render and replace attachments',
       rendering: 'Rendering media…',
       attached: 'Rendered media attached. Save the draft to include it in the revision.'
+    },
+    reelVoice: {
+      heading: 'ElevenLabs voice',
+      hint: 'Paid, on your own ElevenLabs account. Before anything is sent, a window shows the text, the voice and the estimated cost.',
+      voice: 'Voice',
+      choose: 'Choose a voice',
+      loading: 'Loading your voices…',
+      reload: 'Load the voices again',
+      noVoices: 'There are no voices in your ElevenLabs account yet. Add one on the ElevenLabs site, then load them again.',
+      needsTexts: 'Write the spoken text of every scene first.',
+      create: 'Create the voice (paid)',
+      again: 'Create it again (paid)',
+      creating: 'Creating the voice…',
+      created: 'Voice created and saved in this workspace.',
+      reused: 'This workspace already had this recording. Nothing was sent or charged.',
+      player: (name: string): string => `Synthetic voice of ${name}`,
+      cost: (value: string): string => `Cost reported by ElevenLabs (character-cost): ${value}`,
+      costUnavailable: 'Cost unavailable: ElevenLabs did not report it.',
+      maybeCharged: 'It may have been charged: check the usage in your account before you try again.',
+      problems: {
+        untimed: 'The recording is saved, but its timings do not match the text, so the scenes cannot follow it.',
+        tooLong: 'The recording is saved, but it is longer than the 45 seconds a Reel can have. Shorten the spoken text.'
+      },
+      willSpeak: (name: string): string => `The Reel will have the voice of ${name}.`,
+      silent: 'The Reel will be silent: there is no voice for these texts.',
+      changed: 'The Reel will be silent: the spoken text changed after the voice was created.',
+      inReel: (name: string): string => `Synthetic voice: ${name} (ElevenLabs)`,
+      outcomes: {
+        busy: 'Another voice request is still open. Answer its confirmation or wait for it to finish.',
+        cancelled: 'Cancelled. Nothing was sent to be read.',
+        timed_out: 'ElevenLabs did not answer in time.',
+        not_configured: 'Add your ElevenLabs key in Settings › AI providers first.',
+        authentication_required: 'ElevenLabs refused the key. Replace it in Settings › AI providers.',
+        configuration_rejected: 'The key cannot do this. It needs the permissions for text to speech and for reading the voices, and it must accept this computer’s address.',
+        model_unavailable: 'ElevenLabs does not find this voice in your account any more. Load the voices again.',
+        insufficient_credits: 'Your ElevenLabs credits or the limit of the key are used up, or this voice needs a paid plan.',
+        rate_limited: 'ElevenLabs is limiting the requests. Wait a little, then try again.',
+        protocol_error: 'ElevenLabs answered with something the app cannot use.',
+        provider_error: 'The request to ElevenLabs failed.',
+        failed: 'The audio arrived but could not be saved on this computer. Check the free disk space.'
+      } as Partial<Record<string, string>>
     },
     library: 'Asset library',
     importAsset: 'Import media',
@@ -720,7 +877,7 @@ export const en = {
     discard: 'Discard changes',
     stay: 'Keep editing',
     aiPending: 'Drop the AI work on this draft?',
-    aiLost: 'The AI is still generating, or its suggestions are not applied to the caption yet. If you continue, they are lost.',
+    aiLost: 'The AI is still generating, or its suggestions or the texts of a voice are not in the draft yet. If you continue, they are lost.',
     dropAi: 'Continue without them',
     stillWorking: 'An operation on this draft is still running. Wait for it to finish, then try again.',
     cancel: 'Cancel',
@@ -729,7 +886,7 @@ export const en = {
     errors: {
       workspaceMissing: 'This workspace is no longer available.',
       draftMissing: 'This draft or revision is no longer available.',
-      draftArchived: 'This draft was archived. Open another draft to continue.',
+      draftArchived: 'This draft was archived. Restore it in Publishing, or open another draft.',
       draftChanged: 'A newer revision exists. Review it before saving your edits.',
       assetMissing: 'A media file is missing or changed. Attach a valid copy.',
       unsupportedMedia: 'Choose a valid JPEG, PNG or MP4 that matches its file extension.',
@@ -742,11 +899,13 @@ export const en = {
       mediaForReel: 'A Reel package needs one MP4.',
       templateExists: 'A template with this name already exists.',
       renderBusy: 'A render is already running. Try again when it finishes.',
+      renderCancelled: 'Render cancelled. Nothing was saved.',
       renderBrowserUnavailable: 'Could not start Chromium. Install the Playwright Chromium headless shell and try again.',
       renderEncoderUnavailable: 'Reel rendering needs FFmpeg. Set SOCIALITH_RENDER_FFMPEG to its absolute path and restart the app.',
       renderTextOverflow: 'The text is too long for the layout. Shorten it and try again.',
       renderBackgroundInvalid: 'The background could not be decoded. Choose a valid imported JPEG or PNG.',
       renderBackgroundTooLarge: 'Choose a background image up to 8 MiB, 8,192 px per side and 24 megapixels.',
+      renderVoiceInvalid: 'The voice does not match the scenes. Create it again for these texts.',
       renderFailed: 'Could not render the media. Check the local tools and try again.',
       operationFailed: 'Something went wrong. Try again.',
       invalidPlannedTime: 'Choose a valid date, time and time zone. If the clock changes that day, choose a time that occurs once.',
@@ -823,7 +982,14 @@ export const en = {
     listView: 'List',
     monthView: 'Month',
     moreEntries: (count: number): string => `+${count} more`,
-    fewerEntries: 'Show fewer'
+    fewerEntries: 'Show fewer',
+    publishedBefore: (version: number, date: string): string => `Version ${version} published ${date}`,
+    archived: (count: number): string => `Archived drafts (${count})`,
+    archivedHint: 'An MCP client can archive a draft. Restoring it brings back its versions, reviews and planned time.',
+    archivedOn: (date: string): string => `Archived ${date}`,
+    restore: 'Restore',
+    restoreDraft: (caption: string): string => `Restore ${caption}`,
+    restored: 'Draft restored.'
   },
   publications: {
     title: 'Published posts',
@@ -983,7 +1149,6 @@ export const en = {
       needsNiche: 'Enter the niche in the brief first.',
       run: 'Generate',
       running: 'Generating…',
-      cancel: 'Cancel',
       results: 'Proposals',
       applyAll: 'Apply whole proposal',
       apply: (field: string): string => `Apply ${field.toLowerCase()}`,
@@ -1096,6 +1261,23 @@ export const en = {
     note: 'The key is encrypted with your operating system’s keychain (Electron safeStorage) and never shown again. It is used only after you confirm a paid run. One confirmation covers every request of that run.',
     getKey: 'Get a key at openrouter.ai/keys'
   },
+  elevenLabs: {
+    heading: 'ElevenLabs',
+    intro: 'Optional paid provider for the voice of your Reels. Requests are charged to your own ElevenLabs account. Commercial use needs one of its paid plans.',
+    configured: 'Key saved',
+    notConfigured: 'No key saved',
+    encryptionUnavailable: 'Secure storage is not available on this system, so a key cannot be saved.',
+    key: 'API key',
+    save: 'Save key',
+    saving: 'Saving…',
+    remove: 'Remove key',
+    saved: 'Key saved.',
+    removed: 'Key removed.',
+    invalid: 'This does not look like an ElevenLabs API key.',
+    error: 'The request could not be completed.',
+    note: 'Create a key for this app only: allow text to speech and reading the voices, nothing else, and set a credit limit. It is encrypted with your operating system’s keychain (Electron safeStorage) and never shown again. Without your confirmation it is used only to list your voices. ElevenLabs keeps the text and can train its models on it, unless you turn off “Improve the models for everyone” under Terms and privacy › Data use on its site.',
+    getKey: 'Create a key at elevenlabs.io'
+  },
   logs: {
     heading: 'Logs',
     intro: 'Problems and events recorded on this computer. The log holds event codes only: no messages, file paths, prompts, keys, or account and workspace names.',
@@ -1122,7 +1304,7 @@ export const en = {
     clearSelection: 'Clear selection',
     levels: { info: 'Info', warning: 'Warning', error: 'Error' },
     sources: {
-      app: 'App', ipc: 'Internal requests', codex: 'Codex', openrouter: 'OpenRouter', claude: 'Claude Code', mcp: 'MCP',
+      app: 'App', ipc: 'Internal requests', codex: 'Codex', openrouter: 'OpenRouter', elevenlabs: 'ElevenLabs', claude: 'Claude Code', mcp: 'MCP',
       rendering: 'Media rendering', renderer: 'Window'
     },
     events: {
@@ -1145,7 +1327,8 @@ export const en = {
       mcp_close_failed: 'The MCP server did not close correctly',
       mcp_clipboard_clear_failed: 'The MCP token could not be cleared from the clipboard',
       render_failed: 'Media could not be rendered',
-      render_cleanup_failed: 'Temporary render files could not be removed'
+      render_cleanup_failed: 'Temporary render files could not be removed',
+      run_history_failed: 'The run history could not be read or saved'
     },
     advice: {
       heading: 'Ask AI for advice',

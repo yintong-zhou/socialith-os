@@ -11,13 +11,16 @@ type PlainWritingProps = {
   max: number
   /** Omitted when the draft cannot be edited. Applying only fills the field; saving a revision is still the write. */
   onApply?: (text: string) => void
+  /** Shows nothing while there is nothing to change, for forms with many short fields. */
+  quiet?: boolean
 }
 
-export function PlainWriting({ label, text, max, onApply }: PlainWritingProps) {
+export function PlainWriting({ label, text, max, onApply, quiet = false }: PlainWritingProps) {
   const { locale, m: { studio: { plainWriting: t } } } = useI18n()
   const result = useMemo(() => text.trim() && text.length <= MAX_SCRIPT_LENGTH ? humanize({ text }) : null, [text])
   if (!result) return null
   const changed = result.text !== text.trim()
+  if (quiet && !changed && !result.structures.length) return null
   const fits = result.text.length <= max
   const times = (count: number): string => count > 1 ? ` ×${count}` : ''
   const changes = [

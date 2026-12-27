@@ -3,6 +3,9 @@ import { useKeepPage, usePageShown } from '@/components/layout/kept-pages'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { controlClass, Input } from '@/components/ui/input'
+import { Skeleton } from '@/components/ui/skeleton'
+import { RunProgress } from '@/features/activity/run-progress'
+import { RunSkills } from '@/features/activity/run-skills'
 import { useChoiceLabel, useCliStatus } from '@/features/agent/model-select'
 import { useI18n } from '@/i18n'
 import { cn } from '@/lib/utils'
@@ -17,7 +20,7 @@ type Proposal = IdeaProposal & { id: number; niche: string }
 function ProposalRow({ proposal, workspaceId, onSaved, onDiscard }: {
   proposal: Proposal; workspaceId: string; onSaved: (idea: ResearchIdea) => void; onDiscard: () => void
 }) {
-  const { m: { research } } = useI18n()
+  const { m: { research, studio } } = useI18n()
   const t = research.proposals
   const [title, setTitle] = useState(proposal.title)
   const [evidence, setEvidence] = useState(proposal.evidence)
@@ -36,6 +39,7 @@ function ProposalRow({ proposal, workspaceId, onSaved, onDiscard }: {
     setSaving(false)
   }
 
+  const saveLabel = saving ? studio.saving : research.save
   return <li className="grid min-w-0 gap-2 py-4">
     <p className="text-caption text-text-secondary">{t.kinds[proposal.kind]} · {proposal.pillar}</p>
     {editing ? <>
@@ -54,7 +58,7 @@ function ProposalRow({ proposal, workspaceId, onSaved, onDiscard }: {
     {needsOwnFacts(proposal.kind) && <p className="text-sm text-text-secondary">{t.ownFacts}</p>}
     {problem && <p role="alert" className="text-sm text-danger">{problem === 'linkFailed' ? t.linkFailed : research[problem]}</p>}
     <div className="flex flex-wrap gap-2">
-      <Button aria-label={`${research.save}: ${title}`} disabled={saving || !title.trim() || !evidence.trim()} loading={saving} onClick={() => void save()}>{research.save}</Button>
+      <Button aria-label={`${saveLabel}: ${title}`} disabled={saving || !title.trim() || !evidence.trim()} loading={saving} onClick={() => void save()}>{saveLabel}</Button>
       <Button variant="secondary" aria-label={`${editing ? t.doneEditing : t.edit}: ${title}`} disabled={saving} onClick={() => setEditing(!editing)}>
         {editing ? t.doneEditing : t.edit}
       </Button>
@@ -74,6 +78,8 @@ export function IdeaProposals({ workspaceId, ideaCount, onSaved, onOpenAgent, on
   const [source, setSource] = useState<{ brief: NicheBrief | null; defaults: AiDefaults }>()
   const [attempt, setAttempt] = useState(0)
   const [running, setRunning] = useState(false)
+  /** The last run, also after its end. `turn` is set only while its answer is awaited. */
+  const [runId, setRunId] = useState<string>()
   const [status, setStatus] = useState<Exclude<ProposeIdeasResult['status'], 'completed'> | 'error'>()
   const [proposals, setProposals] = useState<Proposal[]>([])
   const [savedCount, setSavedCount] = useState(0)
@@ -102,6 +108,7 @@ export function IdeaProposals({ workspaceId, ideaCount, onSaved, onOpenAgent, on
     const { niche } = source.brief
     const id = crypto.randomUUID()
     turn.current = id
+    setRunId(id)
     setRunning(true)
     setStatus(undefined)
     setSavedCount(0)
@@ -122,9 +129,9 @@ export function IdeaProposals({ workspaceId, ideaCount, onSaved, onOpenAgent, on
 
   const brief = source?.brief
   const choice = source && sectionChoice(source.defaults, 'research')
-  const outcomeText = status && (status === 'no_brief' || status === 'no_go' || status === 'no_results' || status === 'invalid_result'
+  const outcomeText = status && status !== 'cancelled' && (status === 'no_brief' || status === 'no_go' || status === 'no_results' || status === 'invalid_result'
     || status === 'timed_out' || status === 'error' ? t.outcomes[status] : cliStatus(status, choice?.provider === 'claude' ? 'claude' : 'codex'))
-  // A decision made during a run must not hide its Cancel button.
+  // A decision made during a run must not hide what the run was asked.
   const blocked = source && !running && (!brief ? t.outcomes.no_brief : brief.decision === 'no_go' ? t.outcomes.no_go : undefined)
   return <Card className="grid min-w-0 grid-cols-1 gap-4">
     <div className="grid gap-1">
@@ -133,7 +140,7 @@ export function IdeaProposals({ workspaceId, ideaCount, onSaved, onOpenAgent, on
     </div>
     {!source && (status === 'error'
       ? <Button variant="secondary" className="justify-self-start" onClick={() => { setStatus(undefined); setAttempt((value) => value + 1) }}>{m.research.retry}</Button>
-      : <p role="status" className="text-sm text-text-secondary">{m.research.loading}</p>)}
+      : <Skeleton label={m.research.loading} rows={4} />)}
     {blocked && <div className="grid justify-items-start gap-3">
       <p className="text-sm">{blocked}</p>
       <Button variant="secondary" onClick={onOpenStrategy}>{m.plan.openStrategy}</Button>
@@ -146,12 +153,10 @@ export function IdeaProposals({ workspaceId, ideaCount, onSaved, onOpenAgent, on
           <li>{t.sentIdeas(ideaCount)}</li>
         </ul>
       </div>
+      <RunSkills stage="ideas" busy={running} />
       <div className="flex flex-wrap gap-2">
         {/* A new run replaces the list, so it waits until every proposal is saved or discarded. */}
         <Button disabled={running || proposals.length > 0} loading={running} onClick={() => void propose()}>{running ? m.competitors.searching : t.run}</Button>
-        {running && <Button variant="secondary" onClick={() => {
-          if (turn.current) void window.socialith.cancelAgentTurn(turn.current).catch(() => setStatus('error'))
-        }}>{m.research.cancel}</Button>}
         {proposals.length > 0 && <Button variant="ghost" onClick={() => { setProposals([]); heading.current?.focus() }}>{t.discardAll}</Button>}
       </div>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -161,6 +166,7 @@ export function IdeaProposals({ workspaceId, ideaCount, onSaved, onOpenAgent, on
         <Button variant="ghost" className="min-h-8 px-2" disabled={running} onClick={onOpenAgent}>{m.competitors.changeModel}</Button>
       </div>
     </>}
+    <RunProgress runId={runId} />
     {outcomeText && <p role="status" className="text-sm">{outcomeText}</p>}
     {(status === 'not_configured' || status === 'authentication_required' || status === 'unavailable') &&
       <Button variant="secondary" className="justify-self-start" onClick={onOpenAgent}>{m.competitors.setup}</Button>}

@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
+import type { RunActivity } from '../shared/activity'
 import type { AgentText, ClaudeEvent } from '../shared/agent'
 import { IPC, type SocialithApi } from '../shared/ipc'
 
@@ -32,17 +33,20 @@ const api: SocialithApi = {
     ipcRenderer.invoke(IPC.saveStudioDraft, workspaceId, draft, fields, ideaId, slotId),
   saveStudioTemplate: (workspaceId, input) => ipcRenderer.invoke(IPC.saveStudioTemplate, workspaceId, input),
   importStudioAsset: (workspaceId) => ipcRenderer.invoke(IPC.importStudioAsset, workspaceId),
-  renderStudioMedia: (workspaceId, input) => ipcRenderer.invoke(IPC.renderStudioMedia, workspaceId, input),
+  renderStudioMedia: (runId, workspaceId, input) => ipcRenderer.invoke(IPC.renderStudioMedia, runId, workspaceId, input),
   readStudioPreview: (workspaceId, assetId) => ipcRenderer.invoke(IPC.readStudioPreview, workspaceId, assetId),
   exportStudioPackage: (workspaceId, draftId, versionId) => ipcRenderer.invoke(IPC.exportStudioPackage, workspaceId, draftId, versionId),
   listGenerationModels: (turnId, workspaceId, provider, locale) => ipcRenderer.invoke(IPC.listGenerationModels, turnId, workspaceId, provider, locale),
   generateContentFields: (turnId, workspaceId, request, locale) =>
     ipcRenderer.invoke(IPC.generateContentFields, turnId, workspaceId, request, locale),
+  generateScenes: (turnId, workspaceId, request, locale) => ipcRenderer.invoke(IPC.generateScenes, turnId, workspaceId, request, locale),
   listEditorialCalendar: (workspaceId) => ipcRenderer.invoke(IPC.listEditorialCalendar, workspaceId),
   readEditorialDetail: (workspaceId, draftId) => ipcRenderer.invoke(IPC.readEditorialDetail, workspaceId, draftId),
   submitEditorialReview: (workspaceId, ref, plan) => ipcRenderer.invoke(IPC.submitEditorialReview, workspaceId, ref, plan),
   decideEditorialReview: (workspaceId, ref, decision, locale) => ipcRenderer.invoke(IPC.decideEditorialReview, workspaceId, ref, decision, locale),
   exportApprovedPackage: (workspaceId, ref) => ipcRenderer.invoke(IPC.exportApprovedPackage, workspaceId, ref),
+  listArchivedDrafts: (workspaceId) => ipcRenderer.invoke(IPC.listArchivedDrafts, workspaceId),
+  restoreDraft: (workspaceId, draftId) => ipcRenderer.invoke(IPC.restoreDraft, workspaceId, draftId),
   listPlanSlots: (workspaceId) => ipcRenderer.invoke(IPC.listPlanSlots, workspaceId),
   savePlanSlot: (workspaceId, slotId, input) => ipcRenderer.invoke(IPC.savePlanSlot, workspaceId, slotId, input),
   deletePlanSlot: (workspaceId, slotId, locale) => ipcRenderer.invoke(IPC.deletePlanSlot, workspaceId, slotId, locale),
@@ -74,6 +78,11 @@ const api: SocialithApi = {
   setOpenRouterKey: (key) => ipcRenderer.invoke(IPC.setOpenRouterKey, key),
   clearOpenRouterKey: () => ipcRenderer.invoke(IPC.clearOpenRouterKey),
   listOpenRouterModels: () => ipcRenderer.invoke(IPC.listOpenRouterModels),
+  inspectElevenLabs: () => ipcRenderer.invoke(IPC.inspectElevenLabs),
+  setElevenLabsKey: (key) => ipcRenderer.invoke(IPC.setElevenLabsKey, key),
+  clearElevenLabsKey: () => ipcRenderer.invoke(IPC.clearElevenLabsKey),
+  listVoices: (workspaceId) => ipcRenderer.invoke(IPC.listVoices, workspaceId),
+  createVoice: (runId, workspaceId, request, locale) => ipcRenderer.invoke(IPC.createVoice, runId, workspaceId, request, locale),
   readAiDefaults: () => ipcRenderer.invoke(IPC.readAiDefaults),
   saveAiDefaults: (patch) => ipcRenderer.invoke(IPC.saveAiDefaults, patch),
   readLogs: () => ipcRenderer.invoke(IPC.readLogs),
@@ -104,6 +113,16 @@ const api: SocialithApi = {
     const forward = (_event: IpcRendererEvent, message: ClaudeEvent) => listener(message)
     ipcRenderer.on(IPC.claudeEvent, forward)
     return () => { ipcRenderer.removeListener(IPC.claudeEvent, forward) }
+  },
+  listRuns: (workspaceId) => ipcRenderer.invoke(IPC.listRuns, workspaceId),
+  cancelRun: (runId) => ipcRenderer.invoke(IPC.cancelRun, runId),
+  listPinnedSkills: () => ipcRenderer.invoke(IPC.listPinnedSkills),
+  setSkillEnabled: (skill, enabled) => ipcRenderer.invoke(IPC.setSkillEnabled, skill, enabled),
+  listInstalledSkills: () => ipcRenderer.invoke(IPC.listInstalledSkills),
+  onRunUpdate: (listener) => {
+    const forward = (_event: IpcRendererEvent, activity: RunActivity) => listener(activity)
+    ipcRenderer.on(IPC.runUpdate, forward)
+    return () => { ipcRenderer.removeListener(IPC.runUpdate, forward) }
   }
 }
 

@@ -117,6 +117,58 @@ const run = (
 afterEach(() => vi.useRealTimers())
 
 describe('Codex App Server protocol', () => {
+  it('reports each search and page once across started and completed items', async () => {
+    const fake = new FakeCodex()
+    fake.webSearch = 'cached'
+    const onStep = vi.fn()
+    fake.onTurnStart = (request) => {
+      fake.reply(request, { turn: { id: turnId } })
+      const item = (method: string, data: object, owner = threadId) =>
+        fake.emitMessage({ method, params: { threadId: owner, turnId, item: data } })
+      const search = { id: 'search-1', type: 'webSearch', query: 'first', action: { type: 'search', queries: ['first', 'second'] } }
+      const page = { id: 'page-1', type: 'webSearch', action: { type: 'openPage', url: 'https://example.test/guide' } }
+      for (const data of [search, page]) {
+        item('item/started', data)
+        item('item/completed', data)
+      }
+      const before = onStep.mock.calls.length
+      item('item/started', { type: 'webSearch', action: { type: 'search', queries: 42 } })
+      item('item/completed', search, 'foreign')
+      fake.emitMessage({ method: 'future/event', params: null })
+      expect(onStep).toHaveBeenCalledTimes(before)
+      item('item/started', { id: 'commentary', type: 'agentMessage', phase: 'commentary' })
+      fake.emitMessage({ method: 'item/agentMessage/delta', params: { threadId, turnId, itemId: 'commentary', delta: 'Working' } })
+      item('item/started', { id: 'answer', type: 'agentMessage', phase: 'final_answer' })
+      expect(onStep.mock.calls.some(([step]) => step === 'answering')).toBe(false)
+      fake.delta('{')
+      fake.delta('}')
+      fake.complete()
+    }
+    expect(await run(fake, { onStep, structured: { outputSchema: {}, webSearch: true, onAnswer: vi.fn() } })).toBe('completed')
+    const changes = onStep.mock.calls.filter(([step, detail], i, calls) => detail || i === 0 || step !== calls[i - 1]?.[0])
+    expect(changes).toEqual([
+      ['thinking', undefined], ['searching', { query: 'first' }], ['searching', { query: 'second' }], ['thinking', undefined],
+      ['searching', { url: 'https://example.test/guide' }], ['thinking', undefined], ['answering', undefined]
+    ])
+    expect(onStep.mock.calls.filter(([, detail]) => detail?.query || detail?.url)).toHaveLength(3)
+    expect(onStep.mock.calls.filter(([step]) => step === 'answering')).toHaveLength(2)
+  })
+
+  it('never fails a turn because a progress observer throws', async () => {
+    const fake = new FakeCodex()
+    fake.onTurnStart = () => { fake.delta('answer'); fake.complete() }
+    expect(await run(fake, { onStep: () => { throw new Error('synthetic') } })).toBe('completed')
+  })
+
+  it('interrupts a turn cancelled by its first thinking update', async () => {
+    const fake = new FakeCodex()
+    const controller = new AbortController()
+    fake.onTurnStart = (request) => fake.reply(request, { turn: { id: turnId } })
+    expect(await run(fake, { signal: controller.signal, onStep: () => controller.abort() })).toBe('cancelled')
+    expect(fake.requests.filter(({ method }) => method === 'turn/start')).toHaveLength(1)
+    expect(fake.requests.filter(({ method }) => method === 'turn/interrupt')).toHaveLength(1)
+  })
+
   it('only enables cached search for research and uses final items from the same turn', async () => {
     const fake = new FakeCodex()
     const research = { outputSchema: { $schema: 'https://json-schema.org/draft/2020-12/schema', type: 'object', required: ['competitors'] }, webSearch: true, onSearch: vi.fn(), onAnswer: vi.fn() }

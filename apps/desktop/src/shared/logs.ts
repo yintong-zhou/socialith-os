@@ -7,7 +7,7 @@ import { IPC } from './ipc'
 // message, path, URL, prompt or name has nowhere to go. Do not add a free-text field: add an event code instead.
 
 export const LOG_LEVELS = ['info', 'warning', 'error'] as const
-export const LOG_SOURCES = ['app', 'ipc', 'codex', 'openrouter', 'claude', 'mcp', 'rendering', 'renderer'] as const
+export const LOG_SOURCES = ['app', 'ipc', 'codex', 'openrouter', 'elevenlabs', 'claude', 'mcp', 'rendering', 'renderer'] as const
 
 export const LOG_EVENTS = [
   'app_started',
@@ -29,7 +29,8 @@ export const LOG_EVENTS = [
   'mcp_close_failed',
   'mcp_clipboard_clear_failed',
   'render_failed',
-  'render_cleanup_failed'
+  'render_cleanup_failed',
+  'run_history_failed'
 ] as const
 
 /** Statuses worth logging. A finished run, a cancel and a declined confirmation are not problems, so they are not accepted. */

@@ -53,6 +53,8 @@ export type StudioAsset = {
   mime: string
   size: number
   origin: 'imported' | 'generated'
+  /** Name of the ElevenLabs voice in this Reel. Absent without one. */
+  syntheticVoice?: string
 }
 export type StudioLibrary = {
   drafts: StudioDraft[]
@@ -66,8 +68,8 @@ export type StudioError =
   | 'workspaceMissing' | 'draftMissing' | 'draftArchived' | 'draftChanged' | 'assetMissing'
   | 'unsupportedMedia' | 'previewUnavailable' | 'previewTooLarge' | 'formatRequired' | 'captionRequired'
   | 'mediaForImage' | 'mediaForCarousel' | 'mediaForReel' | 'templateExists'
-  | 'renderBusy' | 'renderBrowserUnavailable' | 'renderEncoderUnavailable' | 'renderTextOverflow' | 'renderFailed'
-  | 'renderBackgroundInvalid' | 'renderBackgroundTooLarge'
+  | 'renderBusy' | 'renderBrowserUnavailable' | 'renderEncoderUnavailable' | 'renderTextOverflow' | 'renderFailed' | 'renderCancelled'
+  | 'renderBackgroundInvalid' | 'renderBackgroundTooLarge' | 'renderVoiceInvalid'
   | 'operationFailed' | 'invalidPlannedTime' | 'reviewChanged' | 'approvalRequired' | 'ideaMissing'
   | 'publicationMissing' | 'publicationHasMetrics' | 'permalinkInvalid' | 'permalinkTaken' | 'publishedTimeInvalid'
   | 'snapshotOutsideWindow' | 'snapshotStillOpen'

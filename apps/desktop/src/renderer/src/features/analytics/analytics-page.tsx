@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { NativeSelect } from '@/components/ui/native-select'
+import { Skeleton } from '@/components/ui/skeleton'
 import { useI18n } from '@/i18n'
 import type { PublicationLibrary } from '../../../../shared/publications'
 import type { StudioError, StudioResult, StudioWorkspace } from '../../../../shared/studio'
@@ -80,7 +81,7 @@ export function AnalyticsPage({ workspace: { id: workspaceId, accounts }, initia
         <Button variant="secondary" onClick={() => { setError(undefined); setAttempt(attempt + 1) }}>{m.studio.retry}</Button>
       </div>}
       {saved && <p role="status" className="text-success">{t.saved}</p>}
-      {!library && !error && <p role="status">{m.studio.loading}</p>}
+      {!library && !error && <Skeleton label={m.studio.loading} rows={6} className="[&>div]:h-12" />}
       {library && adding && library.approved.length > 0 && (
         <Card className="space-y-3">
           <h2 className="text-section-title">{t.record}</h2>

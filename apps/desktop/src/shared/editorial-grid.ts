@@ -25,19 +25,30 @@ export function monthGrid(year: number, month: number, weekStart: 0 | 1): GridDa
 }
 
 /** A post with a planned time, or a slot of the plan that still waits for one. */
-export type CalendarItem = { at: number; entry: EditorialEntry; slot?: never } | { at: number; slot: PlanSlot; entry?: never }
+export type CalendarItem = { at: number; publishedBefore: EditorialEntry['publishedBefore'] } &
+  ({ entry: EditorialEntry; slot?: never } | { slot: PlanSlot; entry?: never })
 
 /** Non-draft entries with a planned time and the given slots, sorted by time. */
 export function calendarItems(entries: EditorialEntry[], slots: PlanSlot[]): CalendarItem[] {
+  const published = new Map(entries.map(({ draftId, publishedBefore }) => [draftId, publishedBefore]))
   const posts = entries.flatMap((entry): CalendarItem[] =>
-    entry.status !== 'draft' && entry.review?.planned ? [{ at: entry.review.planned.at, entry }] : [])
-  return [...posts, ...slots.map((slot) => ({ at: slot.planned.at, slot }))].sort((a, b) => a.at - b.at)
+    entry.status !== 'draft' && entry.review?.planned ? [{ at: entry.review.planned.at, publishedBefore: entry.publishedBefore, entry }] : [])
+  return [...posts, ...slots.map((slot) => ({ at: slot.planned.at, publishedBefore: published.get(slot.draftId ?? '') ?? null, slot }))]
+    .sort((a, b) => a.at - b.at)
 }
 
 /** The entries `calendarItems` leaves out: drafts outside the given slots, and posts sent to review without a planned time. */
 export function unplannedEntries(entries: EditorialEntry[], slots: PlanSlot[]): EditorialEntry[] {
   const inSlot = new Set(slots.map(({ draftId }) => draftId))
   return entries.filter(({ draftId, status, review }) => (status === 'draft' || !review?.planned) && !inSlot.has(draftId))
+}
+
+/**
+ * The entries without a time that the editorial plan keeps in sight: posts that left their slot for review, and edited posts with
+ * an earlier version live. Other loose drafts are only in Publishing. A draft with a slot in any month is on that day instead.
+ */
+export function unplannedInPlan(entries: EditorialEntry[], slots: PlanSlot[]): EditorialEntry[] {
+  return unplannedEntries(entries, slots).filter(({ status, publishedBefore }) => status !== 'draft' || publishedBefore !== null)
 }
 
 /** Items keyed by their local date (YYYY-MM-DD) in `timeZone`, in the given order. */

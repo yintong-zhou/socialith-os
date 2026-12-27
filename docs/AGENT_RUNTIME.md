@@ -33,6 +33,26 @@ A run goes on when the operator opens another page, section, Research scope or w
 - **Plan proposal.** The dialog blocks the rest of the app, so **Continue in background** closes it and keeps the run.
 - **Not kept.** Model lists that load in a page with nothing else in progress. They run no model and load again.
 
+## Run progress and history
+
+[YIN-78](https://linear.app/yintong/issue/YIN-78). Every AI run and every render goes through the tracker in main ([run-tracker.ts](../apps/desktop/src/main/services/run-tracker.ts)) under the id the renderer chose. It publishes the whole state of the run on each change, cancels it, and saves one row in [run_history](DATABASE.md#4-schema) at the end. The types and the step codes are in [shared/activity.ts](../apps/desktop/src/shared/activity.ts); the texts are in the i18n catalogs. A failure of the tracker never fails the run.
+
+| Provider | What the app can see |
+| --- | --- |
+| Codex | Start, each web search and opened page, the first words of the answer. |
+| Claude Code | Start, each web search, the finished answer. Between two messages of the CLI there is no sign of life. |
+| OpenRouter | The confirmation and the request. Nothing until the answer arrives. |
+| ElevenLabs | The confirmation and the request. Nothing until the recording arrives, and no cancel after the request is sent. |
+| Render | Every slide or frame, then encoding and saving. |
+
+- **No percentage for AI runs.** No provider reports one. The panel shows elapsed time and, after three completed runs of the same kind and model, their median as an estimate. The wait for the operator's confirmation is left out of it.
+- **Quiet runs.** After a minute without a sign of life the panel says so. It does not claim that the run is stuck.
+- **Cancel** works in every phase, also before the CLI starts and while the paid confirmation is open. A run with several models returns what the others had already finished.
+- **Outcomes.** `refused` means the work never began: a busy slot, a declined confirmation, a missing setup. It leaves no history.
+- **Skills.** A run of a stage with skills records the ones its prompt followed. The panel and the Activity list show them.
+- **Several models.** Each step carries its model. The history has one row for the whole run, without an estimate.
+- **Not followed:** model lists, sign-in checks and the Claude Code terminal.
+
 ## Default models
 
 **Settings › AI providers › Default models** ([YIN-67](https://linear.app/yintong/issue/YIN-67)) stores one default per provider: a model and an optional reasoning effort for Codex and for Claude Code, a model for OpenRouter. Without a saved default, Codex uses its own default model, the Claude Code picker starts on the model the CLI recommends, and the OpenRouter picker starts on the first model in its list. Main keeps them in `ai-defaults.json` in the app data folder ([ai-defaults.ts](../apps/desktop/src/main/services/ai-defaults.ts)), separate from `agent-settings.json`. A missing file or invalid content means no defaults; an invalid entry is dropped without affecting the others. Any other read error fails the request, so a run never silently uses another model and a save never overwrites the saved entries. The file holds no secrets.
@@ -65,6 +85,7 @@ The app requires a completed search event and validates the [structured answer](
 - **What is sent.** The renderer passes only the workspace and the language. Main reads the brief's niche, audience, positioning and pillars, and the titles of all existing ideas, archived ones too, newest first. Titles that do not fit the turn limit are left out from the oldest. The panel lists all this before the run. A missing or No-go brief blocks it.
 - **What is accepted.** Each idea needs a one-line title, a pillar copied exactly from the brief, a known kind, evidence and an HTTPS source. Other rows are dropped, and so are titles already in the backlog, including the ones that were not sent. An answer without a search is rejected. Source labels work as in the competitor table, and the operator checks the pages.
 - **Kinds.** Teach, opinion, proof, story and offer. The panel marks the last three as needing the operator's own facts, which the AI is told not to invent.
+- **Skill.** The prompt follows rules taken from `ig-plan`, unless the operator turned that skill off ([SKILL_SPEC.md](SKILL_SPEC.md#skills-in-the-prompts)).
 - **Nothing is saved by AI.** Proposals live in the panel's memory. The operator edits, saves or discards each one, and saving goes through the same call as an idea added by hand. Kind and pillar are not saved. `evidence` is asked to hold only what the source says, because [content generation](#content-fields) and later prompts read it.
 - **Known limit.** The search finds topics and sources, not how posts perform on Instagram. The panel says so.
 
@@ -84,7 +105,7 @@ Content Studio's **Generate with AI** panel ([YIN-64](https://linear.app/yintong
 
 **Generate all** and each field's **Regenerate** start an ephemeral turn with no workspace tools and web search disabled. The turn passes the chosen `model`, `effort` and an `outputSchema` with only the requested fields. The prompt carries the draft's caption and script as quoted data, the format, the tone of voice, the UI language and the current field values, so one regenerated field stays consistent with the others. When a requested field already has text, the prompt asks for a clearly different version of it, and the panel says so if the model still returns the same text. It also carries up to three pieces of workspace context ([YIN-71](https://linear.app/yintong/issue/YIN-71), [YIN-75](https://linear.app/yintong/issue/YIN-75)), quoted as data too:
 
-- **Niche brief:** niche, audience, positioning, voice and pillars. The brief's voice leads and the selected tone only shades it. A brief marked No-go is left out. Its formats, assessment, decision and competitors are never sent.
+- **Niche brief:** niche, audience, positioning, voice and pillars. The brief's voice leads, must be heard in at least one sentence, and the selected tone only shades it. A brief marked No-go is left out. Its formats, assessment, decision and competitors are never sent.
 - **Linked idea:** title and evidence, for topic and angle. The prompt forbids copying its wording or presenting its numbers as the account's own. The source URL is never sent.
 - **Planned slot:** the angle, pillar and recurring format of the slot the draft fills. The angle is what the post is about. The prompt says that the plan is not a source of facts.
 
@@ -98,15 +119,43 @@ The renderer passes only the IDs of the idea and of the slot. Main reads everyth
 - The description has at most 1,800 characters, which leaves room for the title and hashtags in one 2,200-character caption.
 - Hashtags are deduplicated, limited to the characters caption-lint counts and capped at Instagram's limit of five (`CAPTION_HASHTAG_LIMIT`).
 
+The prompt follows the rules of `ig-caption` and then `ig-human`, unless the operator turned them off ([SKILL_SPEC.md](SKILL_SPEC.md#skills-in-the-prompts)). The plain writing check then reads the title and the description and suggests changes; only the operator's click changes a field.
+
 Suggestions live in the panel's memory. **Apply to caption** only fills the caption field. Saving a revision is the write, and approval stays in the editorial review. The prompt forbids invented facts and promises of reach.
 
-Claude Code can also work as an MCP client: the operator runs it with MCP access to the workspace, grants `get_draft` and `update_draft`, and asks it to write into a saved draft's caption. `update_draft` adds a version, which Content Studio reports as a newer version.
+Claude Code can also work as an MCP client: the operator runs it with MCP access to the workspace, grants `get_draft` and `update_draft`, and asks it to write into a saved draft's caption. `update_draft` takes the ID of the version that Claude Code read. It adds a version, which Content Studio reports as a newer version, and is refused if the draft changed in the meantime.
+
+## Scenes and slides
+
+**Write the scenes with AI** and **Write the slides with AI** in the render form of Content Studio ([YIN-81](https://linear.app/yintong/issue/YIN-81)) fill in the topic label and the panels that the local renderer draws. The turn is the one of the content fields: the Content Studio model choice, no workspace tools, web search off, the same session slots, cancellation and five-minute deadline. Main runs [scenes.ts](../apps/desktop/src/main/services/scenes.ts).
+
+- **What is sent.** The draft's caption and script, the niche brief, the linked idea and the planned slot, read and limited as for the content fields, and the text now in the form when there is some. Images and the background of the render are not sent.
+- **Limits of the renderer.** A Reel has 2 to 4 scenes of three seconds, or longer with a voice, a carousel 2 to 8 slides. The prompt asks for texts well under the limits of the form, sized to fit every template. Main checks the answer against the form's limits. One text over them, or a wrong number of panels, makes the whole answer unusable: dropping a panel would drop the ending.
+- **Script.** For a Reel whose draft has no script, the same turn also writes one to read aloud, for the operator who films the Reel instead. The panel shows it, and only **Use as draft script** puts it in the draft.
+- **Voice-over text.** A switch for Reels, off at first, adds a spoken text of up to 120 characters to each scene ([ADR 0010](adr/0010-reel-voice-over.md)). The AI then writes it with the scenes, 10 to 12 words each, instead of the separate script. The operator can edit it, and **Use as draft script** joins the texts into the draft's script. A Reel is silent until these texts have a recording ([Reel voice](#reel-voice)).
+- **Nothing is saved.** The answer replaces the text of the form, which is locked during the run and stays as it was if the run fails. The operator edits it and starts the render. Opening another draft first asks about text that is not rendered yet, and about spoken text that is neither in the draft nor in a Reel.
+
+The prompt follows `ig-reel` or `ig-carousel` and then `ig-human`, unless the operator turned them off ([SKILL_SPEC.md](SKILL_SPEC.md#skills-in-the-prompts)).
+
+## Reel voice
+
+With the voice-over switch on, **Create the voice** sends the spoken texts to ElevenLabs and puts the recording in the next render ([ADR 0010](adr/0010-reel-voice-over.md)). It is paid, on the operator's own account and key. Main runs [voice-ipc.ts](../apps/desktop/src/main/voice-ipc.ts) and [elevenlabs.ts](../apps/desktop/src/main/agents/elevenlabs.ts). It was tested with a simulated provider only: no real request has been made yet.
+
+- **Key.** Set in **Settings › AI providers**, with the rules of the OpenRouter key. It needs two permissions: text to speech, and reading the voices. Without a confirmation the app uses it only to list the voices of the account.
+- **Confirmation.** One window for each request. It shows the exact text, the voice name that ElevenLabs returns, the number of characters and an estimate at list price. Declining sends nothing.
+- **One request, never repeated.** Before it leaves, a cancel or a closed page stops it. After that it is charged, so main waits up to two minutes and saves the audio even if the page reloads. Quitting the app in that time loses it. A second request cannot start meanwhile.
+- **Nothing is paid twice by accident.** The same texts with the same voice give back the saved recording, without a confirmation. **Create it again** pays for a new one.
+- **Timings.** If they are missing or are not those of the texts, or if the voice is longer than 45 seconds, the recording is kept, and the form says why the Reel cannot use it.
+- **The form says what the render will do.** The Reel has the voice only while the spoken texts are those of the recording. Otherwise the form says that it will be silent.
+
+**In the video.** [voice.ts](../apps/desktop/src/main/rendering/voice.ts) finds the piece of each scene from the timings of the recording. A scene lasts as long as its piece, and at least three seconds: a shorter piece is filled with silence, so the picture and the voice stay together. The library and the export manifest say that the voice is synthetic.
 
 ## Plan proposal
 
 **Propose plan** in Strategy › Editorial plan ([YIN-72](https://linear.app/yintong/issue/YIN-72), [YIN-75](https://linear.app/yintong/issue/YIN-75)) asks Codex or Claude Code for the plan slots still missing in one week or one calendar month. A month is a single run, so the model can respect a cadence such as "twice a month". It uses the Content Studio model choice, the same structured turn without workspace tools or web search, and the same session slots, cancellation and five-minute deadline. Main runs [plan-week.ts](../apps/desktop/src/main/services/plan-week.ts).
 
 - **What is sent.** The renderer passes only the period and its first day, the time zone and the model. Main reads the rest from the active workspace and quotes it as data: the brief's niche, audience, positioning, pillars and recurring formats with their description and cadence; the titles of shortlisted and saved ideas, in that order; and the slots already in that period, except those of archived drafts. The brief's voice, assessment and decision, and an idea's evidence and source, are never sent. The panel lists what goes out before the run. Idea titles that would push the prompt past the turn limit are dropped from the end. If the brief and the existing slots alone are too long, nothing runs and the panel suggests a single week.
+- **Skill.** The prompt follows the `ig-plan` rules on angles, on the mix of posts and on usual hours, unless the operator turned that skill off ([SKILL_SPEC.md](SKILL_SPEC.md#skills-in-the-prompts)). The cadence of the brief still decides how many posts.
 - **When it runs.** A missing or No-go brief blocks it, in the panel and again in main. An undecided brief does not. A period that is over is refused. In the current one, only the days left are offered.
 - **What is accepted.** Main checks every proposed slot: a valid time that is inside the period and not in the past, a pillar and a recurring format copied exactly from the brief, a known post type, a one-line angle, and an idea from the list that was sent. A slot that fails is left out, and the panel says how many were. An answer with no valid slot among those proposed, or with more than 21 for a week or 31 for a month, is rejected. An empty list is valid: the model found the period already covered.
 - **Nothing is saved by AI.** The proposal lives in the dialog's memory. The operator edits slots or leaves them out, then adds the rest. Each one goes through the same save as a slot added by hand, which checks the brief and the idea again. A slot approves and publishes nothing.

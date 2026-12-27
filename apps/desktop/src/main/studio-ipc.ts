@@ -8,6 +8,7 @@ import { ensureWorkspace, getWorkspace, listDraftVersions, reviseDraft, ServiceE
 import { createStudioDraft, exportStudioPackage, prepareStudioPackage, readStudioLibrary, saveStudioTemplate, studioAsset } from './services/studio'
 import { importStudioAsset, readStudioPreview, StudioFailure } from './services/studio-media'
 import { createStudioRenderer } from './services/studio-render'
+import type { RunTracker } from './services/run-tracker'
 import { listWorkspaces } from './services/workspaces'
 import type { Store } from './storage/store'
 
@@ -32,7 +33,7 @@ export async function chooseStudioPath(owner: BrowserWindow | null, options: Ope
 }
 
 export function registerStudio(
-  ipc: IpcHandlers, origins: readonly string[], store: Store, window: () => BrowserWindow | null
+  ipc: IpcHandlers, origins: readonly string[], store: Store, window: () => BrowserWindow | null, runs: Pick<RunTracker, 'track'>
 ): void {
   const bind = <Args extends z.ZodTuple, Output>(
     channel: string, args: Args, run: (...args: z.output<Args>) => Output | Promise<Output>
@@ -58,8 +59,11 @@ export function registerStudio(
     studioResult(() => saveStudioTemplate(store, workspaceId, input), 'workspaceMissing'))
   bind(IPC.readStudioPreview, z.tuple([studioId, studioId]), (workspaceId, assetId) =>
     studioResult(() => readStudioPreview(store, workspaceId, assetId)))
-  bind(IPC.renderStudioMedia, z.tuple([studioId, studioRenderInput]), (workspaceId, input) =>
-    studioResult(() => render(workspaceId, input), 'workspaceMissing'))
+  bind(IPC.renderStudioMedia, z.tuple([z.uuid(), studioId, studioRenderInput]), (runId, workspaceId, input) =>
+    runs.track({ id: runId, kind: 'render', workspaceId, provider: null, model: null },
+      (report, signal) => studioResult(() => render(workspaceId, input, report, signal), 'workspaceMissing'),
+      { outcome: (result) => result.ok ? 'completed' : result.error === 'renderCancelled' ? 'cancelled'
+        : result.error === 'renderFailed' || result.error === 'operationFailed' ? 'failed' : 'refused' }))
   bind(IPC.importStudioAsset, z.tuple([studioId]), (workspaceId) => studioResult(async () => {
     getWorkspace(store, workspaceId)
     const path = await chooseStudioPath(window(), {

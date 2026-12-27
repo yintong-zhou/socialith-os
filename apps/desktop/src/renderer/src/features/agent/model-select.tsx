@@ -1,8 +1,10 @@
 import { NativeSelect } from '@/components/ui/native-select'
+import { useActivity } from '@/features/activity/activity'
+import { busyKind } from '@/features/activity/runs'
 import { useI18n } from '@/i18n'
 import type { SavedChoice } from '../../../../shared/ai-defaults'
 import type { AgentTurnStatus } from '../../../../shared/agent'
-import { perMillion, type CliProvider, type OpenRouterModel } from '../../../../shared/ai-provider'
+import { perMillion, type CliProvider, type OpenRouterModel, type ProviderId } from '../../../../shared/ai-provider'
 import type { CodexModel } from '../../../../shared/content-fields'
 import type { CliListStatus } from './use-cli-models'
 
@@ -28,11 +30,22 @@ export function ModelOptions({ selected, codex, openRouter, prefix = '' }: {
   </>
 }
 
+/** Names the work that holds a busy provider, when the app follows it. */
+export function useBusyText(): (status: string, provider: ProviderId | undefined) => string | undefined {
+  const { m } = useI18n()
+  const { runs } = useActivity()
+  return (status, provider) => {
+    const work = status === 'busy' && provider && busyKind(runs, provider)
+    return work ? m.activity.busyWith(m.strategy.ai.providers[provider], m.activity.kinds[work]) : undefined
+  }
+}
+
 /** Outcome of a Codex or Claude Code call, with the wording of that CLI. */
 export function useCliStatus(): (status: CliListStatus | AgentTurnStatus, provider: CliProvider) => string {
   const { m } = useI18n()
+  const busyText = useBusyText()
   const claude: Partial<Record<string, string>> = m.agent.claudeTurnStatuses
-  return (status, provider) => (provider === 'claude' && claude[status]) || m.agent.statuses[status]
+  return (status, provider) => busyText(status, provider) ?? ((provider === 'claude' && claude[status]) || m.agent.statuses[status])
 }
 
 /** A saved choice with its provider, so the billing path is always visible. Null is the Codex default. */

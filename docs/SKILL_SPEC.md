@@ -37,9 +37,18 @@ $env:SOCIALITH_TEST_SKILL_SOURCE = '<path to the extracted checkout>'
 pnpm.cmd --filter @socialith/desktop exec vitest run src/main/skills
 ```
 
+### Settings page and switch
+
+**Settings › Skills** ([YIN-79](https://linear.app/yintong/issue/YIN-79)) has two lists.
+
+- **Used by SocialithOS** is this registry: source, commit, license, audit date, verdict, restrictions, description, content stages and current use. Stages and use are in [skills.ts](../apps/desktop/src/shared/skills.ts), and a test fails when a pinned skill has no entry or a restriction has no Italian text.
+  - **Audit check.** The page compares the license and `SKILL.md` with the pin each time it opens. The packaged app ships only those files, so `verifySource` stays a check for the repository. A copy that differs is marked, its description is hidden, and MCP refuses its instructions.
+  - **Switch.** Skills are on by default. Off means that no AI gets the skill's instructions through `get_skill_instructions` or its rules in a prompt, in every workspace and also in a session that is already open. The TypeScript checks of section 6 are app code and stay on, in Content Studio and as MCP tools such as `lint_caption`. The switches are stored in `disabled_skills` ([DATABASE.md](DATABASE.md)).
+- **Installed in your accounts** shows the names and descriptions found in the operator's Claude and Codex folders. AI runs start with them off: Codex with `skills.include_instructions=false`, which matters because `~/.agents/skills` does not depend on `CODEX_HOME`, and Claude Code with `--safe-mode` and `--disable-slash-commands`. The Claude Code terminal has no such option. It only has its own profile, apart from the folders listed here ([ADR 0005](adr/0005-embedded-claude-code-terminal.md)). To use a skill in the app, audit it with section 4 and pin it here. What main may read is in [SECURITY.md](SECURITY.md#skill-folders-of-the-operators-accounts).
+
 ## 3. Updating a pin
 
-A new commit is a new audit. Fetch the tarball for the exact commit into an empty directory under `.tmp/`, review the diff against the pinned commit with the checklist in section 4, update the entry and its hashes, and run the check above. Never pin a branch name or a tag alone.
+A new commit is a new audit. It also makes the test of the prompt rules fail: read each new `SKILL.md` against its set in [rules.ts](../apps/desktop/src/main/skills/rules.ts), change the rules if needed, and only then the commit they name. Fetch the tarball for the exact commit into an empty directory under `.tmp/`, review the diff against the pinned commit with the checklist in section 4, update the entry and its hashes, and run the check above. Never pin a branch name or a tag alone.
 
 ## 4. Audit checklist
 
@@ -111,7 +120,7 @@ Approved by the owner on 2026-12-20. Python subprocesses were rejected: every us
 
 - **Scripts never run.** Each deterministic check a skill relies on is ported to TypeScript as a pure function with Zod input and output schemas. The UI calls it directly, and MCP exposes the same function as a read-only tool. Each ported source file carries the upstream copyright and MIT notice. The bundler strips that comment, so the packaged app's third-party notices file (YIN-40, YIN-41) must list instagram-agent-skill.
 - **Instructions are data.** The read-only MCP tool `get_skill_instructions` uses the source ID and skill name in the registry. It checks the SHA-256 of the bytes it reads before returning the Markdown, upstream commit, verdict and restrictions. Missing or changed Markdown, unknown entries and rejected skills fail closed. The installed app ships the registry, upstream licenses and Markdown inside `app.asar`. The tool serves data from the audited copy and cannot grant any permission.
-- **Results stay honest.** The ported heuristics are tuned for English. The UI says so, and a verdict describes the text, not its reach.
+- **Results stay honest.** The ported heuristics are tuned for English; only the plain writing check has Italian rules. The UI says so, and a verdict describes the text, not its reach.
 
 | Upstream script | Port | Status |
 | --- | --- | --- |
@@ -122,7 +131,25 @@ Approved by the owner on 2026-12-20. Python subprocesses were rejected: every us
 | `ig-human/detect.py` | `apps/desktop/src/shared/writing-checks.ts`: the Content Studio writing checks on the caption and the script, and the `check_writing` MCP tool. Framed as writing checks, never as an AI detector. | Done |
 | `ig-viral/swipe.py` | | Not planned until research capture needs it |
 
-Prompts can also follow a skill's editorial rules, rewritten in our own words. Idea proposals ([AGENT_RUNTIME.md](AGENT_RUNTIME.md#idea-proposals), YIN-74) take from `ig-plan` the mix of proof, teach, opinion, story and offer, and the rule to propose an angle instead of a topic. No skill file is loaded into the prompt, `ig-viral` step 2 stays barred and `hooks.json` is not used.
+### Skills in the prompts
+
+Prompts follow the editorial rules of the pinned skills, condensed in our own words ([YIN-80](https://linear.app/yintong/issue/YIN-80)). The table is `STAGE_SKILLS` in [skills.ts](../apps/desktop/src/shared/skills.ts). It is fixed: no AI picks a skill.
+
+| Stage | Skills, in order | Run today |
+| --- | --- | --- |
+| Content ideas | `ig-plan` | Idea proposals |
+| Editorial plan | `ig-plan` | Plan proposal |
+| Title, description, hashtags | `ig-caption`, `ig-human` | Content fields |
+| Carousel slides | `ig-carousel`, `ig-human` | Scenes and slides ([YIN-81](https://linear.app/yintong/issue/YIN-81)) |
+| Reel scenes and script | `ig-reel`, `ig-human` | Scenes and slides (YIN-81) |
+
+- **Rules.** Each set is in [rules.ts](../apps/desktop/src/main/skills/rules.ts) with the skill and the commit it was written from. A test fails when the pinned commit changes, until the set is reviewed (section 3). No skill file is loaded into a prompt, `ig-viral` step 2 stays barred and `hooks.json` is not used.
+- **One run.** The skills of a stage apply in one prompt, in order. `ig-human` is not a second AI call.
+- **Format and language.** The first line of a caption is the hook and opens on the most surprising fact of the brief, except for a Reel, whose video already has a hook. The plain writing rules exist for English and for Italian.
+- **Left out on purpose.** The posting quotas of `ig-plan`, because the cadence comes from the brief, and every claim about reach. Upstream's `{{your number}}` placeholders, because the renderer would print them.
+- **The renderer sets the frame.** It shows a Reel scene for three seconds, or longer with a voice, and draws at most four, and at most eight slides, not ten. So `ig-reel` splits in two: rules for the text on screen, and rules for the script that the operator films. The spoken text of each scene ([ADR 0010](adr/0010-reel-voice-over.md)) follows only the first set, because the length in the second is for a whole filmed Reel.
+- **Off means editorial rules only.** What the app checks in an answer, the ban on invented facts and the ban on promises of reach stay in the prompt whatever skills are on.
+- **Seen before, recorded after.** Each panel lists the skills of its run with the switch of **Settings › Skills**, which applies to every workspace. Main reads the switches once when the run starts, writes the prompt with them and records the same names in `run_history`.
 
 Porting notes: Python counts code points and treats `\b`, `\w` and `\d` as Unicode, while JavaScript does not. The ports count with `Array.from` and use Unicode property classes, and the tests cover accented words and emoji. Review `hooks.json` line by line before a port ships it as data. `hookscore.py` does not read `hooks.json`; only `swipe.py` compiles its patterns, so that review waits until a hook formula classifier is scoped.
 
@@ -136,6 +163,8 @@ The beat sheet keeps upstream behaviour for parity too, and its tests pin it. `b
 - "$18,000" counts as two concrete markers.
 - A run of abstract beats is noted once and names only its first three beats.
 - A one-beat script is both hook and call to action, and it always loops.
+
+In Content Studio the plain writing check also reads the title and the description that the AI wrote, before they reach the draft, and the text of every scene and slide in the render form. There it appears only when it finds something. It never changes a field without a click.
 
 The humanizer deviates from upstream, as the owner approved on 2026-12-20, because upstream rewrote text in ways that damage it. The lexicon is a typed constant in `humanize.ts`, not loaded from JSON, and its tests pin each deviation.
 
@@ -151,6 +180,11 @@ The humanizer deviates from upstream, as the owner approved on 2026-12-20, becau
   - A deleted sentence opener no longer leaves "great. , it": the cleanup drops the orphaned comma.
 - **Italian words are left alone.** "innovative", "elevate", "curate" and "facilitate" are also Italian words, and drafts have no language field to tell them apart, so they are removed.
 - **Clean text comes back unchanged.** Upstream runs its comma cleanups, its punctuation and spacing cleanup and its capital restoration on every text, so "Thanks,\nJake" loses its comma, "." spacer lines disappear and "vs. the" becomes "vs. The". The port runs the comma cleanups only after a dash was replaced, the other cleanup only after a dash or a lexicon swap, and the capital restoration only after a lexicon deletion.
+- **Italian rules are our own** (YIN-80), in `ITALIAN_LEXICON` and `ITALIAN_STRUCTURES`. They run on every text, because no entry can appear in English, so no draft needs a language field.
+  - A swap replaces a whole phrase, keeps gender and number, or deletes a sentence opener: "al fine di" becomes "per", "un game changer" becomes "un punto di svolta". What could break a sentence is left alone, such as "innovativo" (agreement), "cruciale" ("di cruciale importanza") and "non è un segreto che" (it can take the subjunctive).
+  - The structure ids are the same as in English, so the writing checks count them too.
+  - The capital restoration also handles accented letters, because a sentence can start with "è".
+  - An English loanword in an Italian text can still be swapped by the English lexicon.
 - **"you're welcome" is kept,** because the skill also covers replies and DMs.
 - **Structure fixes are app strings in EN and IT.** The hashtag wall starts past the caption check's limit of 5, not at 5, and its fix no longer mentions LinkedIn. The model self-reference fix says to keep any AI-use disclosure, instead of "Delete the sentence".
 - **Output and parity.** The report uses ids and counts, not English sentences. The suggestion is trimmed without the newline the CLI appends. Line anchors and `\s` follow JavaScript, which differs from Python only for rare separators such as a lone `\r` or U+0085. Kept from upstream: when a deletion triggers the capital restoration, it capitalizes every lower-case sentence start, including one after "...".

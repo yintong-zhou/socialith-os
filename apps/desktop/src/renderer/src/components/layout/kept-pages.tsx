@@ -40,9 +40,9 @@ function PageSlot({ id, visible, onHolds, children }: {
   const shown = visible && outerVisible
   const page = useMemo(() => ({ visible: shown, hold }), [shown, hold])
   const element = useRef<HTMLDivElement>(null)
-  // Hiding a video does not stop it.
+  // Hiding a video or a recording does not stop it.
   useEffect(() => {
-    for (const media of element.current?.querySelectorAll('video') ?? []) {
+    for (const media of element.current?.querySelectorAll<HTMLMediaElement>('video, audio') ?? []) {
       if (!shown) media.pause()
       else if (media.autoplay) void media.play().catch(() => {})
     }

@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Input, controlClass } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
+import { Skeleton } from '@/components/ui/skeleton'
 import { intlLocale, useI18n } from '@/i18n'
 import { cn } from '@/lib/utils'
 import type { SettingsSectionId } from '@/features/settings/settings-page'
@@ -97,7 +98,7 @@ export function StrategyPage({ workspace, workspaces, onOpenSettings }: {
       {loadError ? <div className="flex flex-wrap items-center gap-3">
         <p role="alert" className="text-danger">{t.loadError}</p>
         <Button variant="secondary" onClick={() => { setLoadError(false); setAttempt((value) => value + 1) }}>{t.retry}</Button>
-      </div> : <p role="status">{t.loading}</p>}
+      </div> : <Skeleton label={t.loading} rows={8} className="[&>div]:h-10" />}
     </section>
   }
 

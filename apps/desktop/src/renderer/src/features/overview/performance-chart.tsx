@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { NativeSelect } from '@/components/ui/native-select'
+import { Skeleton } from '@/components/ui/skeleton'
 import { intlLocale, useI18n } from '@/i18n'
 import type { SocialAccount } from '../../../../shared/accounts'
 import { PERFORMANCE_METRICS, performance, type PerformanceMetric, type PostGroup } from '../../../../shared/performance'
@@ -39,7 +40,7 @@ export function PerformanceTable({ workspaceId, accounts, refresh, onOpenAnalyti
     return () => { active = false }
   }, [workspaceId, refresh, attempt])
 
-  if (!loaded) return <p role="status">{m.studio.loading}</p>
+  if (!loaded) return <Skeleton label={m.studio.loading} rows={8} className="[&>div]:h-8" />
   const { result, now } = loaded
   if (!result.ok) return (
     <div className="flex flex-wrap items-center gap-3">

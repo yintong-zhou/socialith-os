@@ -2,11 +2,13 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { StatusBadge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { DateTimeInput } from '@/components/ui/date-time-input'
+import { Skeleton } from '@/components/ui/skeleton'
 import { AssetPanel } from '@/features/content-studio/asset-panel'
 import { RenderProvenance } from '@/features/content-studio/render-provenance'
 import { intlLocale, useI18n } from '@/i18n'
 import { wallTime, wallTimeFormatter, type EditorialDecision, type EditorialDetail, type EditorialPlan } from '../../../../shared/editorial'
 import type { StudioError, StudioResult, StudioWorkspace } from '../../../../shared/studio'
+import { PublishedBefore } from './plan-slot'
 import { deviceTimeZone, TimeZoneSelect } from './time-zone-select'
 
 function ReviewPlanForm({ detail, disabled, submit }: {
@@ -135,6 +137,7 @@ export function EditorialReviewDialog({ workspace, draftId, onClose }: {
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b pb-3">
             <StatusBadge status={detail.entry.status} label={m.status[detail.entry.status]} />
             <span className="text-label">{studio.version(detail.version.number)}</span>
+            <PublishedBefore value={detail.entry.publishedBefore} />
             <span className="min-w-0 break-words text-text-secondary">{editorial.target}: {editorial.manualTarget(workspace.name)}</span>
             {review && <span className="text-text-secondary">{planLabel}</span>}
           </div>
@@ -168,7 +171,7 @@ export function EditorialReviewDialog({ workspace, draftId, onClose }: {
           )}
           <ReviewHistory detail={detail} />
         </div>
-      ) : !error && <p role="status">{studio.loading}</p>}
+      ) : !error && <Skeleton label={studio.loading} rows={8} className="[&>div]:h-8" />}
       {error && (
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <p role="alert" className="text-danger">{studio.errors[error]}</p>

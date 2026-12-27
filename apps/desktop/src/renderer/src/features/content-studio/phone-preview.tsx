@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
+import { Skeleton } from '@/components/ui/skeleton'
 import { useI18n } from '@/i18n'
 import { cn } from '@/lib/utils'
 import { phonePreviewLayout } from '../../../../shared/phone-preview'
@@ -18,11 +19,9 @@ const reelStage = 'bg-text text-bg dark:bg-bg dark:text-text'
 function PhoneMedia({ workspaceId, asset, autoPlay = false }: { workspaceId: string; asset: StudioAsset; autoPlay?: boolean }) {
   const { m: { studio } } = useI18n()
   const { preview, error, fail } = useMediaPreview(workspaceId, asset.id)
-  if (error || !preview) {
-    return <p className="grid size-full place-items-center p-4 text-center text-caption" role="status">
-      {error ? studio.errors[error] : studio.loading}
-    </p>
-  }
+  if (error) return <p className="grid size-full place-items-center p-4 text-center text-caption" role="status">{studio.errors[error]}</p>
+  // The stage has the color of the placeholder in a feed post, and stays dark in a Reel.
+  if (!preview) return <Skeleton label={studio.loading} rows={1} className="size-full [&>div]:h-full [&>div]:bg-current/10" />
   const label = asset.originalName ?? studio.unnamedAsset
   return preview.mime.startsWith('video/') ? (
     <video src={preview.url} controls muted playsInline preload="metadata" autoPlay={autoPlay} loop={autoPlay}

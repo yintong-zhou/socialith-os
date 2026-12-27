@@ -2,6 +2,7 @@ import { ArrowDown, ArrowUp, Film, Image, Paperclip, Plus, X } from 'lucide-reac
 import { useState, type Ref } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
+import { Skeleton } from '@/components/ui/skeleton'
 import { intlLocale, useI18n } from '@/i18n'
 import { cn } from '@/lib/utils'
 import { MAX_DRAFT_ASSETS, type StudioAsset } from '../../../../shared/studio'
@@ -12,7 +13,7 @@ function MediaView({ workspaceId, asset }: { workspaceId: string; asset: StudioA
   const { preview, error, fail } = useMediaPreview(workspaceId, asset.id)
 
   if (error) return <p className="p-4 text-text-secondary" role="status">{studio.errors[error]}</p>
-  if (!preview) return <p className="p-4 text-text-secondary" role="status">{studio.loading}</p>
+  if (!preview) return <Skeleton label={studio.loading} rows={1} className="w-full [&>div]:h-44" />
   const label = asset.originalName ?? studio.unnamedAsset
   return preview.mime.startsWith('video/') ? (
     <video src={preview.url} controls preload="metadata" aria-label={label}
@@ -111,6 +112,7 @@ export function AssetPanel({ workspaceId, assets, assetIds, onChange, onImport, 
                         <span className="block text-caption text-text-muted">
                           {asset.mime} · {studio.assetSize(numbers.format(asset.size / 1_000_000))} · {studio.assetOrigins[asset.origin]}
                         </span>
+                        {asset.syntheticVoice && <span className="block text-caption text-text-muted">{studio.reelVoice.inReel(asset.syntheticVoice)}</span>}
                       </span>
                     </button>
                     <Button variant="icon" disabled={!canAttach || assetIds.includes(asset.id)} title={studio.add(name)}

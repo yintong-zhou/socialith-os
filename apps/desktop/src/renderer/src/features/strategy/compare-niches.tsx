@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { controlClass } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
+import { Skeleton } from '@/components/ui/skeleton'
 import { intlLocale, useI18n } from '@/i18n'
 import { cn } from '@/lib/utils'
 import { NICHE_LIMITS, type NicheBrief, type NicheDecision, type NicheSide } from '../../../../shared/niche'
@@ -110,7 +111,7 @@ export function CompareNiches({ workspaces, workspaceId, refresh, onDecided }: {
           {message && <p role={message === 'decisionSaved' ? 'status' : 'alert'}
             className={cn('text-sm', message === 'decisionSaved' ? 'text-success' : 'text-danger')}>{t[message]}</p>}
         </div>
-        {ready && !shown && message !== 'error' && <p role="status" className="text-sm text-text-secondary">{t.loading}</p>}
+        {ready && !shown && message !== 'error' && <Skeleton label={t.loading} rows={6} className="[&>div]:h-8" />}
         {ready && shown && <div className="grid gap-4 @2xl:grid-cols-2">
           {shown.map((side) => <Side key={`${side.workspaceId}-${side.brief?.updatedAt ?? 0}`} side={side} busy={busy !== undefined}
             onDecide={(decision, note) => void decide(side, decision, note)} />)}

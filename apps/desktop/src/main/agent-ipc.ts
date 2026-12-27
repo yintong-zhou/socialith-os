@@ -5,6 +5,8 @@ import { app, dialog, type BrowserWindow, type WebContents } from 'electron'
 import { z } from 'zod'
 import { confirmInApp } from './confirm'
 import type { AgentSettings, AgentText, AgentTurnRequest, ClaudeEvent, ClaudeSettings } from '../shared/agent'
+import type { RunKind } from '../shared/activity'
+import type { AiStage } from '../shared/skills'
 import { IPC } from '../shared/ipc'
 import { brandInput } from '../shared/brand'
 import { competitorNiche } from '../shared/competitors'
@@ -16,6 +18,8 @@ import { researchCompetitors } from './services/competitor-research'
 import { proposeIdeas } from './services/propose-ideas'
 import { generateFieldsRequest } from '../shared/content-fields'
 import { generateContentFields, listGenerationModels } from './services/content-fields'
+import { generateScenesRequest } from '../shared/scenes'
+import { generateScenes } from './services/scenes'
 import { proposeWeekRequest } from '../shared/plan'
 import { proposeWeek } from './services/plan-week'
 import { readPostImages } from './services/post-images'
@@ -24,12 +28,14 @@ import { claudeEnv, createClaudeTerminal, readClaudeAccount, readClaudeAuth } fr
 import { runClaudeTurn } from './agents/claude-turn'
 import { platformEnv, readCodexLogin, runWorkspaceCodexTurn } from './agents/codex'
 import { discoverExecutable } from './agents/discover'
-import { createAgentSessions } from './agents/sessions'
+import { createAgentSessions, type TurnOptions } from './agents/sessions'
 import { createHandler, type IpcHandlers } from './ipc'
 import { mcpTool } from './mcp/access'
 import { startMcpServer } from './mcp/http'
 import { getWorkspace } from './services/drafts'
+import { activeSkills } from './skills/catalog'
 import type { Store } from './storage/store'
+import { statusOutcome, type RunTracker } from './services/run-tracker'
 
 const savedSettings = z.object({ executable: z.string().refine(isAbsolute) })
 const toolList = z.array(mcpTool).max(MCP_TOOLS.length).refine((tools) => new Set(tools).size === tools.length)
@@ -113,7 +119,7 @@ export function onPageLost(sender: PageEvents, lost: () => void): () => void {
 }
 
 export function registerAgent(
-  ipc: IpcHandlers, origins: readonly string[], store: Store, window: () => BrowserWindow | null, dataDir: string
+  ipc: IpcHandlers, origins: readonly string[], store: Store, window: () => BrowserWindow | null, dataDir: string, runs: RunTracker
 ): Pick<ReturnType<typeof createAgentSessions>, 'start' | 'cancel'> {
   const file = join(dataDir, 'agent-settings.json')
   const codexHome = join(dataDir, 'codex-home')
@@ -297,8 +303,14 @@ export function registerAgent(
     return inspect()
   }))
 
+  /** Stops the turn, or keeps it from starting. The tracker knows only the runs it follows, not a model list. */
+  function cancelTurn(turnId: string): void {
+    runs.cancel(turnId)
+    sessions.cancel(turnId)
+  }
+
   async function whileOpen<T>(sender: WebContents, turnId: string, run: () => Promise<T>): Promise<T> {
-    const cancel = () => sessions.cancel(turnId)
+    const cancel = () => cancelTurn(turnId)
     sender.once('destroyed', cancel)
     try {
       return await run()
@@ -307,24 +319,51 @@ export function registerAgent(
     }
   }
 
-  ipc.handle(IPC.startAgentTurn, (event, ...input) => createHandler(origins, turnArgs, (turnId, request) =>
-    whileOpen(event.sender, turnId, () => sessions.start(turnId, request, (delta) => {
+  /**
+   * Runs a feature with sessions that report its steps, and that start nothing once the operator has cancelled. The skills of its
+   * `stage` are read once, so the history names the ones the prompt really followed.
+   */
+  function tracked<T extends string | { status: string }>(
+    sender: WebContents, id: string, kind: RunKind, workspaceId: string | null, choice: Pick<TurnOptions, 'provider' | 'model'>,
+    work: (trackedSessions: typeof sessions, skills: readonly string[]) => Promise<T>, stage?: AiStage
+  ): Promise<T> {
+    const skills = stage ? activeSkills(store, stage) : null
+    return whileOpen(sender, id, () => runs.track({ id, kind, workspaceId, provider: choice.provider ?? 'codex', model: choice.model ?? null, skills },
+      (report, signal) => {
+        signal.addEventListener('abort', () => sessions.cancel(id), { once: true })
+        return work({ ...sessions, start: async (turnId, request, onText, options) =>
+          signal.aborted ? 'cancelled' : sessions.start(turnId, request, onText, { ...options, onStep: report }) }, skills ?? [])
+      }, { outcome: (result, cancelled) => cancelled ? 'cancelled' : statusOutcome(typeof result === 'string' ? result : result.status) }))
+  }
+
+  ipc.handle(IPC.startAgentTurn, (event, ...input) => createHandler(origins, turnArgs, (turnId, request) => {
+    const onText = (delta: string) => {
       if (!event.sender.isDestroyed()) event.sender.send(IPC.agentText, { turnId, delta } satisfies AgentText)
-    }, request.prompt === undefined ? {} : cliTurnOptions(providerDefault(defaults.read(), 'codex')))))(event, ...input))
+    }
+    if (request.prompt === undefined) return whileOpen(event.sender, turnId, () => sessions.start(turnId, request, onText))
+    const choice = cliTurnOptions(providerDefault(defaults.read(), 'codex'))
+    return tracked(event.sender, turnId, 'chat', request.workspaceId, choice, (sessions) => sessions.start(turnId, request, onText, choice))
+  })(event, ...input))
 
   const researchArgs = z.tuple([z.uuid(), z.uuid(), competitorNiche, z.enum(['en', 'it'])])
-  ipc.handle(IPC.researchCompetitors, (event, ...input) => createHandler(origins, researchArgs, (turnId, workspaceId, niche, locale) =>
-    whileOpen(event.sender, turnId, () =>
-      researchCompetitors(store, sessions, turnId, workspaceId, niche, locale,
-        cliTurnOptions(sectionChoice(defaults.read(), 'research')))))(event, ...input))
+  ipc.handle(IPC.researchCompetitors, (event, ...input) => createHandler(origins, researchArgs, (turnId, workspaceId, niche, locale) => {
+    const choice = cliTurnOptions(sectionChoice(defaults.read(), 'research'))
+    return tracked(event.sender, turnId, 'competitors', workspaceId, choice, (sessions) =>
+      researchCompetitors(store, sessions, turnId, workspaceId, niche, locale, choice))
+  })(event, ...input))
 
   ipc.handle(IPC.researchBrand, (event, ...input) => createHandler(origins, z.tuple([z.uuid(), brandInput, z.enum(['en', 'it'])]),
-    (turnId, brand, language) => whileOpen(event.sender, turnId, () =>
-      researchBrand(store, sessions, turnId, brand, language, cliTurnOptions(sectionChoice(defaults.read(), 'research')))))(event, ...input))
+    (turnId, brand, language) => {
+      const choice = cliTurnOptions(sectionChoice(defaults.read(), 'research'))
+      return tracked(event.sender, turnId, 'brand', null, choice, (sessions) => researchBrand(store, sessions, turnId, brand, language, choice))
+    })(event, ...input))
 
   ipc.handle(IPC.proposeIdeas, (event, ...input) => createHandler(origins, z.tuple([z.uuid(), z.uuid(), z.enum(['en', 'it'])]),
-    (turnId, workspaceId, language) => whileOpen(event.sender, turnId, () =>
-      proposeIdeas(store, sessions, turnId, workspaceId, language, cliTurnOptions(sectionChoice(defaults.read(), 'research')))))(event, ...input))
+    (turnId, workspaceId, language) => {
+      const choice = cliTurnOptions(sectionChoice(defaults.read(), 'research'))
+      return tracked(event.sender, turnId, 'ideas', workspaceId, choice, (sessions, skills) =>
+        proposeIdeas(store, sessions, turnId, workspaceId, language, skills, choice), 'ideas')
+    })(event, ...input))
 
   ipc.handle(IPC.readAiDefaults, createHandler(origins, z.tuple([]), () => defaults.read()))
   ipc.handle(IPC.saveAiDefaults, createHandler(origins, z.tuple([aiDefaultsPatch]), (patch) => defaults.save(patch)))
@@ -334,14 +373,17 @@ export function registerAgent(
     (turnId, workspaceId, provider, language) => whileOpen(event.sender, turnId, () =>
       listGenerationModels(sessions, turnId, getWorkspace(store, workspaceId).id, provider, language)))(event, ...input))
   ipc.handle(IPC.generateContentFields, (event, ...input) => createHandler(origins, z.tuple([z.uuid(), z.uuid(), generateFieldsRequest, locale]),
-    (turnId, workspaceId, request, language) => whileOpen(event.sender, turnId, () =>
-      generateContentFields(store, sessions, turnId, getWorkspace(store, workspaceId).id, request, language,
-        (assetIds) => readPostImages(store, workspaceId, assetIds))))(event, ...input))
+    (turnId, workspaceId, request, language) => tracked(event.sender, turnId, 'contentFields', workspaceId, request, (sessions, skills) =>
+      generateContentFields(store, sessions, turnId, getWorkspace(store, workspaceId).id, request, language, skills,
+        (assetIds) => readPostImages(store, workspaceId, assetIds)), 'caption'))(event, ...input))
+  ipc.handle(IPC.generateScenes, (event, ...input) => createHandler(origins, z.tuple([z.uuid(), z.uuid(), generateScenesRequest, locale]),
+    (turnId, workspaceId, request, language) => tracked(event.sender, turnId, 'scenes', workspaceId, request, (sessions, skills) =>
+      generateScenes(store, sessions, turnId, getWorkspace(store, workspaceId).id, request, language, skills), request.format))(event, ...input))
   ipc.handle(IPC.proposeWeek, (event, ...input) => createHandler(origins, z.tuple([z.uuid(), z.uuid(), proposeWeekRequest, locale]),
-    (turnId, workspaceId, request, language) => whileOpen(event.sender, turnId, () =>
-      proposeWeek(store, sessions, turnId, workspaceId, request, language)))(event, ...input))
+    (turnId, workspaceId, request, language) => tracked(event.sender, turnId, 'weekPlan', workspaceId, request, (sessions, skills) =>
+      proposeWeek(store, sessions, turnId, workspaceId, request, language, skills), 'plan'))(event, ...input))
 
-  ipc.handle(IPC.cancelAgentTurn, createHandler(origins, z.tuple([z.uuid()]), (turnId) => sessions.cancel(turnId)))
+  ipc.handle(IPC.cancelAgentTurn, createHandler(origins, z.tuple([z.uuid()]), cancelTurn))
 
   ipc.handle(IPC.inspectClaude, createHandler(origins, z.tuple([]), inspectClaude))
   ipc.handle(IPC.openAgentSignIn, createHandler(origins, signInArgs, openSignIn))

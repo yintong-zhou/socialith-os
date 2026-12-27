@@ -1,6 +1,8 @@
 import { randomBytes } from 'node:crypto'
 import { sql } from 'drizzle-orm'
 import { check, foreignKey, index, integer, primaryKey, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
+import { RUN_KINDS, STORED_OUTCOMES, type RunStepTime } from '../../shared/activity'
+import type { ProviderId } from '../../shared/ai-provider'
 import { IDEA_STATUSES } from '../../shared/research'
 import type { BrandCompetitor, BrandLookups, SimilarName } from '../../shared/brand'
 import type { Competitor } from '../../shared/competitors'
@@ -8,6 +10,7 @@ import { METRIC_QUALITIES, METRIC_SOURCES, METRICS, MISSING_REASONS, SNAPSHOT_WI
 import { NICHE_DECISIONS, type NicheAssessment, type NicheFormat } from '../../shared/niche'
 import { CONTENT_FORMATS, PLATFORMS } from '../../shared/studio'
 import type { BackgroundProvenance } from '../../shared/studio-render'
+import type { ReelVoiceSource, VoiceRecording } from '../../shared/voice'
 
 /** RFC 9562 UUIDv7: 48-bit Unix milliseconds, then random bits. Text ids sort by creation time (ARCHITECTURE §5). */
 export function uuidv7(now = Date.now()): string {
@@ -102,6 +105,8 @@ export const assets = sqliteTable(
     originalName: text('original_name'),
     origin: text('origin', { enum: ['imported', 'generated'] }).notNull(),
     backgroundProvenance: text('background_provenance', { mode: 'json' }).$type<BackgroundProvenance>(),
+    /** Synthetic voice (YIN-81): the recording on an audio asset, its source on a Reel that uses it. */
+    voice: text('voice', { mode: 'json' }).$type<VoiceRecording | ReelVoiceSource>(),
     createdAt: createdAt()
   },
   (table) => [
@@ -333,10 +338,40 @@ export const agentAuditEvents = sqliteTable(
   ]
 )
 
+/**
+ * How long finished work took (YIN-78): no prompt, answer, search query or address. `workspace_id` is null for work of the local
+ * profile. `kind` and `provider` have no CHECK, like the platform columns: SQLite would have to rebuild the table to allow the next one.
+ */
+export const runHistory = sqliteTable('run_history', {
+  /** The id the renderer chose for the run. */
+  id: text('id').primaryKey(),
+  workspaceId: text('workspace_id').references(() => workspaces.id, { onDelete: 'cascade' }),
+  kind: text('kind', { enum: RUN_KINDS }).notNull(),
+  provider: text('provider').$type<ProviderId>(),
+  model: text('model'),
+  outcome: text('outcome', { enum: STORED_OUTCOMES }).notNull(),
+  startedAt: integer('started_at').notNull(),
+  durationMs: integer('duration_ms').notNull(),
+  steps: text('steps', { mode: 'json' }).$type<RunStepTime[]>().notNull(),
+  /** Names of the pinned skills the prompt followed (YIN-80). Null when nothing recorded them, empty when all were off. */
+  skills: text('skills', { mode: 'json' }).$type<string[]>()
+}, (table) => [
+  index('run_history_workspace_date').on(table.workspaceId, table.startedAt),
+  index('run_history_kind_date').on(table.kind, table.startedAt),
+  check('run_history_outcome', sql`${table.outcome} in ('completed', 'cancelled', 'timed_out', 'failed')`),
+  check('run_history_duration', sql`${table.durationMs} >= 0`)
+])
+
 export const localProfile = sqliteTable('local_profile', {
   id: integer('id').primaryKey(),
   displayName: text('display_name').notNull()
 }, (table) => [check('local_profile_singleton', sql`${table.id} = 1`)])
+
+/** Pinned skills the operator turned off (YIN-79), for every workspace. The registry itself is a file (SKILL_SPEC.md). */
+export const disabledSkills = sqliteTable('disabled_skills', {
+  sourceId: text('source_id').notNull(),
+  name: text('name').notNull()
+}, (table) => [primaryKey({ columns: [table.sourceId, table.name] })])
 
 /**
  * Brand research of the local profile (YIN-5). No workspace_id on purpose: it holds no workspace data and must work before the

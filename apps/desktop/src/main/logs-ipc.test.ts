@@ -21,10 +21,13 @@ vi.mock('./agents/openrouter', () => ({
 const { setLockCheck } = await import('./ipc')
 const { registerLogs } = await import('./logs-ipc')
 const { createAppLog, setAppLog } = await import('./services/app-log')
+const { openStore } = await import('./storage/store')
+const { createRunTracker } = await import('./services/run-tracker')
+const { ensureWorkspace } = await import('./services/drafts')
 
 const origin = 'app://renderer'
 const handlers = new Map<string, (event: unknown, ...args: unknown[]) => Promise<unknown>>()
-const workspaceId = crypto.randomUUID()
+let workspaceId: string
 const codex: ProviderChoice = { provider: 'codex', model: 'gpt-synthetic', effort: 'high' }
 const claude: ProviderChoice = { provider: 'claude', model: 'claude-synthetic', effort: 'high' }
 const router: ProviderChoice = { provider: 'openrouter', model: 'vendor/model' }
@@ -40,6 +43,8 @@ let answer: string
 let start: ReturnType<typeof vi.fn>
 let cancelTurn: ReturnType<typeof vi.fn>
 let readKey: ReturnType<typeof vi.fn>
+let store: ReturnType<typeof openStore>
+let runs: ReturnType<typeof createRunTracker>
 
 const event = (url = origin + '/index.html') => ({ senderFrame: { url, parent: null }, sender })
 const call = (channel: string, ...args: unknown[]) => handlers.get(channel)!(event(), ...args)
@@ -56,6 +61,9 @@ const rotateAway = () => rmSync(join(folder, 'logs', 'app.jsonl'))
 beforeEach(() => {
   vi.clearAllMocks()
   folder = mkdtempSync(join(tmpdir(), 'socialith-logs-ipc-'))
+  store = openStore(join(folder, 'store'), join(import.meta.dirname, '../../drizzle'))
+  workspaceId = ensureWorkspace(store, 'Synthetic workspace').id
+  runs = createRunTracker({ store, publish: () => {} })
   log = createAppLog(folder)
   sender = Object.assign(new EventEmitter(), { isDestroyed: () => false })
   configured = true
@@ -70,9 +78,9 @@ beforeEach(() => {
   cancelTurn = vi.fn()
   readKey = vi.fn(async () => 'synthetic-key')
   registerLogs({ handle: (channel: string, fn: never) => handlers.set(channel, fn) } as never, [origin], log, () => ({}) as never,
-    { start, cancel: cancelTurn } as never, { isConfigured: async () => configured, isEncryptionAvailable: () => true, read: readKey } as never)
+    { start, cancel: cancelTurn } as never, { isConfigured: async () => configured, isEncryptionAvailable: () => true, read: readKey } as never, runs)
 })
-afterEach(() => { setLockCheck(() => false); setAppLog(undefined); rmSync(folder, { recursive: true, force: true }) })
+afterEach(() => { store.close(); setLockCheck(() => false); setAppLog(undefined); rmSync(folder, { recursive: true, force: true }) })
 
 describe('log viewer', () => {
   it('returns entries without a path, tells unreadable from empty, and refuses strangers and a locked app', async () => {
@@ -97,6 +105,17 @@ describe('AI advice', () => {
   beforeEach(() => {
     log.record({ level: 'error', source: 'mcp', event: 'mcp_start_failed', errorName: 'McpStartupError', errorCode: 'EADDRINUSE' })
     log.record({ level: 'info', source: 'app', event: 'app_started' })
+  })
+
+  it('leaves refusals before the provider gate untracked and tracks local-profile advice with no workspace', async () => {
+    const tracked = vi.spyOn(runs, 'track')
+    const { token } = await preview(codex)
+    expect(await request(codex, token, { workspace: null })).toEqual({ status: 'workspace_missing' })
+    expect(await request(codex, 'stale')).toMatchObject({ status: 'preview_changed' })
+    expect(tracked).not.toHaveBeenCalled()
+    const id = crypto.randomUUID()
+    await request(router, (await preview(router)).token, { workspace: null, id })
+    expect(runs.list(null).recent[0]).toMatchObject({ id, kind: 'logAdvice', workspaceId: null, provider: 'openrouter', model: router.model, outcome: 'completed' })
   })
 
   it.each([['Codex', codex, null], ['Claude Code', claude, null], ['OpenRouter', router, '0.0012']] as const)('sends %s exactly the text that was shown', async (_name, choice, costUsd) => {

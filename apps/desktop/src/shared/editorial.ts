@@ -31,6 +31,8 @@ export type EditorialEntry = {
   caption: string
   status: EditorialStatus
   review: EditorialReview | null
+  /** The newest publication of an earlier version. An edited post is a draft again, but it is still live. */
+  publishedBefore: (PlannedTime & { revision: number }) | null
 }
 export type EditorialDetail = {
   entry: EditorialEntry

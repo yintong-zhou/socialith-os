@@ -38,6 +38,7 @@ import {
 } from '../services/drafts'
 import { getNicheBrief, nicheBriefOutput, nicheBriefView, saveNicheBrief } from '../services/niche-validation'
 import { nicheBriefFields } from '../../shared/niche'
+import { isSkillEnabled } from '../skills/catalog'
 import { bundledSkillsRoot, readSkillInstructions, skillInstructionsInput, skillInstructionsOutput } from '../skills/registry'
 import { listAssets } from '../storage/assets'
 import type { Store } from '../storage/store'
@@ -223,7 +224,10 @@ function registerReadTools(server: McpServer, store: Store, workspaceId: string,
     },
     async (input) => {
       const root = skillsRoot ?? await bundledSkillsRoot()
-      return toolResult(skillInstructionsOutput, () => readSkillInstructions(root, input))
+      return toolResult(skillInstructionsOutput, () => {
+        if (!isSkillEnabled(store, input)) throw new ServiceError('NOT_FOUND', 'The operator turned this skill off in Settings')
+        return readSkillInstructions(root, input)
+      })
     }
   )
   server.registerTool(
@@ -259,7 +263,7 @@ function registerReadTools(server: McpServer, store: Store, workspaceId: string,
   server.registerTool(
     'humanize_text',
     {
-      description: 'Suggest a plainer version of caption or script text with local, English-tuned rules: removes invisible format characters (emoji sequences stay whole), straightens typography, swaps stock words and phrases for plain ones, and reports patterns to rewrite by hand, such as reflex calls to action, "not just X, it\'s Y" and uniform sentence length. Returns the suggested text and a report of every change; it changes no draft. To use the text, update the draft. Says nothing about how any detector scores the text. Reads no workspace data.',
+      description: 'Suggest a plainer version of caption or script text with local rules for English and Italian: removes invisible format characters (emoji sequences stay whole), straightens typography, swaps stock words and phrases for plain ones, and reports patterns to rewrite by hand, such as reflex calls to action, "not just X, it\'s Y" and uniform sentence length. Returns the suggested text and a report of every change; it changes no draft. To use the text, update the draft. Says nothing about how any detector scores the text. Reads no workspace data.',
       inputSchema: humanizeInput,
       outputSchema: humanizeOutput,
       annotations: readOnly
@@ -303,7 +307,7 @@ function registerWriteTools(server: McpServer, store: Store, workspaceId: string
   server.registerTool(
     'update_draft',
     {
-      description: 'Add a new version to an active draft.',
+      description: 'Add a new version to an active draft. Pass the version.id you read as expectedVersionId: the update is refused if the draft has changed since.',
       inputSchema: updateDraftInput,
       outputSchema: draftSchema,
       annotations: versionWrite

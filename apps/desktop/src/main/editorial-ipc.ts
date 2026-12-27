@@ -6,6 +6,7 @@ import { IPC } from '../shared/ipc'
 import { planSlotInput } from '../shared/plan'
 import { studioId, type StudioVersion } from '../shared/studio'
 import { createHandler, type IpcHandlers } from './ipc'
+import { getWorkspace, listArchivedDrafts, restoreDraft } from './services/drafts'
 import { decideEditorialReview, exportApprovedPackage, listEditorialCalendar, readEditorialDetail, submitEditorialReview } from './services/editorial'
 import { deletePlanSlot, listPlanSlots, savePlanSlot } from './services/plan-slots'
 import { chooseStudioPath, studioResult } from './studio-ipc'
@@ -76,4 +77,12 @@ export function registerEditorial(
   ipc.handle(IPC.exportApprovedPackage, createHandler(origins, z.tuple([studioId, editorialReviewRef]), (workspaceId, ref) =>
     studioResult(() => exportApprovedPackage(store, workspaceId, ref, () =>
       chooseStudioPath(window(), { properties: ['openDirectory', 'createDirectory'], defaultPath: app.getPath('documents') })))))
+  ipc.handle(IPC.listArchivedDrafts, createHandler(origins, z.tuple([studioId]), (workspaceId) => studioResult(() => {
+    getWorkspace(store, workspaceId)
+    return listArchivedDrafts(store, workspaceId)
+  }, 'workspaceMissing')))
+  ipc.handle(IPC.restoreDraft, createHandler(origins, z.tuple([studioId, studioId]), (workspaceId, draftId) => studioResult(() => {
+    restoreDraft(store, workspaceId, draftId)
+    return readEditorialDetail(store, workspaceId, draftId)
+  })))
 }

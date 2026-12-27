@@ -84,7 +84,9 @@ describe('createAgentSessions', () => {
     const first = sessions.start('turn-1', request, vi.fn())
     await vi.waitFor(() => expect(runTurn).toHaveBeenCalled())
 
-    await expect(sessions.start('turn-2', request, vi.fn())).resolves.toBe('busy')
+    const onStep = vi.fn()
+    await expect(sessions.start('turn-2', request, vi.fn(), { onStep })).resolves.toBe('busy')
+    expect(onStep).not.toHaveBeenCalled()
     sessions.cancel('turn-2')
     sessions.cancel('turn-1')
     await expect(first).resolves.toBe('cancelled')
@@ -94,6 +96,34 @@ describe('createAgentSessions', () => {
     await vi.waitFor(() => expect(runTurn).toHaveBeenCalledTimes(2))
     finish('completed')
     await expect(second).resolves.toBe('completed')
+  })
+
+  it('reports the slot, image reading and the turn steps in order', async () => {
+    const onStep = vi.fn()
+    const { sessions } = setup({ runTurn: async (_settings, _input, observer) => {
+      observer.onStep?.('thinking')
+      return 'completed'
+    } })
+    await sessions.start('turn-1', request, vi.fn(), { onStep, images: async () => {
+      expect(onStep.mock.lastCall).toEqual(['readingImages'])
+      return []
+    } })
+    expect(onStep.mock.calls).toEqual([['starting'], ['readingImages'], ['starting'], ['thinking']])
+    onStep.mockClear()
+    await sessions.start('turn-2', request, vi.fn(), { onStep })
+    expect(onStep.mock.calls).toEqual([['starting'], ['thinking']])
+  })
+
+  it('asks for no tool confirmation after cancellation while settings load', async () => {
+    let loaded: (value: CodexSettings) => void = () => {}
+    const saved = new Promise<CodexSettings>((resolve) => { loaded = resolve })
+    const { sessions, runTurn, confirmTools } = setup({ settings: () => saved })
+    const result = sessions.start('turn-1', { ...request, tools: ['get_workspace'] }, vi.fn())
+    sessions.cancel('turn-1')
+    loaded(codex)
+    expect(await result).toBe('cancelled')
+    expect(confirmTools).not.toHaveBeenCalled()
+    expect(runTurn).not.toHaveBeenCalled()
   })
 
   it('does not start Codex when cancelled during the tool confirmation', async () => {

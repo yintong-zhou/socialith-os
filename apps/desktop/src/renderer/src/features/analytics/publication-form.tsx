@@ -65,7 +65,7 @@ export function PublicationForm({ approved, accounts, initialReviewId, busy, onS
         {t.boosted}
       </label>
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" disabled={busy} loading={busy}>{t.save}</Button>
+        <Button type="submit" disabled={busy} loading={busy}>{busy ? m.studio.saving : t.save}</Button>
         <Button variant="secondary" disabled={busy} onClick={onCancel}>{t.cancel}</Button>
       </div>
     </form>

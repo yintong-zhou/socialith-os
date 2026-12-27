@@ -88,7 +88,7 @@ Template [Choose template  ▾]      [Add from library] [Import file]
 
 ### Content Studio export
 
-The local package contains a `manifest.json` with the draft and revision IDs, format, caption, script and ordered media metadata. File names in `media/` start with the position in the version. Each export uses a new directory inside the chosen destination. Content Studio validates caption, format, media count, file signatures and the exported bytes against the stored size and hash.
+The local package contains a `manifest.json` with the draft and revision IDs, format, caption, script and ordered media metadata. File names in `media/` start with the position in the version. Each export uses a new directory inside the chosen destination: `socialith-v{revision}-{suffix}` from **Export for manual publishing**, `review-only-socialith-v{revision}-{suffix}` from **Export review package**, which does not check the approval. Content Studio validates caption, format, media count, file signatures and the exported bytes against the stored size and hash.
 
 | Format | Package media |
 | --- | --- |
@@ -104,7 +104,7 @@ Choose **Reel** or **Carousel** in Content Studio, then select **Field notes**, 
 
 An optional **Background image** uses one imported JPEG or PNG from the current workspace for the full Reel or carousel. Images are limited to 8 MiB, 8,192 pixels per side, and 24 megapixels. Declare ownership or a license and provide a reference for a license. The selected image is centered, cropped and blended behind the text. A saved revision shows the declared rights, reference and source hash alongside the affected media positions in Content Studio and during editorial review. Each affected entry in the export's `manifest.json` includes the same values in `backgroundProvenance`. The package contains the rendered media. Render again and save another revision to change a declaration.
 
-Chromium captures the frames and JPEG slides offline. Reels use two seconds per scene and a silent H.264 MP4. Install the matching Playwright Chromium headless shell, then set the absolute path to a local FFmpeg build with `libx264` before starting the desktop app. Carousels need only Chromium. Rendering runs locally from the editor, and the renderer process receives no executable or filesystem paths.
+Chromium captures the frames and JPEG slides offline. Reels use three seconds per scene and a silent H.264 MP4. Text and shapes enter with the CSS animations of the layout ([ADR 0009](../adr/0009-reel-animation-engine.md)); the headline of the first scene is there from the first frame. Carousel slides do not move. Install the matching Playwright Chromium headless shell, then set the absolute path to a local FFmpeg build with `libx264` before starting the desktop app. Carousels need only Chromium. Rendering runs locally from the editor, and the renderer process receives no executable or filesystem paths.
 
 ```powershell
 pnpm.cmd --filter @socialith/desktop exec playwright install chromium --only-shell
@@ -137,7 +137,7 @@ Preview · slide 1 of 3             Caption and ordered assets
 ```
 
 - Show the submitted version, its caption, ordered assets, target account and planned time if set. The human reviewer can navigate the complete preview before choosing **Approve version** or **Request changes**. A change request sends the piece back to Draft.
-- A newer revision sends the piece back to Draft and invalidates the approval. If the review screen becomes stale, explain that a revision is available and open it for review. Keep the previous version and decision in history.
+- A newer revision sends the piece back to Draft and invalidates the approval. If an earlier version is already published, the review, the calendar, the plan and the slot details keep saying so, with its version and date in the time zone of the publication. The status stays Draft, so a new version can still be reviewed and published on purpose. If the review screen becomes stale, explain that a revision is available and open it for review. Keep the previous version and decision in history.
 - Main-process application services enforce the workspace and human approval bound to the exact version hash, including target and schedule. Changing the target or planned time covered by the approval requires a new review. MCP draft edits follow the same invalidation rule. MCP and agents have no approval action.
 
 In the current desktop flow, the destination is manual Instagram publishing for the selected local workspace. The operator confirms approval in a confirmation window owned by the main process. A change to the planned time creates a new review. The date picker uses wall time in the selected IANA zone. Times skipped or repeated during a clock change must be changed to a time that occurs once.
@@ -150,7 +150,7 @@ Strategy has two sections ([YIN-75](https://linear.app/yintong/issue/YIN-75)). *
   - The calendar shows slots among the planned posts with a dashed border in the month view and the label **Empty slot**, or **Draft** once a draft fills them. A slot approves and publishes nothing.
   - Selecting a slot shows its details. From there the operator edits or deletes it, or takes it to Content Studio. Returning to the plan shows the same month.
   - **Create in Content Studio** starts a draft with the slot's idea and post type. The AI panel is already open and can suggest title, description and hashtags [from the slot alone](../AGENT_RUNTIME.md). Nothing runs until the operator asks. For a slot with a draft, **Open in Content Studio** opens that draft. The first save links the draft, and Content Studio keeps showing the slot's angle, pillar and recurring format.
-  - Each piece appears once. When the draft goes to review, the post replaces its slot. If the draft is edited again, the slot returns at the time last sent to review. The slot of an archived draft is not shown.
+  - Each piece appears once. When the draft goes to review, the post replaces its slot. If the draft is edited again, the slot returns at the time last sent to review. The slot of an archived draft is not shown until the draft is restored.
   - Deleting an empty slot asks for confirmation in the window owned by main ([ADR 0008](../adr/0008-app-styled-confirmation-window.md)). A slot with a draft cannot be deleted. To move a slot, edit its date.
 - **Propose plan** asks Codex or Claude Code for the slots still missing in one of eight weeks or four months, starting from the current ones. The dialog shows the model and [what is sent](../AGENT_RUNTIME.md#plan-proposal) before the run. A missing or No-go brief leads to the brief instead.
   - The proposal is a list to check. Each slot can be edited or left out, a month also by whole weeks, and nothing is saved until the operator adds the rest. Slots that failed a check are left out and counted. **Cancel** discards the proposal, Escape keeps it.
@@ -171,7 +171,8 @@ Instagram permalink [________________________________] [Record confirmation]
 ```
 
 - The calendar groups planned reviews by month in the selected display time zone and lists drafts and reviews without a planned time. Changing the display time zone preserves the approved instant. The planned time is editorial information. YIN-33 owns publication and YIN-34 owns job scheduling.
-- Publishing is the queue of what exists: drafts, reviews and approved posts. A draft that fills a slot is listed at the slot's time. Empty slots are only in the editorial plan, which a button opens. The plan also lists posts that were sent to review without a planned time, because they no longer fill their slot.
+- Publishing is the queue of what exists: drafts, reviews and approved posts. A draft that fills a slot is listed at the slot's time. Empty slots are only in the editorial plan, which a button opens. The plan also lists, without a time, posts that were sent to review without one, because they no longer fill their slot, and edited posts that have an earlier version published and no slot.
+- **Archived drafts** is a closed list at the end of Publishing, shown only when there are any. An MCP client can archive a draft; only the operator restores it, here. **Restore** brings back versions, reviews, approval and planned time as they were, and the calendar moves to the month of the post. An archived draft cannot change, and every use of the approval still checks its fingerprint.
 - **Export for manual publishing** produces a package with the current review ID and approved plan. The main process prepares the package in the app's local data folder. It checks the approval before the destination picker and rechecks it in a transaction before writing anything to the selected destination. A revision or reschedule before the final check prevents release.
 - The manual route shows the approved package and a field for the Instagram permalink after the operator posts. Record the confirmation source as operator-provided for manual publication and platform-confirmed for API publication.
 - **Published** requires a recorded confirmation. Show **Awaiting confirmation** when the result is unresolved. A failed job shows the reason and any available recovery action. The service checks the previous attempt's status before retrying.
@@ -187,6 +188,8 @@ Instagram permalink [________________________________] [Record confirmation]
 | Export after changing asset order | The preview and validated package use the saved version's asset order. |
 | Request changes, then approve | The original review remains in history. The revised version is submitted and approved separately. |
 | Approve v3, then edit it in the editor or via MCP | A new revision appears as Draft. A stale review or queued job cannot publish using the invalidated approval. |
+| Edit a post that is already published | It shows as Draft, with the version and date that are live, in the calendar, the plan and the review. |
+| Restore a draft that an MCP client archived | It leaves Archived drafts and returns with the status, reviews and planned time it had. |
 | Publish manually while API access is pending | Open the approved package, provide the Instagram permalink, and show Published with the recorded confirmation source. |
 | Lose confirmation after an API attempt | Show Awaiting confirmation. Check the prior attempt before offering a retry. |
 | Open results before a snapshot is available | Show the missing value with its status. A measured zero displays as zero. |

@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
+import { Skeleton } from '@/components/ui/skeleton'
 import { useI18n } from '@/i18n'
 import { filterResearchIdeas, IDEA_STATUSES, ideaStatus, normalizeResearchText, type IdeaStatus, type ResearchIdea } from '../../../../shared/research'
 import { IdeaForm } from './idea-form'
@@ -117,7 +118,7 @@ export function ResearchPage({ workspaceId, onAddWorkspace, workspaceForm, onCre
       {saved && <p role="status" className="text-success">{research.saved}</p>}
       {!ideas && (error ? <Button variant="secondary" onClick={() => { setError(false); setAttempt((value) => value + 1) }}>
         {research.retry}
-      </Button> : <p role="status">{research.loading}</p>)}
+      </Button> : <Skeleton label={research.loading} rows={5} className="[&>div]:h-10" />)}
       {ideas?.length === 0 && <Card><p className="text-text-secondary">{research.empty}</p></Card>}
       {Boolean(ideas?.length) && <>
         <div className="grid gap-3 @md:grid-cols-2 @3xl:grid-cols-[minmax(0,2fr)_1fr_1fr]">

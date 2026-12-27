@@ -1,13 +1,16 @@
 import { Bell, Languages, Moon, Search, Sun } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { ActivityMenu } from '@/features/activity/activity-menu'
 import type { Theme } from '@/hooks/use-theme'
 import { useI18n } from '@/i18n'
+import type { StudioWorkspace } from '../../../../shared/studio'
 
 const shortcut = navigator.userAgent.includes('Mac') ? '⌘K' : 'Ctrl K'
 
 type TopbarProps = {
   workspaceName: string
+  workspaces: readonly StudioWorkspace[]
   pageTitle: string
   theme: Theme
   onToggleTheme: () => void
@@ -22,7 +25,7 @@ function initials(name: string): string {
   return letters.join('').toLocaleUpperCase()
 }
 
-export function Topbar({ workspaceName, pageTitle, theme, onToggleTheme, profileName, onOpenProfile }: TopbarProps) {
+export function Topbar({ workspaceName, workspaces, pageTitle, theme, onToggleTheme, profileName, onOpenProfile }: TopbarProps) {
   const { m, locale, setLocale } = useI18n()
   const otherLocale = locale === 'en' ? 'it' : 'en'
 
@@ -53,6 +56,7 @@ export function Topbar({ workspaceName, pageTitle, theme, onToggleTheme, profile
       </label>
 
       <div className="flex items-center gap-1 max-md:ml-auto">
+        <ActivityMenu workspaces={workspaces} />
         <Button
           variant="icon"
           aria-label={theme === 'dark' ? m.shell.switchToLight : m.shell.switchToDark}
@@ -63,7 +67,8 @@ export function Topbar({ workspaceName, pageTitle, theme, onToggleTheme, profile
         <Button variant="icon" lang={otherLocale} aria-label={m.shell.switchLanguage} onClick={() => setLocale(otherLocale)}>
           <Languages aria-hidden />
         </Button>
-        <Button variant="icon" aria-label={m.shell.notifications}>
+        {/* ponytail: does nothing yet, so it gives its place to the title on narrow windows. */}
+        <Button variant="icon" aria-label={m.shell.notifications} className="max-md:hidden">
           <Bell aria-hidden />
         </Button>
         <Button

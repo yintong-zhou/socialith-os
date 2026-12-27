@@ -15,6 +15,7 @@ import { StudioFailure } from './studio-media'
 
 type Reader = Pick<Database, 'select'>
 type ReviewRow = typeof editorialReviews.$inferSelect
+type LiveVersion = PlannedTime & { versionId: string; revision: number }
 
 function scopedReviews(db: Reader, workspaceId: string, draftId?: string) {
   return db.select({ review: editorialReviews, revision: contentVersions.number }).from(editorialReviews)
@@ -34,20 +35,30 @@ function reviewDto(review: ReviewRow, revision: number): EditorialReview {
 }
 
 /**
- * Versions that are already live, so the calendar does not offer the same post for publishing again. By version, not by
- * review: a new planned time adds a review of the same version.
+ * Versions that are already live by draft, the last published first, so the calendar does not offer the same post for publishing
+ * again. By version, not by review: a new planned time adds a review of the same version.
  */
-function publishedVersions(db: Reader, workspaceId: string): Set<string> {
-  return new Set(db.select({ id: editorialReviews.versionId }).from(publications)
+function liveVersions(db: Reader, workspaceId: string): Map<string, LiveVersion[]> {
+  const rows = db.select({
+    draftId: editorialReviews.contentId, versionId: editorialReviews.versionId, revision: contentVersions.number,
+    at: publications.publishedAt, timeZone: publications.timeZone
+  }).from(publications)
     .innerJoin(editorialReviews, and(eq(editorialReviews.id, publications.reviewId), eq(editorialReviews.workspaceId, publications.workspaceId)))
-    .where(eq(publications.workspaceId, workspaceId)).all().map(({ id }) => id))
+    .innerJoin(contentVersions, and(eq(contentVersions.id, editorialReviews.versionId), eq(contentVersions.workspaceId, editorialReviews.workspaceId)))
+    .where(eq(publications.workspaceId, workspaceId)).orderBy(desc(publications.publishedAt)).all()
+  const live = new Map<string, LiveVersion[]>()
+  for (const { draftId, ...version } of rows) live.set(draftId, [...(live.get(draftId) ?? []), version])
+  return live
 }
 
-function editorialEntry(draft: StudioDraft, published: Set<string>, last?: EditorialReview): EditorialEntry {
+function editorialEntry(draft: StudioDraft, live: LiveVersion[] = [], last?: EditorialReview): EditorialEntry {
   const { id: versionId, number: revision, caption } = draft.version
   const review = last?.versionId === versionId ? last : null
-  const status = published.has(versionId) ? 'published' : review?.decision === 'approved' ? 'approved' : review?.decision === null ? 'inReview' : 'draft'
-  return { draftId: draft.id, versionId, revision, caption, status, review }
+  const status = live.some((version) => version.versionId === versionId) ? 'published'
+    : review?.decision === 'approved' ? 'approved' : review?.decision === null ? 'inReview' : 'draft'
+  const earlier = live.find((version) => version.versionId !== versionId)
+  const publishedBefore = earlier ? { at: earlier.at, timeZone: earlier.timeZone, revision: earlier.revision } : null
+  return { draftId: draft.id, versionId, revision, caption, status, review, publishedBefore }
 }
 
 export function listEditorialCalendar(store: Store, workspaceId: string): EditorialEntry[] {
@@ -56,8 +67,8 @@ export function listEditorialCalendar(store: Store, workspaceId: string): Editor
   for (const { review, revision } of scopedReviews(store.db, workspaceId).all()) {
     if (!latest.has(review.contentId)) latest.set(review.contentId, reviewDto(review, revision))
   }
-  const published = publishedVersions(store.db, workspaceId)
-  return listDrafts(store, workspaceId).map((draft) => editorialEntry(draft, published, latest.get(draft.id)))
+  const live = liveVersions(store.db, workspaceId)
+  return listDrafts(store, workspaceId).map((draft) => editorialEntry(draft, live.get(draft.id), latest.get(draft.id)))
 }
 
 function draftAssets(db: Reader, draft: StudioDraft) {
@@ -82,7 +93,7 @@ export function readEditorialDetail(store: Store, workspaceId: string, draftId: 
   return store.db.transaction((tx) => {
     const draft = activeDraft(tx, workspaceId, draftId)
     const history = scopedReviews(tx, workspaceId, draftId).all().map(({ review, revision }) => reviewDto(review, revision))
-    return { entry: editorialEntry(draft, publishedVersions(tx, workspaceId), history[0]), version: draft.version, assets: draftAssets(tx, draft).map(studioAsset), history,
+    return { entry: editorialEntry(draft, liveVersions(tx, workspaceId).get(draftId), history[0]), version: draft.version, assets: draftAssets(tx, draft).map(studioAsset), history,
       slotTime: slotTime(tx, workspaceId, draftId) }
   })
 }

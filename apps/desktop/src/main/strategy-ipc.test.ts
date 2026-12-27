@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { IPC } from '../shared/ipc'
+import type { Sessions } from './provider-runs'
 
 const confirmInApp = vi.fn()
 const listOpenRouterModels = vi.fn()
@@ -18,6 +19,7 @@ vi.mock('./agents/openrouter', () => ({
 const { paidCalls, perMillion, registerStrategy } = await import('./strategy-ipc')
 const { openStore } = await import('./storage/store')
 const { ensureWorkspace } = await import('./services/drafts')
+const { createRunTracker } = await import('./services/run-tracker')
 
 describe('OpenRouter consent', () => {
   it('shows per-token prices per 1M tokens without float noise', () => {
@@ -44,6 +46,8 @@ describe('suggestion consent in main', () => {
   let store: ReturnType<typeof openStore>
   let workspace: string
   let configured: boolean
+  let runs: ReturnType<typeof createRunTracker>
+  const start = vi.fn<Sessions['start']>()
   const handlers = new Map<string, (event: unknown, ...args: unknown[]) => Promise<unknown>>()
   const sender = Object.assign(new EventEmitter(), { isDestroyed: () => false })
   const event = { senderFrame: { url: origin + '/index.html', parent: null }, sender }
@@ -54,6 +58,7 @@ describe('suggestion consent in main', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
+    start.mockReset().mockResolvedValue('failed')
     folder = mkdtempSync(join(tmpdir(), 'socialith-strategy-'))
     store = openStore(folder, join(import.meta.dirname, '../../drizzle'))
     workspace = ensureWorkspace(store, 'Synthetic workspace').id
@@ -65,9 +70,10 @@ describe('suggestion consent in main', () => {
       isConfigured: async () => configured, isEncryptionAvailable: () => true, read: async () => 'synthetic-key',
       save: async () => 'saved' as const, clear: async () => {}
     }
-    const sessions = { start: vi.fn(), cancel: vi.fn() }
+    const sessions = { start, cancel: vi.fn() }
+    runs = createRunTracker({ store, publish: () => {} })
     registerStrategy({ handle: (channel: string, fn: never) => handlers.set(channel, fn) } as never, [origin], store,
-      () => ({}) as never, sessions, secrets)
+      () => ({}) as never, sessions, secrets, runs)
   })
   afterEach(() => { store.close(); rmSync(folder, { recursive: true, force: true }) })
 
@@ -114,5 +120,28 @@ describe('suggestion consent in main', () => {
     await expect(suggest(id, 'vendor/model')).rejects.toThrow()
     answer(false)
     expect(await first).toEqual({ authors: [expect.objectContaining({ status: 'declined' })] })
+  })
+
+  it.each(['completed', 'timed_out'] as const)('reads a panel outcome from its authors when the first is %s', async (first) => {
+    const criterion = { rating: 'medium', note: 'Synthetic evidence.' }
+    const answer = JSON.stringify({
+      brief: { audience: 'Technicians', positioning: 'Practical tips', voice: 'Direct', pillars: ['Safety', 'Tools', 'Shifts'],
+        formats: [1, 2, 3].map((n) => ({ name: `Format ${n}`, description: 'Short lesson', cadence: 'weekly' })) },
+      assessment: { demand: criterion, saturation: criterion, differentiation: criterion, feasibility: criterion, risks: [], citedCompetitors: [] }
+    })
+    start.mockImplementation(async (_id, _request, _text, options) => {
+      options?.structured?.onAnswer(answer)
+      return first
+    })
+    confirmInApp.mockResolvedValue(true)
+    openRouterRunner.mockReturnValue(async () => ({ status: 'failed', answer: '', costUsd: null }))
+    const id = crypto.randomUUID()
+    const panel = { ...request('vendor/model'), mode: 'panel', authors: [
+      { provider: 'codex', model: 'gpt-synthetic' }, { provider: 'openrouter', model: 'vendor/model' }
+    ] }
+    expect(await handlers.get(IPC.suggestNicheBrief)?.(event, id, workspace, panel, 'en')).toMatchObject({
+      authors: [{ status: first }, { status: 'failed' }]
+    })
+    expect(runs.list(workspace).recent[0]).toMatchObject({ id, kind: 'nicheBrief', provider: null, model: null, outcome: first })
   })
 })

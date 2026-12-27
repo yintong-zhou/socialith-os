@@ -12,7 +12,7 @@ SocialithOS is a local-first desktop app. Its main process has to run, on the us
 - embedded Codex and Claude Code sessions through their official CLIs (`node-pty`, `xterm.js`);
 - a typed MCP server and a local API (MCP TypeScript SDK, Fastify, Zod);
 - local persistence (SQLite, Drizzle) and credentials in the OS keychain;
-- rendering and automation tooling (Remotion, FFmpeg, Playwright).
+- rendering and automation tooling (FFmpeg, Playwright; Remotion was planned then, see [ADR 0009](0009-reel-animation-engine.md)).
 
 The stack in `AGENTS.md` is Node-based end to end, and the same application services must serve the UI, MCP and background jobs. The shell must also keep a hard boundary between the renderer and everything that touches secrets, files and subprocesses.
 

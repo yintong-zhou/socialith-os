@@ -5,6 +5,8 @@ import { Topbar } from '@/components/layout/topbar'
 import { EmptyState } from '@/components/patterns/empty-state'
 import { Button } from '@/components/ui/button'
 import { NativeSelect } from '@/components/ui/native-select'
+import { Skeleton } from '@/components/ui/skeleton'
+import { ActivityProvider } from '@/features/activity/activity'
 import { AnalyticsPage } from '@/features/analytics/analytics-page'
 import { ContentStudio, WorkspaceForm, type DraftStart } from '@/features/content-studio/content-studio'
 import { EditorialCalendar } from '@/features/editorial/editorial-calendar'
@@ -54,14 +56,14 @@ export function App() {
   if (profile === null) return <ProfileSetup onCreated={setProfile} />
   return (
     <main className="grid min-h-dvh place-items-center px-4">
-      <div className="flex items-center gap-3 text-sm text-text-secondary">
-        <p role={profileError ? 'alert' : 'status'}>{profileError ? m.profile.loadError : m.profile.loading}</p>
-        {profileError && (
+      {profileError ? (
+        <div className="flex items-center gap-3 text-sm text-text-secondary">
+          <p role="alert">{m.profile.loadError}</p>
           <Button variant="secondary" onClick={() => { setProfileError(false); setProfileAttempt((value) => value + 1) }}>
             {m.profile.retry}
           </Button>
-        )}
-      </div>
+        </div>
+      ) : <Skeleton label={m.profile.loading} className="w-full max-w-sm" />}
     </main>
   )
 }
@@ -164,13 +166,13 @@ function AppShell({ profile, onProfileChange, theme, onToggleTheme }: AppShellPr
     selectWorkspace(saved.id)
   }
 
-  const workspaceLoading = (
-    <p role={workspaceError ? 'alert' : 'status'}>{workspaceError ? m.studio.errors.operationFailed : m.studio.loading}{workspaceError && (
+  const workspaceLoading = workspaceError ? (
+    <p role="alert">{m.studio.errors.operationFailed}
       <button className="ml-2 underline" type="button" onClick={() => { setWorkspaceError(false); setAttempt(attempt + 1) }}>
         {m.studio.retry}
       </button>
-    )}</p>
-  )
+    </p>
+  ) : <Skeleton label={m.studio.loading} />
 
   /** A kept page belongs to the workspace it was opened in, which is not always the active one. */
   function renderPage(id: string): ReactNode {
@@ -266,32 +268,34 @@ function AppShell({ profile, onProfileChange, theme, onToggleTheme }: AppShellPr
   }
 
   return (
-    <div className="grid h-dvh grid-cols-[auto_minmax(0,1fr)] grid-rows-[minmax(0,1fr)]">
-      <Sidebar active={active} onNavigate={navigate} workspaces={workspaces ?? []}
-        workspaceId={workspaceId} onWorkspaceChange={switchWorkspace} />
-      <div className="flex min-h-0 flex-col">
-        <Topbar workspaceName={workspace?.name ?? ''} pageTitle={m.nav[active]} theme={theme} onToggleTheme={onToggleTheme}
-          profileName={profile.displayName} onOpenProfile={() => navigate('settings', 'profile')} />
-        {Boolean(workspaces?.length) && (
-          <div className="border-b px-4 py-2 xl:hidden">
-            <NativeSelect className="max-w-full" aria-label={m.studio.workspace} value={workspaceId}
-              onChange={(event) => switchWorkspace(event.target.value)}>
-              {workspaces?.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
-            </NativeSelect>
-          </div>
-        )}
-        <main ref={main} className="relative min-h-0 flex-1 overflow-y-auto px-4 py-8 md:px-8">
-          {/* Pages size themselves on this box, not on the window: the sidebar takes 56 to 240px of it. */}
-          <div className="@container mx-auto w-full max-w-[90rem]">
-            <KeptPages active={workspaceModules.has(active) ? `${active}:${workspaceId}` : active} render={renderPage} />
-          </div>
-        </main>
+    <ActivityProvider workspaceId={workspaceId || null}>
+      <div className="grid h-dvh grid-cols-[auto_minmax(0,1fr)] grid-rows-[minmax(0,1fr)]">
+        <Sidebar active={active} onNavigate={navigate} workspaces={workspaces ?? []}
+          workspaceId={workspaceId} onWorkspaceChange={switchWorkspace} />
+        <div className="flex min-h-0 flex-col">
+          <Topbar workspaceName={workspace?.name ?? ''} workspaces={workspaces ?? []} pageTitle={m.nav[active]} theme={theme}
+            onToggleTheme={onToggleTheme} profileName={profile.displayName} onOpenProfile={() => navigate('settings', 'profile')} />
+          {Boolean(workspaces?.length) && (
+            <div className="border-b px-4 py-2 xl:hidden">
+              <NativeSelect className="max-w-full" aria-label={m.studio.workspace} value={workspaceId}
+                onChange={(event) => switchWorkspace(event.target.value)}>
+                {workspaces?.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+              </NativeSelect>
+            </div>
+          )}
+          <main ref={main} className="relative min-h-0 flex-1 overflow-y-auto px-4 py-8 md:px-8">
+            {/* Pages size themselves on this box, not on the window: the sidebar takes 56 to 240px of it. */}
+            <div className="@container mx-auto w-full max-w-[90rem]">
+              <KeptPages active={workspaceModules.has(active) ? `${active}:${workspaceId}` : active} render={renderPage} />
+            </div>
+          </main>
+        </div>
+        {workspace && reviewDraftId && <EditorialReviewDialog key={reviewDraftId} workspace={workspace} draftId={reviewDraftId}
+          onClose={() => {
+            setReviewDraftId(undefined)
+            setCalendarRefresh((value) => value + 1)
+          }} />}
       </div>
-      {workspace && reviewDraftId && <EditorialReviewDialog key={reviewDraftId} workspace={workspace} draftId={reviewDraftId}
-        onClose={() => {
-          setReviewDraftId(undefined)
-          setCalendarRefresh((value) => value + 1)
-        }} />}
-    </div>
+    </ActivityProvider>
   )
 }

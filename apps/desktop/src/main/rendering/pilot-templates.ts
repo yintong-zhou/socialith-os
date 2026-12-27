@@ -1,5 +1,11 @@
 import type { RenderPanel, RenderTemplate } from '../../shared/studio-render'
 
+/** Long enough to read a headline and a short line. The AI prompt (scenes.ts) and the hint of its panel say it too. */
+export const sceneSeconds = 3
+
+/** Where a scene sits in its Reel, in seconds. */
+export type SceneTiming = { start: number; length: number; total: number }
+
 function escapeText(text: string): string {
   return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
 }
@@ -77,11 +83,35 @@ const layoutCss: Record<RenderTemplate, string> = {
     main { background: #f8eadd; color: #542b27; }
     main header { color: #753b32; }
     article { border-inline-start: 5px solid #a25449; padding-inline-start: 52px; gap: 26px; }
-    article::before { content: '“'; font: 700 116px/.65 Georgia, serif; color: #a25449; }
+    article::before { content: '“'; justify-self: start; font: 700 116px/.65 Georgia, serif; color: #a25449; }
     h1 { font: italic 700 90px/1.04 Georgia, serif; letter-spacing: -.055em; }
     p { color: #663b34; }
     .meter, .progress span { background: #ddbeb2; }
     .fill, .progress .current { background: #a25449; }
+  `
+}
+
+/**
+ * Motion of one Reel scene. Main seeks it frame by frame, so every animation fills `both` ways.
+ * The disc and the meter go on across the scenes. The first headline is the hook, and the still a player shows
+ * before it starts: it is there from the first frame.
+ */
+function reelMotion(template: RenderTemplate, index: number, { start, length, total }: SceneTiming): string {
+  const across = (from: number, to: number) => [start, start + length].map((time) => from + (to - from) * time / total)
+  const [discStart, discEnd] = across(.7, 1.06)
+  const [meterStart, meterEnd] = across(0, 1)
+  return `
+    @keyframes rise { from { opacity: 0; transform: translateY(48px); } }
+    @keyframes wipe { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+    @keyframes pop { from { opacity: 0; transform: scale(.6); } }
+    @keyframes disc { from { transform: scale(${discStart}); } to { transform: scale(${discEnd}); } }
+    @keyframes meter { from { transform: scaleX(${meterStart}); } to { transform: scaleX(${meterEnd}); } }
+    h1, p { animation: ${template === 'split' ? 'wipe' : 'rise'} .6s cubic-bezier(.2, .8, .2, 1) both; }
+    p { animation-delay: .2s; }
+    article::before { animation: pop .5s cubic-bezier(.2, .8, .2, 1) both; }
+    .disc { animation: disc ${length}s linear both; }
+    .fill { animation: meter ${length}s linear both; }
+    ${index === 0 ? 'h1 { animation: none; }' : ''}
   `
 }
 
@@ -113,7 +143,7 @@ export function carouselSlideMarkup(
 }
 
 export function reelSceneMarkup(
-  template: RenderTemplate, topic: string, scene: RenderPanel, index: number, total: number, backgroundUrl?: string
+  template: RenderTemplate, topic: string, scene: RenderPanel, index: number, total: number, timing: SceneTiming, backgroundUrl?: string
 ): string {
   return templateDocument(template, `
     main {
@@ -125,9 +155,10 @@ export function reelSceneMarkup(
     h1 { font: 700 111px/.99 Georgia, serif; letter-spacing: -.055em; }
     p { max-width: 770px; font-size: 45px; line-height: 1.24; }
     .meter { position: relative; background: #456251; height: 14px; }
-    .fill { height: 100%; transform: scaleX(0); transform-origin: left center; background: #d2e991; }
+    .fill { height: 100%; transform-origin: left center; background: #d2e991; }
     .disc { position: absolute; right: 84px; top: 370px; width: 365px; height: 365px;
       border: 2px solid #799b72; border-radius: 50%; opacity: .44; }
+    ${reelMotion(template, index, timing)}
   `, `<main>${backgroundLayer(backgroundUrl)}${template === 'editorial' ? '<div class="disc" aria-hidden="true"></div>' : ''}
     <header><span>${escapeText(topic)}</span><span>${index + 1} / ${total}</span></header>
     <article><h1>${escapeText(scene.headline)}</h1><p>${escapeText(scene.body)}</p></article>
