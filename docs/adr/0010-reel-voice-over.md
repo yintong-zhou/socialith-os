@@ -81,15 +81,15 @@ On 2026-12-27 the owner made two recordings in the app, each with two scenes in 
 - `eleven_v4` returned one start and one end for each character. They match the text that was sent, digit included, and the app cut the scenes from them both times.
 - `character-cost` was `31` and `96`. It is a whole number and not a count of characters: both fit 0.8 for each character. The app keeps showing it as it comes.
 - Eleven words took about 4 seconds, a little faster than the local voice measured above. Four scenes of that length last about 16 seconds, close to the lower end of the 15 to 45 rule.
+- The owner listened to them and finds that the Italian sounds good. This covers one voice, "Harry - Fierce Warrior", and two short texts. The documentation names no default Italian voice, so another voice needs its own listening.
 
 ## Not verified
 
 - Timings of a text with symbols or emoji, and of a full-length script. If they do not match the text, the app says so.
 - Whether timings cost more than plain audio. The [endpoint page](https://elevenlabs.io/docs/api-reference/text-to-speech/convert-with-timestamps) does not say, and nothing in the two costs suggests it.
-- How natural the voices sound in Italian. The documentation names no default Italian voice.
 - Whether Meta wants a label on a generic narrator voice: its help pages could not be read. The [EU AI Act, article 50](https://artificialintelligenceact.eu/article/50/), asks publishers to disclose deep fakes. We read a generic narrator as outside that rule, which is not legal advice.
 
-The first three need a few more short requests, each with the owner's approval. The free plan is enough for them (corrected on 2026-12-27: the first text asked for a paid one). It gives 10,000 characters a month through the API, without the Voice Library voices and without a commercial license, so publishing still needs a paid plan.
+The first two need a few more short requests, each with the owner's approval. The free plan is enough for such checks (corrected on 2026-12-27: the first text asked for a paid one). It gives 10,000 characters a month through the API, without the Voice Library voices and without a commercial license, so publishing still needs a paid plan.
 
 ## Alternatives
 
