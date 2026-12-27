@@ -1,7 +1,7 @@
 # ADR 0006: User-provided API providers (OpenRouter)
 
-- **Status:** Proposed. The project owner requested OpenRouter on 2026-12-21 for YIN-51; the implementation follows this ADR pending acceptance.
-- **Date:** 2026-12-21
+- **Status:** Accepted by the project owner on 2026-12-27
+- **Date:** 2026-12-21. Scope extended on 2026-12-27.
 - **Linear:** [YIN-60](https://linear.app/yintong/issue/YIN-60), [YIN-51](https://linear.app/yintong/issue/YIN-51)
 - **Related:** [ADR 0003](0003-local-agent-integration.md) (Codex), [ADR 0005](0005-embedded-claude-code-terminal.md) (Claude Code terminal), [SECURITY](../SECURITY.md) T6.
 
@@ -39,9 +39,17 @@ OpenRouter documentation read on 2026-12-21:
 - Before every paid run, main shows a native confirmation dialog with the model and its prices per million input and output tokens. The IPC layer builds it; the renderer cannot skip it.
 - **The dialog fails closed.** Main fetches the model list again and refuses the run without a dialog when a requested model is not in that priced list (`model_unavailable`) or when the list cannot be fetched (`configuration_rejected`). A compromised renderer cannot pick an unlisted or variable-price router.
 - **Each request caps output at 8,192 tokens** (`max_tokens`, reasoning included). The dialog states this cap, so one runaway or injected answer has a bounded cost. Requests use `redirect: 'error'`, so the bearer never follows a redirect.
-- **The dialog counts the maximum number of requests:** one for each OpenRouter author, plus one critic run for each author brief when the critic is on OpenRouter.
+- **The dialog counts the maximum number of requests:** one for each OpenRouter author, plus one critic run for each author brief when the critic is on OpenRouter. Every other feature makes one.
+- **The dialog comes last.** For the content features, checks that need no model run before it, so the operator never confirms a charge that cannot happen.
 - **Cancelling stops every remaining call.** The run is cancelled when the operator cancels, the page reloads or navigates, or the renderer crashes. A non-streaming request already sent may still be billed. Its cost is then reported as unavailable, never as zero.
 - Cost is shown only when OpenRouter reports `usage.cost`. Otherwise the UI says "cost unavailable". A missing cost is never zero.
+
+### Scope
+
+- **Niche validation** (YIN-51) and **log troubleshooting** (YIN-66) came first. On 2026-12-27 the project owner chose to add **Content Studio**: content fields, scenes and slides, and plan proposals. Each of these runs makes one request.
+- **Text only.** Images of a post are never sent to OpenRouter. The confirmation shows prices per token, and a model can charge for images separately.
+- **Not the Agent chat.** Its component is not mounted. OpenRouter there would need streaming, a confirmation for each message and a decision on MCP tools.
+- **Not Research.** It needs web search, which is paid on OpenRouter.
 
 ### Provider choice
 

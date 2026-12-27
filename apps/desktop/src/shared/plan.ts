@@ -1,9 +1,7 @@
 import { z } from 'zod'
-import type { AgentTurnStatus } from './agent'
-import { CLI_PROVIDERS } from './ai-provider'
-import { codexEffort, codexModelId } from './content-fields'
+import type { ProviderRunStatus, RunCost } from './ai-provider'
 import { editorialPlan, wallTime, wallTimeFormatter, type EditorialEntry, type PlannedTime } from './editorial'
-import { line, NICHE_LIMITS } from './niche'
+import { line, NICHE_LIMITS, providerChoice } from './niche'
 import type { ResearchIdea, ResearchReference } from './research'
 import { CONTENT_FORMATS, studioId, type ContentFormat } from './studio'
 
@@ -75,13 +73,13 @@ export const proposeWeekRequest = z.strictObject({
   start: z.iso.date(),
   period: z.enum(PLAN_PERIODS),
   timeZone: editorialPlan.unwrap().shape.timeZone,
-  provider: z.enum(CLI_PROVIDERS), model: codexModelId, effort: codexEffort.nullable()
+  choice: providerChoice
 }).refine(({ start, period }) => period === 'week' || start.endsWith('-01'), { path: ['start'], message: 'A month starts on its first day' })
 export type ProposeWeekRequest = z.infer<typeof proposeWeekRequest>
 export type ProposeWeekResult =
   /** `skipped` counts the proposed slots that failed a check and were left out. */
-  | { status: 'completed'; slots: PlanSlotInput[]; skipped: number }
-  | { status: Exclude<AgentTurnStatus, 'completed'> | 'invalid_result' | 'no_brief' | 'no_go' | 'too_long' }
+  | { status: 'completed'; slots: PlanSlotInput[]; skipped: number } & RunCost
+  | { status: Exclude<ProviderRunStatus, 'completed'> | 'invalid_result' | 'no_brief' | 'no_go' | 'too_long' } & RunCost
 
 /** What a proposal sends, for main and for the panel that lists it: the ideas in use, shortlisted ones first. */
 export const weekIdeas = (ideas: ResearchIdea[]): ResearchIdea[] =>

@@ -7,11 +7,12 @@ import type { NicheBriefFields } from '../../shared/niche'
 import type { PlanSlotInput, ProposeWeekRequest } from '../../shared/plan'
 import type { IdeaStatus } from '../../shared/research'
 import { MAX_PROMPT_LENGTH } from '../agents/codex'
+import { runJob } from '../agents/structured-runner'
 import { openStore, type Store } from '../storage/store'
 import { archiveDraft, ensureWorkspace } from './drafts'
-import { saveNicheBrief, setNicheDecision } from './niche-validation'
+import { cliRunner, saveNicheBrief, setNicheDecision } from './niche-validation'
 import { listPlanSlots, savePlanSlot } from './plan-slots'
-import { MAX_PROPOSED_SLOTS, proposeWeek } from './plan-week'
+import { MAX_PROPOSED_SLOTS, prepareWeek } from './plan-week'
 import { addResearchIdea } from './research'
 import { createStudioDraft } from './studio'
 
@@ -21,7 +22,7 @@ const brief: NicheBriefFields = {
   formats: ['Quick lesson', 'Field notes', 'Before and after'].map((name) => ({ name, description: 'About ' + name, cadence: 'twice a week' }))
 }
 // Monday 18 January 2027; "now" is the Wednesday of the week before.
-const request: ProposeWeekRequest = { start: '2027-01-18', period: 'week', timeZone, provider: 'codex', model: 'gpt-synthetic', effort: 'low' }
+const request: ProposeWeekRequest = { start: '2027-01-18', period: 'week', timeZone, choice: { provider: 'codex', model: 'gpt-synthetic', effort: 'low' } }
 const proposed = { local: '2027-01-19T09:30', pillar: 'Light', recurringFormat: 'Quick lesson', postType: 'image', angle: 'Arrive before dawn', idea: '' }
 const stored: PlanSlotInput = {
   planned: { local: '2027-01-20T18:00', timeZone }, pillar: 'Gear', recurringFormat: 'Field notes', postType: 'reel', angle: 'Tripod in the wind', ideaId: null
@@ -47,13 +48,18 @@ function saveIdea(title: string, status: IdeaStatus = 'saved', workspace = works
   return saved.idea.id
 }
 function sessions(answer: unknown, status: 'completed' | 'cancelled' = 'completed') {
-  return { start: vi.fn<Parameters<typeof proposeWeek>[1]['start']>(async (_id, _turn, _onText, options) => {
+  return { start: vi.fn<Parameters<typeof cliRunner>[0]['start']>(async (_id, _turn, _onText, options) => {
     options?.structured?.onAnswer(typeof answer === 'string' ? answer : JSON.stringify(answer))
     return status
   }) }
 }
-const propose = (session: ReturnType<typeof sessions>, change: Partial<ProposeWeekRequest> = {}, workspace = workspaceId, skills = ['ig-plan']) =>
-  proposeWeek(store, session, 'turn-1', workspace, { ...request, ...change }, 'en', skills)
+/** Prepares and runs one job on a CLI, as content-ai-ipc.ts does behind the provider gate. */
+async function propose(session: ReturnType<typeof sessions>, change: Partial<ProposeWeekRequest> = {}, workspace = workspaceId, skills = ['ig-plan']) {
+  const input = { ...request, ...change }
+  if (input.choice.provider === 'openrouter') throw new Error('Not a CLI provider')
+  const job = prepareWeek(store, workspace, input, 'en', skills)
+  return 'status' in job ? job : runJob(cliRunner(session, 'turn-1', workspace, 'en', input.choice), input.choice.provider, job)
+}
 const answering = (...slots: object[]) => sessions({ slots })
 const promptOf = (session: ReturnType<typeof sessions>) => session.start.mock.calls[0]![1].prompt!
 const sent = (session: ReturnType<typeof sessions>, label: string) =>
@@ -235,7 +241,7 @@ describe('what comes back', () => {
 
   it('passes the provider status through and omits an unset effort', async () => {
     const session = sessions({ slots: [proposed] }, 'cancelled')
-    expect(await propose(session, { provider: 'claude', effort: null })).toEqual({ status: 'cancelled' })
+    expect(await propose(session, { choice: { provider: 'claude', model: 'claude-synthetic' } })).toEqual({ status: 'cancelled' })
     expect(session.start.mock.calls[0]![3]).toMatchObject({ provider: 'claude' })
     expect(session.start.mock.calls[0]![3]).not.toHaveProperty('effort')
   })

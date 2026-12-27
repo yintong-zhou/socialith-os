@@ -14,6 +14,9 @@ export type ProviderChoice =
   | { provider: CliProvider; model: string; effort?: string }
   | { provider: 'openrouter'; model: string }
 
+/** What OpenRouter reported for a run: null when it reported no cost, also if the run stopped right before sending. Absent when no paid run was confirmed. */
+export type RunCost = { costUsd?: string | null }
+
 /** OpenRouter model that supports JSON-schema structured output. Prices are USD per token as decimal strings, as OpenRouter reports them. */
 export type OpenRouterModel = {
   id: string

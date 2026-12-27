@@ -5,19 +5,19 @@ import { RunProgress } from '@/features/activity/run-progress'
 import { RunSkills } from '@/features/activity/run-skills'
 import { useCliStatus } from '@/features/agent/model-select'
 import { useI18n } from '@/i18n'
-import type { CliProvider } from '../../../../shared/ai-provider'
+import type { ProviderId, RunCost } from '../../../../shared/ai-provider'
 import type { NicheBrief } from '../../../../shared/niche'
 import type { PlanSlot } from '../../../../shared/plan'
 import type { ResearchReference } from '../../../../shared/research'
 import type { GeneratedScenes, GenerateScenesRequest, GenerateScenesResult, SceneFormat } from '../../../../shared/scenes'
 import type { DraftFields } from '../../../../shared/studio'
-import { StudioModel, useStudioModel } from './studio-model'
+import { ReportedCost, StudioModel, useStudioModel } from './studio-model'
 
 /** What the panel knows about the draft it writes for. */
 export type SceneDraft = { workspaceId: string; fields: DraftFields; idea: ResearchReference | undefined; slot: PlanSlot | undefined }
 
 /**
- * YIN-81: Codex or Claude Code writes the text of the scenes or slides into the render form, which the operator checks before
+ * YIN-81: the AI writes the text of the scenes or slides into the render form, which the operator checks before
  * rendering. For a Reel without a script it also suggests one, which reaches the draft only with a click.
  */
 export function AiScenes({ draft: { workspaceId, fields, idea, slot }, format, voice, current, disabled, onRunning, onFill, onScript, onWork }: {
@@ -44,7 +44,8 @@ export function AiScenes({ draft: { workspaceId, fields, idea, slot }, format, v
   /** The last run, also after its end. `turn` is set only while its answer is awaited. */
   const [runId, setRunId] = useState<string>()
   /** The provider that ran: the picker can change afterwards. */
-  const [outcome, setOutcome] = useState<{ status: GenerateScenesResult['status'] | 'error'; provider: CliProvider }>()
+  const [outcome, setOutcome] = useState<{ status: GenerateScenesResult['status'] | 'error'; provider: ProviderId }>()
+  const [costUsd, setCostUsd] = useState<RunCost['costUsd']>()
   const [script, setScript] = useState<string | null>(null)
   const turn = useRef<string | undefined>(undefined)
   useEffect(() => () => {
@@ -68,17 +69,19 @@ export function AiScenes({ draft: { workspaceId, fields, idea, slot }, format, v
 
   async function generate(): Promise<void> {
     if (turn.current || !canGenerate || !choice) return
-    const { provider, effort } = choice
+    const { provider } = choice
     const id = crypto.randomUUID()
     turn.current = id
     setRunId(id)
     setRunning(true)
     setOutcome(undefined)
+    setCostUsd(undefined)
     try {
       const result = await window.socialith.generateScenes(id, workspaceId, {
-        format, provider, model: choice.model, effort: effort ?? null, brief, ideaId: idea?.id ?? null, slotId: slot?.id ?? null, script: writesScript, voice, current
+        format, choice, brief, ideaId: idea?.id ?? null, slotId: slot?.id ?? null, script: writesScript, voice, current
       }, locale)
       if (turn.current !== id) return
+      setCostUsd(result.costUsd)
       setOutcome({ status: result.status, provider })
       if (result.status !== 'completed') return
       setScript(result.scenes.script)
@@ -110,10 +113,11 @@ export function AiScenes({ draft: { workspaceId, fields, idea, slot }, format, v
             {running ? t.generating : current ? t.replace[format] : t.generate[format]}
           </Button>
         )}
-        <RunProgress runId={runId} />
+        <RunProgress runId={runId} waiting={running} />
         {outcome && outcome.status !== 'cancelled' && <p role="status" className="text-sm">
           {outcome.status === 'completed' ? t.filled[format] : outcome.status === 'invalid_result' ? t.invalid : cliStatus(outcome.status, outcome.provider)}
         </p>}
+        <ReportedCost costUsd={costUsd} />
         {script !== null && (
           <section aria-label={t.script} className="grid gap-2 rounded-input border border-border p-3">
             <span className="text-label">{t.script}</span>

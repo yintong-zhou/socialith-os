@@ -16,13 +16,7 @@ import { cliTurnOptions, createAiDefaults } from './services/ai-defaults'
 import { researchBrand } from './services/brand-research'
 import { researchCompetitors } from './services/competitor-research'
 import { proposeIdeas } from './services/propose-ideas'
-import { generateFieldsRequest } from '../shared/content-fields'
-import { generateContentFields, listGenerationModels } from './services/content-fields'
-import { generateScenesRequest } from '../shared/scenes'
-import { generateScenes } from './services/scenes'
-import { proposeWeekRequest } from '../shared/plan'
-import { proposeWeek } from './services/plan-week'
-import { readPostImages } from './services/post-images'
+import { listGenerationModels } from './services/content-fields'
 import { MCP_TOOLS, type McpTool } from '../shared/mcp'
 import { claudeEnv, createClaudeTerminal, readClaudeAccount, readClaudeAuth } from './agents/claude'
 import { runClaudeTurn } from './agents/claude-turn'
@@ -303,7 +297,7 @@ export function registerAgent(
     return inspect()
   }))
 
-  /** Stops the turn, or keeps it from starting. The tracker knows only the runs it follows, not a model list. */
+  /** Stops the turn, or keeps it from starting. The tracker follows the runs of content-ai-ipc.ts too, but not a model list. */
   function cancelTurn(turnId: string): void {
     runs.cancel(turnId)
     sessions.cancel(turnId)
@@ -372,16 +366,6 @@ export function registerAgent(
   ipc.handle(IPC.listGenerationModels, (event, ...input) => createHandler(origins, z.tuple([z.uuid(), z.uuid(), z.enum(CLI_PROVIDERS), locale]),
     (turnId, workspaceId, provider, language) => whileOpen(event.sender, turnId, () =>
       listGenerationModels(sessions, turnId, getWorkspace(store, workspaceId).id, provider, language)))(event, ...input))
-  ipc.handle(IPC.generateContentFields, (event, ...input) => createHandler(origins, z.tuple([z.uuid(), z.uuid(), generateFieldsRequest, locale]),
-    (turnId, workspaceId, request, language) => tracked(event.sender, turnId, 'contentFields', workspaceId, request, (sessions, skills) =>
-      generateContentFields(store, sessions, turnId, getWorkspace(store, workspaceId).id, request, language, skills,
-        (assetIds) => readPostImages(store, workspaceId, assetIds)), 'caption'))(event, ...input))
-  ipc.handle(IPC.generateScenes, (event, ...input) => createHandler(origins, z.tuple([z.uuid(), z.uuid(), generateScenesRequest, locale]),
-    (turnId, workspaceId, request, language) => tracked(event.sender, turnId, 'scenes', workspaceId, request, (sessions, skills) =>
-      generateScenes(store, sessions, turnId, getWorkspace(store, workspaceId).id, request, language, skills), request.format))(event, ...input))
-  ipc.handle(IPC.proposeWeek, (event, ...input) => createHandler(origins, z.tuple([z.uuid(), z.uuid(), proposeWeekRequest, locale]),
-    (turnId, workspaceId, request, language) => tracked(event.sender, turnId, 'weekPlan', workspaceId, request, (sessions, skills) =>
-      proposeWeek(store, sessions, turnId, workspaceId, request, language, skills), 'plan'))(event, ...input))
 
   ipc.handle(IPC.cancelAgentTurn, createHandler(origins, z.tuple([z.uuid()]), cancelTurn))
 
@@ -420,6 +404,6 @@ export function registerAgent(
   ipc.handle(IPC.writeClaudeSession, createHandler(origins, claudeInputArgs, (sessionId, data) => claude.write(sessionId, data)))
   ipc.handle(IPC.resizeClaudeSession, createHandler(origins, claudeResizeArgs, (sessionId, c, r) => claude.resize(sessionId, c, r)))
   ipc.handle(IPC.endClaudeSession, createHandler(origins, z.tuple([z.uuid()]), (sessionId) => claude.end(sessionId)))
-  // Strategy and Logs share these session slots.
+  // Content Studio, Strategy and Logs share these session slots.
   return sessions
 }

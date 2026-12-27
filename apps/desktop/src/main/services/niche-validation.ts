@@ -250,13 +250,14 @@ export function cliRunner(
   sessions: Sessions, turnId: string, workspaceId: string, locale: Locale, choice: Extract<ProviderChoice, { provider: CliProvider }>,
   onStep?: ReportStep
 ): (...args: Parameters<StructuredRunner>) => Promise<{ status: AgentTurnStatus; answer: string; costUsd: null }> {
-  return async (prompt, outputSchema) => {
+  return async (prompt, outputSchema, images) => {
     let answer = ''
     const status = await sessions.start(turnId, { workspaceId, prompt, tools: [], locale }, () => {}, {
       structured: { outputSchema, webSearch: false, onAnswer: (text) => { answer = text } },
       provider: choice.provider,
       onStep,
       model: choice.model,
+      ...(images && { images }),
       ...(choice.effort && { effort: choice.effort })
     })
     return { status, answer, costUsd: null }

@@ -9,7 +9,7 @@ import { useCliStatus } from '@/features/agent/model-select'
 import { useI18n } from '@/i18n'
 import { cn } from '@/lib/utils'
 import { cliModels } from '../../../../shared/ai-defaults'
-import type { CliProvider } from '../../../../shared/ai-provider'
+import type { ProviderId, RunCost } from '../../../../shared/ai-provider'
 import {
   composeCaption, CONTENT_FIELDS, MAX_DESCRIPTION_LENGTH, MAX_POST_IMAGES, MAX_TITLE_LENGTH, TONES, unchangedFields,
   type ContentField, type GenerateFieldsResult, type Tone
@@ -19,14 +19,14 @@ import type { NicheBrief } from '../../../../shared/niche'
 import type { PlanSlot } from '../../../../shared/plan'
 import type { ResearchReference } from '../../../../shared/research'
 import { PlainWriting } from './plain-writing'
-import { StudioModel, useStudioModel } from './studio-model'
+import { ReportedCost, StudioModel, useStudioModel } from './studio-model'
 
 /** The provider that ran: the picker can change afterwards. */
-type Outcome = { status: GenerateFieldsResult['status'] | 'error'; provider: CliProvider }
+type Outcome = { status: GenerateFieldsResult['status'] | 'error'; provider: ProviderId }
 type Values = Record<ContentField, string>
 
 /**
- * YIN-64: Codex or Claude Code suggests a title, description and hashtags. Applying only fills the caption field;
+ * YIN-64: the AI suggests a title, description and hashtags. Applying only fills the caption field;
  * saving a revision is still the write, and approval stays in the editorial review.
  */
 export function AiFields({ workspaceId, fields, imageIds, idea, slot, disabled, onApply, onWork }: {
@@ -51,6 +51,8 @@ export function AiFields({ workspaceId, fields, imageIds, idea, slot, disabled, 
   /** The last run, also after its end. `turn` is set only while its answer is awaited. */
   const [runId, setRunId] = useState<string>()
   const [outcome, setOutcome] = useState<Outcome>()
+  /** Apart from the outcome, which a completed run does not set. */
+  const [costUsd, setCostUsd] = useState<RunCost['costUsd']>()
   /** Fields the last run returned with the same text as before. */
   const [unchanged, setUnchanged] = useState<ContentField[]>([])
   const [applied, setApplied] = useState('')
@@ -65,23 +67,28 @@ export function AiFields({ workspaceId, fields, imageIds, idea, slot, disabled, 
   const brief = [fields.caption, fields.script].map((text) => text.trim()).filter(Boolean).join('\n\n')
   // A planned post without any text is here to get some. Opening the panel lists the models and runs none.
   const [startsOpen] = useState(Boolean(slot && !brief))
-  const textOnly = Boolean(choice && cliModels(model.sources, choice.provider === 'claude' ? 'claude' : 'codex')?.find(({ id }) => id === choice.model)?.textOnly)
+  // OpenRouter gets text only, whatever the model can do (ADR 0006), also while its list gives no choice yet.
+  const openRouter = model.pick.provider === 'openrouter'
+  const textOnly = openRouter ||
+    Boolean(choice && choice.provider !== 'openrouter' && cliModels(model.sources, choice.provider)?.find(({ id }) => id === choice.model)?.textOnly)
   const images = lookAtImages && !textOnly ? imageIds.slice(0, MAX_POST_IMAGES) : []
   const hasTopic = Boolean(brief || idea || slot || images.length)
   async function generate(targets: ContentField[]) {
     if (turn.current || nicheBrief === undefined || !choice || !hasTopic) return
-    const { provider, effort } = choice
+    const { provider } = choice
     const id = crypto.randomUUID()
     turn.current = id
     setRunId(id)
     setRunning(targets)
     setOutcome(undefined)
+    setCostUsd(undefined)
     setUnchanged([])
     try {
       const result = await window.socialith.generateContentFields(id, workspaceId, {
-        platform: fields.platform, format: fields.format, tone, provider, model: choice.model, effort: effort ?? null, fields: targets, brief, ideaId: idea?.id ?? null, slotId: slot?.id ?? null, imageIds: images, current: values
+        platform: fields.platform, format: fields.format, tone, choice, fields: targets, brief, ideaId: idea?.id ?? null, slotId: slot?.id ?? null, imageIds: images, current: values
       }, locale)
       if (turn.current !== id) return
+      setCostUsd(result.costUsd)
       if (result.status !== 'completed') { setOutcome({ status: result.status, provider }); return }
       const { title, description, hashtags } = result.fields
       setUnchanged(unchangedFields(values, result.fields))
@@ -125,8 +132,8 @@ export function AiFields({ workspaceId, fields, imageIds, idea, slot, disabled, 
             <input type="checkbox" className="size-4 accent-primary" checked={lookAtImages && !textOnly} disabled={disabled || busy || textOnly} onChange={(event) => setLookAtImages(event.target.checked)} />
             {t.lookAtImages(Math.min(imageIds.length, MAX_POST_IMAGES))}
           </label>
-        ) : <p className="text-caption text-text-secondary">{t.noImages}</p>)}
-        {textOnly && imageIds.length > 0 && <p className="text-caption text-warning">{t.textOnly}</p>}
+        ) : !openRouter && <p className="text-caption text-text-secondary">{t.noImages}</p>)}
+        {textOnly && imageIds.length > 0 && <p className="text-caption text-warning">{openRouter ? t.openRouterTextOnly : t.textOnly}</p>}
         {model.ready && nicheBrief !== undefined && <div className="grid gap-1">
           <p className="text-label">{t.context}</p>
           <ul className="list-disc space-y-1 break-words pl-5 text-caption text-text-secondary">
@@ -138,15 +145,17 @@ export function AiFields({ workspaceId, fields, imageIds, idea, slot, disabled, 
           </ul>
         </div>}
         {loaded && <RunSkills stage="caption" busy={busy} />}
-        {loaded && !hasTopic && <p className="text-caption text-warning">{t.needsTopic}</p>}
+        {/* The text of the scenes panel does not suggest the images. */}
+        {loaded && !hasTopic && <p className="text-caption text-warning">{openRouter ? m.studio.scenes.needsTopic : t.needsTopic}</p>}
         {loaded && (
           <Button className="justify-self-start" disabled={!canGenerate} loading={running && running.length > 1}
             onClick={() => void generate([...CONTENT_FIELDS])}>
             {running && running.length > 1 ? t.generating : t.generate}
           </Button>
         )}
-        <RunProgress runId={runId} />
+        <RunProgress runId={runId} waiting={busy} />
         {outcome && outcome.status !== 'cancelled' && <p role="status" className="text-sm">{outcome.status === 'invalid_result' || outcome.status === 'image_too_large' ? t.outcomes[outcome.status] : cliStatus(outcome.status, outcome.provider)}</p>}
+        <ReportedCost costUsd={costUsd} />
         {unchanged.length > 0 && <p role="status" className="text-sm">{t.unchanged(unchanged.map((field) => t.fields[field]).join(', '))}</p>}
         {loaded && CONTENT_FIELDS.map((field) => {
           const label = t.fields[field]

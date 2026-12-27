@@ -17,6 +17,7 @@ vi.mock('./agents/codex', async (original) => ({
   ...await original<typeof import('./agents/codex')>(), runWorkspaceCodexTurn: (...args: unknown[]) => runTurn(...args)
 }))
 const { registerAgent } = await import('./agent-ipc')
+const { registerContentAi } = await import('./content-ai-ipc')
 const { openStore } = await import('./storage/store')
 const { ensureWorkspace } = await import('./services/drafts')
 const { saveNicheBrief } = await import('./services/niche-validation')
@@ -33,7 +34,12 @@ const event = {
 }
 const handlers = new Map<string, (event: unknown, ...args: unknown[]) => Promise<unknown>>()
 const call = (channel: string, ...args: unknown[]) => handlers.get(channel)!(event, ...args)
-const register = () => registerAgent({ handle: (channel: string, fn: never) => handlers.set(channel, fn) } as never, [origin], store, () => null, folder, runs)
+function register(): void {
+  const ipc = { handle: (channel: string, fn: never) => handlers.set(channel, fn) } as never
+  const sessions = registerAgent(ipc, [origin], store, () => null, folder, runs)
+  // No key: nothing here may reach OpenRouter.
+  registerContentAi(ipc, [origin], store, () => null, sessions, { isConfigured: async () => false } as never, runs)
+}
 let folder: string
 let store: ReturnType<typeof openStore>
 let workspaceId: string
@@ -103,7 +109,7 @@ it('tracks content generation with the explicit picker choice', async () => {
   await call(IPC.saveAiDefaults, { sections: { contentStudio: { provider: 'codex', model: 'gpt-default', effort: null } } })
   const id = crypto.randomUUID()
   const request = {
-    platform: 'instagram', format: 'image', tone: 'friendly', provider: 'claude', model: 'claude-picked', effort: null,
+    platform: 'instagram', format: 'image', tone: 'friendly', choice: { provider: 'claude', model: 'claude-picked' },
     fields: ['title'], brief: 'Synthetic post', ideaId: null, slotId: null, imageIds: [], current: { title: '', description: '', hashtags: '' }
   }
   expect(await call(IPC.generateContentFields, id, workspaceId, request, 'en')).toEqual({ status: 'rate_limited' })
@@ -113,7 +119,7 @@ it('tracks content generation with the explicit picker choice', async () => {
 
 it('records the skills the prompt really followed, read when the run starts', async () => {
   const request = {
-    platform: 'instagram', format: 'reel', tone: 'friendly', provider: 'codex', model: 'gpt-synthetic', effort: null,
+    platform: 'instagram', format: 'reel', tone: 'friendly', choice: { provider: 'codex', model: 'gpt-synthetic' },
     fields: ['title'], brief: 'Synthetic post', ideaId: null, slotId: null, imageIds: [], current: { title: '', description: '', hashtags: '' }
   }
   const generate = async () => {
@@ -130,7 +136,7 @@ it('records the skills the prompt really followed, read when the run starts', as
 })
 
 it('writes scenes with the skills of the format', async () => {
-  const request = { provider: 'codex', model: 'gpt-synthetic', effort: null, brief: 'Synthetic post', ideaId: null, slotId: null, script: false, voice: false, current: null }
+  const request = { choice: { provider: 'codex', model: 'gpt-synthetic' }, brief: 'Synthetic post', ideaId: null, slotId: null, script: false, voice: false, current: null }
   for (const [format, skill, rule] of [['reel', 'ig-reel', 'The first scene is the hook'], ['carousel', 'ig-carousel', 'The first is the cover']]) {
     await call(IPC.generateScenes, crypto.randomUUID(), workspaceId, { ...request, format }, 'en')
     expect(published.at(-1)).toMatchObject({ kind: 'scenes', workspaceId, provider: 'codex', model: 'gpt-synthetic', skills: [skill, 'ig-human'] })
@@ -228,12 +234,12 @@ it('proposes ideas with the Research choice, and only for a workspace with a bri
   await expect(propose(workspaceId, 'fr')).rejects.toThrow('Invalid request')
 })
 
-it('runs a week proposal on the chosen CLI, cancels it and refuses a metered provider', async () => {
+it('runs a week proposal on the chosen CLI, cancels it and refuses a malformed request', async () => {
   saveNicheBrief(store, workspaceId, {
     niche: 'Harbours', audience: 'Hobbyists', positioning: 'Practical', voice: 'Calm', pillars: ['Light', 'Gear', 'Places'],
     formats: ['Quick lesson', 'Field notes', 'Before and after'].map((name) => ({ name, description: 'Synthetic', cadence: 'weekly' }))
   })
-  const week = { start: upcomingWeeks(new Date().toISOString().slice(0, 10), 1, 2)[1], period: 'week', timeZone: 'UTC', provider: 'claude', model: 'claude-synthetic', effort: null }
+  const week = { start: upcomingWeeks(new Date().toISOString().slice(0, 10), 1, 2)[1], period: 'week', timeZone: 'UTC', choice: { provider: 'claude', model: 'claude-synthetic' } }
   runClaude.mockImplementation((_settings, _input, { signal }) =>
     new Promise((resolve) => signal.addEventListener('abort', () => resolve('cancelled'))))
   const id = crypto.randomUUID()
@@ -245,7 +251,7 @@ it('runs a week proposal on the chosen CLI, cancels it and refuses a metered pro
   await call(IPC.cancelAgentTurn, id)
   expect(await proposal).toEqual({ status: 'cancelled' })
   expect(runTurn).not.toHaveBeenCalled()
-  for (const change of [{ provider: 'openrouter' }, { start: 'tomorrow' }, { brief: 'mine' }]) {
+  for (const change of [{ choice: { provider: 'openrouter', model: 'vendor/model', effort: 'high' } }, { choice: { provider: 'other', model: 'x' } }, { start: 'tomorrow' }, { brief: 'mine' }]) {
     await expect(call(IPC.proposeWeek, crypto.randomUUID(), workspaceId, { ...week, ...change }, 'en')).rejects.toThrow('Invalid request')
   }
 })

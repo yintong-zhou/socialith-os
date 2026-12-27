@@ -3,8 +3,7 @@ import { useActivity } from '@/features/activity/activity'
 import { busyKind } from '@/features/activity/runs'
 import { useI18n } from '@/i18n'
 import type { SavedChoice } from '../../../../shared/ai-defaults'
-import type { AgentTurnStatus } from '../../../../shared/agent'
-import { perMillion, type CliProvider, type OpenRouterModel, type ProviderId } from '../../../../shared/ai-provider'
+import { perMillion, type OpenRouterModel, type ProviderId, type ProviderRunStatus } from '../../../../shared/ai-provider'
 import type { CodexModel } from '../../../../shared/content-fields'
 import type { CliListStatus } from './use-cli-models'
 
@@ -40,12 +39,16 @@ export function useBusyText(): (status: string, provider: ProviderId | undefined
   }
 }
 
-/** Outcome of a Codex or Claude Code call, with the wording of that CLI. */
-export function useCliStatus(): (status: CliListStatus | AgentTurnStatus, provider: CliProvider) => string {
+/** Outcome of a call, with the wording of its provider. Only OpenRouter reports the statuses of a metered API. */
+export function useCliStatus(): (status: CliListStatus | ProviderRunStatus, provider: ProviderId) => string {
   const { m } = useI18n()
   const busyText = useBusyText()
-  const claude: Partial<Record<string, string>> = m.agent.claudeTurnStatuses
-  return (status, provider) => busyText(status, provider) ?? ((provider === 'claude' && claude[status]) || m.agent.statuses[status])
+  const { statuses, claudeTurnStatuses } = m.agent
+  const { outcomes, openRouterOutcomes } = m.strategy.ai
+  const texts: Record<ProviderId, Partial<Record<string, string>>> = {
+    codex: statuses, claude: { ...statuses, ...claudeTurnStatuses }, openrouter: { ...outcomes, ...openRouterOutcomes }
+  }
+  return (status, provider) => busyText(status, provider) ?? texts[provider][status] ?? statuses.error
 }
 
 /** A saved choice with its provider, so the billing path is always visible. Null is the Codex default. */

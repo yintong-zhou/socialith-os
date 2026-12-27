@@ -9,7 +9,7 @@ import { modelId } from './niche'
  */
 export const SECTION_PROVIDERS = {
   research: ['codex', 'claude'],
-  contentStudio: ['codex', 'claude'],
+  contentStudio: ['codex', 'claude', 'openrouter'],
   strategy: ['codex', 'claude', 'openrouter'],
   troubleshooting: ['codex', 'claude', 'openrouter']
 } as const satisfies Record<string, readonly [ProviderId, ...ProviderId[]]>

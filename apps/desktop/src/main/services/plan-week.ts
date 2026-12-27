@@ -3,19 +3,18 @@ import { wallTime, wallTimeFormatter } from '../../shared/editorial'
 import type { NicheBriefFields } from '../../shared/niche'
 import {
   MAX_ANGLE_LENGTH, planSlotInput, proposeWeekRequest, periodDays, periodSlots, weekIdeas,
-  type PlanPeriod, type PlanSlot, type PlanSlotInput, type ProposeWeekRequest, type ProposeWeekResult
+  type PlanPeriod, type PlanSlot, type PlanSlotInput, type ProposeWeekRequest
 } from '../../shared/plan'
 import type { ResearchIdea } from '../../shared/research'
 import { CONTENT_FORMATS } from '../../shared/studio'
 import { MAX_PROMPT_LENGTH } from '../agents/codex'
-import type { createAgentSessions } from '../agents/sessions'
+import type { StructuredJob } from '../agents/structured-runner'
 import { SKILL_RULES } from '../skills/rules'
 import type { Store } from '../storage/store'
-import { logProviderOutcome } from './app-log'
 import { ServiceError } from './drafts'
 import { listEditorialCalendar } from './editorial'
 import { resolvePlannedTime } from './editorial-time'
-import { answerJson, cliRunner, getNicheBrief } from './niche-validation'
+import { answerJson, getNicheBrief } from './niche-validation'
 import { listPlanSlots } from './plan-slots'
 import { listResearchIdeas } from './research'
 
@@ -119,14 +118,13 @@ function isFuture(planned: PlanSlotInput['planned']): boolean {
 }
 
 /**
- * Asks Codex or Claude Code for the missing slots of one week (YIN-72, part B) or month (YIN-75), on the plan quota and without tools or web
- * search. Nothing is saved: the operator checks the proposal and saves each slot through savePlanSlot.
+ * Prepares the request for the missing slots of one week (YIN-72, part B) or month (YIN-75), or says why there is nothing to ask. Nothing is
+ * saved: the operator checks the proposal and saves each slot through savePlanSlot.
  */
-export async function proposeWeek(
-  store: Store, sessions: Pick<ReturnType<typeof createAgentSessions>, 'start'>, turnId: string, workspaceId: string,
-  input: ProposeWeekRequest, locale: Locale, skills: readonly string[]
-): Promise<ProposeWeekResult> {
-  const { start, period, timeZone, provider, model, effort } = proposeWeekRequest.parse(input)
+export function prepareWeek(
+  store: Store, workspaceId: string, input: ProposeWeekRequest, locale: Locale, skills: readonly string[]
+): StructuredJob<{ slots: PlanSlotInput[]; skipped: number }> | { status: 'no_brief' | 'no_go' | 'too_long' } {
+  const { start, period, timeZone } = proposeWeekRequest.parse(input)
   const brief = getNicheBrief(store, workspaceId)
   if (!brief) return { status: 'no_brief' }
   if (brief.decision === 'no_go') return { status: 'no_go' }
@@ -143,10 +141,5 @@ export async function proposeWeek(
   const built = weekPrompt(plan, locale, skills)
   if (!built) return { status: 'too_long' }
   const { prompt, refs } = built
-  const { status, answer } = await cliRunner(sessions, turnId, workspaceId, locale, { provider, model, ...(effort && { effort }) })(prompt, outputSchema)
-  if (status !== 'completed') return { status }
-  const result = readWeek(answer, plan, refs)
-  if (result) return { status, ...result }
-  logProviderOutcome(provider, 'invalid_result')
-  return { status: 'invalid_result' }
+  return { prompt, schema: outputSchema, read: (answer) => readWeek(answer, plan, refs) }
 }

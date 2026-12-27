@@ -1,7 +1,8 @@
 import { z } from 'zod'
 import type { AgentTurnStatus } from './agent'
-import { CLI_PROVIDERS } from './ai-provider'
+import type { ProviderRunStatus, RunCost } from './ai-provider'
 import { CAPTION_HASHTAG_LIMIT, CAPTION_VISIBLE_CHARACTERS } from './caption-lint'
+import { providerChoice } from './niche'
 import { CONTENT_FORMATS, MAX_CAPTION_LENGTH, MAX_SCRIPT_LENGTH, PLATFORMS, studioId } from './studio'
 
 /** AI-generated title, description and hashtags for a draft (YIN-64). Generating never saves, approves or publishes. */
@@ -34,9 +35,7 @@ export const generateFieldsRequest = z.strictObject({
   platform: z.enum(PLATFORMS),
   format: z.enum(CONTENT_FORMATS).nullable(),
   tone: z.enum(TONES),
-  provider: z.enum(CLI_PROVIDERS),
-  model: codexModelId,
-  effort: codexEffort.nullable(),
+  choice: providerChoice,
   fields: z.array(z.enum(CONTENT_FIELDS)).min(1).refine((fields) => new Set(fields).size === fields.length),
   /** The draft's caption and script. */
   brief: z.string().trim().max(MAX_CAPTION_LENGTH + MAX_SCRIPT_LENGTH + 2),
@@ -51,11 +50,13 @@ export const generateFieldsRequest = z.strictObject({
   })
 }).refine(({ brief, ideaId, slotId, imageIds }) => Boolean(brief || ideaId || slotId || imageIds.length),
   { path: ['brief'], message: 'A draft, linked idea, planned post or image is required' })
+  .refine(({ choice, imageIds }) => choice.provider !== 'openrouter' || imageIds.length === 0,
+    { path: ['imageIds'], message: 'OpenRouter runs are text only' })
 export type GenerateFieldsRequest = z.infer<typeof generateFieldsRequest>
 export type GeneratedFields = { title: string; description: string; hashtags: string[] }
 export type GenerateFieldsResult =
-  | { status: 'completed'; fields: Partial<GeneratedFields> }
-  | { status: Exclude<AgentTurnStatus, 'completed'> | 'invalid_result' | 'image_too_large' }
+  | { status: 'completed'; fields: Partial<GeneratedFields> } & RunCost
+  | { status: Exclude<ProviderRunStatus, 'completed'> | 'invalid_result' | 'image_too_large' } & RunCost
 
 /** The generated fields that repeat their previous text. The order and case of hashtags do not count. */
 export function unchangedFields(previous: GenerateFieldsRequest['current'], generated: Partial<GeneratedFields>): ContentField[] {

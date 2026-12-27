@@ -121,7 +121,7 @@ export const it: Messages = {
     week: {
       propose: 'Proponi piano',
       title: 'Proponi un piano',
-      hint: 'Codex o Claude Code propone gli slot che mancano in una settimana o in un mese, usando il tuo piano. Prima li controlli tu: nulla viene salvato, approvato o pubblicato finché non li aggiungi.',
+      hint: 'L’AI propone gli slot che mancano in una settimana o in un mese. Prima li controlli tu: nulla viene salvato, approvato o pubblicato finché non li aggiungi.',
       period: 'Periodo',
       periods: { week: 'Settimane', month: 'Mesi' },
       current: {
@@ -151,7 +151,7 @@ export const it: Messages = {
       again: 'Ricomincia',
       nothing: 'L’AI non ha proposto slot: considera questo periodo già coperto.',
       noGo: 'Il brief di nicchia è segnato No-go, quindi non si può proporre un piano. Cambia la decisione nel brief o aggiungi gli slot a mano.',
-      invalid: 'L’AI non ha restituito slot che rientrano nel periodo, nel brief e nelle tue idee. Riprova.',
+      invalid: 'L’AI non ha restituito slot utilizzabili: nessuno rientra nel periodo, nel brief e nelle tue idee, oppure la risposta è stata troncata. Prova con un periodo più breve o con un altro modello.',
       tooLong: 'Questo periodo ha già più slot di quanti ne entrano in una richiesta. Proponi una sola settimana o aggiungi gli slot a mano.'
     }
   },
@@ -608,7 +608,7 @@ export const it: Messages = {
     platforms: { instagram: 'Instagram' },
     ai: {
       heading: 'Genera con l’AI',
-      hint: 'Codex o Claude Code scrive titolo, descrizione e hashtag, usando il tuo piano. Riceve ciò che è elencato qui. I suggerimenti non vengono salvati, approvati o pubblicati finché non li applichi e salvi la bozza. Non garantiscono copertura.',
+      hint: 'L’AI scrive titolo, descrizione e hashtag. Riceve ciò che è elencato qui. I suggerimenti non vengono salvati, approvati o pubblicati finché non li applichi e salvi la bozza. Non garantiscono copertura.',
       model: 'Modello',
       reloadModels: 'Carica modelli',
       effort: 'Livello di ragionamento',
@@ -625,6 +625,7 @@ export const it: Messages = {
       context: 'Inviato all’AI',
       lookAtImages: (count: number): string => count === 1 ? 'Fai guardare all’AI l’immagine del post' : `Fai guardare all’AI le ${count} immagini del post`,
       textOnly: 'Questo modello non può guardare le immagini. Scegline un altro per usarle.',
+      openRouterTextOnly: 'SocialithOS invia a OpenRouter solo testo. Scegli un altro provider per usare le immagini.',
       noImages: 'Aggiungi immagini al post dalla libreria media: l’AI potrà guardarle per scrivere il testo.',
       contextImages: (count: number, total: number): string => `${count === 1 ? '1 immagine' : count < total ? `Le prime ${count} di ${total} immagini` : `${count} immagini`} del post, a dimensioni ridotte e senza dati sulla posizione`,
       contextDraft: 'Didascalia, script e formato di questa bozza, e i campi qui sotto',
@@ -774,8 +775,8 @@ export const it: Messages = {
     scenes: {
       heading: { reel: 'Scrivi le scene con l’AI', carousel: 'Scrivi le slide con l’AI' },
       hint: {
-        reel: 'Codex o Claude Code compila qui sotto l’etichetta del tema e fino a 4 scene, usando il tuo piano. Ogni scena resta sullo schermo 3 secondi, o di più quando la legge una voce. Controlla i testi, poi genera il video.',
-        carousel: 'Codex o Claude Code compila qui sotto l’etichetta del tema e fino a 8 slide, usando il tuo piano. Controlla i testi, poi genera le immagini.'
+        reel: 'L’AI compila qui sotto l’etichetta del tema e fino a 4 scene. Ogni scena resta sullo schermo 3 secondi, o di più quando la legge una voce. Controlla i testi, poi genera il video.',
+        carousel: 'L’AI compila qui sotto l’etichetta del tema e fino a 8 slide. Controlla i testi, poi genera le immagini.'
       },
       contextDraft: 'Didascalia e script di questa bozza, e i testi del modulo qui sotto',
       writesScript: 'Questa bozza non ha uno script, quindi l’AI ne scrive anche uno da leggere a voce. Arriva nella bozza solo se lo usi.',
@@ -1265,7 +1266,7 @@ export const it: Messages = {
   },
   openRouter: {
     heading: 'OpenRouter',
-    intro: 'Provider opzionale a pagamento per la validazione della nicchia e la diagnosi dei log. Le richieste sono addebitate sul tuo account OpenRouter.',
+    intro: 'Provider opzionale a pagamento per Content Studio, le proposte di piano, la validazione della nicchia e la diagnosi dei log. Le richieste sono addebitate sul tuo account OpenRouter.',
     configured: 'Key salvata',
     notConfigured: 'Nessuna key salvata',
     encryptionUnavailable: 'L’archiviazione sicura non è disponibile su questo sistema, quindi non è possibile salvare una key.',

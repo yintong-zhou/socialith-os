@@ -134,6 +134,13 @@ describe('runOpenRouterStructured', () => {
     expect(await run(mockFetch(response))).toEqual({ status: 'provider_error', answer: '', costUsd: null })
   })
 
+  it.each([
+    ['empty content', { choices: [{ message: { content: '' } }] }],
+    ['a generation error', { error: { code: 502 } }]
+  ])('keeps the reported cost of a charged answer with %s', async (_name, body) => {
+    expect(await run(mockFetch(json({ ...body, usage: { cost: 0.03 } })))).toEqual({ status: 'provider_error', answer: '', costUsd: '0.03' })
+  })
+
   it('returns provider_error when the network fails', async () => {
     const fetchFn = vi.fn<typeof fetch>(async () => { throw new TypeError('fetch failed: Bearer ' + KEY) })
     expect(await run(fetchFn)).toEqual({ status: 'provider_error', answer: '', costUsd: null })

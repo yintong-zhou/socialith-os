@@ -5,12 +5,11 @@ import { NativeSelect } from '@/components/ui/native-select'
 import { useI18n } from '@/i18n'
 import { cn } from '@/lib/utils'
 import { choiceProblem, cliModels, type AiDefaults, type AiDefaultsPatch } from '../../../../shared/ai-defaults'
-import { CLI_PROVIDERS, type OpenRouterModel, type OpenRouterModelsResult } from '../../../../shared/ai-provider'
+import { CLI_PROVIDERS } from '../../../../shared/ai-provider'
 import { ChoiceProblem, EffortSelect, ModelOptions, problemProps, useChoiceLabel, useCliStatus } from './model-select'
 import { SectionModels } from './section-models'
 import { useCliModels } from './use-cli-models'
-
-type OpenRouterStatus = Exclude<OpenRouterModelsResult['status'], 'completed'> | 'error'
+import { useOpenRouterModels } from './use-openrouter-models'
 
 /** One default model per provider (YIN-67) and an optional one per section (YIN-68). Lists load only on request: a CLI list takes that CLI's single session slot. */
 export function DefaultModels({ workspaceId }: { workspaceId: string }) {
@@ -23,9 +22,7 @@ export function DefaultModels({ workspaceId }: { workspaceId: string }) {
   const [defaults, setDefaults] = useState<AiDefaults>()
   const [message, setMessage] = useState<'saved' | 'error'>()
   const clis = { codex: useCliModels('codex', workspaceId), claude: useCliModels('claude', workspaceId) }
-  const [openRouterModels, setOpenRouterModels] = useState<OpenRouterModel[]>()
-  const [openRouterStatus, setOpenRouterStatus] = useState<OpenRouterStatus>()
-  const [loadingOpenRouter, setLoadingOpenRouter] = useState(false)
+  const { models: openRouterModels, status: openRouterStatus, loading: loadingOpenRouter, load: loadOpenRouter } = useOpenRouterModels()
 
   useEffect(() => {
     let active = true
@@ -39,20 +36,6 @@ export function DefaultModels({ workspaceId }: { workspaceId: string }) {
       setDefaults(await window.socialith.saveAiDefaults(patch))
       setMessage('saved')
     } catch { setMessage('error') }
-  }
-
-  async function loadOpenRouter() {
-    setLoadingOpenRouter(true)
-    setOpenRouterStatus(undefined)
-    try {
-      // Checked on each click: the key can change in the card on this page. No key, no network call.
-      const { configured } = await window.socialith.inspectOpenRouter()
-      if (!configured) { setOpenRouterModels(undefined); setOpenRouterStatus('not_configured'); return }
-      const listed = await window.socialith.listOpenRouterModels()
-      if (listed.status === 'completed') setOpenRouterModels(listed.models)
-      else setOpenRouterStatus(listed.status)
-    } catch { setOpenRouterStatus('error') }
-    finally { setLoadingOpenRouter(false) }
   }
 
   const openRouter = defaults?.openRouter ?? null

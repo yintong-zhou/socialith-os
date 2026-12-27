@@ -39,7 +39,7 @@ it('counts months in calendar dates, whatever their length', () => {
 })
 
 it('accepts a month only from its first day', () => {
-  const request = { start: '2027-01-18', period: 'week', timeZone: 'UTC', provider: 'codex', model: 'gpt-synthetic', effort: null }
+  const request = { start: '2027-01-18', period: 'week', timeZone: 'UTC', choice: { provider: 'codex', model: 'gpt-synthetic' } }
   expect(proposeWeekRequest.safeParse(request).success).toBe(true)
   expect(proposeWeekRequest.safeParse({ ...request, period: 'month' }).success).toBe(false)
   expect(proposeWeekRequest.safeParse({ ...request, period: 'month', start: '2027-01-01' }).success).toBe(true)

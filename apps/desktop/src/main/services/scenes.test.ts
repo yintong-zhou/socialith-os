@@ -8,11 +8,12 @@ import { generateScenesRequest, MAX_SPOKEN_LENGTH, type GenerateScenesRequest } 
 import { MAX_CAPTION_LENGTH, MAX_SCRIPT_LENGTH } from '../../shared/studio'
 import { studioRenderInput } from '../../shared/studio-render'
 import { MAX_PROMPT_LENGTH } from '../agents/codex'
+import { runJob } from '../agents/structured-runner'
 import { openStore, type Store } from '../storage/store'
 import { ensureWorkspace } from './drafts'
-import { saveNicheBrief, setNicheDecision } from './niche-validation'
+import { cliRunner, saveNicheBrief, setNicheDecision } from './niche-validation'
 import { addResearchIdea } from './research'
-import { generateScenes, readScenes, scenesPrompt } from './scenes'
+import { prepareScenes, readScenes, scenesPrompt } from './scenes'
 
 let directory: string
 let store: Store
@@ -25,7 +26,7 @@ beforeEach(() => {
 afterEach(() => { store.close(); rmSync(directory, { recursive: true, force: true }) })
 
 const reel: GenerateScenesRequest = {
-  format: 'reel', provider: 'codex', model: 'gpt-synthetic', effort: 'low', brief: 'Nine days with one lens.', ideaId: null, slotId: null, script: false, voice: false, current: null
+  format: 'reel', choice: { provider: 'codex', model: 'gpt-synthetic', effort: 'low' }, brief: 'Nine days with one lens.', ideaId: null, slotId: null, script: false, voice: false, current: null
 }
 const carousel: GenerateScenesRequest = { ...reel, format: 'carousel' }
 const panel = { headline: 'One lens, nine days', body: 'The other two stayed home.' }
@@ -34,8 +35,16 @@ const profile: NicheBriefFields = {
   niche: 'Travel photos', audience: 'Hand luggage only', positioning: 'Tested in the field', voice: 'Dry and direct', pillars: ['Kit', 'Light', 'Places'],
   formats: [1, 2, 3].map((n) => ({ name: 'Excluded format ' + n, description: 'Excluded', cadence: 'weekly' }))
 }
+type Sessions = Parameters<typeof cliRunner>[0]
+/** Prepares and runs one job on a CLI, as content-ai-ipc.ts does behind the provider gate. */
+async function generateScenes(from: Store, session: Sessions, turnId: string, workspace: string, input: GenerateScenesRequest, locale: 'en' | 'it', skills: string[]) {
+  const { choice } = input
+  if (choice.provider === 'openrouter') throw new Error('Not a CLI provider')
+  const job = prepareScenes(from, workspace, input, locale, skills)
+  return runJob(cliRunner(session, turnId, workspace, locale, choice), choice.provider, job)
+}
 function sessions(text: string, status: 'completed' | 'cancelled' = 'completed') {
-  return { start: vi.fn<Parameters<typeof generateScenes>[1]['start']>(async (_id, turn, _onText, options) => {
+  return { start: vi.fn<Sessions['start']>(async (_id, turn, _onText, options) => {
     expect(turn.tools).toEqual([])
     options?.structured?.onAnswer(text)
     return status
