@@ -184,8 +184,15 @@ function AppShell({ profile, onProfileChange, theme, onToggleTheme }: AppShellPr
   function renderPage(id: string): ReactNode {
     const [module, pageWorkspaceId = workspaceId] = id.split(':') as [ModuleId, string?]
     const workspace = workspaces?.find((item) => item.id === pageWorkspaceId)
+    const withoutWorkspace = (
+      <section className="space-y-4">
+        <h1 className="text-page-title">{m.nav[module]}</h1>
+        {workspaces ? <WorkspaceForm onCreate={createWorkspace} /> : workspaceLoading}
+      </section>
+    )
     if (module === 'overview') return (
       <OverviewPage workspace={workspace} workspacesLoading={!workspaces && workspaceLoading} refresh={calendarRefresh}
+        onCreateWorkspace={createWorkspace}
         onNavigate={navigate} onOpenAccounts={() => navigate('settings', 'workspaces')} onReview={setReviewDraftId}
         onEdit={(draftId) => openDraft(workspaceId, { draftId })} onOpenPlan={(at) => openStrategy('plan', at)}
         onOpenCalendar={(at) => { setCalendarAt(at); setActive('publishing') }} />
@@ -230,26 +237,16 @@ function AppShell({ profile, onProfileChange, theme, onToggleTheme }: AppShellPr
           }} />
         ) : <StrategyPage workspace={workspace} workspaces={workspaces ?? []} onOpenSettings={(section) => navigate('settings', section)} />} />
       </div>
-    ) : (
-      <section className="space-y-4">
-        <h1 className="text-page-title">{m.nav.strategy}</h1>
-        {workspaces ? <WorkspaceForm onCreate={createWorkspace} /> : workspaceLoading}
-      </section>
-    )
-    if (module === 'publishing') return (
+    ) : withoutWorkspace
+    if (module === 'publishing') return workspace ? (
       <EditorialCalendar workspace={workspace} refresh={calendarRefresh} initialAt={calendarAt} onReview={setReviewDraftId} publishing={{
         onRecord: (reviewId) => { setRecordReviewId(reviewId); setActive('analytics') }, onOpenPlan: () => openStrategy('plan')
       }} />
-    )
+    ) : withoutWorkspace
     if (module === 'analytics') return workspace ? (
       <AnalyticsPage workspace={workspace} initialReviewId={recordReviewId}
         onOpenPublishing={() => navigate('publishing')} onOpenAccounts={() => navigate('settings', 'workspaces')} />
-    ) : (
-      <section className="space-y-4">
-        <h1 className="text-page-title">{m.nav.analytics}</h1>
-        {workspaces ? <WorkspaceForm onCreate={createWorkspace} /> : workspaceLoading}
-      </section>
-    )
+    ) : withoutWorkspace
     return (
       <EmptyState
         icon={modules.find((item) => item.id === module)!.icon}

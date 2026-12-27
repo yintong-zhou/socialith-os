@@ -100,7 +100,7 @@ export function AiScenes({ draft: { workspaceId, fields, idea, slot }, format, v
           <p className="text-label">{context.context}</p>
           <ul className="list-disc space-y-1 break-words pl-5 text-caption text-text-secondary">
             <li>{t.contextDraft}</li>
-            {slot && <li>{context.contextSlot(slot.angle)}</li>}
+            {slot && <li>{context.contextSlot([slot.angle, slot.pillar, slot.recurringFormat].filter(Boolean).join(' · '))}</li>}
             {idea && <li>{context.contextIdea(idea.title)}</li>}
             <li>{!nicheBrief ? context.briefMissing : nicheBrief.decision === 'no_go' ? context.briefNoGo : context.contextBrief(nicheBrief.niche)}</li>
           </ul>

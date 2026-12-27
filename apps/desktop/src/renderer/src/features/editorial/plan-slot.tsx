@@ -36,5 +36,5 @@ export function PublishedBefore({ value }: { value: EditorialEntry['publishedBef
 
 export function SlotSummary({ slot }: { slot: Pick<PlanSlot, 'pillar' | 'recurringFormat' | 'postType'> }) {
   const { m } = useI18n()
-  return <>{slot.pillar} · {slot.recurringFormat} · {m.studio.formats[slot.postType]}</>
+  return [slot.pillar, slot.recurringFormat, m.studio.formats[slot.postType]].filter(Boolean).join(' · ')
 }

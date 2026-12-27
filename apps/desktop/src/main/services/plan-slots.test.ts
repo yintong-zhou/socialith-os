@@ -78,6 +78,17 @@ it('takes the pillar and the recurring format from the brief and keeps them when
   expect(() => savePlanSlot(store, workspaceId, slot.id, input)).toThrow(code('slotOutsideBrief'))
 })
 
+it('plans a post without a brief, and takes a pillar once there is one', () => {
+  const blank = { ...input, pillar: '', recurringFormat: '' }
+  const slot = savePlanSlot(store, other, null, blank)
+  expect(listPlanSlots(store, other)).toEqual([slot])
+  expect(slot).toMatchObject({ pillar: '', recurringFormat: '', angle: input.angle })
+  expect(() => savePlanSlot(store, other, slot.id, input)).toThrow(code('slotOutsideBrief'))
+  saveBrief(other)
+  expect(savePlanSlot(store, other, slot.id, input)).toMatchObject({ pillar: 'Light', recurringFormat: 'Quick lesson' })
+  expect(savePlanSlot(store, other, slot.id, blank)).toMatchObject({ pillar: '', recurringFormat: '' })
+})
+
 it('gives a slot one draft, keeps it from deletion and stores no draft when the slot is taken', async () => {
   const ideaId = saveIdea(workspaceId)
   const slot = savePlanSlot(store, workspaceId, null, input)

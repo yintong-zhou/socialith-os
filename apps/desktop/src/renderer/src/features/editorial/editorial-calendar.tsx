@@ -100,7 +100,7 @@ function Agenda({ rows, title, empty, now, timeZone, allMonths = false, busyId, 
  * every post in one state. Archived drafts can be restored there.
  */
 export function EditorialCalendar({ workspace, refresh, initialAt, onReview, planning, publishing }: {
-  workspace: StudioWorkspace | undefined; refresh: number
+  workspace: StudioWorkspace; refresh: number
   /** Opens the month of this moment instead of the current one. */
   initialAt?: number
   onReview: (id: string) => void
@@ -112,7 +112,7 @@ export function EditorialCalendar({ workspace, refresh, initialAt, onReview, pla
 })) {
   const { locale, m } = useI18n()
   const { editorial, plan, studio } = m
-  const workspaceId = workspace?.id
+  const workspaceId = workspace.id
   const [timeZone, setTimeZone] = useState(deviceTimeZone)
   const [month, setMonth] = useState(() => currentMonth(deviceTimeZone, initialAt))
   const [view, setView] = useState<'month' | 'list'>(planning ? 'month' : 'list')
@@ -140,7 +140,6 @@ export function EditorialCalendar({ workspace, refresh, initialAt, onReview, pla
   const heading = useRef<HTMLHeadingElement>(null)
 
   useEffect(() => {
-    if (!workspaceId) return
     let active = true
     void Promise.all([
       window.socialith.listEditorialCalendar(workspaceId), window.socialith.listPlanSlots(workspaceId), window.socialith.listArchivedDrafts(workspaceId)
@@ -167,7 +166,7 @@ export function EditorialCalendar({ workspace, refresh, initialAt, onReview, pla
   }
 
   async function exportPost(entry: EditorialEntry): Promise<void> {
-    if (!workspaceId || !entry.review || busyId) return
+    if (!entry.review || busyId) return
     setBusyId(entry.draftId)
     setError(undefined)
     setNotice('')
@@ -187,7 +186,7 @@ export function EditorialCalendar({ workspace, refresh, initialAt, onReview, pla
   }
 
   async function restore(draftId: string): Promise<void> {
-    if (!workspaceId || busyId) return
+    if (busyId) return
     setBusyId(draftId)
     setError(undefined)
     setNotice('')
@@ -210,8 +209,6 @@ export function EditorialCalendar({ workspace, refresh, initialAt, onReview, pla
     }
   }
 
-  if (!workspace) return <div className="space-y-2"><h1 className="text-page-title">{m.nav.publishing}</h1>
-    <p>{editorial.noWorkspace}</p></div>
   const byZone = wallTimeFormatter(timeZone)
   const monthLabel = new Intl.DateTimeFormat(intlLocale[locale], { timeZone: 'UTC', month: 'long', year: 'numeric' }).format(month)
   const monthKey = new Date(month).toISOString().slice(0, 7)
@@ -298,7 +295,6 @@ export function EditorialCalendar({ workspace, refresh, initialAt, onReview, pla
       {planning && opened !== undefined && <SlotDialog key={opened?.id ?? 'new'} workspaceId={workspace.id} slot={opened} timeZone={timeZone}
         entry={entries.find(({ draftId }) => draftId === opened?.draftId)}
         onClose={() => setOpened(undefined)} onChanged={reload} onStudio={(slot) => leaveTo(() => planning.onStudio(slot))}
-        onOpenStrategy={() => leaveTo(planning.onOpenBrief)}
         onReview={(id) => leaveTo(() => onReview(id))} />}
     </div>
   )

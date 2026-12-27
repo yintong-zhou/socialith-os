@@ -52,7 +52,7 @@ export function weekPrompt({ period, brief, slots, ideas, days, earliest, timeZo
   const weekday = new Intl.DateTimeFormat('en', { timeZone: 'UTC', weekday: 'long' })
   const { niche, audience, positioning, pillars, formats } = brief
   const existing = slots.map(({ planned, pillar, recurringFormat, postType, angle }) =>
-    ({ local: wallTime(formatter, planned.at).slice(0, 16), pillar, recurringFormat, postType, angle }))
+    ({ local: wallTime(formatter, planned.at).slice(0, 16), pillar: pillar || undefined, recurringFormat: recurringFormat || undefined, postType, angle }))
   const { angle, plan: planRules } = SKILL_RULES['ig-plan'].rules
   const guided = skills.includes('ig-plan')
   const rows = ideas.map(({ title }, index) => ({ ref: String(index + 1), title }))

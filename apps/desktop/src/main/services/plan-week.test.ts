@@ -74,7 +74,7 @@ describe('what a proposal sends', () => {
     saveNicheBrief(store, other, { ...brief, niche: 'Foreign niche' })
     savePlanSlot(store, workspaceId, null, stored)
     // Sunday 23:30 in Rome is still inside the week, Monday 00:30 is not, whatever the UTC date says.
-    savePlanSlot(store, workspaceId, null, { ...stored, planned: { local: '2027-01-24T23:30', timeZone }, angle: 'Last minute' })
+    savePlanSlot(store, workspaceId, null, { ...stored, planned: { local: '2027-01-24T23:30', timeZone }, pillar: '', recurringFormat: '', angle: 'Last minute' })
     savePlanSlot(store, workspaceId, null, { ...stored, planned: { local: '2027-01-25T00:30', timeZone }, angle: 'Next week' })
     savePlanSlot(store, other, null, { ...stored, angle: 'Foreign slot' })
     const drafted = savePlanSlot(store, workspaceId, null, { ...stored, angle: 'Drafted' })
@@ -91,6 +91,7 @@ describe('what a proposal sends', () => {
     const slots = sent(session, 'Existing slots') as { local: string; angle: string }[]
     expect(slots.map(({ angle }) => angle).sort()).toEqual(['Drafted', 'Last minute', 'Tripod in the wind'])
     expect(slots).toContainEqual({ local: '2027-01-20T18:00', pillar: 'Gear', recurringFormat: 'Field notes', postType: 'reel', angle: 'Tripod in the wind' })
+    expect(slots).toContainEqual({ local: '2027-01-24T23:30', postType: 'reel', angle: 'Last minute' })
     expect(sent(session, 'Days')).toEqual(['Monday 2027-01-18', 'Tuesday 2027-01-19', 'Wednesday 2027-01-20', 'Thursday 2027-01-21',
       'Friday 2027-01-22', 'Saturday 2027-01-23', 'Sunday 2027-01-24'])
     expect(promptOf(session)).not.toMatch(/Excluded|Foreign|Archived|Dropped|Next week/)

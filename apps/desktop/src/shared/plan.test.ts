@@ -19,9 +19,11 @@ it('requires a date, a one-line angle and a known post type', () => {
     planned: { local: '2027-01-19T09:30', timeZone: 'Europe/Rome' }, pillar: 'Light', recurringFormat: 'Quick lesson', postType: 'reel', angle: ' Arrive early ', ideaId: null
   }
   expect(planSlotInput.parse(input).angle).toBe('Arrive early')
-  for (const change of [{ planned: null }, { angle: ' ' }, { angle: 'Two\nlines' }, { angle: 'x'.repeat(201) }, { postType: 'story' }, { pillar: '' }, { approved: true }]) {
+  for (const change of [{ planned: null }, { angle: ' ' }, { angle: 'Two\nlines' }, { angle: 'x'.repeat(201) }, { postType: 'story' }, { pillar: 'Two\nlines' }, { approved: true }]) {
     expect(planSlotInput.safeParse({ ...input, ...change }).success).toBe(false)
   }
+  // Without a brief there is no pillar and no recurring format.
+  expect(planSlotInput.parse({ ...input, pillar: '', recurringFormat: '' })).toMatchObject({ pillar: '', recurringFormat: '' })
 })
 
 it('counts weeks in calendar dates, across years and clock changes', () => {

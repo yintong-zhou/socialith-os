@@ -44,6 +44,8 @@ export function SlotFields({ value, onChange, stored, brief, ideas, disabled, li
   const { m } = useI18n()
   const { plan, studio } = m
   const timeId = useId()
+  const pillars = withStored(brief?.pillars ?? [], stored?.pillar)
+  const formats = withStored(brief?.formats.map(({ name }) => name) ?? [], stored?.recurringFormat)
   const set = (change: Partial<SlotForm>) => onChange({ ...value, ...change })
   return <>
     <div className="flex flex-wrap items-end gap-3">
@@ -53,22 +55,23 @@ export function SlotFields({ value, onChange, stored, brief, ideas, disabled, li
       </div>
       <TimeZoneSelect value={value.zone} onChange={(zone) => set({ zone })} disabled={disabled} />
     </div>
-    <div className="grid gap-4 sm:grid-cols-2">
+    {/* Without a brief there is nothing to choose from. */}
+    {(pillars.length > 0 || formats.length > 0) && <div className="grid gap-4 sm:grid-cols-2">
       <label className="grid gap-1 text-label">
         {plan.pillar}
-        <NativeSelect className="w-full" required value={value.pillar} disabled={disabled} onChange={(event) => set({ pillar: event.target.value })}>
-          <option value="">{plan.choose}</option>
-          {withStored(brief?.pillars ?? [], stored?.pillar).map((pillar) => <option key={pillar} value={pillar}>{pillar}</option>)}
+        <NativeSelect className="w-full" value={value.pillar} disabled={disabled} onChange={(event) => set({ pillar: event.target.value })}>
+          <option value="">{plan.none}</option>
+          {pillars.map((pillar) => <option key={pillar} value={pillar}>{pillar}</option>)}
         </NativeSelect>
       </label>
       <label className="grid gap-1 text-label">
         {plan.recurringFormat}
-        <NativeSelect className="w-full" required value={value.recurringFormat} disabled={disabled} onChange={(event) => set({ recurringFormat: event.target.value })}>
-          <option value="">{plan.choose}</option>
-          {withStored(brief?.formats.map(({ name }) => name) ?? [], stored?.recurringFormat).map((name) => <option key={name} value={name}>{name}</option>)}
+        <NativeSelect className="w-full" value={value.recurringFormat} disabled={disabled} onChange={(event) => set({ recurringFormat: event.target.value })}>
+          <option value="">{plan.none}</option>
+          {formats.map((name) => <option key={name} value={name}>{name}</option>)}
         </NativeSelect>
       </label>
-    </div>
+    </div>}
     <label className="grid gap-1 text-label">
       {plan.angle}
       <Input required maxLength={MAX_ANGLE_LENGTH} placeholder={plan.angleExample} value={value.angle} disabled={disabled}

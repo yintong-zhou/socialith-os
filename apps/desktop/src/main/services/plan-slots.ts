@@ -29,7 +29,7 @@ export function requireSlot(db: Reader, workspaceId: string, slotId: string): ty
   return slot
 }
 
-/** Adds a slot, or changes the one named by `slotId`. Pillar and recurring format come from the brief, or stay as they were. */
+/** Adds a slot, or changes the one named by `slotId`. Pillar and recurring format come from the brief, stay as they were, or are empty. */
 export function savePlanSlot(store: Store, workspaceId: string, slotId: string | null, input: PlanSlotInput): PlanSlot {
   const planned = resolvePlannedTime(input.planned)!
   const { pillar, recurringFormat, postType, angle, ideaId } = input
@@ -38,8 +38,8 @@ export function savePlanSlot(store: Store, workspaceId: string, slotId: string |
     const current = slotId ? requireSlot(tx, workspaceId, slotId) : undefined
     const brief = tx.select({ pillars: nicheBriefs.pillars, formats: nicheBriefs.formats }).from(nicheBriefs)
       .where(eq(nicheBriefs.workspaceId, workspaceId)).get()
-    if ((pillar !== current?.pillar && !brief?.pillars.includes(pillar)) ||
-        (recurringFormat !== current?.recurringFormat && !brief?.formats.some(({ name }) => name === recurringFormat))) {
+    if ((pillar && pillar !== current?.pillar && !brief?.pillars.includes(pillar)) ||
+        (recurringFormat && recurringFormat !== current?.recurringFormat && !brief?.formats.some(({ name }) => name === recurringFormat))) {
       throw new StudioFailure('slotOutsideBrief')
     }
     // The first save handed the idea and the post type to the draft.

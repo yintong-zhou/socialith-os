@@ -139,7 +139,7 @@ export function AiFields({ workspaceId, fields, imageIds, idea, slot, disabled, 
           <ul className="list-disc space-y-1 break-words pl-5 text-caption text-text-secondary">
             <li>{t.contextDraft}</li>
             {images.length > 0 && <li>{t.contextImages(images.length, imageIds.length)}</li>}
-            {slot && <li>{t.contextSlot(slot.angle)}</li>}
+            {slot && <li>{t.contextSlot([slot.angle, slot.pillar, slot.recurringFormat].filter(Boolean).join(' · '))}</li>}
             {idea && <li>{t.contextIdea(idea.title)}</li>}
             <li>{!nicheBrief ? t.briefMissing : nicheBrief.decision === 'no_go' ? t.briefNoGo : t.contextBrief(nicheBrief.niche)}</li>
           </ul>

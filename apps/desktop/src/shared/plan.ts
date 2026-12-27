@@ -10,11 +10,12 @@ export const MAX_ANGLE_LENGTH = 200
 /**
  * One place in the weekly plan (YIN-72): a time to fill with a post, before any draft exists. It approves and publishes nothing.
  * `recurringFormat` is a format of the niche brief, such as "Quick lesson"; `postType` is image, carousel or reel.
+ * Pillar and recurring format are optional, so a plan can start without a brief: '' where there is none.
  */
 export const planSlotInput = z.strictObject({
   planned: editorialPlan.unwrap(),
-  pillar: line(NICHE_LIMITS.pillar),
-  recurringFormat: line(NICHE_LIMITS.formatName),
+  pillar: line(NICHE_LIMITS.pillar).or(z.literal('')),
+  recurringFormat: line(NICHE_LIMITS.formatName).or(z.literal('')),
   postType: z.enum(CONTENT_FORMATS),
   angle: line(MAX_ANGLE_LENGTH),
   ideaId: studioId.nullable()
@@ -24,7 +25,7 @@ export type PlanSlotInput = z.infer<typeof planSlotInput>
 export type PlanSlot = {
   id: string
   planned: PlannedTime
-  /** Text copied from the brief: a later change of the brief does not reach it. */
+  /** Text copied from the brief, or '': a later change of the brief does not reach it. */
   pillar: string
   recurringFormat: string
   postType: ContentFormat

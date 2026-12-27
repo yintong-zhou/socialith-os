@@ -74,7 +74,8 @@ const rules: Record<ContentField, string> = {
 export type DraftContext = {
   profile?: Pick<NicheBriefFields, 'niche' | 'audience' | 'positioning' | 'voice' | 'pillars'>
   idea?: Pick<ResearchReference, 'title' | 'evidence'>
-  slot?: Pick<PlanSlot, 'angle' | 'pillar' | 'recurringFormat'>
+  /** Without the pillar or the recurring format when the slot has none. */
+  slot?: Pick<PlanSlot, 'angle'> & { pillar?: string | undefined; recurringFormat?: string | undefined }
 }
 
 /** Reads the context from the active workspace, and refuses an idea or a slot of another one. */
@@ -93,7 +94,7 @@ export function readContext(store: Store, workspaceId: string, { ideaId, slotId 
   }
   if (slotId) {
     const { angle, pillar, recurringFormat } = requireSlot(store.db, workspaceId, slotId)
-    context.slot = { angle, pillar, recurringFormat }
+    context.slot = { angle, pillar: pillar || undefined, recurringFormat: recurringFormat || undefined }
   }
   return context
 }
@@ -106,7 +107,7 @@ export function contextRules({ profile, idea, slot }: DraftContext, { images = 0
       ' Do not invent results, statistics, prices, offers, quotes or claims. Never promise reach, ranking or growth.',
     ...(profile ? [`The account profile's voice leads${tone ? '; the selected tone only shades it' : ''}. Make that voice audible in at least one sentence, without adding facts for it. Write for its audience and positioning. Keep to a pillar when one fits, never force one, and do not list the pillars in the text. The profile is not a source of facts about the post.`] : []),
     ...(idea ? ["The linked idea describes someone else's content. Use it for topic and angle. Do not copy its wording, and never present its numbers or results as the account's own."] : []),
-    ...(slot ? ['The planned post is what the operator decided to publish: write about its angle, within its pillar and in the spirit of its recurring format. The draft brief wins where they differ. The plan is not a source of facts: with nothing else to go on, stay general instead of inventing details.'] : [])
+    ...(slot ? ['The planned post is what the operator decided to publish: write about its angle, within its pillar and in the spirit of its recurring format when it has them. The draft brief wins where they differ. The plan is not a source of facts: with nothing else to go on, stay general instead of inventing details.'] : [])
   ]
 }
 

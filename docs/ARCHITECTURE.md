@@ -101,7 +101,7 @@ erDiagram
 
 | Entity | Meaning | Invariants |
 | --- | --- | --- |
-| **Workspace** | The brand and the unit of isolation. | Every service call carries a workspace id. Nothing is shared across workspaces by default. A workspace can hold several accounts. Deleting it deletes everything it owns except its audit events ([DATABASE §4](DATABASE.md#deleting-a-workspace)). |
+| **Workspace** | The brand and the unit of isolation. | Every service call carries a workspace id. Nothing is shared across workspaces by default. A workspace works without an account and can hold several. Deleting it deletes everything it owns except its audit events ([DATABASE §4](DATABASE.md#deleting-a-workspace)). |
 | **Account** | A social account on one platform. | Platform, external id and status. Credentials by reference only. Instagram is the only platform in the MVP. Today a record holds the platform, the username and an optional role in the strategy. The external id, status and credentials come with the connection (YIN-62). |
 | **Credential** | A pointer to a secret in the OS keychain. | The secret is never stored in the database, never sent to the renderer, a prompt, a log or an MCP response. |
 | **Content** | An idea or piece of work and its lifecycle. | Owned by one workspace. Its content lives in versions. |

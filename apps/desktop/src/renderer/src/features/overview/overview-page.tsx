@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { WorkspaceForm } from '@/features/content-studio/content-studio'
 import { StateBadge } from '@/features/editorial/plan-slot'
 import { intlLocale, useI18n } from '@/i18n'
 import { animeEase, reducedMotionQuery } from '@/lib/motion'
@@ -73,11 +74,12 @@ function useWork(workspaceId: string | undefined, refresh: number): { result: St
   }
 }
 
-export function OverviewPage({ workspace, workspacesLoading, refresh, onNavigate, onOpenAccounts, onOpenPlan, ...open }: {
+export function OverviewPage({ workspace, workspacesLoading, refresh, onCreateWorkspace, onNavigate, onOpenAccounts, onOpenPlan, ...open }: {
   workspace?: StudioWorkspace
-  /** Shown in place of the next actions while the workspaces are not known yet. */
+  /** Shown in place of the next actions while the workspaces are not known yet. False once they are. */
   workspacesLoading: ReactNode
   refresh: number
+  onCreateWorkspace: (name: string) => Promise<void>
   onOpenAccounts: () => void
   /** Opens the editorial plan in Strategy, on the month of `at`. */
   onOpenPlan: (at?: number) => void
@@ -86,6 +88,8 @@ export function OverviewPage({ workspace, workspacesLoading, refresh, onNavigate
   const o = m.overview
   const work = useWork(workspace?.id, refresh)
   const root = useRef<HTMLDivElement>(null)
+  /** There is surely no workspace yet: only its form makes sense. */
+  const starting = !workspace && !workspacesLoading
 
   // One entrance per visit: blocks fade and rise 4px in reading order. Set before paint, so nothing flashes.
   useLayoutEffect(() => {
@@ -104,36 +108,44 @@ export function OverviewPage({ workspace, workspacesLoading, refresh, onNavigate
           <h1 className="text-page-title">{o.title}</h1>
           <p className="mt-1 text-text-secondary">{o.subtitle}</p>
         </div>
-        <Button onClick={() => onNavigate('contentStudio')}>
+        {!starting && <Button onClick={() => onNavigate('contentStudio')}>
           <Plus aria-hidden />
           {o.createContent}
-        </Button>
+        </Button>}
       </div>
 
-      <div data-enter className="grid grid-cols-1 gap-5 @5xl:grid-cols-12">
-        <Card className="@5xl:col-span-8">
-          <h2 className="text-card-title">{o.performance.title}</h2>
-          <p className="mt-2 mb-4 text-text-secondary">{o.performance.intro}</p>
-          {workspace ? <PerformanceTable key={workspace.id} workspaceId={workspace.id} accounts={workspace.accounts} refresh={refresh}
-            onOpenAnalytics={() => onNavigate('analytics')} onOpenAccounts={onOpenAccounts} />
-            : !workspacesLoading && <p>{o.performance.noWorkspace}</p>}
+      {starting ? (
+        <Card className="grid gap-4">
+          <div>
+            <h2 className="text-section-title">{o.start.title}</h2>
+            <p className="mt-1 max-w-prose text-text-secondary">{o.start.body}</p>
+          </div>
+          <WorkspaceForm onCreate={onCreateWorkspace} />
         </Card>
-        <Card className="@5xl:col-span-4">
-          <h2 className="text-card-title">{o.actions.title}</h2>
-          <p className="mt-2 mb-4 text-text-secondary">{o.actions.intro}</p>
-          {workspace ? <WorkResult {...work}>{(value) => <NextActions work={value} onNavigate={onNavigate} {...open} />}</WorkResult>
-            : workspacesLoading || <p>{o.actions.noWorkspace}</p>}
-        </Card>
-      </div>
-
-      <Card data-enter className="p-0">
-        <div className="flex flex-wrap items-center justify-between gap-3 p-5">
-          <h2 className="text-card-title">{o.upcoming.title}</h2>
-          <TextLink onClick={() => onOpenPlan()}>{o.upcoming.openCalendar}</TextLink>
+      ) : <>
+        <div data-enter className="grid grid-cols-1 gap-5 @5xl:grid-cols-12">
+          <Card className="@5xl:col-span-8">
+            <h2 className="text-card-title">{o.performance.title}</h2>
+            <p className="mt-2 mb-4 text-text-secondary">{o.performance.intro}</p>
+            {workspace && <PerformanceTable key={workspace.id} workspaceId={workspace.id} accounts={workspace.accounts} refresh={refresh}
+              onOpenAnalytics={() => onNavigate('analytics')} onOpenAccounts={onOpenAccounts} />}
+          </Card>
+          <Card className="@5xl:col-span-4">
+            <h2 className="text-card-title">{o.actions.title}</h2>
+            <p className="mt-2 mb-4 text-text-secondary">{o.actions.intro}</p>
+            {workspace ? <WorkResult {...work}>{(value) => <NextActions work={value} onNavigate={onNavigate} {...open} />}</WorkResult>
+              : workspacesLoading}
+          </Card>
         </div>
-        {workspace ? <WorkResult {...work} className="mx-5 mb-5">{(value) => <UpcomingContent work={value} onReview={open.onReview} onOpenPlan={onOpenPlan} />}</WorkResult>
-          : !workspacesLoading && <p className="px-5 pb-5">{o.upcoming.noWorkspace}</p>}
-      </Card>
+
+        <Card data-enter className="p-0">
+          <div className="flex flex-wrap items-center justify-between gap-3 p-5">
+            <h2 className="text-card-title">{o.upcoming.title}</h2>
+            <TextLink onClick={() => onOpenPlan()}>{o.upcoming.openCalendar}</TextLink>
+          </div>
+          {workspace && <WorkResult {...work} className="mx-5 mb-5">{(value) => <UpcomingContent work={value} onReview={open.onReview} onOpenPlan={onOpenPlan} />}</WorkResult>}
+        </Card>
+      </>}
     </div>
   )
 }
