@@ -45,14 +45,14 @@ The first row decides. Pilot accounts are run to grow and earn, so a voice that 
 
 - Before every voice, the confirmation of ADR 0008 shows the full text that leaves the computer, the voice, the number of characters and the cost at list price, marked as an estimate. A plan pays with credits, and some voices cost more.
 - The confirmation also says that commercial use needs a paid plan. The app cannot check the plan with a key limited in this way.
-- One confirmation covers only the requests it counts, normally one. The app never retries by itself, because a request that timed out may still be billed.
+- One confirmation covers one request. The app never retries by itself, because a request that timed out may still be billed.
 - After the run, the app shows the `character-cost` that ElevenLabs returns, without turning it into money. If it is missing, the app says "cost unavailable".
 
 ### Timing
 
 - The AI writes the spoken text **for each scene**, and the operator can edit it.
 - Each scene lasts as long as its piece of the audio, and at least 3 seconds. A shorter piece is filled with silence, so the picture and the voice stay together. One request to `/v1/text-to-speech/{voice_id}/with-timestamps` covers the whole Reel. A scene ends when the next one starts to speak, so the pause stays with it and no word is cut. The last scene keeps 0.4 seconds of silence.
-- If `eleven_v4` does not return timings, the app sends one request per scene, and the confirmation says how many. This is not built: the first real response will say whether it is needed. Until then such a recording is kept and cannot go into a Reel.
+- `eleven_v4` returns timings (checked on 2026-12-27, see below), so the planned fallback with one request per scene is dropped. A recording without timings is kept and cannot go into a Reel.
 - If the timings do not match the text, the app keeps the audio, which is already paid for, and says that it could not time the scenes. It does not guess.
 - Spoken text should be about 10 to 12 words per scene. At the speed measured above that is about 5 seconds per scene and 20 seconds for four scenes, inside the current rule of 15 to 45 seconds. ElevenLabs may read faster or slower.
 
@@ -74,14 +74,22 @@ The first row decides. Pilot accounts are run to grow and earn, so a voice that 
 
 The timing, the audio file and the FFmpeg step can be built and tested with a synthetic file, before any account or cost.
 
+## Checked with a real key
+
+On 2026-12-27 the owner made two recordings in the app, each with two scenes in Italian. The first has 39 plain characters. The second has 120, with accents, apostrophes and a digit.
+
+- `eleven_v4` returned one start and one end for each character. They match the text that was sent, digit included, and the app cut the scenes from them both times.
+- `character-cost` was `31` and `96`. It is a whole number and not a count of characters: both fit 0.8 for each character. The app keeps showing it as it comes.
+- Eleven words took about 4 seconds, a little faster than the local voice measured above. Four scenes of that length last about 16 seconds, close to the lower end of the 15 to 45 rule.
+
 ## Not verified
 
-- That `eleven_v4` returns timings, and whether they cost more. The [endpoint page](https://elevenlabs.io/docs/api-reference/text-to-speech/convert-with-timestamps) does not say. OpenRouter lists word and character timings for this model, so we expect it to.
-- The format of `character-cost`.
+- Timings of a text with symbols or emoji, and of a full-length script. If they do not match the text, the app says so.
+- Whether timings cost more than plain audio. The [endpoint page](https://elevenlabs.io/docs/api-reference/text-to-speech/convert-with-timestamps) does not say, and nothing in the two costs suggests it.
 - How natural the voices sound in Italian. The documentation names no default Italian voice.
 - Whether Meta wants a label on a generic narrator voice: its help pages could not be read. The [EU AI Act, article 50](https://artificialintelligenceact.eu/article/50/), asks publishers to disclose deep fakes. We read a generic narrator as outside that rule, which is not legal advice.
 
-The first three need a paid plan and a few short requests, each with the owner's approval.
+The first three need a few more short requests, each with the owner's approval. The free plan is enough for them (corrected on 2026-12-27: the first text asked for a paid one). It gives 10,000 characters a month through the API, without the Voice Library voices and without a commercial license, so publishing still needs a paid plan.
 
 ## Alternatives
 
