@@ -62,6 +62,8 @@ export const IPC = {
   submitEditorialReview: 'editorial:submit-review',
   decideEditorialReview: 'editorial:decide-review',
   exportApprovedPackage: 'editorial:export-approved-package',
+  copyApprovedCaption: 'editorial:copy-caption',
+  archiveDraft: 'editorial:archive-draft',
   listArchivedDrafts: 'editorial:list-archived',
   restoreDraft: 'editorial:restore-draft',
   listPlanSlots: 'plan:list-slots',
@@ -183,7 +185,11 @@ export type SocialithApi = {
     workspaceId: string, ref: EditorialReviewRef, decision: EditorialDecision, locale: 'en' | 'it'
   ) => Promise<StudioResult<EditorialDetail | null>>
   exportApprovedPackage: (workspaceId: string, ref: EditorialReviewRef) => Promise<StudioResult<{ folder: string } | null>>
-  /** The last archived first. An MCP client archives; only the operator restores. */
+  /** Main writes the clipboard. Refused without a current approval, like the export. */
+  copyApprovedCaption: (workspaceId: string, ref: EditorialReviewRef) => Promise<StudioResult<true>>
+  /** Hides the draft and deletes nothing: restoreDraft brings it back. */
+  archiveDraft: (workspaceId: string, draftId: string) => Promise<StudioResult<true>>
+  /** The last archived first. An MCP client can archive too; only the operator restores. */
   listArchivedDrafts: (workspaceId: string) => Promise<StudioResult<StudioDraft[]>>
   /** Versions, reviews and approval come back as they were. */
   restoreDraft: (workspaceId: string, draftId: string) => Promise<StudioResult<EditorialDetail>>

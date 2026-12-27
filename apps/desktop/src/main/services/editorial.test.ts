@@ -2,9 +2,10 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { postState } from '../../shared/editorial'
 import { openStore, type Store } from '../storage/store'
 import { archiveDraft, createDraft, ensureWorkspace, listArchivedDrafts, restoreDraft, reviseDraft } from './drafts'
-import { decideEditorialReview, exportApprovedPackage, listEditorialCalendar, readEditorialDetail, submitEditorialReview } from './editorial'
+import { approvedCaption, decideEditorialReview, exportApprovedPackage, listEditorialCalendar, readEditorialDetail, submitEditorialReview } from './editorial'
 import { resolvePlannedTime } from './editorial-time'
 import { importStudioAsset } from './studio-media'
 
@@ -67,6 +68,7 @@ it('requires a current human approval before preparing a manual publication pack
   expect(JSON.parse(readFileSync(join(folder, publishedPackage!.folder, 'manifest.json'), 'utf8'))).toMatchObject({
     editorialApproval: { reviewId: review.reviewId, plannedAt: Date.parse('2027-01-19T08:30:00Z'), timeZone: 'Europe/Rome' }
   })
+  expect(readFileSync(join(folder, publishedPackage!.folder, 'caption.txt'), 'utf8')).toBe('Original caption')
   const other = ensureWorkspace(store, 'Other workspace').id
   expect(listEditorialCalendar(store, other)).toEqual([])
   await expect(exportApprovedPackage(store, other, review, async () => folder)).rejects.toMatchObject({ code: 'NOT_FOUND' })
@@ -98,6 +100,40 @@ it('keeps decisions in history and invalidates approval when the date or draft v
     .toEqual(['approved', 'approved', 'changesRequested'])
   await expect(exportApprovedPackage(store, workspaceId, thirdRef, async () => directory))
     .rejects.toMatchObject({ code: 'reviewChanged' })
+})
+
+it('keeps the planned day of a reviewed post through requested changes and new versions, never its approval', async () => {
+  const { workspaceId, ref } = await setup()
+  const time = { at: Date.parse('2027-01-19T08:30:00Z'), timeZone: 'Europe/Rome' }
+  const current = () => listEditorialCalendar(store, workspaceId)[0]!
+  expect(current().time).toBeNull()
+  const first = await submitEditorialReview(store, workspaceId, ref, plan)
+  await decideEditorialReview(store, workspaceId, { ...ref, reviewId: first.entry.review!.id }, 'changesRequested', confirm)
+  expect(postState(current())).toBe('changesRequested')
+  expect(current().time).toEqual(time)
+
+  const { version: { id: versionId } } = reviseDraft(store, workspaceId, { draftId: ref.draftId, caption: 'Second version' })
+  expect(postState(current())).toBe('draft')
+  expect(current()).toMatchObject({ review: null, time })
+  const second = await submitEditorialReview(store, workspaceId, { ...ref, versionId }, plan)
+  await decideEditorialReview(store, workspaceId, { ...ref, versionId, reviewId: second.entry.review!.id }, 'approved', confirm)
+  reviseDraft(store, workspaceId, { draftId: ref.draftId, caption: 'Third version' })
+  expect(current()).toMatchObject({ status: 'draft', review: null, time })
+  // The last time sent counts, also when it is none.
+  await submitEditorialReview(store, workspaceId, { ...ref, versionId: current().versionId }, null)
+  expect(current().time).toBeNull()
+})
+
+it('gives the caption to copy only for a current approval', async () => {
+  const { workspaceId, ref } = await setup()
+  const sent = await submitEditorialReview(store, workspaceId, ref, null)
+  const review = { ...ref, reviewId: sent.entry.review!.id }
+  expect(() => approvedCaption(store, workspaceId, review)).toThrow(expect.objectContaining({ code: 'approvalRequired' }))
+  await decideEditorialReview(store, workspaceId, review, 'approved', confirm)
+  expect(approvedCaption(store, workspaceId, review)).toBe('Original caption')
+  expect(() => approvedCaption(store, ensureWorkspace(store, 'Other workspace').id, review)).toThrow(expect.objectContaining({ code: 'NOT_FOUND' }))
+  reviseDraft(store, workspaceId, { draftId: ref.draftId, caption: 'Edited' })
+  expect(() => approvedCaption(store, workspaceId, review)).toThrow(expect.objectContaining({ code: 'reviewChanged' }))
 })
 
 it('restores an archived post with the approval it had, still bound to its version', async () => {

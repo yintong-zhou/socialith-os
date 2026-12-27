@@ -4,7 +4,7 @@ import { Card } from '@/components/ui/card'
 import { intlLocale, useI18n } from '@/i18n'
 import type { StudioDraft } from '../../../../shared/studio'
 
-/** Drafts that an MCP client archived. Closed until the operator wants one back. */
+/** Drafts that the operator or an MCP client archived. Closed until the operator wants one back. */
 export function ArchivedDrafts({ drafts, timeZone, busyId, onRestore }: {
   drafts: StudioDraft[]; timeZone: string
   /** The draft being exported or restored. */

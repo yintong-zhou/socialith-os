@@ -1,4 +1,4 @@
-import { app, type BrowserWindow } from 'electron'
+import { app, clipboard, type BrowserWindow } from 'electron'
 import { z } from 'zod'
 import { confirmInApp } from './confirm'
 import { editorialDecision, editorialDraftRef, editorialPlan, editorialReviewRef, type PlannedTime } from '../shared/editorial'
@@ -6,8 +6,8 @@ import { IPC } from '../shared/ipc'
 import { planSlotInput } from '../shared/plan'
 import { studioId, type StudioVersion } from '../shared/studio'
 import { createHandler, type IpcHandlers } from './ipc'
-import { getWorkspace, listArchivedDrafts, restoreDraft } from './services/drafts'
-import { decideEditorialReview, exportApprovedPackage, listEditorialCalendar, readEditorialDetail, submitEditorialReview } from './services/editorial'
+import { archiveDraft, getWorkspace, listArchivedDrafts, restoreDraft } from './services/drafts'
+import { approvedCaption, decideEditorialReview, exportApprovedPackage, listEditorialCalendar, readEditorialDetail, submitEditorialReview } from './services/editorial'
 import { deletePlanSlot, listPlanSlots, savePlanSlot } from './services/plan-slots'
 import { chooseStudioPath, studioResult } from './studio-ipc'
 import type { Store } from './storage/store'
@@ -77,6 +77,15 @@ export function registerEditorial(
   ipc.handle(IPC.exportApprovedPackage, createHandler(origins, z.tuple([studioId, editorialReviewRef]), (workspaceId, ref) =>
     studioResult(() => exportApprovedPackage(store, workspaceId, ref, () =>
       chooseStudioPath(window(), { properties: ['openDirectory', 'createDirectory'], defaultPath: app.getPath('documents') })))))
+  ipc.handle(IPC.copyApprovedCaption, createHandler(origins, z.tuple([studioId, editorialReviewRef]), (workspaceId, ref) =>
+    studioResult(async () => {
+      await clipboard.writeText(approvedCaption(store, workspaceId, ref))
+      return true as const
+    })))
+  ipc.handle(IPC.archiveDraft, createHandler(origins, z.tuple([studioId, studioId]), (workspaceId, draftId) => studioResult(() => {
+    archiveDraft(store, workspaceId, draftId)
+    return true as const
+  })))
   ipc.handle(IPC.listArchivedDrafts, createHandler(origins, z.tuple([studioId]), (workspaceId) => studioResult(() => {
     getWorkspace(store, workspaceId)
     return listArchivedDrafts(store, workspaceId)

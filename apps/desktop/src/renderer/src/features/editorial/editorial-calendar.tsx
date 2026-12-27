@@ -1,19 +1,18 @@
 import { CalendarDays, ChevronLeft, ChevronRight, Download, List, Plus, RefreshCw, Sparkles } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { usePageShown } from '@/components/layout/kept-pages'
-import { StatusBadge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { intlLocale, useI18n } from '@/i18n'
 import { cn } from '@/lib/utils'
-import { wallTime, wallTimeFormatter, type EditorialEntry } from '../../../../shared/editorial'
+import { isOverdue, POST_STATES, postState, wallTime, wallTimeFormatter, type EditorialEntry, type PostState } from '../../../../shared/editorial'
 import { calendarItems, unplannedEntries, unplannedInPlan, type CalendarItem } from '../../../../shared/editorial-grid'
 import { openSlots, type PlanSlot } from '../../../../shared/plan'
 import type { StudioDraft, StudioError, StudioWorkspace } from '../../../../shared/studio'
 import { ArchivedDrafts } from './archived-drafts'
 import { MonthGrid } from './month-grid'
-import { PublishedBefore, SlotBadge, SlotSummary } from './plan-slot'
+import { OverdueMark, PublishedBefore, SlotSummary, StateBadge } from './plan-slot'
 import { SlotDialog } from './slot-dialog'
 import { deviceTimeZone, TimeZoneSelect } from './time-zone-select'
 import { WeekDialog } from './week-dialog'
@@ -29,10 +28,12 @@ function shiftMonth(at: number, months: number): number {
   return date.getTime()
 }
 
-type AgendaRow = CalendarItem | { at: null; publishedBefore: EditorialEntry['publishedBefore']; entry: EditorialEntry; slot?: never }
+type AgendaRow = CalendarItem | { at: null; publishedBefore: EditorialEntry['publishedBefore']; state: PostState; entry: EditorialEntry; slot?: never }
 
-function Agenda({ rows, title, empty, timeZone, busyId, onOpen, onExport, onRecord, onOpenSlot, onCreateDraft }: {
-  rows: AgendaRow[]; title: string; empty: string; timeZone: string
+function Agenda({ rows, title, empty, now, timeZone, allMonths = false, busyId, onOpen, onExport, onRecord, onOpenSlot, onCreateDraft }: {
+  rows: AgendaRow[]; title: string; empty: string; now: number; timeZone: string
+  /** The dates need their year. */
+  allMonths?: boolean
   /** The draft being exported or restored. */
   busyId: string | undefined
   onOpen: (id: string) => void
@@ -42,7 +43,7 @@ function Agenda({ rows, title, empty, timeZone, busyId, onOpen, onExport, onReco
   onOpenSlot?: (slot: PlanSlot) => void; onCreateDraft?: (slot: PlanSlot) => void
 }) {
   const { locale, m } = useI18n()
-  const date = new Intl.DateTimeFormat(intlLocale[locale], { timeZone, month: 'short', day: 'numeric', weekday: 'short' })
+  const date = new Intl.DateTimeFormat(intlLocale[locale], { timeZone, month: 'short', day: 'numeric', ...(allMonths ? { year: 'numeric' } : { weekday: 'short' }) })
   const time = new Intl.DateTimeFormat(intlLocale[locale], { timeZone, timeStyle: 'short' })
   const busy = busyId !== undefined
   return (
@@ -50,7 +51,7 @@ function Agenda({ rows, title, empty, timeZone, busyId, onOpen, onExport, onReco
       <h2 className="mb-2 text-section-title">{title}</h2>
       {rows.length === 0 ? <p className="py-2 text-text-secondary">{empty}</p> : (
         <ul className="divide-y">
-          {rows.map(({ at, publishedBefore, entry, slot }) => {
+          {rows.map(({ at, publishedBefore, state, entry, slot }) => {
             const draftId = slot ? slot.draftId : entry.draftId
             const loading = busy && busyId === draftId
             return (
@@ -67,10 +68,11 @@ function Agenda({ rows, title, empty, timeZone, busyId, onOpen, onExport, onReco
                   <div className="min-w-0">
                     <p className="truncate font-medium">{slot ? slot.angle : entry.caption.trim().split('\n')[0] || m.studio.untitled}</p>
                     <p className="text-caption text-text-muted">{slot ? <SlotSummary slot={slot} /> : m.studio.version(entry.revision)}</p>
+                    {entry && isOverdue(entry, now) && <OverdueMark />}
                     <PublishedBefore value={publishedBefore} />
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
-                    {slot ? <SlotBadge slot={slot} /> : <StatusBadge status={entry.status} label={m.status[entry.status]} />}
+                    <StateBadge state={state} />
                     {draftId
                       ? <Button variant="secondary" disabled={busy} onClick={() => onOpen(draftId)}>{m.editorial.openReview}</Button>
                       : slot && onCreateDraft && <Button disabled={busy} onClick={() => onCreateDraft(slot)}>{m.plan.createDraft}</Button>}
@@ -94,8 +96,8 @@ function Agenda({ rows, title, empty, timeZone, busyId, onOpen, onExport, onReco
 
 /**
  * One calendar for two pages (YIN-75). With `planning` it is the editorial plan in Strategy: every slot and post, on the month
- * grid. With `publishing` it is the queue of drafts and posts to review, export and record, without the empty slots, and archived
- * drafts can be restored.
+ * grid. With `publishing` it is the queue of drafts and posts to review, export and record, without the empty slots: by month, or
+ * every post in one state. Archived drafts can be restored there.
  */
 export function EditorialCalendar({ workspace, refresh, initialAt, onReview, planning, publishing }: {
   workspace: StudioWorkspace | undefined; refresh: number
@@ -114,7 +116,10 @@ export function EditorialCalendar({ workspace, refresh, initialAt, onReview, pla
   const [timeZone, setTimeZone] = useState(deviceTimeZone)
   const [month, setMonth] = useState(() => currentMonth(deviceTimeZone, initialAt))
   const [view, setView] = useState<'month' | 'list'>(planning ? 'month' : 'list')
-  const [calendar, setCalendar] = useState<{ entries: EditorialEntry[]; slots: PlanSlot[]; archived: StudioDraft[] }>()
+  /** In Publishing: every post in this state, whatever its month. */
+  const [state, setState] = useState<PostState>()
+  /** `now` is the time of the loading: it decides what is overdue. */
+  const [calendar, setCalendar] = useState<{ entries: EditorialEntry[]; slots: PlanSlot[]; archived: StudioDraft[]; now: number }>()
   /** Null adds a slot. */
   const [opened, setOpened] = useState<PlanSlot | null>()
   /** 'hidden' keeps the run and its proposal while the operator does something else. */
@@ -122,7 +127,10 @@ export function EditorialCalendar({ workspace, refresh, initialAt, onReview, pla
   const [openedAt, setOpenedAt] = useState(initialAt)
   if (initialAt !== openedAt) {
     setOpenedAt(initialAt)
-    if (initialAt !== undefined) setMonth(currentMonth(timeZone, initialAt))
+    if (initialAt !== undefined) {
+      setMonth(currentMonth(timeZone, initialAt))
+      setState(undefined)
+    }
   }
   const [attempt, setAttempt] = useState(0)
   const [error, setError] = useState<StudioError>()
@@ -141,7 +149,7 @@ export function EditorialCalendar({ workspace, refresh, initialAt, onReview, pla
       if (!entries.ok) setError(entries.error)
       else if (!slots.ok) setError(slots.error)
       else if (!archived.ok) setError(archived.error)
-      else setCalendar({ entries: entries.value, slots: slots.value, archived: archived.value })
+      else setCalendar({ entries: entries.value, slots: slots.value, archived: archived.value, now: Date.now() })
     }).catch(() => { if (active) setError('operationFailed') })
     return () => { active = false }
   }, [workspaceId, refresh, attempt])
@@ -187,8 +195,8 @@ export function EditorialCalendar({ workspace, refresh, initialAt, onReview, pla
       const result = await window.socialith.restoreDraft(workspaceId, draftId)
       if (result.ok) {
         const { entry, slotTime } = result.value
-        // Where the calendar shows it: a draft at its slot, any other post at the time sent to review.
-        const planned = entry.status === 'draft' ? slotTime : entry.review?.planned
+        // Where the calendar shows it: a draft at its slot, any other post at its own time.
+        const planned = (entry.status === 'draft' && slotTime) || entry.time
         if (planned) setMonth(currentMonth(timeZone, planned.at))
         setNotice(editorial.restored)
         // The button that had the focus goes away with its row.
@@ -213,9 +221,11 @@ export function EditorialCalendar({ workspace, refresh, initialAt, onReview, pla
   const items = calendarItems(entries, slots)
   const planned = items.filter(({ at }) => wallTime(byZone, at).startsWith(monthKey))
   const unplanned = (planning ? unplannedInPlan : unplannedEntries)(entries, slots)
-    .map((entry) => ({ at: null, publishedBefore: entry.publishedBefore, entry }))
+    .map((entry) => ({ at: null, publishedBefore: entry.publishedBefore, state: postState(entry), entry }))
+  const inState = (value: PostState): AgendaRow[] => [...items, ...unplanned].filter((row) => row.state === value)
+  const now = calendar?.now ?? 0
   const agenda = {
-    timeZone, busyId, onOpen: onReview,
+    now, timeZone, busyId, onOpen: onReview,
     ...(planning ? { onOpenSlot: setOpened, onCreateDraft: planning.onStudio }
       : { onRecord: publishing.onRecord, onExport: (entry: EditorialEntry) => void exportPost(entry) })
   }
@@ -246,7 +256,14 @@ export function EditorialCalendar({ workspace, refresh, initialAt, onReview, pla
           setMonth(Date.parse(`${local.slice(0, 7)}-01`))
           reload()
         }} />}
-      <div className="flex flex-wrap items-center gap-2 border-y py-2">
+      {publishing && calendar && <div role="group" aria-label={editorial.filter} className="flex flex-wrap gap-1">
+        {[undefined, ...POST_STATES].map((value) => (
+          <Button key={value ?? 'month'} variant={state === value ? 'secondary' : 'ghost'} aria-pressed={state === value} onClick={() => setState(value)}>
+            {value ? <>{m.status[value]} <span className="text-text-muted tabular-nums">{inState(value).length}</span></> : editorial.byMonth}
+          </Button>
+        ))}
+      </div>}
+      {!state && <div className="flex flex-wrap items-center gap-2 border-y py-2">
         <Button variant="icon" title={editorial.previousMonth} aria-label={editorial.previousMonth}
           onClick={() => setMonth(shiftMonth(month, -1))}><ChevronLeft aria-hidden /></Button>
         <h2 ref={heading} tabIndex={-1} className="text-section-title outline-none">{monthLabel}</h2>
@@ -259,13 +276,16 @@ export function EditorialCalendar({ workspace, refresh, initialAt, onReview, pla
               onClick={() => setView(value)}><Icon aria-hidden />{label}</Button>
           ))}
         </div>
-      </div>
+      </div>}
       {error && <p role="alert" className="text-danger">{studio.errors[error]}</p>}
       {notice && <p role="status" className="text-success">{notice}</p>}
-      {calendar ? <>
+      {calendar && state ? (
+        // The last published first: the others start from what is due.
+        <Agenda rows={state === 'published' ? inState(state).toReversed() : inState(state)} title={m.status[state]} empty={editorial.noneInState} allMonths {...agenda} />
+      ) : calendar ? <>
         {/* Seven columns do not fit a narrow page: the list takes over there and the chosen view comes back with the space. */}
         {view === 'month' && <div className="@max-2xl:hidden">
-          <MonthGrid items={items} month={month} timeZone={timeZone} label={`${editorial.planned}, ${monthLabel}`} onOpen={onReview}
+          <MonthGrid items={items} now={now} month={month} timeZone={timeZone} label={`${editorial.planned}, ${monthLabel}`} onOpen={onReview}
             onOpenSlot={(slot) => { if (planning) setOpened(slot); else if (slot.draftId) onReview(slot.draftId) }} />
         </div>}
         <div className={cn(view === 'month' && '@2xl:hidden')}>
@@ -276,7 +296,7 @@ export function EditorialCalendar({ workspace, refresh, initialAt, onReview, pla
           onRestore={(draftId) => void restore(draftId)} />}
       </> : !error && <Skeleton label={studio.loading} rows={6} className="[&>div]:h-20" />}
       {planning && opened !== undefined && <SlotDialog key={opened?.id ?? 'new'} workspaceId={workspace.id} slot={opened} timeZone={timeZone}
-        publishedBefore={entries.find(({ draftId }) => draftId === opened?.draftId)?.publishedBefore ?? null}
+        entry={entries.find(({ draftId }) => draftId === opened?.draftId)}
         onClose={() => setOpened(undefined)} onChanged={reload} onStudio={(slot) => leaveTo(() => planning.onStudio(slot))}
         onOpenStrategy={() => leaveTo(planning.onOpenBrief)}
         onReview={(id) => leaveTo(() => onReview(id))} />}

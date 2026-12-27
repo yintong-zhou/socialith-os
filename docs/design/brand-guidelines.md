@@ -118,11 +118,15 @@ Use semantic tokens instead of hardcoded colors in components. Dark is the initi
 | Status | Token | Icon (Lucide) |
 | ------ | ----- | ------------- |
 | Draft | Neutral: `--surface-raised` background, `--border` outline, `--text-secondary` text | `pencil-line` |
+| Changes requested | `--warning` | `message-square-warning` |
 | In review | `--warning` | `circle-alert` |
+| Approved | `--success` | `check` |
 | Scheduled | `--info` | `clock` |
 | Published | `--success` | `check` |
 | Failed | `--danger` | `circle-x` |
 
+- Overdue is a mark beside the badge, not a status: `--danger` text with `clock-alert`. Only an approved post whose time has passed has it.
+- In a thin space the label of a badge is cut and its tooltip has the full text.
 - Badge tint, derived from the status token (no new tokens):
   - Dark: background 12%, border 30% — `color-mix(in srgb, var(--success) 12%, transparent)`.
   - Light: background 8%, border 25%.
@@ -282,15 +286,18 @@ All pairs meet AA. Re-test any new pair, in both themes and in every state, befo
   - Filters: account (`All accounts` or one) and period (posts that reached 7 days in the last 7, 30 or 90 days, plus those still to read).
   - Columns: every account side by side, or the formats of the selected account. Reach and its rates are never combined across accounts.
   - Each value carries its count, the missing count and `estimated` where it applies; each column shows its last reading. A source badge says `Entered by hand`.
-  - Loading, error, no workspace, no account (`Manage accounts`), no posts recorded and no posts in the period are separate states.
+  - Without accounts (YIN-83) the only column is `All posts`, there is no account filter, and a note with `Manage accounts` says what a username adds and that nothing is connected.
+  - Loading, error, no workspace, no posts recorded and no posts in the period are separate states.
 - Next actions (4 columns): real data of the active workspace, never sample rows (YIN-71). Intro "What this workspace needs from you now. Nothing is published without your approval." At most one row per kind, with a count and the most urgent item:
   - Metric readings that are open, or the next one that opens today — `Open metrics`.
   - Approved posts planned for today or overdue — `Open calendar`.
   - Drafts waiting for review — `Review`.
+  - Drafts with requested changes that no new version answers yet — `Edit draft`.
   - Loading, error, no workspace and "Nothing is due right now." are separate states.
-- Upcoming content (12 columns): columns Platform, Title, Schedule, Status; `Open calendar` link.
-- Status examples: Scheduled, In review, Draft. Follow semantic status tokens, not incidental mockup colors.
-- Upcoming content is still synthetic and carries a "Sample data" badge; do not imply implemented features or live data.
+- Upcoming content (12 columns): real data of the active workspace, never sample rows (YIN-83). The next five slots and posts from now on, without what is published; columns Title, Schedule, Status; `Open calendar` link.
+  - A title opens the review of the post, or the month of an empty slot in the editorial plan.
+  - Loading, error, no workspace and nothing planned are separate states.
+- Follow semantic status tokens, not incidental mockup colors. Do not imply implemented features or live data.
 
 ## 11. Voice, Trust & Accessibility
 

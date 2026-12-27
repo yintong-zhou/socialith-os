@@ -4,8 +4,9 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it } from 'vitest'
 import { filterResearchIdeas, type IdeaInput } from '../../shared/research'
 import { openStore, type Store } from '../storage/store'
-import { ensureWorkspace } from './drafts'
+import { archiveDraft, ensureWorkspace, restoreDraft } from './drafts'
 import { addResearchIdea, listResearchIdeas, setResearchIdeaStatus } from './research'
+import { createStudioDraft } from './studio'
 
 const migrations = join(import.meta.dirname, '../../../drizzle')
 const fixture: IdeaInput = {
@@ -58,6 +59,25 @@ it('persists workspace-scoped status changes and filters by query, niche and sta
   expect(filterResearchIdeas(ideas, 'trail', 'hiking', 'saved')).toEqual([])
   expect(filterResearchIdeas(ideas, 'trail', 'gardening', '')).toEqual([])
   expect(listResearchIdeas(store, second)).toEqual([])
+})
+
+it('marks an idea as used while a draft that is not archived comes from it', () => {
+  const workspaceId = ensureWorkspace(store, 'Field Notes').id
+  const other = ensureWorkspace(store, 'Second workspace').id
+  const saved = addResearchIdea(store, workspaceId, fixture)
+  addResearchIdea(store, other, fixture)
+  if (saved.kind !== 'created') throw new Error('Expected a new idea')
+  const used = (workspace = workspaceId) => listResearchIdeas(store, workspace).map((idea) => idea.used)
+  expect([saved.idea.used, ...used()]).toEqual([false, false])
+  const { id } = createStudioDraft(store, workspaceId, { platform: 'instagram', format: null, caption: 'Synthetic', script: '', assetIds: [] }, saved.idea.id)
+  expect(used()).toEqual([true])
+  expect(used(other)).toEqual([false])
+  expect(setResearchIdeaStatus(store, workspaceId, saved.idea.id, 'shortlisted').used).toBe(true)
+  expect(addResearchIdea(store, workspaceId, fixture)).toMatchObject({ kind: 'duplicate', idea: { used: true } })
+  archiveDraft(store, workspaceId, id)
+  expect(used()).toEqual([false])
+  restoreDraft(store, workspaceId, id)
+  expect(used()).toEqual([true])
 })
 
 it('rejects source links the app cannot safely open', () => {

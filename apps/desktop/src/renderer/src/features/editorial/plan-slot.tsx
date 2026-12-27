@@ -1,14 +1,24 @@
-import { CalendarPlus, Check } from 'lucide-react'
+import { CalendarPlus, Check, ClockAlert } from 'lucide-react'
 import { Badge, StatusBadge } from '@/components/ui/badge'
 import { intlLocale, useI18n } from '@/i18n'
-import type { EditorialEntry } from '../../../../shared/editorial'
+import type { EditorialEntry, PostState } from '../../../../shared/editorial'
 import type { PlanSlot } from '../../../../shared/plan'
 
-/** Never an approval status: a slot is empty, or its draft is still a draft. */
-export function SlotBadge({ slot }: { slot: PlanSlot }) {
+/** The state of a post, or of a slot: empty without a draft, never an approval. */
+export function StateBadge({ state }: { state: PostState | 'empty' }) {
   const { m } = useI18n()
-  if (slot.draftId) return <StatusBadge status="draft" label={m.status.draft} />
+  if (state !== 'empty') return <StatusBadge status={state} label={m.status[state]} />
   return <Badge data-tooltip={m.plan.empty}><CalendarPlus aria-hidden /><span>{m.plan.empty}</span></Badge>
+}
+
+/** Beside the state, not instead of it: an overdue post is still approved. */
+export function OverdueMark() {
+  const { m } = useI18n()
+  return (
+    <span className="flex min-w-0 items-start gap-1 text-caption text-danger">
+      <ClockAlert aria-hidden className="mt-0.5 size-3.5 shrink-0" /><span className="min-w-0 break-words">{m.editorial.overdue}</span>
+    </span>
+  )
 }
 
 /** An edited post is a draft again: this says that an earlier version already went out, so it is not published twice by mistake. */

@@ -1,6 +1,7 @@
 import { ExternalLink, Plus } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useKeepPage, usePageShown } from '@/components/layout/kept-pages'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -29,6 +30,7 @@ function IdeaCard({ idea, focused, onStatus, onSource, onCreateDraft, disabled }
         <div className="min-w-0">
           <h2 ref={heading} tabIndex={-1} className="break-words text-section-title">{idea.title}</h2>
           <p className="break-words text-label text-text-secondary">{idea.niche}</p>
+          {idea.used && <Badge className="mt-2" data-tooltip={research.usedHint}>{research.used}</Badge>}
         </div>
         <NativeSelect className="min-w-36" aria-label={`${research.status} · ${idea.title}`} value={idea.status} disabled={disabled}
           onChange={(event) => onStatus(ideaStatus.parse(event.target.value))}>

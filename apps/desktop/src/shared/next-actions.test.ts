@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import type { EditorialEntry, EditorialStatus } from './editorial'
+import { isOverdue, type EditorialEntry, type EditorialStatus } from './editorial'
 import { nextActions } from './next-actions'
 import type { MetricSnapshot, Publication } from './publications'
 
@@ -8,12 +8,17 @@ const now = Date.UTC(2027, 0, 20, 12)
 const endOfDay = now + 12 * HOUR
 
 const entry = (id: string, status: EditorialStatus, at?: number): EditorialEntry => ({
-  draftId: id, versionId: `${id}-version`, revision: 1, caption: id, status, publishedBefore: null,
+  draftId: id, versionId: `${id}-version`, revision: 1, caption: id, status, publishedBefore: null, time: at === undefined ? null : { at, timeZone: 'UTC' },
   review: status === 'draft' ? null : {
     id: `${id}-review`, versionId: `${id}-version`, revision: 1, submittedAt: 0, decision: status === 'inReview' ? null : 'approved',
     decidedAt: null, planned: at === undefined ? null : { at, timeZone: 'UTC' }
   }
 })
+
+const changes = (id: string, at?: number): EditorialEntry => {
+  const sent = entry(id, 'inReview', at)
+  return { ...sent, status: 'draft', review: { ...sent.review!, decision: 'changesRequested' } }
+}
 
 /** Published `hours` before now. */
 const post = (id: string, hours: number, snapshots: Partial<Publication['snapshots']> = {}): Publication => ({
@@ -76,9 +81,22 @@ it('puts reviews without a planned time last', () => {
   expect(run([unplanned])).toEqual([{ kind: 'reviews', count: 1, caption: 'unplanned', at: null, draftId: 'unplanned' }])
 })
 
-it('orders open readings, posts, reviews, then readings that open later', () => {
-  const entries = [entry('review', 'inReview'), entry('approved', 'approved', now)]
+it('asks for the requested changes, not for a plain draft or one with a newer version', () => {
+  expect(run([entry('draft', 'draft'), changes('later'), changes('first', now + HOUR), { ...changes('answered', now), review: null }])).toEqual([
+    { kind: 'changes', count: 2, caption: 'first', at: now + HOUR, draftId: 'first' }
+  ])
+})
+
+it('calls overdue only an approved post whose time has passed', () => {
+  expect(isOverdue(entry('approved', 'approved', now - 1), now)).toBe(true)
+  for (const other of [entry('due', 'approved', now), entry('unplanned', 'approved'), entry('review', 'inReview', now - 1), entry('live', 'published', now - 1)]) {
+    expect(isOverdue(other, now)).toBe(false)
+  }
+})
+
+it('orders open readings, posts, reviews, changes, then readings that open later', () => {
+  const entries = [changes('changes'), entry('review', 'inReview'), entry('approved', 'approved', now)]
   const kinds = (publications: Publication[]) => run(entries, publications).map(({ kind }) => kind)
-  expect(kinds([post('open', 24)])).toEqual(['metrics', 'posts', 'reviews'])
-  expect(kinds([post('later', 20)])).toEqual(['posts', 'reviews', 'metrics'])
+  expect(kinds([post('open', 24)])).toEqual(['metrics', 'posts', 'reviews', 'changes'])
+  expect(kinds([post('later', 20)])).toEqual(['posts', 'reviews', 'changes', 'metrics'])
 })

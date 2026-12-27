@@ -161,6 +161,21 @@ describe('what a proposal sends', () => {
   })
 })
 
+it('does not send an idea that a slot or a draft already uses, until its draft is archived', async () => {
+  const [slotIdea, draftIdea] = [saveIdea('In a slot'), saveIdea('In a draft')]
+  saveIdea('Free')
+  savePlanSlot(store, workspaceId, null, { ...stored, ideaId: slotIdea })
+  const { id } = createStudioDraft(store, workspaceId, { platform: 'instagram', format: 'image', caption: 'Synthetic', script: '', assetIds: [] }, draftIdea)
+  const titles = async () => {
+    const session = answering(proposed)
+    await propose(session)
+    return ['In a slot', 'In a draft', 'Free'].filter((title) => promptOf(session).includes(title))
+  }
+  expect(await titles()).toEqual(['Free'])
+  archiveDraft(store, workspaceId, id)
+  expect(await titles()).toEqual(['In a draft', 'Free'])
+})
+
 describe('when a proposal may run', () => {
   it('blocks a missing and a No-go brief, not an undecided one', async () => {
     const session = answering()
@@ -219,6 +234,15 @@ describe('what comes back', () => {
     const result = await propose(answering(proposed, { ...proposed, ...change }))
     expect(result).toMatchObject({ status: 'completed', slots: [{ angle: 'Arrive before dawn', pillar: 'Light', ideaId: null }], skipped: 1 })
     expect(await propose(answering({ ...proposed, ...change }))).toEqual({ status: 'invalid_result' })
+  })
+
+  it('leaves out a taken time and an idea proposed twice, also when the model misses the rules', async () => {
+    saveIdea('Dawn')
+    savePlanSlot(store, workspaceId, null, stored)
+    const at = (local: string, idea = '') => ({ ...proposed, local, idea })
+    expect(await propose(answering(at('2027-01-19T09:30', '1'), at('2027-01-19T09:30'), at('2027-01-20T18:00'), at('2027-01-21T09:30', '1'), at('2027-01-22T09:30'))))
+      .toMatchObject({ status: 'completed', slots: [{ planned: { local: '2027-01-19T09:30' } }, { planned: { local: '2027-01-22T09:30' }, ideaId: null }], skipped: 3 })
+    expect(await propose(answering(at('2027-01-20T18:00')))).toEqual({ status: 'invalid_result' })
   })
 
   it('rejects a time in the past and one the clock change skips', async () => {

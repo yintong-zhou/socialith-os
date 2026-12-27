@@ -15,8 +15,9 @@ export const ideaInput = z.strictObject({
 
 export type IdeaInput = z.infer<typeof ideaInput>
 export type IdeaStatus = z.infer<typeof ideaStatus>
-export type ResearchIdea = IdeaInput & { id: string }
-export type ResearchReference = Omit<ResearchIdea, 'status'>
+/** `used`: a slot of the plan or a draft already comes from it. Those of an archived draft do not count. */
+export type ResearchIdea = IdeaInput & { id: string; used: boolean }
+export type ResearchReference = Omit<ResearchIdea, 'status' | 'used'>
 export type AddIdeaResult = { kind: 'created' | 'duplicate'; idea: ResearchIdea } | { kind: 'invalidSource' }
 
 export const MAX_PROPOSED_IDEAS = 10

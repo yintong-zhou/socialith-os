@@ -2,42 +2,89 @@ import { animate, createScope, stagger, utils } from 'animejs'
 import {
   ArrowRight,
   ChartLine,
+  MessageSquareWarning,
   PencilLine,
   Plus,
   Send,
   type LucideIcon
 } from 'lucide-react'
-import { StatusBadge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { StateBadge } from '@/features/editorial/plan-slot'
 import { intlLocale, useI18n } from '@/i18n'
 import { animeEase, reducedMotionQuery } from '@/lib/motion'
+import { cn } from '@/lib/utils'
 import type { ModuleId } from '@/modules'
-import { sampleUpcoming } from '@/sample-data'
+import type { EditorialEntry } from '../../../../shared/editorial'
+import { calendarItems } from '../../../../shared/editorial-grid'
 import { nextActions, type NextAction } from '../../../../shared/next-actions'
+import { openSlots, type PlanSlot } from '../../../../shared/plan'
+import type { Publication } from '../../../../shared/publications'
 import type { StudioResult, StudioWorkspace } from '../../../../shared/studio'
-import { PerformanceTable, SampleBadge } from './performance-chart'
+import { PerformanceTable } from './performance-chart'
 
 type Navigate = (module: ModuleId) => void
-type OpenAction = { onNavigate: Navigate; onReview: (draftId: string) => void; onOpenCalendar: (at: number) => void }
+type OpenAction = {
+  onNavigate: Navigate; onReview: (draftId: string) => void
+  /** Opens the draft in Content Studio. */
+  onEdit: (draftId: string) => void
+  /** Opens Publishing on the month of `at`: an overdue post can be in an earlier one. */
+  onOpenCalendar: (at: number) => void
+}
+/** Posts, plan and publications of the workspace, read at `now`. */
+type Work = { entries: EditorialEntry[]; slots: PlanSlot[]; publications: Publication[]; now: number }
 
-export function OverviewPage({ workspace, workspacesLoading, refresh, onNavigate, onOpenAccounts, onReview, onOpenPlan, onOpenCalendar }: {
+/** Read once for the next actions and the upcoming content. Undefined until there is an answer for this workspace. */
+function useWork(workspaceId: string | undefined, refresh: number): { result: StudioResult<Work> | undefined; retry: () => void } {
+  // Replaced only by a newer answer: a reload keeps the items on screen, and a failed one takes them away.
+  const [loaded, setLoaded] = useState<{ workspaceId: string; result: StudioResult<Work> }>()
+  const [attempt, setAttempt] = useState(0)
+
+  // Windows open and close, and days end, while the page stays untouched: read again every minute, and at once on focus.
+  useEffect(() => {
+    const reload = () => setAttempt((value) => value + 1)
+    const timer = setInterval(reload, 60_000)
+    window.addEventListener('focus', reload)
+    return () => {
+      clearInterval(timer)
+      window.removeEventListener('focus', reload)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!workspaceId) return
+    let active = true
+    const { socialith } = window
+    const show = (result: StudioResult<Work>) => { if (active) setLoaded({ workspaceId, result }) }
+    void Promise.all([
+      socialith.listEditorialCalendar(workspaceId), socialith.listPlanSlots(workspaceId), socialith.listPublications(workspaceId)
+    ]).then(([entries, slots, library]) => {
+      show(!entries.ok ? entries : !slots.ok ? slots : !library.ok ? library
+        : { ok: true, value: { entries: entries.value, slots: slots.value, publications: library.value.publications, now: Date.now() } })
+    }).catch(() => show({ ok: false, error: 'operationFailed' }))
+    return () => { active = false }
+  }, [workspaceId, refresh, attempt])
+
+  return {
+    result: loaded?.workspaceId === workspaceId ? loaded?.result : undefined,
+    retry: () => { setLoaded(undefined); setAttempt((value) => value + 1) }
+  }
+}
+
+export function OverviewPage({ workspace, workspacesLoading, refresh, onNavigate, onOpenAccounts, onOpenPlan, ...open }: {
   workspace?: StudioWorkspace
   /** Shown in place of the next actions while the workspaces are not known yet. */
   workspacesLoading: ReactNode
   refresh: number
-  onNavigate: Navigate
   onOpenAccounts: () => void
-  onReview: (draftId: string) => void
-  /** Opens the editorial plan in Strategy. */
-  onOpenPlan: () => void
-  /** Opens Publishing on the month of `at`: an overdue post can be in an earlier one. */
-  onOpenCalendar: (at: number) => void
-}) {
+  /** Opens the editorial plan in Strategy, on the month of `at`. */
+  onOpenPlan: (at?: number) => void
+} & OpenAction) {
   const { m } = useI18n()
   const o = m.overview
+  const work = useWork(workspace?.id, refresh)
   const root = useRef<HTMLDivElement>(null)
 
   // One entrance per visit: blocks fade and rise 4px in reading order. Set before paint, so nothing flashes.
@@ -67,82 +114,58 @@ export function OverviewPage({ workspace, workspacesLoading, refresh, onNavigate
         <Card className="@5xl:col-span-8">
           <h2 className="text-card-title">{o.performance.title}</h2>
           <p className="mt-2 mb-4 text-text-secondary">{o.performance.intro}</p>
-          {!workspace ? !workspacesLoading && <p>{o.performance.noWorkspace}</p> : workspace.accounts.length ? (
-            <PerformanceTable key={workspace.id} workspaceId={workspace.id} accounts={workspace.accounts} refresh={refresh}
-              onOpenAnalytics={() => onNavigate('analytics')} />
-          ) : (
-            <div className="space-y-3">
-              <p>{o.performance.noAccounts}</p>
-              <Button variant="secondary" onClick={onOpenAccounts}>{m.publications.manageAccounts}</Button>
-            </div>
-          )}
+          {workspace ? <PerformanceTable key={workspace.id} workspaceId={workspace.id} accounts={workspace.accounts} refresh={refresh}
+            onOpenAnalytics={() => onNavigate('analytics')} onOpenAccounts={onOpenAccounts} />
+            : !workspacesLoading && <p>{o.performance.noWorkspace}</p>}
         </Card>
         <Card className="@5xl:col-span-4">
           <h2 className="text-card-title">{o.actions.title}</h2>
           <p className="mt-2 mb-4 text-text-secondary">{o.actions.intro}</p>
-          {workspace ? <NextActions key={workspace.id} workspaceId={workspace.id} refresh={refresh}
-            onNavigate={onNavigate} onReview={onReview} onOpenCalendar={onOpenCalendar} />
+          {workspace ? <WorkResult {...work}>{(value) => <NextActions work={value} onNavigate={onNavigate} {...open} />}</WorkResult>
             : workspacesLoading || <p>{o.actions.noWorkspace}</p>}
         </Card>
       </div>
 
-      <UpcomingContent onOpenPlan={onOpenPlan} />
+      <Card data-enter className="p-0">
+        <div className="flex flex-wrap items-center justify-between gap-3 p-5">
+          <h2 className="text-card-title">{o.upcoming.title}</h2>
+          <TextLink onClick={() => onOpenPlan()}>{o.upcoming.openCalendar}</TextLink>
+        </div>
+        {workspace ? <WorkResult {...work} className="mx-5 mb-5">{(value) => <UpcomingContent work={value} onReview={open.onReview} onOpenPlan={onOpenPlan} />}</WorkResult>
+          : !workspacesLoading && <p className="px-5 pb-5">{o.upcoming.noWorkspace}</p>}
+      </Card>
     </div>
   )
 }
 
-/** Mounted once per workspace (keyed), so the items of another workspace never show. */
-function NextActions({ workspaceId, refresh, ...open }: { workspaceId: string; refresh: number } & OpenAction) {
+function WorkResult({ result, retry, className, children }: ReturnType<typeof useWork> & { className?: string; children: (work: Work) => ReactNode }) {
   const { m } = useI18n()
-  // Replaced only by a newer answer: a reload keeps the items on screen, and a failed one takes them away.
-  const [result, setResult] = useState<StudioResult<NextAction[]>>()
-  const [attempt, setAttempt] = useState(0)
-
-  // Windows open and close, and days end, while the page stays untouched: read again every minute, and at once on focus.
-  useEffect(() => {
-    const reload = () => setAttempt((value) => value + 1)
-    const timer = setInterval(reload, 60_000)
-    window.addEventListener('focus', reload)
-    return () => {
-      clearInterval(timer)
-      window.removeEventListener('focus', reload)
-    }
-  }, [])
-
-  useEffect(() => {
-    let active = true
-    const { socialith } = window
-    void Promise.all([socialith.listEditorialCalendar(workspaceId), socialith.listPublications(workspaceId)]).then(([calendar, library]) => {
-      if (!active) return
-      if (!calendar.ok) setResult(calendar)
-      else if (!library.ok) setResult(library)
-      else {
-        const now = Date.now()
-        setResult({ ok: true, value: nextActions(calendar.value, library.value.publications, now, new Date(now).setHours(24, 0, 0, 0)) })
-      }
-    }).catch(() => { if (active) setResult({ ok: false, error: 'operationFailed' }) })
-    return () => { active = false }
-  }, [workspaceId, refresh, attempt])
-
   return <>
-    {!result && <Skeleton label={m.studio.loading} className="[&>div]:h-14" />}
+    {!result && <Skeleton label={m.studio.loading} className={cn('[&>div]:h-14', className)} />}
     {/* Always mounted, so screen readers announce what replaces the placeholder and later changes. */}
     <div aria-live="polite">
-      {result && (!result.ok ? (
-        <div className="flex flex-wrap items-center gap-3">
+      {result && (result.ok ? children(result.value) : (
+        <div className={cn('flex flex-wrap items-center gap-3', className)}>
           <p role="alert" className="text-danger">{m.studio.errors[result.error]}</p>
-          <Button variant="secondary" onClick={() => { setResult(undefined); setAttempt((value) => value + 1) }}>{m.studio.retry}</Button>
+          <Button variant="secondary" onClick={retry}>{m.studio.retry}</Button>
         </div>
-      ) : !result.value.length ? <p>{m.overview.actions.none}</p> : (
-        <ul className="divide-y border-y">
-          {result.value.map((action) => <ActionRow key={action.kind} action={action} {...open} />)}
-        </ul>
       ))}
     </div>
   </>
 }
 
-function ActionRow({ action, onNavigate, onReview, onOpenCalendar }: { action: NextAction } & OpenAction) {
+function NextActions({ work: { entries, publications, now }, ...open }: { work: Work } & OpenAction) {
+  const { m } = useI18n()
+  const actions = nextActions(entries, publications, now, new Date(now).setHours(24, 0, 0, 0))
+  if (!actions.length) return <p>{m.overview.actions.none}</p>
+  return (
+    <ul className="divide-y border-y">
+      {actions.map((action) => <ActionRow key={action.kind} action={action} {...open} />)}
+    </ul>
+  )
+}
+
+function ActionRow({ action, onNavigate, onReview, onEdit, onOpenCalendar }: { action: NextAction } & OpenAction) {
   const { m, locale } = useI18n()
   const a = m.overview.actions
   const date = new Intl.DateTimeFormat(intlLocale[locale], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
@@ -170,6 +193,13 @@ function ActionRow({ action, onNavigate, onReview, onOpenCalendar }: { action: N
         button: a.openReview,
         open: () => onReview(action.draftId)
       }
+      case 'changes': return {
+        icon: MessageSquareWarning,
+        title: a.changes(action.count),
+        time: action.at === null ? a.noTime : a.planned(date.format(action.at)),
+        button: a.editDraft,
+        open: () => onEdit(action.draftId)
+      }
     }
   }
 
@@ -194,55 +224,48 @@ function ActionRow({ action, onNavigate, onReview, onOpenCalendar }: { action: N
   )
 }
 
-function UpcomingContent({ onOpenPlan }: { onOpenPlan: () => void }) {
+/** The next slots and posts of the plan. What is overdue is in the next actions instead. */
+function UpcomingContent({ work: { entries, slots, now }, onReview, onOpenPlan }: {
+  work: Work; onReview: (draftId: string) => void; onOpenPlan: (at: number) => void
+}) {
   const { m, locale } = useI18n()
   const u = m.overview.upcoming
   const lang = intlLocale[locale]
   const day = new Intl.DateTimeFormat(lang, { weekday: 'short', month: 'short', day: 'numeric' })
   const time = new Intl.DateTimeFormat(lang, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+  const items = calendarItems(entries, openSlots(slots, entries)).filter(({ at, state }) => at >= now && state !== 'published').slice(0, 5)
+  if (!items.length) return <p className="px-5 pb-5">{u.none}</p>
 
+  // In a narrow card each post becomes two lines: title and status, then its time.
   return (
-    <Card data-enter className="p-0">
-      <div className="flex flex-wrap items-center justify-between gap-3 p-5">
-        <div className="flex flex-wrap items-center gap-3">
-          <h2 className="text-card-title">{u.title}</h2>
-          <SampleBadge />
-        </div>
-        <TextLink onClick={onOpenPlan}>{u.openCalendar}</TextLink>
-      </div>
-      {/* In a narrow card each post becomes two lines: title and status, then platform and time. */}
-      <div>
-        <table className="w-full text-left @max-xl:block">
-          <thead className="text-caption text-text-muted @max-xl:sr-only">
-            <tr className="h-10 border-y">
-              <th scope="col" className="px-5 font-normal">{u.platform}</th>
-              <th scope="col" className="px-5 font-normal">{u.contentTitle}</th>
-              <th scope="col" className="px-5 font-normal">{u.schedule}</th>
-              <th scope="col" className="px-5 font-normal">{u.status}</th>
+    <table className="w-full text-left @max-xl:block">
+      <thead className="text-caption text-text-muted @max-xl:sr-only">
+        <tr className="h-10 border-y">
+          <th scope="col" className="px-5 font-normal">{u.contentTitle}</th>
+          <th scope="col" className="px-5 font-normal">{u.schedule}</th>
+          <th scope="col" className="px-5 font-normal">{u.status}</th>
+        </tr>
+      </thead>
+      <tbody className="@max-xl:block @max-xl:border-t">
+        {items.map(({ at, state, slot, entry }) => {
+          const draftId = slot ? slot.draftId : entry.draftId
+          return (
+            <tr key={slot ? slot.id : entry.draftId} className="h-12 border-b last:border-0 @max-xl:grid @max-xl:h-auto @max-xl:grid-cols-[minmax(0,1fr)_auto] @max-xl:items-center @max-xl:gap-x-2 @max-xl:gap-y-1 @max-xl:px-5 @max-xl:py-3">
+              <td className="px-5 font-medium @max-xl:p-0 @max-2xs:col-span-full">
+                <button type="button" className="line-clamp-2 min-h-6 rounded-input text-left break-words hover:text-primary"
+                  onClick={() => draftId ? onReview(draftId) : onOpenPlan(at)}>
+                  {slot ? slot.angle : entry.caption.trim().split('\n')[0] || m.studio.untitled}
+                </button>
+              </td>
+              <td className="px-5 whitespace-nowrap text-text-secondary tabular-nums @max-xl:row-start-2 @max-xl:p-0">
+                <time dateTime={new Date(at).toISOString()}>{day.format(at)} · {time.format(at)}</time>
+              </td>
+              <td className="px-5 @max-xl:row-start-1 @max-xl:p-0 @max-2xs:row-start-3"><StateBadge state={state} /></td>
             </tr>
-          </thead>
-          <tbody className="@max-xl:block @max-xl:border-t">
-            {sampleUpcoming.map((post) => {
-              const date = new Date(post.scheduledAt)
-              return (
-                <tr key={post.id} className="h-12 border-b last:border-0 @max-xl:grid @max-xl:h-auto @max-xl:grid-cols-[auto_minmax(0,1fr)_auto] @max-xl:items-center @max-xl:gap-x-2 @max-xl:gap-y-1 @max-xl:px-5 @max-xl:py-3">
-                  <td className="px-5 text-text-secondary @max-xl:row-start-2 @max-xl:p-0">{post.platform}</td>
-                  <td className="px-5 font-medium @max-xl:col-span-2 @max-xl:row-start-1 @max-xl:p-0 @max-2xs:col-span-full">{post.title}</td>
-                  <td className="px-5 text-text-secondary tabular-nums @max-xl:col-span-2 @max-xl:row-start-2 @max-xl:p-0">
-                    <time dateTime={post.scheduledAt}>
-                      {day.format(date)} · {time.format(date)}
-                    </time>
-                  </td>
-                  <td className="px-5 @max-xl:row-start-1 @max-xl:p-0 @max-2xs:col-span-full @max-2xs:row-start-3">
-                    <StatusBadge status={post.status} label={m.status[post.status]} />
-                  </td>
-                </tr>
-              )
-            })}
-          </tbody>
-        </table>
-      </div>
-    </Card>
+          )
+        })}
+      </tbody>
+    </table>
   )
 }
 

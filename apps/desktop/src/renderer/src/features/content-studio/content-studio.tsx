@@ -7,11 +7,12 @@ import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { intlLocale, useI18n } from '@/i18n'
-import type { DraftFields, StudioError, StudioLibrary, StudioResult, StudioVersion } from '../../../../shared/studio'
+import { postState, type EditorialEntry, type PostState } from '../../../../shared/editorial'
+import type { DraftFields, StudioDraft, StudioError, StudioLibrary, StudioResult, StudioVersion } from '../../../../shared/studio'
 import type { PlanSlot } from '../../../../shared/plan'
 import type { ResearchReference } from '../../../../shared/research'
 import type { StudioRenderInput } from '../../../../shared/studio-render'
-import { SlotSummary } from '@/features/editorial/plan-slot'
+import { SlotSummary, StateBadge } from '@/features/editorial/plan-slot'
 import { AssetPanel } from './asset-panel'
 import { DraftForm } from './draft-form'
 import { PhonePreview } from './phone-preview'
@@ -72,9 +73,12 @@ export function WorkspaceForm({ onCreate, onCancel }: { onCreate: (name: string)
 }
 
 export function ContentStudio({
-  workspaceId, workspaceName, onCreate, onReview, initialStart
+  workspaceId, workspaceName, refresh, onCreate, onReview, initialStart
 }: {
-  workspaceId: string; workspaceName: string; onCreate: (name: string) => Promise<void>; onReview: (id: string) => void
+  workspaceId: string; workspaceName: string
+  /** Changes when a review closes: it can have changed the state of a draft, or archived it. */
+  refresh: number
+  onCreate: (name: string) => Promise<void>; onReview: (id: string) => void
   /** A new object starts a new draft or opens the named one, also when the page is already open with another one. */
   initialStart?: DraftStart
 }) {
@@ -107,7 +111,7 @@ export function ContentStudio({
           <WorkspaceForm onCreate={async (name) => { await onCreate(name); setAdding(false) }}
             onCancel={workspaceId ? () => setAdding(false) : undefined} />
         </div>
-      ) : <WorkspaceStudio key={workspaceId} workspaceId={workspaceId} workspaceName={workspaceName} ref={editor} onReview={onReview}
+      ) : <WorkspaceStudio key={workspaceId} workspaceId={workspaceId} workspaceName={workspaceName} refresh={refresh} ref={editor} onReview={onReview}
         start={start} onStartChange={setStart} />}
     </div>
   )
@@ -116,14 +120,15 @@ export function ContentStudio({
 type Selection = { id: string; versions: StudioVersion[] }
 type Operation = 'open' | 'save' | 'import' | 'template' | 'export' | 'render'
 
-function WorkspaceStudio({ workspaceId, workspaceName, ref, onReview, start, onStartChange }: {
-  workspaceId: string; workspaceName: string; ref: Ref<StudioNavigation>; onReview: (id: string) => void
+function WorkspaceStudio({ workspaceId, workspaceName, refresh, ref, onReview, start, onStartChange }: {
+  workspaceId: string; workspaceName: string; refresh: number; ref: Ref<StudioNavigation>; onReview: (id: string) => void
   start: DraftStart; onStartChange: (start: DraftStart) => void
 }) {
-  const { locale, m: { studio, editorial, plan, research } } = useI18n()
+  const { locale, m: { studio, editorial, plan, research, status: states } } = useI18n()
   // The post type of the slot is a starting point, not an edit: leaving an untouched draft asks nothing.
   const blank = { ...emptyDraft, format: start.slot?.postType ?? null }
   const [library, setLibrary] = useState<StudioLibrary>()
+  const [entries, setEntries] = useState<EditorialEntry[]>([])
   const [loadError, setLoadError] = useState<StudioError>()
   const [attempt, setAttempt] = useState(0)
   const [selection, setSelection] = useState<Selection | null>(null)
@@ -151,22 +156,31 @@ function WorkspaceStudio({ workspaceId, workspaceName, ref, onReview, start, onS
   const dirty = JSON.stringify(fields) !== JSON.stringify(latest ? draftFields(latest) : blank)
   // The idea or slot of a new draft is linked by the first save: until then only this page knows it.
   useKeepPage(dirty || pending !== undefined || aiWork || Boolean(start.idea || start.slot))
-  usePageShown(() => {
-    void window.socialith.readStudioLibrary(workspaceId).then((result) => { if (result.ok) setLibrary(result.value) }).catch(() => {})
-  })
+  usePageShown(() => setAttempt((value) => value + 1))
   const version = viewing ?? latest
   const activeFields = viewing ?? fields
 
-  const openStart = useEffectEvent(() => { if (start.draftId) openDraft(start.draftId) })
+  const loaded = useEffectEvent((read: StudioLibrary) => {
+    setLibrary(read)
+    if (!library) { if (start.draftId) openDraft(start.draftId) }
+    // The open draft was archived. Unsaved work stays on screen: saving it says what happened.
+    else if (selection && !dirty && !aiWork && !busy.current && !read.drafts.some(({ id }) => id === selection.id)) {
+      newDraft({})
+      setStatus(editorial.draftArchived)
+    }
+  })
+  // Later readings only refresh the lists: when one fails, the editor stays as it is.
+  const failed = useEffectEvent((code: StudioError) => { if (!library) setLoadError(code) })
   useEffect(() => {
     let active = true
-    void window.socialith.readStudioLibrary(workspaceId).then((result) => {
+    void Promise.all([window.socialith.readStudioLibrary(workspaceId), window.socialith.listEditorialCalendar(workspaceId)]).then(([read, calendar]) => {
       if (!active) return
-      if (result.ok) { setLibrary(result.value); openStart() }
-      else setLoadError(result.error)
-    }).catch(() => { if (active) setLoadError('operationFailed') })
+      if (calendar.ok) setEntries(calendar.value)
+      if (read.ok) loaded(read.value)
+      else failed(read.error)
+    }).catch(() => { if (active) failed('operationFailed') })
     return () => { active = false }
-  }, [workspaceId, attempt])
+  }, [workspaceId, attempt, refresh])
 
   useEffect(() => {
     if (renderCount > 0) preview.current?.focus()
@@ -249,6 +263,8 @@ function WorkspaceStudio({ workspaceId, workspaceName, ref, onReview, start, onS
     setViewing(null)
     setNewerVersions(undefined)
     setStatus(studio.saved)
+    // The new version changes the state of the post.
+    setAttempt((value) => value + 1)
     return true
   }
 
@@ -301,6 +317,12 @@ function WorkspaceStudio({ workspaceId, workspaceName, ref, onReview, start, onS
   if (!library) return <Skeleton label={studio.loading} rows={8} className="[&>div]:h-10" />
   const date = new Intl.DateTimeFormat(intlLocale[locale], { dateStyle: 'medium', timeStyle: 'short' })
   const disabled = pending !== undefined
+  /** Unknown until the calendar has been read for this version. */
+  const stateOf = ({ id, version }: Pick<StudioDraft, 'id' | 'version'>): PostState | undefined => {
+    const entry = entries.find(({ draftId, versionId }) => draftId === id && versionId === version.id)
+    return entry && postState(entry)
+  }
+  const state = selection && latest && stateOf({ id: selection.id, version: latest })
 
   return (
     <>
@@ -309,9 +331,13 @@ function WorkspaceStudio({ workspaceId, workspaceName, ref, onReview, start, onS
           {studio.drafts}
           <NativeSelect value={selection?.id ?? ''} disabled={disabled} onChange={(event) => openDraft(event.target.value)}>
             <option value="">{library.drafts.length ? studio.newDraft : studio.noDrafts}</option>
-            {library.drafts.map(({ id, version }) => (
-              <option key={id} value={id}>{version.caption.trim().split('\n')[0]?.slice(0, 100) || studio.untitled} · {studio.version(version.number)}</option>
-            ))}
+            {library.drafts.map((draft) => {
+              const { id, version } = draft
+              const state = stateOf(draft)
+              return <option key={id} value={id}>
+                {[version.caption.trim().split('\n')[0]?.slice(0, 100) || studio.untitled, studio.version(version.number), state && states[state]].filter(Boolean).join(' · ')}
+              </option>
+            })}
           </NativeSelect>
         </label>
         {selection && (
@@ -326,6 +352,7 @@ function WorkspaceStudio({ workspaceId, workspaceName, ref, onReview, start, onS
           </label>
         )}
         {selection && <Button variant="secondary" disabled={disabled} onClick={() => openDraft('')}><Plus aria-hidden />{studio.newDraft}</Button>}
+        {state && <span className="flex min-h-10 items-center"><StateBadge state={state} /></span>}
       </div>
       {slot && <Card className="space-y-1">
         <h2 className="text-section-title">{plan.slot}</h2>

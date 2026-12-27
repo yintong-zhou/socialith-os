@@ -81,9 +81,9 @@ export type ProposeWeekResult =
   | { status: 'completed'; slots: PlanSlotInput[]; skipped: number } & RunCost
   | { status: Exclude<ProviderRunStatus, 'completed'> | 'invalid_result' | 'no_brief' | 'no_go' | 'too_long' } & RunCost
 
-/** What a proposal sends, for main and for the panel that lists it: the ideas in use, shortlisted ones first. */
+/** What a proposal sends, for main and for the panel that lists it: the ideas that nothing uses yet, shortlisted ones first. */
 export const weekIdeas = (ideas: ResearchIdea[]): ResearchIdea[] =>
-  (['shortlisted', 'saved'] as const).flatMap((status) => ideas.filter((idea) => idea.status === status))
+  (['shortlisted', 'saved'] as const).flatMap((status) => ideas.filter((idea) => idea.status === status && !idea.used))
 
 /** And the slots of the period, also those whose post is in review or live. The slot of an archived draft no longer counts. */
 export function periodSlots(slots: PlanSlot[], entries: EditorialEntry[], days: string[], timeZone: string): PlanSlot[] {

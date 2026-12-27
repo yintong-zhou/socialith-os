@@ -16,7 +16,7 @@
 SocialithOS is an open-source, local-first desktop app for running social media accounts, starting with Instagram. Research, strategy, content production, approval and results live in one workspace on your own machine. The AI is whichever one you already use, and nothing goes public until a person approves it.
 
 > [!IMPORTANT]
-> SocialithOS is at an early stage and runs from source. You can take a post from idea to approved package, but the app is not connected to Instagram yet: you publish by hand and type in the results. [What works today](#what-works-today) lists what exists and what does not.
+> SocialithOS is at an early stage and runs from source. You can take a post from idea to approved package, but the app is not connected to Instagram yet: you publish by hand and type in the results. No social account is needed for any of it. [What works today](#what-works-today) lists what exists and what does not.
 
 ![The editorial plan in SocialithOS: a month calendar in dark mode with approved posts, posts in review and empty slots still to fill](docs/images/editorial-plan-dark.png)
 
@@ -41,8 +41,8 @@ The project is built by using it, on two Instagram profiles we own. Their real r
 | **Research** | Keep a backlog of ideas with their sources. Ask the AI for content ideas, for competitors in your niche, or to check a product name | Outlier scoring |
 | **Strategy** | Write a niche brief with pillars and recurring formats, with AI proposals and a go/no-go decision that stays yours. Plan posts on a calendar, or let the AI propose a week or a month | Goals and campaigns |
 | **Content Studio** | Write drafts with version history, a phone preview and checks on hooks, captions and wording. Generate text, scenes and slides with AI. Render original Reels and carousels, with an optional AI voice-over | More templates |
-| **Publishing** | Review and approve an exact version, see everything on a calendar, and export the approved package to post by hand | Delivery through the official Meta APIs, scheduling, retries |
-| **Analytics** | Record what you published and its numbers after 24 hours, 72 hours and 7 days. Overview shows medians per post and what needs you next | Insights from the Instagram API, reports, stored lessons |
+| **Publishing** | Review and approve an exact version, see every post by month or by status, and export the approved package or copy its caption to post by hand | Delivery through the official Meta APIs, scheduling, retries |
+| **Analytics** | Record what you published and its numbers after 24 hours, 72 hours and 7 days. Overview shows medians per post, what needs you next and what is coming up | Insights from the Instagram API, reports, stored lessons |
 | **Community** | Nothing yet: the page is a placeholder | Inbox and suggested replies that a person approves |
 | **Automation** | Nothing yet: the page is a placeholder | Workflows with triggers, run history and handoff to a person |
 
@@ -52,7 +52,6 @@ Around the modules there are separate workspaces for each brand, an activity lis
 
 Known gaps:
 
-- The **Upcoming content** list on Overview still shows sample data, and says so.
 - Backup and restore are written and tested, but have no button yet.
 - Development and tests run on Windows. macOS and Linux are untested.
 
