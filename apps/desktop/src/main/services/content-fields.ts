@@ -5,11 +5,12 @@ import type { PlanSlot } from '../../shared/plan'
 import type { ResearchReference } from '../../shared/research'
 import {
   generateFieldsRequest, HASHTAG, MAX_DESCRIPTION_LENGTH, MAX_HASHTAGS, MAX_TITLE_LENGTH,
-  type CodexModel, type ContentField, type GenerateFieldsRequest, type GenerateFieldsResult, type GeneratedFields, type ModelListResult
+  type CodexModel, type ContentField, type GenerateFieldsRequest, type GeneratedFields, type ModelListResult
 } from '../../shared/content-fields'
 import type { CliProvider } from '../../shared/ai-provider'
 import { MAX_PROMPT_LENGTH } from '../agents/codex'
 import type { createAgentSessions, PromptImage } from '../agents/sessions'
+import type { StructuredJob } from '../agents/structured-runner'
 import { logProviderOutcome } from './app-log'
 import { ServiceError } from './drafts'
 import { getNicheBrief } from './niche-validation'
@@ -168,28 +169,27 @@ function fittingPrefix(text: string, fits: (value: string) => boolean): string {
   return prefix(low)
 }
 
-export async function generateContentFields(
-  store: Store, sessions: Sessions, turnId: string, workspaceId: string, input: GenerateFieldsRequest, locale: Locale,
-  skills: readonly string[], readImages: (assetIds: string[]) => Promise<PromptImage[]>
-): Promise<GenerateFieldsResult> {
+/** Refuses what needs no model before the operator is asked to confirm a paid run. */
+export function prepareContentFields(
+  store: Store, workspaceId: string, input: GenerateFieldsRequest, locale: Locale, skills: readonly string[],
+  readImages: (assetIds: string[]) => Promise<PromptImage[]>
+): StructuredJob<{ fields: Partial<GeneratedFields> }> {
   const request = generateFieldsRequest.parse(input)
   const context = readContext(store, workspaceId, request)
   const schema = z.strictObject(Object.fromEntries(request.fields.map((field) => [field, outputShape[field]])))
-  let answer = ''
-  const run = sessions.start(turnId, { workspaceId, prompt: promptFor(request, locale, context, skills), tools: [], locale }, () => {}, {
-    structured: { outputSchema: z.toJSONSchema(schema), webSearch: false, onAnswer: (text) => { answer = text } },
-    provider: request.provider,
-    model: request.model,
+  return {
+    prompt: promptFor(request, locale, context, skills),
+    schema: z.toJSONSchema(schema),
     ...(request.imageIds.length && { images: () => readImages(request.imageIds) }),
-    ...(request.effort && { effort: request.effort })
-  })
-  const status = await run.catch((error: unknown) => {
-    if (error instanceof StudioFailure && error.code === 'previewTooLarge') return 'image_too_large' as const
-    throw error
-  })
-  if (status !== 'completed') return { status }
-  const fields = readFields(answer, request.fields)
-  if (fields) return { status, fields }
-  logProviderOutcome(request.provider, 'invalid_result')
-  return { status: 'invalid_result' }
+    read: (answer) => {
+      const fields = readFields(answer, request.fields)
+      return fields && { fields }
+    }
+  }
+}
+
+/** For a run that reads images: one that is too large is a status, because the operator can leave it out. */
+export function imageTooLarge(error: unknown): { status: 'image_too_large' } {
+  if (error instanceof StudioFailure && error.code === 'previewTooLarge') return { status: 'image_too_large' }
+  throw error
 }

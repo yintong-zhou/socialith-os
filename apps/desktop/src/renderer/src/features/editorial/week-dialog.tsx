@@ -6,10 +6,10 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { RunProgress } from '@/features/activity/run-progress'
 import { RunSkills } from '@/features/activity/run-skills'
 import { useCliStatus } from '@/features/agent/model-select'
-import { StudioModel, useStudioModel } from '@/features/content-studio/studio-model'
+import { ReportedCost, StudioModel, useStudioModel } from '@/features/content-studio/studio-model'
 import { intlLocale, useI18n } from '@/i18n'
 import { cn } from '@/lib/utils'
-import type { CliProvider } from '../../../../shared/ai-provider'
+import type { ProviderId, RunCost } from '../../../../shared/ai-provider'
 import { wallTime, wallTimeFormatter, type EditorialEntry } from '../../../../shared/editorial'
 import type { NicheBrief } from '../../../../shared/niche'
 import {
@@ -84,7 +84,7 @@ function ProposalRow({ proposal: { input, included }, source, timeZone, error, e
 }
 
 /**
- * YIN-72, part B, and YIN-75: Codex or Claude Code proposes the slots still missing in one week or month. The operator edits them or leaves them
+ * YIN-72, part B, and YIN-75: the AI proposes the slots still missing in one week or month. The operator edits them or leaves them
  * out, then adds the rest through the same call as the slot dialog. Until then nothing is saved.
  * Closed (`open` false) it keeps its run and its proposal, and shows a line to open it again.
  */
@@ -115,7 +115,8 @@ export function WeekDialog({ workspaceId, open, onOpen, timeZone: calendarTimeZo
   const [running, setRunning] = useState(false)
   /** The last run, also after its end. `turn` is set only while its answer is awaited. */
   const [runId, setRunId] = useState<string>()
-  const [outcome, setOutcome] = useState<{ status: Exclude<ProposeWeekResult['status'], 'completed'> | 'error'; provider: CliProvider }>()
+  const [outcome, setOutcome] = useState<{ status: Exclude<ProposeWeekResult['status'], 'completed'> | 'error'; provider: ProviderId }>()
+  const [costUsd, setCostUsd] = useState<RunCost['costUsd']>()
   const [proposals, setProposals] = useState<Proposal[]>()
   const [skipped, setSkipped] = useState(0)
   const [editing, setEditing] = useState<number>()
@@ -149,16 +150,19 @@ export function WeekDialog({ workspaceId, open, onOpen, timeZone: calendarTimeZo
   }, [])
 
   async function propose(): Promise<void> {
-    if (turn.current || !model.choice) return
-    const { provider, model: name, effort } = model.choice
+    const { choice } = model
+    if (turn.current || !choice) return
+    const { provider } = choice
     const id = crypto.randomUUID()
     turn.current = id
     setRunId(id)
     setRunning(true)
     setOutcome(undefined)
+    setCostUsd(undefined)
     try {
-      const result = await window.socialith.proposeWeek(id, workspaceId, { start, period, timeZone, provider, model: name, effort: effort ?? null }, locale)
+      const result = await window.socialith.proposeWeek(id, workspaceId, { start, period, timeZone, choice }, locale)
       if (turn.current !== id) return
+      setCostUsd(result.costUsd)
       if (result.status === 'completed') {
         setProposals(result.slots.map((input, index) => ({ id: index, input, included: true })))
         setSkipped(result.skipped)
@@ -201,7 +205,8 @@ export function WeekDialog({ workspaceId, open, onOpen, timeZone: calendarTimeZo
   const outcomeText = outcome && outcome.status !== 'cancelled' && (outcome.status === 'invalid_result' ? t.invalid : outcome.status === 'too_long' ? t.tooLong : outcome.status === 'no_brief' ? plan.noBrief
     : outcome.status === 'no_go' ? t.noGo : cliStatus(outcome.status, outcome.provider))
   const close = <Button variant="ghost" disabled={saving} onClick={onClose}>{studio.cancel}</Button>
-  const progress = <RunProgress runId={runId} />
+  // In every view: a completed run leaves the form for the proposals or the closed line.
+  const progress = <><RunProgress runId={runId} waiting={running} /><ReportedCost costUsd={costUsd} /></>
   return <>
     {!open && <div className="grid gap-3">
       {progress}
@@ -258,7 +263,7 @@ export function WeekDialog({ workspaceId, open, onOpen, timeZone: calendarTimeZo
           </> : <p>{t.nothing}</p>}
           <div className="flex flex-wrap gap-2">
             {proposals.length > 0 && <Button disabled={!chosen.length || saving || editing !== undefined} loading={saving} onClick={() => void save()}>{saving ? studio.saving : t.add(chosen.length)}</Button>}
-            <Button variant="secondary" disabled={saving} onClick={() => { setProposals(undefined); setEditing(undefined); setFailed(undefined); setRunId(undefined) }}>{t.again}</Button>
+            <Button variant="secondary" disabled={saving} onClick={() => { setProposals(undefined); setEditing(undefined); setFailed(undefined); setRunId(undefined); setCostUsd(undefined) }}>{t.again}</Button>
             {close}
           </div>
         </div>
@@ -270,6 +275,7 @@ export function WeekDialog({ workspaceId, open, onOpen, timeZone: calendarTimeZo
               if (from) setChosen({ period: of === 'month' ? 'month' : 'week', start: from })
               setOutcome(undefined)
               setRunId(undefined)
+              setCostUsd(undefined)
             }}>
               {PLAN_PERIODS.map((of) => <optgroup key={of} label={t.periods[of]}>
                 {starts[of].map((from, index) => <option key={from} value={`${of}:${from}`}>{t.current[of][index]?.(name(of, from)) ?? name(of, from)}</option>)}

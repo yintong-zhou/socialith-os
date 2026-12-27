@@ -5,11 +5,12 @@ import { Button } from '@/components/ui/button'
 import { RunProgress } from '@/features/activity/run-progress'
 import { useBusyText } from '@/features/agent/model-select'
 import { useCliModels } from '@/features/agent/use-cli-models'
+import { useOpenRouterModels } from '@/features/agent/use-openrouter-models'
 import { ProviderPicker } from '@/features/strategy/ai-panel'
 import { toChoice, type Pick, type Sources } from '@/features/strategy/pick'
 import { useI18n } from '@/i18n'
 import { sectionChoice, SECTION_PROVIDERS, type AiDefaults } from '../../../../shared/ai-defaults'
-import { CLI_PROVIDERS, type OpenRouterModel, type ProviderChoice, type ProviderId } from '../../../../shared/ai-provider'
+import { CLI_PROVIDERS, type ProviderChoice, type ProviderId } from '../../../../shared/ai-provider'
 import type { LogAdvice, LogAdvicePreview, LogAdviceResult } from '../../../../shared/log-advice'
 
 type Status = LogAdviceResult['status'] | 'error'
@@ -66,9 +67,7 @@ export function LogAdvicePanel({ ids, workspaceId, onOpenAi }: {
   const statusText = useStatusText()
   const [defaults, setDefaults] = useState<AiDefaults>()
   const clis = { codex: useCliModels('codex', workspaceId), claude: useCliModels('claude', workspaceId) }
-  const [openRouterModels, setOpenRouterModels] = useState<OpenRouterModel[]>()
-  const [openRouterStatus, setOpenRouterStatus] = useState<Status>()
-  const [loadingOpenRouter, setLoadingOpenRouter] = useState(false)
+  const { models: openRouterModels, status: openRouterStatus, loading: loadingOpenRouter, load: loadOpenRouter } = useOpenRouterModels()
   /** Unset until the operator changes it: it then follows the choice saved in Settings. */
   const [picked, setPicked] = useState<Pick>()
   const [preview, setPreview] = useState<{ key: string; value: LogAdvicePreview }>()
@@ -98,20 +97,6 @@ export function LogAdvicePanel({ ids, workspaceId, onOpenAi }: {
     void window.socialith.readAiDefaults().then(setDefaults).catch(() => {})
     if (!openRouterModels) void loadOpenRouter()
   })
-
-  async function loadOpenRouter() {
-    setLoadingOpenRouter(true)
-    setOpenRouterStatus(undefined)
-    try {
-      // The model list is a network call in main: only fetch it when a key can be used.
-      const { configured } = await window.socialith.inspectOpenRouter()
-      if (!configured) { setOpenRouterStatus('not_configured'); return }
-      const listed = await window.socialith.listOpenRouterModels()
-      if (listed.status === 'completed') setOpenRouterModels(listed.models)
-      else setOpenRouterStatus(listed.status)
-    } catch { setOpenRouterStatus('error') }
-    finally { setLoadingOpenRouter(false) }
-  }
 
   async function open() {
     if (opened.current) return

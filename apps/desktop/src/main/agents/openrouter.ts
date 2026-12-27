@@ -116,11 +116,13 @@ export async function runOpenRouterStructured({
   const result = await call(fetchFn, API + '/chat/completions', init, signal, timeoutMs, statusFor, async (response): Promise<StructuredRun> => {
     const body = completion.safeParse(await response.json())
     if (!body.success) return fail('provider_error')
+    // Kept without an answer too: a model that spends the whole cap on reasoning returns no text and is still charged.
+    const costUsd = decimal(body.data.usage?.cost)
     // A 200 can still carry a generation error and no choices.
-    if (body.data.error) return fail(codeStatus(body.data.error.code ?? 500))
+    if (body.data.error) return { ...fail(codeStatus(body.data.error.code ?? 500)), costUsd }
     const answer = body.data.choices?.[0]?.message.content
-    if (!answer) return fail('provider_error')
-    return { status: 'completed', answer, costUsd: decimal(body.data.usage?.cost) }
+    if (!answer) return { ...fail('provider_error'), costUsd }
+    return { status: 'completed', answer, costUsd }
   })
   return 'answer' in result ? result : fail(result.status)
 }

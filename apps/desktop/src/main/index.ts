@@ -9,6 +9,7 @@ import { registerSkills } from './skills-ipc'
 import { createRunTracker } from './services/run-tracker'
 import { registerAgent } from './agent-ipc'
 import { CONFIRM_PARTITION, setConfirmPage } from './confirm'
+import { registerContentAi } from './content-ai-ipc'
 import { createSecretStore } from './agents/secret-store'
 import { registerEditorial } from './editorial-ipc'
 import { createHandler, externalUrl, logIpcFailures, setLockCheck } from './ipc'
@@ -170,6 +171,7 @@ app.whenReady().then(() => {
   // After whenReady: on Windows safeStorage reports no encryption before then (ADR 0006).
   const secrets = createSecretStore({ safeStorage, file: join(app.getPath('userData'), 'openrouter-key.bin') })
   const voiceSecrets = createSecretStore({ safeStorage, file: join(app.getPath('userData'), 'elevenlabs-key.bin') })
+  registerContentAi(ipc, trustedOrigins, store, () => mainWindow, sessions, secrets, runs)
   registerStrategy(ipc, trustedOrigins, store, () => mainWindow, sessions, secrets, runs)
   registerVoice(ipc, trustedOrigins, store, () => mainWindow, voiceSecrets, runs)
   registerLogs(ipc, trustedOrigins, appLog, () => mainWindow, sessions, secrets, runs)

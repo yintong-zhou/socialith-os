@@ -50,6 +50,8 @@ type RunRequest = {
   /** The CLIs need one to open their session; no workspace data is added to the prompt. */
   workspaceId: string | null
   locale: Locale
+  /** The pinned skills whose rules the prompt follows, for the history. */
+  skills?: string[]
 }
 
 /**
@@ -97,12 +99,14 @@ export function createProviderRuns({ window, sessions, secrets, runs }: {
 
   /** One request to one model. The caller has checked the signal and the number of paid requests. */
   async function ask(
-    choice: ProviderChoice, prompt: string, schema: Record<string, unknown>, request: RunRequest, { signal, turns, report }: {
+    choice: ProviderChoice, [prompt, schema, images]: Parameters<StructuredRunner>, request: RunRequest, { signal, turns, report }: {
       signal: AbortSignal; turns: Set<string>; report: ReportStep
     }
   ) {
     report('preparing')
     if (choice.provider === 'openrouter') {
+      // Never dropped in silence: the answer would be about images the model did not see.
+      if (images) throw new Error('OpenRouter runs are text only')
       // The confirmation named these models and no others.
       if (!request.choices.some(({ provider, model }) => provider === 'openrouter' && model === choice.model)) {
         throw new Error('Model not confirmed')
@@ -115,7 +119,7 @@ export function createProviderRuns({ window, sessions, secrets, runs }: {
     // A new turn id per CLI run: each session slot matches only the running turn.
     const turn = randomUUID()
     turns.add(turn)
-    return cliRunner(sessions, turn, request.workspaceId ?? '', request.locale, choice, report)(prompt, schema)
+    return cliRunner(sessions, turn, request.workspaceId ?? '', request.locale, choice, report)(prompt, schema, images)
   }
 
   return {
@@ -128,7 +132,10 @@ export function createProviderRuns({ window, sessions, secrets, runs }: {
     ): Promise<T> {
       const [first, ...others] = request.choices
       const single = first && others.every(({ provider, model }) => provider === first.provider && model === first.model) ? first : undefined
-      const meta = { id: requestId, kind: request.kind, workspaceId: request.workspaceId, provider: single?.provider ?? null, model: single?.model ?? null }
+      const meta = {
+        id: requestId, kind: request.kind, workspaceId: request.workspaceId, provider: single?.provider ?? null, model: single?.model ?? null,
+        skills: request.skills ?? null
+      }
       return runs.track(meta, async (report, signal) => {
         const turns = new Set<string>()
         signal.addEventListener('abort', () => { for (const turn of turns) sessions.cancel(turn) }, { once: true })
@@ -143,13 +150,13 @@ export function createProviderRuns({ window, sessions, secrets, runs }: {
             return refused(consented)
           }
           let paid = 0
-          return await work((choice) => async (prompt, schema) => {
+          return await work((choice) => async (...input) => {
             if (signal.aborted) return cancelledRun
             if (choice.provider === 'openrouter' && ++paid > request.paidCalls) throw new Error('More paid requests than confirmed')
             const { provider, model } = choice
             const sourced: ReportStep = single ? report : (step, detail) => report(step, { ...detail, source: { provider, model } })
             try {
-              return await ask(choice, prompt, schema, request, { signal, turns, report: sourced })
+              return await ask(choice, input, request, { signal, turns, report: sourced })
             } finally {
               if (!single) sourced('finished')
             }

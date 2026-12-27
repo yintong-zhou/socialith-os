@@ -7,10 +7,11 @@ import { composeCaption, generateFieldsRequest, unchangedFields, type GenerateFi
 import { NICHE_LIMITS, type NicheBriefFields } from '../../shared/niche'
 import { MAX_CAPTION_LENGTH, MAX_SCRIPT_LENGTH } from '../../shared/studio'
 import { MAX_PROMPT_LENGTH } from '../agents/codex'
+import { runJob } from '../agents/structured-runner'
 import { openStore, type Store } from '../storage/store'
-import { generateContentFields, listGenerationModels, promptFor, readFields } from './content-fields'
+import { imageTooLarge, listGenerationModels, prepareContentFields, promptFor, readFields } from './content-fields'
 import { ensureWorkspace } from './drafts'
-import { getNicheBrief, saveNicheBrief, setNicheDecision } from './niche-validation'
+import { cliRunner, getNicheBrief, saveNicheBrief, setNicheDecision } from './niche-validation'
 import { savePlanSlot } from './plan-slots'
 import { addResearchIdea } from './research'
 import { StudioFailure } from './studio-media'
@@ -38,7 +39,7 @@ function saveIdea(workspace = workspaceId, evidence = 'Their guide reports 42 sh
   return saved.idea
 }
 const request: GenerateFieldsRequest = {
-  platform: 'instagram', format: 'reel', tone: 'friendly', provider: 'codex', model: 'gpt-synthetic', effort: 'low',
+  platform: 'instagram', format: 'reel', tone: 'friendly', choice: { provider: 'codex', model: 'gpt-synthetic', effort: 'low' },
   fields: ['title', 'description', 'hashtags'], ideaId: null, slotId: null, imageIds: [], brief: 'Three ways to plan a field shift.',
   current: { title: '', description: '', hashtags: '' }
 }
@@ -46,8 +47,19 @@ const skills = ['ig-caption', 'ig-human']
 const readImages = vi.fn(async (ids: string[]) => ids.map((id) => ({ mime: 'image/jpeg' as const, base64: 'copy of ' + id })))
 const answer = { title: 'Plan a field shift in 3 steps', description: 'Start with the handover.', hashtags: ['fieldwork', '#FieldWork', '#shift_planning', 'not valid'] }
 
+type Sessions = Parameters<typeof cliRunner>[0]
+/** Prepares and runs one job on a CLI, as content-ai-ipc.ts does behind the provider gate. */
+async function generateContentFields(
+  from: Store, session: Sessions, turnId: string, workspace: string, input: GenerateFieldsRequest, locale: 'en' | 'it', on: string[], images: typeof readImages
+) {
+  const { choice } = input
+  if (choice.provider === 'openrouter') throw new Error('Not a CLI provider')
+  const job = prepareContentFields(from, workspace, input, locale, on, images)
+  return runJob(cliRunner(session, turnId, workspace, locale, choice), choice.provider, job).catch(imageTooLarge)
+}
+
 function sessions(text: string, status: 'completed' | 'cancelled' = 'completed') {
-  return { start: vi.fn<Parameters<typeof generateContentFields>[1]['start']>(async (_id, turn, _onText, options) => {
+  return { start: vi.fn<Sessions['start']>(async (_id, turn, _onText, options) => {
     expect(turn.tools).toEqual([])
     options?.structured?.onAnswer(text)
     return status
@@ -154,7 +166,7 @@ describe('generateContentFields', () => {
 
   it('asks only for the field being regenerated and omits an unset effort', async () => {
     const session = sessions(JSON.stringify({ hashtags: ['#one'] }))
-    const result = await generateContentFields(store, session, 'turn-1', workspaceId, { ...request, fields: ['hashtags'], effort: null }, 'en', skills, readImages)
+    const result = await generateContentFields(store, session, 'turn-1', workspaceId, { ...request, fields: ['hashtags'], choice: { provider: 'codex', model: 'gpt-synthetic' } }, 'en', skills, readImages)
     expect(result).toEqual({ status: 'completed', fields: { hashtags: ['#one'] } })
     const options = session.start.mock.calls[0]![3]!
     expect(options.structured?.outputSchema).toMatchObject({ required: ['hashtags'] })

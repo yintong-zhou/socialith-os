@@ -1,19 +1,16 @@
 import { z } from 'zod'
 import { line, text } from '../../shared/niche'
 import {
-  MAX_GENERATED_SCRIPT_LENGTH, MAX_SPOKEN_LENGTH, generateScenesRequest, type GeneratedScenes, type GenerateScenesRequest, type GenerateScenesResult
+  MAX_GENERATED_SCRIPT_LENGTH, MAX_SPOKEN_LENGTH, generateScenesRequest, type GeneratedScenes, type GenerateScenesRequest
 } from '../../shared/scenes'
 import {
   MAX_RENDER_BODY_LENGTH, MAX_RENDER_HEADLINE_LENGTH, MAX_RENDER_PANELS, MAX_RENDER_TOPIC_LENGTH, MIN_RENDER_PANELS
 } from '../../shared/studio-render'
 import { MAX_PROMPT_LENGTH } from '../agents/codex'
-import type { createAgentSessions } from '../agents/sessions'
+import type { StructuredJob } from '../agents/structured-runner'
 import { SKILL_RULES } from '../skills/rules'
 import type { Store } from '../storage/store'
-import { logProviderOutcome } from './app-log'
 import { contextData, contextRules, fitDraft, readContext, type DraftContext } from './content-fields'
-
-type Sessions = Pick<ReturnType<typeof createAgentSessions>, 'start'>
 
 /**
  * What a panel must be whatever skills are on: the renderer shows a Reel scene for three seconds without sound, and prints its number.
@@ -72,10 +69,10 @@ export function readScenes(answer: string, { format, script, voice }: Pick<Gener
   return parsed.success ? parsed.data : null
 }
 
-/** Returns suggestions only: the operator checks the text, then renders it. */
-export async function generateScenes(
-  store: Store, sessions: Sessions, turnId: string, workspaceId: string, input: GenerateScenesRequest, locale: 'en' | 'it', skills: readonly string[]
-): Promise<GenerateScenesResult> {
+/** The job returns suggestions only: the operator checks the text, then renders it. An idea or slot of another workspace is refused here. */
+export function prepareScenes(
+  store: Store, workspaceId: string, input: GenerateScenesRequest, locale: 'en' | 'it', skills: readonly string[]
+): StructuredJob<{ scenes: GeneratedScenes }> {
   const request = generateScenesRequest.parse(input)
   const context = readContext(store, workspaceId, request)
   // The limits are in the prompt and checked afterwards, as for the other structured runs.
@@ -83,16 +80,12 @@ export async function generateScenes(
     topic: z.string(), panels: z.array(z.strictObject({ headline: z.string(), body: z.string(), ...(request.voice && { spoken: z.string() }) })),
     ...(request.script && { script: z.string() })
   })
-  let answer = ''
-  const status = await sessions.start(turnId, { workspaceId, prompt: scenesPrompt(request, locale, context, skills), tools: [], locale }, () => {}, {
-    structured: { outputSchema: z.toJSONSchema(schema), webSearch: false, onAnswer: (value) => { answer = value } },
-    provider: request.provider,
-    model: request.model,
-    ...(request.effort && { effort: request.effort })
-  })
-  if (status !== 'completed') return { status }
-  const scenes = readScenes(answer, request)
-  if (scenes) return { status, scenes }
-  logProviderOutcome(request.provider, 'invalid_result')
-  return { status: 'invalid_result' }
+  return {
+    prompt: scenesPrompt(request, locale, context, skills),
+    schema: z.toJSONSchema(schema),
+    read: (answer) => {
+      const scenes = readScenes(answer, request)
+      return scenes && { scenes }
+    }
+  }
 }

@@ -13,12 +13,13 @@ const APPEAR_MS = 3000
  * Live progress of one AI run or render, with its Cancel button (YIN-78). `runId` is the id the caller sent to main.
  * Shows nothing without an id. After the end it keeps one line with the outcome and the duration, until the caller passes another id:
  * a panel does not repeat that the run was cancelled, only what adds something.
+ * `waiting` is false once the caller has its answer: a request refused before a run started has no progress to wait for.
  */
-export function RunProgress({ runId }: { runId: string | undefined }) {
-  return runId ? <RunPanel key={runId} id={runId} /> : null
+export function RunProgress({ runId, waiting = true }: { runId: string | undefined; waiting?: boolean }) {
+  return runId ? <RunPanel key={runId} id={runId} waiting={waiting} /> : null
 }
 
-function RunPanel({ id }: { id: string }) {
+function RunPanel({ id, waiting }: { id: string; waiting: boolean }) {
   const { m, locale } = useI18n()
   const t = m.activity
   const run = useActivity().runs.find((one) => one.id === id)
@@ -32,7 +33,7 @@ function RunPanel({ id }: { id: string }) {
   }, [])
 
   // A refused run is explained by the panel that asked for it.
-  if (run ? run.outcome === 'refused' : !expected) return null
+  if (run ? run.outcome === 'refused' : !expected || !waiting) return null
   // The last tick can be older than the last update.
   const now = run?.endedAt ?? Math.max(tick, run?.updatedAt ?? 0)
   const elapsed = run && formatDuration(now - run.startedAt, intlLocale[locale])

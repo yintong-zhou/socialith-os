@@ -87,6 +87,17 @@ it('refuses a paid request above the confirmed number before it reads the key, a
   expect(run).toHaveBeenCalledTimes(3)
 })
 
+it('passes images to a CLI unread, and refuses them on OpenRouter before it reads the key', async () => {
+  const { provider, start, read } = setup()
+  const images = vi.fn(async () => [])
+  const ask = (choice: ProviderChoice) => provider.start(sender(), crypto.randomUUID(), request([choice]), (status) => status,
+    async (runners) => (await runners(choice)('synthetic', {}, images)).status, statusOutcome)
+  expect(await ask(codex)).toBe('completed')
+  expect(start.mock.calls[0]?.[3]?.images).toBe(images)
+  await expect(ask(router)).rejects.toThrow('OpenRouter runs are text only')
+  expect([images, read, run].every((mock) => mock.mock.calls.length === 0)).toBe(true)
+})
+
 it('starts no model when cancelled during the paid confirmation', async () => {
   let answer: (value: boolean) => void = () => {}
   confirmInApp.mockReturnValue(new Promise<boolean>((resolve) => { answer = resolve }))

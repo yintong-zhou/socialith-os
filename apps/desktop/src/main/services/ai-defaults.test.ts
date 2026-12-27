@@ -84,13 +84,14 @@ describe('saved defaults', () => {
 
 it('accepts only known providers, sections and well-formed values from the renderer', () => {
   for (const patch of [{ codex: null }, { sections: {} }, { sections: { research: null, strategy: openRouterChoice } },
-    { claude: { model: 'claude-synthetic', effort: 'max' } }, { sections: { research: claudeChoice, contentStudio: claudeChoice } }]) {
+    { claude: { model: 'claude-synthetic', effort: 'max' } }, { sections: { research: claudeChoice, contentStudio: claudeChoice } },
+    { sections: { contentStudio: openRouterChoice } }]) {
     expect(aiDefaultsPatch.safeParse(patch).success).toBe(true)
   }
   for (const patch of [
     { codex: { model: 'a b', effort: null } }, { codex: { model: 'a' } }, { codex: { model: 'a', effort: 'HIGH!' } },
     { openRouter: { model: 'v/m', effort: 'high' } }, { claude: { model: 'x' } },
-    { sections: { research: openRouterChoice } }, { sections: { contentStudio: openRouterChoice } },
+    { sections: { research: openRouterChoice } },
     { sections: { strategy: { provider: 'claude', model: 'x' } } }, { sections: { strategy: { ...openRouterChoice, effort: 'high' } } },
     { sections: { agent: codexChoice } }
   ]) expect(aiDefaultsPatch.safeParse(patch).success).toBe(false)

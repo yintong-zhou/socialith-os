@@ -119,7 +119,7 @@ export const en = {
     week: {
       propose: 'Propose plan',
       title: 'Propose a plan',
-      hint: 'Codex or Claude Code proposes the slots still missing in a week or a month, using your own plan. You check them first: nothing is saved, approved or published until you add them.',
+      hint: 'The AI proposes the slots still missing in a week or a month. You check them first: nothing is saved, approved or published until you add them.',
       period: 'Period',
       periods: { week: 'Weeks', month: 'Months' },
       /** Labels of the first periods of each list. */
@@ -150,7 +150,7 @@ export const en = {
       again: 'Start over',
       nothing: 'The AI proposed no slots: it considers this period already covered.',
       noGo: 'The niche brief is marked No-go, so no plan can be proposed. Change the decision in the brief, or add slots by hand.',
-      invalid: 'The AI returned no slot that fits the period, the brief and your ideas. Try again.',
+      invalid: 'The AI returned no usable slots: none fits the period, the brief and your ideas, or the answer was cut short. Try a shorter period or another model.',
       tooLong: 'This period already has more slots than one request can carry. Propose a single week, or add slots by hand.'
     }
   },
@@ -589,7 +589,7 @@ export const en = {
     platforms: { instagram: 'Instagram' },
     ai: {
       heading: 'Generate with AI',
-      hint: 'Codex or Claude Code writes a title, description and hashtags, using your own plan. It receives what is listed here. Suggestions are not saved, approved or published until you apply them and save the draft. They are no guarantee of reach.',
+      hint: 'The AI writes a title, description and hashtags. It receives what is listed here. Suggestions are not saved, approved or published until you apply them and save the draft. They are no guarantee of reach.',
       model: 'Model',
       reloadModels: 'Load models',
       effort: 'Reasoning effort',
@@ -606,6 +606,7 @@ export const en = {
       context: 'Sent to the AI',
       lookAtImages: (count: number): string => count === 1 ? 'Let the AI look at the image of the post' : `Let the AI look at the ${count} images of the post`,
       textOnly: 'This model cannot look at images. Choose another one to use them.',
+      openRouterTextOnly: 'SocialithOS sends only text to OpenRouter. Choose another provider to use the images.',
       noImages: 'Add images to the post from the asset library and the AI can look at them to write the text.',
       contextImages: (count: number, total: number): string => `${count === 1 ? '1 image' : count < total ? `The first ${count} of ${total} images` : `${count} images`} of the post, reduced in size and without location data`,
       contextDraft: 'This draft’s caption, script and format, and the fields below',
@@ -756,8 +757,8 @@ export const en = {
     scenes: {
       heading: { reel: 'Write the scenes with AI', carousel: 'Write the slides with AI' },
       hint: {
-        reel: 'Codex or Claude Code fills in the topic label and up to 4 scenes below, using your own plan. Each scene stays on screen for 3 seconds, or longer when a voice reads it. Check the text, then render it.',
-        carousel: 'Codex or Claude Code fills in the topic label and up to 8 slides below, using your own plan. Check the text, then render it.'
+        reel: 'The AI fills in the topic label and up to 4 scenes below. Each scene stays on screen for 3 seconds, or longer when a voice reads it. Check the text, then render it.',
+        carousel: 'The AI fills in the topic label and up to 8 slides below. Check the text, then render it.'
       },
       contextDraft: 'This draft’s caption and script, and the text of the form below',
       writesScript: 'This draft has no script, so the AI also writes one to read aloud. It reaches the draft only if you use it.',
@@ -1246,7 +1247,7 @@ export const en = {
   },
   openRouter: {
     heading: 'OpenRouter',
-    intro: 'Optional paid provider for niche validation and log troubleshooting. Requests are charged to your own OpenRouter account.',
+    intro: 'Optional paid provider for Content Studio, plan proposals, niche validation and log troubleshooting. Requests are charged to your own OpenRouter account.',
     configured: 'Key saved',
     notConfigured: 'No key saved',
     encryptionUnavailable: 'Secure storage is not available on this system, so a key cannot be saved.',
