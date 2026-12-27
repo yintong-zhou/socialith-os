@@ -68,8 +68,8 @@ A run goes on when the operator opens another page, section, Research scope or w
 
 The conversation component is not mounted, so it has no section: its turns keep the Codex default.
 
-- **Pickers** in Content Studio, **Propose plan**, Strategy and Logs change a single run. Only Settings saves a choice. A saved model or effort that the loaded list does not offer stays selected, marked as not available, and generation is blocked until the operator chooses another one.
-- **In Settings**, each list loads only when the operator asks for it. The Codex and Claude Code lists need a workspace and take the single session slot of their CLI; leaving the section cancels them. The OpenRouter list is fetched only when a key is saved. The section rows reuse those lists. Changing the model resets the effort.
+- **Pickers** in Content Studio, **Propose plan**, Strategy and Logs change a single run. Only Settings saves a choice. An OpenRouter model can also be typed as its exact ID (`vendor/model:free`), here and in Settings. The field only picks a model of the loaded list: any other ID is refused and the choice stays, because main never runs a model without a known price. A saved model or effort that the loaded list does not offer stays selected, marked as not available, and generation is blocked until the operator chooses another one.
+- **In Settings**, the Codex and Claude Code lists load only when the operator asks for them: they need a workspace and take the single session slot of their CLI, and leaving the section cancels them. The OpenRouter list loads on its own when the page opens and after the key changes, only while a key is saved. The section rows reuse those lists. Changing the model resets the effort.
 - A saved choice never changes billing on its own. A Claude Code or OpenRouter default alone moves no section to that provider, a section uses it only when the operator chooses it there, and every paid run still needs main's confirmation window ([ADR 0008](adr/0008-app-styled-confirmation-window.md)).
 
 ## Competitor research
@@ -208,7 +208,7 @@ The **AI providers** category of **Settings** ([YIN-70](https://linear.app/yinto
 - **Tools.** The operator selects MCP tools for each message. When the list is not empty, main asks for confirmation before the turn and declines when the operator cancels.
 - **Memory.** Each message is a new ephemeral thread, so Codex does not see earlier messages. The conversation lives only in the page's memory and is never stored.
 - **Claude Code** setup (executable, sign-in, check) is the same as Codex in every build. Terminal sessions and Claude models stay gated in packaged builds (ADR 0005, ADR 0007). Claude Code can always connect as an external client through **MCP access** on the same page ([MCP_SPEC](MCP_SPEC.md#3-connect-a-client)).
-- **No conversation here.** The section runs only discovery, `login status` / `auth status`, the official login command and, when the operator loads the [default models](#default-models), the model list. No control in the **AI providers** category starts a model turn or a terminal session.
+- **No conversation here.** The section runs only discovery, `login status` / `auth status`, the official login command and, for the [default models](#default-models), the model lists. No control in the **AI providers** category starts a model turn or a terminal session.
 
 Verified on Windows on 2026-12-20 with Codex CLI 0.179.0 and a signed-in dedicated profile. A turn granted `get_workspace` and `create_draft` streamed its reply and created a draft that appeared in Content Studio. The audit trail recorded the grant and both calls under one agent client ID. Cancelling mid-stream stopped the text and ended the App Server process. Quitting the app mid-turn left no App Server process either.
 

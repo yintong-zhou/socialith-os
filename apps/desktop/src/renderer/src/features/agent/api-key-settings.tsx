@@ -25,7 +25,7 @@ const providers = {
  * The API key of a paid provider (ADR 0006, ADR 0010). It crosses IPC once, renderer to main; main only ever returns whether one is saved.
  * The field is never prefilled and is cleared after every attempt.
  */
-export function ApiKeySettings({ provider }: { provider: keyof typeof providers }) {
+export function ApiKeySettings({ provider, onChange }: { provider: keyof typeof providers; onChange?: () => void }) {
   const { m } = useI18n()
   const t = m[provider]
   const { page, inspect, save: saveKey, clear } = providers[provider]
@@ -55,6 +55,7 @@ export function ApiKeySettings({ provider }: { provider: keyof typeof providers 
     void act(async () => {
       const { saved, ...next } = await saveKey(value)
       setStatus(next)
+      onChange?.()
       return saved === 'encryption_unavailable' ? 'encryptionUnavailable' : saved
     })
   }
@@ -76,6 +77,7 @@ export function ApiKeySettings({ provider }: { provider: keyof typeof providers 
         <Button type="submit" disabled={!canSave || busy || !key.trim()} loading={busy}>{busy ? t.saving : t.save}</Button>
         {status?.configured && <Button variant="danger" disabled={busy} onClick={() => void act(async () => {
           setStatus(await clear())
+          onChange?.()
           return 'removed'
         })}>{t.remove}</Button>}
       </form>

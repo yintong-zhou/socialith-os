@@ -28,6 +28,7 @@ const calls: Record<Agent, { inspect: () => Promise<Settings>; choose: () => Pro
 /** Settings → AI agents: setup only. No control here starts a conversation or a terminal session. */
 export function AgentPage({ workspaceId }: { workspaceId: string }) {
   const { m } = useI18n()
+  const [keyChanges, setKeyChanges] = useState(0)
   return (
     <div className="grid grid-cols-1 gap-5">
       <header className="grid gap-1">
@@ -36,9 +37,9 @@ export function AgentPage({ workspaceId }: { workspaceId: string }) {
       </header>
       <AgentSetup agent="codex" />
       <AgentSetup agent="claude" />
-      <ApiKeySettings provider="openRouter" />
+      <ApiKeySettings provider="openRouter" onChange={() => setKeyChanges((count) => count + 1)} />
       <ApiKeySettings provider="elevenLabs" />
-      <DefaultModels workspaceId={workspaceId} />
+      <DefaultModels workspaceId={workspaceId} keyChanges={keyChanges} />
     </div>
   )
 }

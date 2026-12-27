@@ -1,3 +1,6 @@
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
 import { useActivity } from '@/features/activity/activity'
 import { busyKind } from '@/features/activity/runs'
@@ -27,6 +30,48 @@ export function ModelOptions({ selected, codex, openRouter, prefix = '' }: {
       return <option key={id} value={prefix + id}>{input && output ? t.price(name, input, output) : t.priceUnknown(name)}</option>
     })}
   </>
+}
+
+/**
+ * Picks a listed OpenRouter model by its exact ID, and nothing else: main refuses a model without a known price (ADR 0006).
+ * Never while typing: the ID of a free variant starts with the ID of the paid model.
+ */
+export function ModelIdField({ models, onPick, autoFocus }: { models: OpenRouterModel[]; onPick: (model: string) => void; autoFocus?: boolean }) {
+  const { m } = useI18n()
+  const t = m.aiDefaults.modelId
+  const id = useId()
+  const [text, setText] = useState('')
+  const [refused, setRefused] = useState<string>()
+  const input = useRef<HTMLInputElement>(null)
+
+  // Not the autoFocus attribute: a select that opens this field takes the focus back when its list closes, right after the change.
+  useEffect(() => {
+    if (!autoFocus) return
+    const timer = setTimeout(() => input.current?.focus())
+    return () => clearTimeout(timer)
+  }, [autoFocus])
+
+  function pick(event: FormEvent) {
+    event.preventDefault()
+    const model = text.trim()
+    if (!model) return
+    if (!models.some(({ id }) => id === model)) { setRefused(model); return }
+    setText('')
+    onPick(model)
+  }
+
+  return (
+    <form className="grid min-w-0 content-start gap-1" onSubmit={pick}>
+      <label htmlFor={id} className="text-label">{t.label}</label>
+      <div className="flex gap-2">
+        <Input ref={input} id={id} className="min-w-0 flex-1" value={text} placeholder="vendor/model:free" autoComplete="off" spellCheck={false} maxLength={200}
+          {...problemProps(refused !== undefined, id + '-refused')}
+          onChange={(event) => { setText(event.target.value); setRefused(undefined) }} />
+        <Button type="submit" variant="secondary">{t.use}</Button>
+      </div>
+      {refused !== undefined && <p id={id + '-refused'} role="alert" className="text-sm wrap-anywhere text-danger">{t.refused(refused)}</p>}
+    </form>
+  )
 }
 
 /** Names the work that holds a busy provider, when the app follows it. */

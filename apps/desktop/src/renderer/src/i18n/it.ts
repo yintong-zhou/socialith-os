@@ -1247,6 +1247,13 @@ export const it: Messages = {
       claude: (model?: string): string => model ? `Predefinito di Claude Code (${model})` : 'Predefinito di Claude Code'
     },
     openRouterDefault: 'Nessuno (primo modello dell’elenco)',
+    openRouterHint: 'Usato quando scegli OpenRouter per un’esecuzione. Per far partire una sezione da OpenRouter, scegli un suo modello in Modelli per sezione.',
+    modelId: {
+      label: 'Oppure scrivi l’ID del modello',
+      option: 'Scrivi l’ID di un modello…',
+      use: 'Usa ID',
+      refused: (id: string): string => `${id} non si può usare qui, quindi la tua scelta non è cambiata. Controlla l’ID: il modello deve scrivere testo, supportare l’output strutturato (JSON) e avere un prezzo fisso.`
+    },
     resetCli: { codex: 'Usa il predefinito di Codex', claude: 'Usa il predefinito di Claude Code' },
     resetOpenRouter: 'Rimuovi predefinito',
     needsWorkspace: 'Crea prima un workspace per caricare i modelli.',
@@ -1266,7 +1273,7 @@ export const it: Messages = {
   },
   openRouter: {
     heading: 'OpenRouter',
-    intro: 'Provider opzionale a pagamento per Content Studio, le proposte di piano, la validazione della nicchia e la diagnosi dei log. Le richieste sono addebitate sul tuo account OpenRouter.',
+    intro: 'Provider opzionale a pagamento per Content Studio, le proposte di piano, la validazione della nicchia e la diagnosi dei log. Le richieste sono addebitate sul tuo account OpenRouter. Dopo aver salvato la key, scegli il modello in Modelli predefiniti, in fondo a questa pagina.',
     configured: 'Key salvata',
     notConfigured: 'Nessuna key salvata',
     encryptionUnavailable: 'L’archiviazione sicura non è disponibile su questo sistema, quindi non è possibile salvare una key.',

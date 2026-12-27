@@ -1228,6 +1228,13 @@ export const en = {
       claude: (model?: string): string => model ? `Claude Code default (${model})` : 'Claude Code default'
     },
     openRouterDefault: 'None (first model in the list)',
+    openRouterHint: 'Used when you choose OpenRouter for a run. To make a section start with OpenRouter, choose one of its models in Models by section.',
+    modelId: {
+      label: 'Or type the model ID',
+      option: 'Type a model ID…',
+      use: 'Use ID',
+      refused: (id: string): string => `${id} cannot be used here, so your choice has not changed. Check the ID: the model must write text, support structured output (JSON) and have a fixed price.`
+    },
     resetCli: { codex: 'Use Codex default', claude: 'Use Claude Code default' },
     resetOpenRouter: 'Clear default',
     needsWorkspace: 'Create a workspace first to load the models.',
@@ -1247,7 +1254,7 @@ export const en = {
   },
   openRouter: {
     heading: 'OpenRouter',
-    intro: 'Optional paid provider for Content Studio, plan proposals, niche validation and log troubleshooting. Requests are charged to your own OpenRouter account.',
+    intro: 'Optional paid provider for Content Studio, plan proposals, niche validation and log troubleshooting. Requests are charged to your own OpenRouter account. Once the key is saved, choose the model in Default models, at the end of this page.',
     configured: 'Key saved',
     notConfigured: 'No key saved',
     encryptionUnavailable: 'Secure storage is not available on this system, so a key cannot be saved.',

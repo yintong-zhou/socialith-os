@@ -6,13 +6,16 @@ import { useI18n } from '@/i18n'
 import { cn } from '@/lib/utils'
 import { choiceProblem, cliModels, type AiDefaults, type AiDefaultsPatch } from '../../../../shared/ai-defaults'
 import { CLI_PROVIDERS } from '../../../../shared/ai-provider'
-import { ChoiceProblem, EffortSelect, ModelOptions, problemProps, useChoiceLabel, useCliStatus } from './model-select'
+import { ChoiceProblem, EffortSelect, ModelIdField, ModelOptions, problemProps, useChoiceLabel, useCliStatus } from './model-select'
 import { SectionModels } from './section-models'
 import { useCliModels } from './use-cli-models'
 import { useOpenRouterModels } from './use-openrouter-models'
 
-/** One default model per provider (YIN-67) and an optional one per section (YIN-68). Lists load only on request: a CLI list takes that CLI's single session slot. */
-export function DefaultModels({ workspaceId }: { workspaceId: string }) {
+/**
+ * One default model per provider (YIN-67) and an optional one per section (YIN-68). A CLI list loads only on request, because it
+ * takes that CLI's single session slot. The OpenRouter list loads on its own, here and after each change of the key.
+ */
+export function DefaultModels({ workspaceId, keyChanges }: { workspaceId: string; keyChanges: number }) {
   const { m } = useI18n()
   const t = m.aiDefaults
   const ai = m.strategy.ai
@@ -29,6 +32,7 @@ export function DefaultModels({ workspaceId }: { workspaceId: string }) {
     window.socialith.readAiDefaults().then((value) => { if (active) setDefaults(value) }, () => { if (active) setMessage('error') })
     return () => { active = false }
   }, [])
+  useEffect(() => { void loadOpenRouter() }, [loadOpenRouter, keyChanges])
 
   async function save(patch: AiDefaultsPatch) {
     setMessage(undefined)
@@ -40,6 +44,7 @@ export function DefaultModels({ workspaceId }: { workspaceId: string }) {
 
   const openRouter = defaults?.openRouter ?? null
   const lists = { codexModels: clis.codex.models, claudeModels: clis.claude.models, openRouterModels }
+  const noKey = openRouterStatus === 'not_configured'
   const openRouterProblem = openRouter && choiceProblem({ provider: 'openrouter', ...openRouter }, lists)
 
   return (
@@ -78,7 +83,8 @@ export function DefaultModels({ workspaceId }: { workspaceId: string }) {
         )
       })}
       <ProviderDefault name={ai.providers.openrouter} saved={defaults && (openRouter ? describe({ provider: 'openrouter', ...openRouter }) : t.openRouterDefault)}
-        error={openRouterStatus && (openRouterStatus === 'error' ? t.error : openRouterStatus === 'timed_out' ? ai.listTimedOut
+        hint={noKey ? ai.openRouterOutcomes.not_configured : t.openRouterHint}
+        error={openRouterStatus && !noKey && (openRouterStatus === 'error' ? t.error : openRouterStatus === 'timed_out' ? ai.listTimedOut
           : ai.openRouterOutcomes[openRouterStatus] ?? ai.outcomes[openRouterStatus])}
         load={<Button variant="secondary" loading={loadingOpenRouter} disabled={loadingOpenRouter} onClick={() => void loadOpenRouter()}>
           {loadingOpenRouter ? ai.loadingOpenRouter : ai.loadOpenRouter}
@@ -93,6 +99,7 @@ export function DefaultModels({ workspaceId }: { workspaceId: string }) {
             </NativeSelect>
           </label>
           <ChoiceProblem id={`${id}-openrouter`} problem={openRouterProblem} />
+          <div className="@md:col-span-full"><ModelIdField models={openRouterModels} onPick={(model) => void save({ openRouter: { model } })} /></div>
         </>}
       </ProviderDefault>
       {defaults && <SectionModels defaults={defaults} lists={lists} onSave={(patch) => void save(patch)} />}
@@ -105,7 +112,7 @@ export function DefaultModels({ workspaceId }: { workspaceId: string }) {
 }
 
 function ProviderDefault({ name, saved, error, hint, load, reset, children }: {
-  name: string; saved?: string; error?: string; hint?: string; load: ReactNode; reset: ReactNode; children: ReactNode
+  name: string; saved?: string; error?: string | false; hint?: string; load: ReactNode; reset: ReactNode; children: ReactNode
 }) {
   const { m } = useI18n()
   return (

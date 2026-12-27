@@ -4,7 +4,7 @@ import { useKeepPage, usePageShown } from '@/components/layout/kept-pages'
 import { Button } from '@/components/ui/button'
 import { NativeSelect } from '@/components/ui/native-select'
 import { RunProgress } from '@/features/activity/run-progress'
-import { ChoiceProblem, EffortSelect, ModelOptions, problemProps, useBusyText } from '@/features/agent/model-select'
+import { ChoiceProblem, EffortSelect, ModelIdField, ModelOptions, problemProps, useBusyText } from '@/features/agent/model-select'
 import { useCliModels } from '@/features/agent/use-cli-models'
 import { useI18n } from '@/i18n'
 import { cn } from '@/lib/utils'
@@ -62,6 +62,8 @@ export function ProviderPicker({ label, value: pick, onChange, fixed, providers 
         </NativeSelect>
       </label>
       {cliModel && <EffortSelect model={cliModel} value={value.effort} problemId={problemId} onChange={(effort) => onChange({ ...value, effort })} />}
+      {value.provider === 'openrouter' && sources.openRouterModels &&
+        <div className="col-span-full"><ModelIdField models={sources.openRouterModels} onPick={(model) => onChange({ ...value, model, effort: '' })} /></div>}
       <ChoiceProblem id={problemId} problem={problem} />
     </fieldset>
   )
