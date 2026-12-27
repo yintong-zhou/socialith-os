@@ -29,6 +29,13 @@ it('takes the median of the posts, sorted as numbers', () => {
   expect(metrics.engagementRate?.series).toEqual([{ source: 'manual', median: 7.5, n: 2, estimated: true, readAt: now - DAY }])
 })
 
+it('counts the engagement of every post in a workspace without accounts, and combines no reach', () => {
+  const { total, unassigned } = performance([post([reading(100, 10)], { accountId: null }), post([reading(100, 30)], { accountId: null })], [], null, 30, now)
+  expect(total).toMatchObject({ posts: 2, pending: 0, metrics: { engagement: { series: [{ median: 20, n: 2 }], missing: 0 } } })
+  expect(Object.keys(total.metrics)).toEqual(['engagement'])
+  expect(unassigned).toBe(2)
+})
+
 it('reconciles with the source: values, missing and pending add up to the posts in every group', () => {
   const posts = [
     post([reading(100, 10)]), post([reading(null, 10)]), post([reading(0, 0)], { format: null }), post([]),

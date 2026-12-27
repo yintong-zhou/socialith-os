@@ -1,4 +1,3 @@
-import { Info } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -12,15 +11,9 @@ import type { ContentFormat, StudioResult } from '../../../../shared/studio'
 
 const PERIODS = [7, 30, 90] as const
 
-/** Marks a section of the Overview whose figures are still synthetic. */
-export function SampleBadge() {
-  const { m } = useI18n()
-  return <Badge><Info aria-hidden />{m.overview.sampleData}</Badge>
-}
-
-/** Mounted once per workspace (keyed), so the numbers of another workspace never show. `accounts` has at least one item. */
-export function PerformanceTable({ workspaceId, accounts, refresh, onOpenAnalytics }: {
-  workspaceId: string; accounts: SocialAccount[]; refresh: number; onOpenAnalytics: () => void
+/** Mounted once per workspace (keyed), so the numbers of another workspace never show. Without accounts it shows all the posts together. */
+export function PerformanceTable({ workspaceId, accounts, refresh, onOpenAnalytics, onOpenAccounts }: {
+  workspaceId: string; accounts: SocialAccount[]; refresh: number; onOpenAnalytics: () => void; onOpenAccounts: () => void
 }) {
   const { m, locale } = useI18n()
   const t = m.publications
@@ -60,8 +53,9 @@ export function PerformanceTable({ workspaceId, accounts, refresh, onOpenAnalyti
   const name = (key: string | null): string => all
     ? key === null ? t.noAccount : `@${accounts.find(({ id }) => id === key)!.handle}`
     : key === null ? p.noFormat : m.studio.formats[key as ContentFormat]
-  const columns = [{ ...total, id: 'total', label: all ? t.allAccounts : p.allFormats },
-    ...groups.map((group) => ({ ...group, id: group.key ?? 'none', label: name(group.key) }))]
+  const columns = [{ ...total, id: 'total', label: !accounts.length ? p.allPosts : all ? t.allAccounts : p.allFormats },
+    // Without accounts the only group is the total again.
+    ...(accounts.length ? groups : []).map((group) => ({ ...group, id: group.key ?? 'none', label: name(group.key) }))]
   const sources = [...new Set(columns.flatMap(({ metrics }) => Object.values(metrics).flatMap(({ series }) => series.map(({ source }) => source))))]
   const date = new Intl.DateTimeFormat(intlLocale[locale], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
   const notes = [
@@ -71,13 +65,13 @@ export function PerformanceTable({ workspaceId, accounts, refresh, onOpenAnalyti
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
-        <label className="flex flex-wrap items-center gap-3 text-label">
+        {accounts.length > 0 && <label className="flex flex-wrap items-center gap-3 text-label">
           {t.account}
           <NativeSelect value={account} onChange={(event) => setAccount(event.target.value)}>
             <option value="all">{t.allAccounts}</option>
             {accounts.map(({ id, handle }) => <option key={id} value={id}>@{handle}</option>)}
           </NativeSelect>
-        </label>
+        </label>}
         <label className="flex flex-wrap items-center gap-3 text-label">
           {p.period}
           <NativeSelect value={days} onChange={(event) => setDays(Number(event.target.value))}>
@@ -124,6 +118,10 @@ export function PerformanceTable({ workspaceId, accounts, refresh, onOpenAnalyti
         </div>
       )}
       {notes.length > 0 && <ul className="space-y-1 text-caption text-text-muted">{notes.map((note) => <li key={note}>{note}</li>)}</ul>}
+      {!accounts.length && <div className="flex flex-wrap items-center gap-3">
+        <p className="min-w-0 grow basis-60 text-caption text-text-secondary">{p.withoutAccounts}</p>
+        <Button variant="secondary" onClick={onOpenAccounts}>{t.manageAccounts}</Button>
+      </div>}
     </div>
   )
 }

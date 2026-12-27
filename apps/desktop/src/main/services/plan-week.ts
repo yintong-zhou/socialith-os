@@ -52,7 +52,7 @@ export function weekPrompt({ period, brief, slots, ideas, days, earliest, timeZo
   const weekday = new Intl.DateTimeFormat('en', { timeZone: 'UTC', weekday: 'long' })
   const { niche, audience, positioning, pillars, formats } = brief
   const existing = slots.map(({ planned, pillar, recurringFormat, postType, angle }) =>
-    ({ local: wallTime(formatter, planned.at).slice(0, 16), pillar, recurringFormat, postType, angle }))
+    ({ local: wallTime(formatter, planned.at).slice(0, 16), pillar: pillar || undefined, recurringFormat: recurringFormat || undefined, postType, angle }))
   const { angle, plan: planRules } = SKILL_RULES['ig-plan'].rules
   const guided = skills.includes('ig-plan')
   const rows = ideas.map(({ title }, index) => ({ ref: String(index + 1), title }))
@@ -98,12 +98,24 @@ function readSlot(value: unknown, { brief, days, timeZone }: Checks, refs: Map<s
   return brief.pillars.includes(pillar) && brief.formats.some(({ name }) => name === recurringFormat) ? slot.data : null
 }
 
-/** Reads the answer. Slots that fail a check are left out and counted; an answer with none left is unusable (YIN-75). */
-export function readWeek(answer: string, plan: Checks & Pick<Plan, 'period'>, refs: Map<string, string>): { slots: PlanSlotInput[]; skipped: number } | null {
+/**
+ * Reads the answer. Slots that fail a check are left out and counted; an answer with none left is unusable (YIN-75). A time that is
+ * taken, also by a slot of the plan, and an idea proposed twice are left out too: the prompt asks for it, but a model can miss it.
+ */
+export function readWeek(answer: string, plan: Checks & Pick<Plan, 'period' | 'slots'>, refs: Map<string, string>): { slots: PlanSlotInput[]; skipped: number } | null {
   const parsed = answerShape.safeParse(answerJson(answer))
   if (!parsed.success || parsed.data.slots.length > MAX_PROPOSED_SLOTS[plan.period]) return null
   const proposed = parsed.data.slots
-  const slots = proposed.map((slot) => readSlot(slot, plan, refs)).filter((slot) => slot !== null)
+  const times = new Set(plan.slots.map(({ planned }) => planned.at))
+  const ideas = new Set<string>()
+  const slots = proposed.map((slot) => readSlot(slot, plan, refs)).filter((slot) => {
+    if (!slot) return false
+    const { at } = resolvePlannedTime(slot.planned)!
+    if (times.has(at) || (slot.ideaId && ideas.has(slot.ideaId))) return false
+    times.add(at)
+    if (slot.ideaId) ideas.add(slot.ideaId)
+    return true
+  }) as PlanSlotInput[]
   if (proposed.length && !slots.length) return null
   return { slots: slots.sort((a, b) => a.planned.local.localeCompare(b.planned.local)), skipped: proposed.length - slots.length }
 }

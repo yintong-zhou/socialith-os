@@ -15,6 +15,9 @@ export type EditorialPlan = z.infer<typeof editorialPlan>
 export type EditorialDecision = z.infer<typeof editorialDecision>
 export type PlannedTime = { at: number; timeZone: string }
 export type EditorialStatus = 'draft' | 'inReview' | 'approved' | 'published'
+/** What the operator sees. Requested changes leave the post a draft: only the label differs, until a new version answers them. */
+export const POST_STATES = ['draft', 'changesRequested', 'inReview', 'approved', 'published'] as const satisfies readonly (EditorialStatus | 'changesRequested')[]
+export type PostState = typeof POST_STATES[number]
 export type EditorialReview = {
   id: string
   versionId: string
@@ -31,6 +34,8 @@ export type EditorialEntry = {
   caption: string
   status: EditorialStatus
   review: EditorialReview | null
+  /** Where the calendar shows the post: when it really went out, or the last time sent to review, which a new version keeps. */
+  time: PlannedTime | null
   /** The newest publication of an earlier version. An edited post is a draft again, but it is still live. */
   publishedBefore: (PlannedTime & { revision: number }) | null
 }
@@ -42,6 +47,13 @@ export type EditorialDetail = {
   /** The time of the plan slot this draft fills: a suggestion for the review, never an approval. */
   slotTime: PlannedTime | null
 }
+
+export const postState = ({ status, review }: Pick<EditorialEntry, 'status' | 'review'>): PostState =>
+  status === 'draft' && review?.decision === 'changesRequested' ? 'changesRequested' : status
+
+/** Approved, and its time has passed without a recorded publication. */
+export const isOverdue = ({ status, time }: Pick<EditorialEntry, 'status' | 'time'>, now: number): boolean =>
+  status === 'approved' && time !== null && time.at < now
 
 export function wallTimeFormatter(timeZone: string): Intl.DateTimeFormat {
   return new Intl.DateTimeFormat('en-CA', {

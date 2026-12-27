@@ -54,11 +54,15 @@ function liveVersions(db: Reader, workspaceId: string): Map<string, LiveVersion[
 function editorialEntry(draft: StudioDraft, live: LiveVersion[] = [], last?: EditorialReview): EditorialEntry {
   const { id: versionId, number: revision, caption } = draft.version
   const review = last?.versionId === versionId ? last : null
-  const status = live.some((version) => version.versionId === versionId) ? 'published'
+  const published = live.find((version) => version.versionId === versionId)
+  const status = published ? 'published'
     : review?.decision === 'approved' ? 'approved' : review?.decision === null ? 'inReview' : 'draft'
   const earlier = live.find((version) => version.versionId !== versionId)
   const publishedBefore = earlier ? { at: earlier.at, timeZone: earlier.timeZone, revision: earlier.revision } : null
-  return { draftId: draft.id, versionId, revision, caption, status, review, publishedBefore }
+  // The plan of a version that already went out says nothing about the next one.
+  const planned = last && !live.some((version) => version.versionId === last.versionId) ? last.planned : null
+  const time = published ? { at: published.at, timeZone: published.timeZone } : planned
+  return { draftId: draft.id, versionId, revision, caption, status, review, time, publishedBefore }
 }
 
 export function listEditorialCalendar(store: Store, workspaceId: string): EditorialEntry[] {
@@ -164,6 +168,12 @@ function requireManualApproval(db: Reader, workspaceId: string, ref: EditorialRe
   const { review } = currentReview(db, workspaceId, ref)
   if (review.decision !== 'approved') throw new StudioFailure('approvalRequired')
   return review
+}
+
+/** The caption the operator copies to post by hand: only the approved version has one. */
+export function approvedCaption(store: Store, workspaceId: string, ref: EditorialReviewRef): string {
+  requireManualApproval(store.db, workspaceId, ref)
+  return readDraft(store.db, workspaceId, ref.draftId).version.caption
 }
 
 export async function exportApprovedPackage(

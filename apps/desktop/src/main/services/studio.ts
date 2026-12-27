@@ -152,6 +152,8 @@ export async function exportStudioPackage(
       ...(release && { editorialApproval: { reviewId: release.reviewId, plannedAt: release.plannedAt, timeZone: release.timeZone } })
     }
     await writeFile(join(staging, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n', { flag: 'wx' })
+    // To paste when posting by hand: in the manifest the line breaks are escaped.
+    await writeFile(join(staging, 'caption.txt'), version.caption, { flag: 'wx' })
     // The operator posts a package by hand, so the name says when the export did not check an approval.
     const folder = `${release ? '' : 'review-only-'}socialith-v${version.number}-${staging.slice(-6)}`
     if (release) release.finalize(() => installApprovedPackage(staging, directory, folder))

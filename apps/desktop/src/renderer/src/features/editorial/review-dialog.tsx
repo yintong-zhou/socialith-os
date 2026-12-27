@@ -1,14 +1,14 @@
+import { Archive, Copy, PencilLine } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
-import { StatusBadge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { DateTimeInput } from '@/components/ui/date-time-input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { AssetPanel } from '@/features/content-studio/asset-panel'
 import { RenderProvenance } from '@/features/content-studio/render-provenance'
 import { intlLocale, useI18n } from '@/i18n'
-import { wallTime, wallTimeFormatter, type EditorialDecision, type EditorialDetail, type EditorialPlan } from '../../../../shared/editorial'
+import { isOverdue, postState, wallTime, wallTimeFormatter, type EditorialDecision, type EditorialDetail, type EditorialPlan } from '../../../../shared/editorial'
 import type { StudioError, StudioResult, StudioWorkspace } from '../../../../shared/studio'
-import { PublishedBefore } from './plan-slot'
+import { OverdueMark, PublishedBefore, StateBadge } from './plan-slot'
 import { deviceTimeZone, TimeZoneSelect } from './time-zone-select'
 
 function ReviewPlanForm({ detail, disabled, submit }: {
@@ -47,7 +47,7 @@ function ReviewHistory({ detail }: { detail: EditorialDetail }) {
       <summary className="cursor-pointer text-label">{m.editorial.history}</summary>
       <ul className="mt-2 divide-y">
         {detail.history.map((item) => {
-          const label = item.decision === 'changesRequested' ? m.editorial.changesRequested :
+          const label = item.decision === 'changesRequested' ? m.status.changesRequested :
             item.decision === 'approved' ? m.status.approved :
               item.id === detail.entry.review?.id ? m.status.inReview : m.editorial.superseded
           const planned = item.planned && new Intl.DateTimeFormat(intlLocale[locale], {
@@ -66,8 +66,10 @@ function ReviewHistory({ detail }: { detail: EditorialDetail }) {
   )
 }
 
-export function EditorialReviewDialog({ workspace, draftId, onClose }: {
+export function EditorialReviewDialog({ workspace, draftId, onClose, onEdit }: {
   workspace: StudioWorkspace; draftId: string; onClose: () => void
+  /** Closes the review and opens the draft in Content Studio. */
+  onEdit: () => void
 }) {
   const { locale, m } = useI18n()
   const { editorial, studio } = m
@@ -75,8 +77,10 @@ export function EditorialReviewDialog({ workspace, draftId, onClose }: {
   const waiting = useRef(false)
   const [detail, setDetail] = useState<EditorialDetail>()
   const [error, setError] = useState<StudioError>()
+  const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
   const [reload, setReload] = useState(0)
+  const [now] = useState(Date.now)
   const review = detail?.entry.review
 
   useEffect(() => {
@@ -95,15 +99,16 @@ export function EditorialReviewDialog({ workspace, draftId, onClose }: {
     return () => { active = false }
   }, [workspace.id, draftId, reload])
 
-  async function run(action: () => Promise<StudioResult<EditorialDetail | null>>): Promise<void> {
+  async function run<T>(action: () => Promise<StudioResult<T>>, done: (value: T) => void): Promise<void> {
     if (waiting.current) return
     waiting.current = true
     setBusy(true)
     setError(undefined)
+    setNotice('')
     try {
       const result = await action()
       if (!result.ok) setError(result.error)
-      else if (result.value) setDetail(result.value)
+      else done(result.value)
     } catch {
       setError('operationFailed')
     } finally {
@@ -112,14 +117,16 @@ export function EditorialReviewDialog({ workspace, draftId, onClose }: {
     }
   }
 
+  /** Null when the operator did not confirm. */
+  const show = (value: EditorialDetail | null) => { if (value) setDetail(value) }
+  const ref = review && detail && { draftId, versionId: detail.version.id, reviewId: review.id }
+
   function decide(decision: EditorialDecision): void {
-    if (review && detail) void run(() => window.socialith.decideEditorialReview(workspace.id, {
-      draftId, versionId: detail.version.id, reviewId: review.id
-    }, decision, locale))
+    if (ref) void run(() => window.socialith.decideEditorialReview(workspace.id, ref, decision, locale), show)
   }
 
   const stale = error === 'reviewChanged' || error === 'draftArchived'
-  const planned = review?.planned
+  const planned = detail?.entry.time
   const planLabel = planned ? new Intl.DateTimeFormat(intlLocale[locale], {
     dateStyle: 'medium', timeStyle: 'short', timeZone: planned.timeZone
   }).format(planned.at) + ` (${planned.timeZone})` : editorial.noTime
@@ -135,11 +142,12 @@ export function EditorialReviewDialog({ workspace, draftId, onClose }: {
       {detail ? (
         <div className="space-y-4">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b pb-3">
-            <StatusBadge status={detail.entry.status} label={m.status[detail.entry.status]} />
+            <StateBadge state={postState(detail.entry)} />
+            {isOverdue(detail.entry, now) && <OverdueMark />}
             <span className="text-label">{studio.version(detail.version.number)}</span>
             <PublishedBefore value={detail.entry.publishedBefore} />
             <span className="min-w-0 break-words text-text-secondary">{editorial.target}: {editorial.manualTarget(workspace.name)}</span>
-            {review && <span className="text-text-secondary">{planLabel}</span>}
+            {(review || planned) && <span className="text-text-secondary">{planLabel}</span>}
           </div>
           <div className="grid items-start gap-4 md:grid-cols-2">
             <div className="min-w-0 space-y-4">
@@ -156,6 +164,17 @@ export function EditorialReviewDialog({ workspace, draftId, onClose }: {
             <AssetPanel key={detail.version.id} workspaceId={workspace.id} assets={detail.assets} assetIds={detail.version.assetIds}
               onChange={() => {}} onImport={() => {}} readOnly disabled importing={false} />
           </div>
+          {!stale && (
+            <div className="flex flex-wrap items-center gap-2">
+              <Button variant="secondary" disabled={busy} onClick={onEdit}><PencilLine aria-hidden />{m.plan.openDraft}</Button>
+              {ref && detail.entry.status === 'approved' && <Button variant="secondary" disabled={busy}
+                onClick={() => void run(() => window.socialith.copyApprovedCaption(workspace.id, ref), () => setNotice(editorial.captionCopied))}>
+                <Copy aria-hidden />{editorial.copyCaption}</Button>}
+              <Button variant="ghost" title={editorial.archiveHint} disabled={busy}
+                onClick={() => void run(() => window.socialith.archiveDraft(workspace.id, draftId), onClose)}><Archive aria-hidden />{editorial.archive}</Button>
+              <p role="status" className="text-success">{notice}</p>
+            </div>
+          )}
           {!stale && detail.entry.status === 'inReview' && (
             <div className="flex flex-wrap gap-2">
               <Button disabled={busy} onClick={() => decide('approved')}>{editorial.approve}</Button>
@@ -166,7 +185,7 @@ export function EditorialReviewDialog({ workspace, draftId, onClose }: {
             <details key={review?.id ?? detail.version.id} open={detail.entry.status === 'draft'} className="rounded-input border p-3">
               <summary className="cursor-pointer [details[open]>&]:mb-3 text-label">{detail.entry.status === 'draft' ? editorial.plannedTime : editorial.changePlan}</summary>
               <ReviewPlanForm detail={detail} disabled={busy} submit={(plan) => void run(() =>
-                window.socialith.submitEditorialReview(workspace.id, { draftId, versionId: detail.version.id }, plan))} />
+                window.socialith.submitEditorialReview(workspace.id, { draftId, versionId: detail.version.id }, plan), show)} />
             </details>
           )}
           <ReviewHistory detail={detail} />

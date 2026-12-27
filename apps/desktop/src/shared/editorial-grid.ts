@@ -1,4 +1,4 @@
-import { wallTime, wallTimeFormatter, type EditorialEntry } from './editorial'
+import { postState, wallTime, wallTimeFormatter, type EditorialEntry, type PostState } from './editorial'
 import type { PlanSlot } from './plan'
 
 const day = 86_400_000
@@ -24,23 +24,28 @@ export function monthGrid(year: number, month: number, weekStart: 0 | 1): GridDa
   return weeks
 }
 
-/** A post with a planned time, or a slot of the plan that still waits for one. */
+/** A post with a time, or a slot of the plan. The state of a slot is the one of its draft: it is empty without one. */
 export type CalendarItem = { at: number; publishedBefore: EditorialEntry['publishedBefore'] } &
-  ({ entry: EditorialEntry; slot?: never } | { slot: PlanSlot; entry?: never })
+  ({ state: PostState; entry: EditorialEntry; slot?: never } | { state: PostState | 'empty'; slot: PlanSlot; entry?: never })
 
-/** Non-draft entries with a planned time and the given slots, sorted by time. */
+const slotDrafts = (slots: PlanSlot[]) => new Set(slots.map(({ draftId }) => draftId))
+
+/** The given slots and the entries with a time that fill none of them, sorted by time. */
 export function calendarItems(entries: EditorialEntry[], slots: PlanSlot[]): CalendarItem[] {
-  const published = new Map(entries.map(({ draftId, publishedBefore }) => [draftId, publishedBefore]))
-  const posts = entries.flatMap((entry): CalendarItem[] =>
-    entry.status !== 'draft' && entry.review?.planned ? [{ at: entry.review.planned.at, publishedBefore: entry.publishedBefore, entry }] : [])
-  return [...posts, ...slots.map((slot) => ({ at: slot.planned.at, publishedBefore: published.get(slot.draftId ?? '') ?? null, slot }))]
-    .sort((a, b) => a.at - b.at)
+  const inSlot = slotDrafts(slots)
+  const byDraft = new Map(entries.map((entry) => [entry.draftId, entry]))
+  const posts = entries.flatMap((entry): CalendarItem[] => entry.time && !inSlot.has(entry.draftId)
+    ? [{ at: entry.time.at, publishedBefore: entry.publishedBefore, state: postState(entry), entry }] : [])
+  return [...posts, ...slots.map((slot): CalendarItem => {
+    const entry = byDraft.get(slot.draftId ?? '')
+    return { at: slot.planned.at, publishedBefore: entry?.publishedBefore ?? null, state: entry ? postState(entry) : slot.draftId ? 'draft' : 'empty', slot }
+  })].sort((a, b) => a.at - b.at)
 }
 
-/** The entries `calendarItems` leaves out: drafts outside the given slots, and posts sent to review without a planned time. */
+/** The entries `calendarItems` leaves out: those without a time, outside the given slots. */
 export function unplannedEntries(entries: EditorialEntry[], slots: PlanSlot[]): EditorialEntry[] {
-  const inSlot = new Set(slots.map(({ draftId }) => draftId))
-  return entries.filter(({ draftId, status, review }) => (status === 'draft' || !review?.planned) && !inSlot.has(draftId))
+  const inSlot = slotDrafts(slots)
+  return entries.filter(({ draftId, time }) => !time && !inSlot.has(draftId))
 }
 
 /**

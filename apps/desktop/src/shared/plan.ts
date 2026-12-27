@@ -10,11 +10,12 @@ export const MAX_ANGLE_LENGTH = 200
 /**
  * One place in the weekly plan (YIN-72): a time to fill with a post, before any draft exists. It approves and publishes nothing.
  * `recurringFormat` is a format of the niche brief, such as "Quick lesson"; `postType` is image, carousel or reel.
+ * Pillar and recurring format are optional, so a plan can start without a brief: '' where there is none.
  */
 export const planSlotInput = z.strictObject({
   planned: editorialPlan.unwrap(),
-  pillar: line(NICHE_LIMITS.pillar),
-  recurringFormat: line(NICHE_LIMITS.formatName),
+  pillar: line(NICHE_LIMITS.pillar).or(z.literal('')),
+  recurringFormat: line(NICHE_LIMITS.formatName).or(z.literal('')),
   postType: z.enum(CONTENT_FORMATS),
   angle: line(MAX_ANGLE_LENGTH),
   ideaId: studioId.nullable()
@@ -24,7 +25,7 @@ export type PlanSlotInput = z.infer<typeof planSlotInput>
 export type PlanSlot = {
   id: string
   planned: PlannedTime
-  /** Text copied from the brief: a later change of the brief does not reach it. */
+  /** Text copied from the brief, or '': a later change of the brief does not reach it. */
   pillar: string
   recurringFormat: string
   postType: ContentFormat
@@ -81,9 +82,9 @@ export type ProposeWeekResult =
   | { status: 'completed'; slots: PlanSlotInput[]; skipped: number } & RunCost
   | { status: Exclude<ProviderRunStatus, 'completed'> | 'invalid_result' | 'no_brief' | 'no_go' | 'too_long' } & RunCost
 
-/** What a proposal sends, for main and for the panel that lists it: the ideas in use, shortlisted ones first. */
+/** What a proposal sends, for main and for the panel that lists it: the ideas that nothing uses yet, shortlisted ones first. */
 export const weekIdeas = (ideas: ResearchIdea[]): ResearchIdea[] =>
-  (['shortlisted', 'saved'] as const).flatMap((status) => ideas.filter((idea) => idea.status === status))
+  (['shortlisted', 'saved'] as const).flatMap((status) => ideas.filter((idea) => idea.status === status && !idea.used))
 
 /** And the slots of the period, also those whose post is in review or live. The slot of an archived draft no longer counts. */
 export function periodSlots(slots: PlanSlot[], entries: EditorialEntry[], days: string[], timeZone: string): PlanSlot[] {

@@ -66,7 +66,7 @@ it('exports the requested immutable version in order and leaves no partial packa
   const first = await importStudioAsset(store, id, fixture('first.png', firstPixel))
   const second = await importStudioAsset(store, id, fixture('second.png', secondPixel))
   const draft = createDraft(store, id, {
-    caption: 'Saved caption', script: 'Saved script', format: 'carousel', assetIds: [second.id, first.id]
+    caption: 'Saved caption\n\n"Second" line', script: 'Saved script', format: 'carousel', assetIds: [second.id, first.id]
   })
   const edited = reviseDraft(store, id, { draftId: draft.id, format: 'reel', assetIds: [first.id], caption: 'Other revision' })
   await expect(prepareStudioPackage(store, id, draft.id, edited.version.id)).rejects.toMatchObject({ code: 'mediaForReel' })
@@ -78,12 +78,13 @@ it('exports the requested immutable version in order and leaves no partial packa
   expect(folder).toMatch(/^review-only-socialith-v1-/)
   const manifest = JSON.parse(readFileSync(join(parent, folder, 'manifest.json'), 'utf8'))
   expect(manifest).toMatchObject({
-    revision: 1, caption: 'Saved caption', script: 'Saved script', format: 'carousel',
+    revision: 1, caption: 'Saved caption\n\n"Second" line', script: 'Saved script', format: 'carousel',
     media: [
       { file: 'media/01.png', originalName: 'second.png', sha256: second.sha256 },
       { file: 'media/02.png', originalName: 'first.png', sha256: first.sha256 }
     ]
   })
+  expect(readFileSync(join(parent, folder, 'caption.txt'), 'utf8')).toBe('Saved caption\n\n"Second" line')
   expect(readFileSync(join(parent, folder, 'media/01.png'))).toEqual(secondPixel)
   expect(readFileSync(join(parent, folder, 'media/02.png'))).toEqual(firstPixel)
 

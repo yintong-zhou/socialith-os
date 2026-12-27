@@ -139,6 +139,9 @@ describe('generateContentFields', () => {
       await expect(generateContentFields(store, session, 'turn-2', workspaceId, { ...empty, slotId }, 'en', skills, readImages)).rejects.toMatchObject({ code: 'slotMissing' })
     }
     expect(session.start).toHaveBeenCalledOnce()
+    const blank = savePlanSlot(store, workspaceId, null, { ...input, pillar: '', recurringFormat: '' })
+    await generateContentFields(store, session, 'turn-3', workspaceId, { ...empty, slotId: blank.id }, 'en', skills, readImages)
+    expect(session.start.mock.calls[1]![1].prompt).toContain('Planned post: ' + JSON.stringify({ angle: input.angle }))
   })
 
   it('keeps hostile idea text quoted as untrusted data', async () => {

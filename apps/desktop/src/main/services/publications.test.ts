@@ -115,7 +115,7 @@ it('keeps showing the live version after an edit, until the next one is live too
     return listed!
   }
   const first = recordPublication(store, workspaceId, input, after(1)).publications[0]!.id
-  expect(entry()).toMatchObject({ status: 'published', publishedBefore: null })
+  expect(entry()).toMatchObject({ status: 'published', publishedBefore: null, time: { at: publishedAt, timeZone: 'UTC' } })
 
   const live = { revision: 1, at: publishedAt, timeZone: 'UTC' }
   const { version } = reviseDraft(store, workspaceId, { draftId, caption: 'Second version' })
@@ -137,6 +137,20 @@ it('keeps showing the live version after an edit, until the next one is live too
   expect(entry().publishedBefore).toEqual(live)
   removePublication(store, workspaceId, first)
   expect(entry().publishedBefore).toBeNull()
+})
+
+it('shows a published post on the day it went out, and gives that plan to no later version', async () => {
+  const { workspaceId, draftId, input } = await setup()
+  const entry = () => listEditorialCalendar(store, workspaceId)[0]!
+  const ref = { draftId, versionId: entry().versionId }
+  const planned = { local: '2027-01-25T09:00', timeZone: 'Europe/Rome' }
+  const reviewId = (await submitEditorialReview(store, workspaceId, ref, planned)).entry.review!.id
+  await decideEditorialReview(store, workspaceId, { ...ref, reviewId }, 'approved', async () => true)
+  expect(entry().time).toEqual({ at: Date.parse('2027-01-25T08:00:00Z'), timeZone: 'Europe/Rome' })
+  recordPublication(store, workspaceId, { ...input, reviewId }, after(1))
+  expect(entry()).toMatchObject({ status: 'published', time: { at: publishedAt, timeZone: 'UTC' } })
+  reviseDraft(store, workspaceId, { draftId, caption: 'Edited after it went out' })
+  expect(entry()).toMatchObject({ status: 'draft', time: null, publishedBefore: { at: publishedAt } })
 })
 
 it('restores an archived published post as published, without a new review', async () => {

@@ -1,25 +1,22 @@
 import { useRef, useState, type KeyboardEvent } from 'react'
-import { StatusBadge } from '@/components/ui/badge'
 import { Card } from '@/components/ui/card'
 import { intlLocale, useI18n } from '@/i18n'
 import { cn } from '@/lib/utils'
-import { wallTime, wallTimeFormatter } from '../../../../shared/editorial'
+import { isOverdue, wallTime, wallTimeFormatter } from '../../../../shared/editorial'
 import { itemsByDay, monthGrid, type CalendarItem } from '../../../../shared/editorial-grid'
 import type { PlanSlot } from '../../../../shared/plan'
-import { PublishedBefore, SlotBadge } from './plan-slot'
+import { OverdueMark, PublishedBefore, StateBadge } from './plan-slot'
 
 const visible = 3
 const steps: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }
 
 /** Month grid of planned posts and slots. `month` is UTC midnight on the 1st; `items` may span adjacent months. */
-export function MonthGrid({ items, month, timeZone, label, onOpen, onOpenSlot }: {
-  items: CalendarItem[]; month: number; timeZone: string; label: string; onOpen: (id: string) => void; onOpenSlot: (slot: PlanSlot) => void
+export function MonthGrid({ items, now, month, timeZone, label, onOpen, onOpenSlot }: {
+  items: CalendarItem[]; now: number; month: number; timeZone: string; label: string; onOpen: (id: string) => void; onOpenSlot: (slot: PlanSlot) => void
 }) {
   const { locale, m } = useI18n()
   const [focus, setFocus] = useState<string>()
   const [expanded, setExpanded] = useState<string>()
-  // ponytail: "today" is fixed at mount; tick it if the page must stay open across midnight.
-  const [now] = useState(Date.now)
   const grid = useRef<HTMLTableElement>(null)
   const start = new Date(month)
   const weeks = monthGrid(start.getUTCFullYear(), start.getUTCMonth(), locale === 'it' ? 1 : 0)
@@ -79,18 +76,19 @@ export function MonthGrid({ items, month, timeZone, label, onOpen, onOpenSlot }:
                     </time>
                     {shown.length > 0 && (
                       <ul className="space-y-1">
-                        {shown.map(({ at: planned, publishedBefore, entry, slot }) => (
+                        {shown.map(({ at: planned, publishedBefore, state, entry, slot }) => (
                           <li key={slot ? slot.id : entry.draftId}>
                             <button type="button" tabIndex={tab} onClick={() => slot ? onOpenSlot(slot) : onOpen(entry.draftId)}
                               className={cn('grid w-full gap-1 rounded-input border bg-surface px-1.5 py-1 text-left text-caption text-text hover:bg-primary-soft @max-[55rem]:[&>span>svg]:hidden',
                                 slot && 'border-dashed border-border-control')}>
                               {/* Under 55rem a day is too thin for the longest status: the badge keeps its icon and its name for screen readers,
                                   and the published marker leaves the room of its icon to the words. */}
-                              <span className="flex flex-wrap items-center justify-between gap-1 @max-[55rem]:[&_svg+span]:sr-only">
+                              <span className="flex min-w-0 flex-wrap items-center justify-between gap-1 @max-[55rem]:[&_svg+span]:sr-only">
                                 <time dateTime={new Date(planned).toISOString()}>{time.format(planned)}</time>
-                                {slot ? <SlotBadge slot={slot} /> : <StatusBadge status={entry.status} label={m.status[entry.status]} />}
+                                <StateBadge state={state} />
                               </span>
                               <span className="truncate">{slot ? slot.angle : entry.caption.trim().split('\n')[0] || m.studio.untitled}</span>
+                              {entry && isOverdue(entry, now) && <OverdueMark />}
                               <PublishedBefore value={publishedBefore} />
                             </button>
                           </li>

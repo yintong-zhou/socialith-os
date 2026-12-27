@@ -6,7 +6,7 @@ const slot = (id: string, draftId: string | null): PlanSlot => ({
   id, planned: { at: 0, timeZone: 'UTC' }, pillar: 'Light', recurringFormat: 'Quick lesson', postType: 'reel', angle: 'Angle', idea: null, draftId
 })
 const entry = (draftId: string, status: EditorialStatus): EditorialEntry =>
-  ({ draftId, versionId: draftId, revision: 1, caption: '', status, review: null, publishedBefore: null })
+  ({ draftId, versionId: draftId, revision: 1, caption: '', status, review: null, time: null, publishedBefore: null })
 
 it('shows a slot until its draft goes to review, so each piece appears once', () => {
   const statuses: EditorialStatus[] = ['draft', 'inReview', 'approved', 'published']
@@ -19,9 +19,11 @@ it('requires a date, a one-line angle and a known post type', () => {
     planned: { local: '2027-01-19T09:30', timeZone: 'Europe/Rome' }, pillar: 'Light', recurringFormat: 'Quick lesson', postType: 'reel', angle: ' Arrive early ', ideaId: null
   }
   expect(planSlotInput.parse(input).angle).toBe('Arrive early')
-  for (const change of [{ planned: null }, { angle: ' ' }, { angle: 'Two\nlines' }, { angle: 'x'.repeat(201) }, { postType: 'story' }, { pillar: '' }, { approved: true }]) {
+  for (const change of [{ planned: null }, { angle: ' ' }, { angle: 'Two\nlines' }, { angle: 'x'.repeat(201) }, { postType: 'story' }, { pillar: 'Two\nlines' }, { approved: true }]) {
     expect(planSlotInput.safeParse({ ...input, ...change }).success).toBe(false)
   }
+  // Without a brief there is no pillar and no recurring format.
+  expect(planSlotInput.parse({ ...input, pillar: '', recurringFormat: '' })).toMatchObject({ pillar: '', recurringFormat: '' })
 })
 
 it('counts weeks in calendar dates, across years and clock changes', () => {

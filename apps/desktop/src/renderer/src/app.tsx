@@ -121,15 +121,21 @@ function AppShell({ profile, onProfileChange, theme, onToggleTheme }: AppShellPr
     setActive(module)
   }
 
-  function openStrategy(section: 'brief' | 'plan'): void {
+  /** `at` is in the month to show. */
+  function openStrategy(section: 'brief' | 'plan', at?: number): void {
     setStrategySection(section)
-    setPlanAt(undefined)
+    setPlanAt(at)
     navigate('strategy')
   }
 
   function openDraft(workspaceId: string, start: DraftStart): void {
     setDraftStart({ workspaceId, start })
     setActive('contentStudio')
+  }
+
+  function closeReview(): void {
+    setReviewDraftId(undefined)
+    setCalendarRefresh((value) => value + 1)
   }
 
   function takeToStudio(workspaceId: string, slot: PlanSlot): void {
@@ -178,9 +184,17 @@ function AppShell({ profile, onProfileChange, theme, onToggleTheme }: AppShellPr
   function renderPage(id: string): ReactNode {
     const [module, pageWorkspaceId = workspaceId] = id.split(':') as [ModuleId, string?]
     const workspace = workspaces?.find((item) => item.id === pageWorkspaceId)
+    const withoutWorkspace = (
+      <section className="space-y-4">
+        <h1 className="text-page-title">{m.nav[module]}</h1>
+        {workspaces ? <WorkspaceForm onCreate={createWorkspace} /> : workspaceLoading}
+      </section>
+    )
     if (module === 'overview') return (
       <OverviewPage workspace={workspace} workspacesLoading={!workspaces && workspaceLoading} refresh={calendarRefresh}
-        onNavigate={navigate} onOpenAccounts={() => navigate('settings', 'workspaces')} onReview={setReviewDraftId} onOpenPlan={() => openStrategy('plan')}
+        onCreateWorkspace={createWorkspace}
+        onNavigate={navigate} onOpenAccounts={() => navigate('settings', 'workspaces')} onReview={setReviewDraftId}
+        onEdit={(draftId) => openDraft(workspaceId, { draftId })} onOpenPlan={(at) => openStrategy('plan', at)}
         onOpenCalendar={(at) => { setCalendarAt(at); setActive('publishing') }} />
     )
     if (module === 'settings') return (
@@ -189,7 +203,7 @@ function AppShell({ profile, onProfileChange, theme, onToggleTheme }: AppShellPr
         onCreateWorkspace={createWorkspace} onWorkspacesChange={changeWorkspaces} workspaceId={workspaceId} />
     )
     if (module === 'contentStudio') return workspaces ? (
-      <ContentStudio workspaceId={pageWorkspaceId} workspaceName={workspace?.name ?? ''} onCreate={createWorkspace}
+      <ContentStudio workspaceId={pageWorkspaceId} workspaceName={workspace?.name ?? ''} refresh={calendarRefresh} onCreate={createWorkspace}
         onReview={setReviewDraftId} initialStart={draftStart?.workspaceId === pageWorkspaceId ? draftStart.start : undefined} />
     ) : workspaceLoading
     if (module === 'research') return (
@@ -223,26 +237,16 @@ function AppShell({ profile, onProfileChange, theme, onToggleTheme }: AppShellPr
           }} />
         ) : <StrategyPage workspace={workspace} workspaces={workspaces ?? []} onOpenSettings={(section) => navigate('settings', section)} />} />
       </div>
-    ) : (
-      <section className="space-y-4">
-        <h1 className="text-page-title">{m.nav.strategy}</h1>
-        {workspaces ? <WorkspaceForm onCreate={createWorkspace} /> : workspaceLoading}
-      </section>
-    )
-    if (module === 'publishing') return (
+    ) : withoutWorkspace
+    if (module === 'publishing') return workspace ? (
       <EditorialCalendar workspace={workspace} refresh={calendarRefresh} initialAt={calendarAt} onReview={setReviewDraftId} publishing={{
         onRecord: (reviewId) => { setRecordReviewId(reviewId); setActive('analytics') }, onOpenPlan: () => openStrategy('plan')
       }} />
-    )
+    ) : withoutWorkspace
     if (module === 'analytics') return workspace ? (
       <AnalyticsPage workspace={workspace} initialReviewId={recordReviewId}
         onOpenPublishing={() => navigate('publishing')} onOpenAccounts={() => navigate('settings', 'workspaces')} />
-    ) : (
-      <section className="space-y-4">
-        <h1 className="text-page-title">{m.nav.analytics}</h1>
-        {workspaces ? <WorkspaceForm onCreate={createWorkspace} /> : workspaceLoading}
-      </section>
-    )
+    ) : withoutWorkspace
     return (
       <EmptyState
         icon={modules.find((item) => item.id === module)!.icon}
@@ -291,10 +295,7 @@ function AppShell({ profile, onProfileChange, theme, onToggleTheme }: AppShellPr
           </main>
         </div>
         {workspace && reviewDraftId && <EditorialReviewDialog key={reviewDraftId} workspace={workspace} draftId={reviewDraftId}
-          onClose={() => {
-            setReviewDraftId(undefined)
-            setCalendarRefresh((value) => value + 1)
-          }} />}
+          onClose={closeReview} onEdit={() => { closeReview(); openDraft(workspaceId, { draftId: reviewDraftId }) }} />}
       </div>
     </ActivityProvider>
   )

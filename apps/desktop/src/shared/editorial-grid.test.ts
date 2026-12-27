@@ -1,16 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import type { EditorialEntry, EditorialStatus } from './editorial'
+import type { EditorialDecision, EditorialEntry, EditorialStatus } from './editorial'
 import { calendarItems, itemsByDay, monthGrid, unplannedEntries, unplannedInPlan } from './editorial-grid'
 import { openSlots, type PlanSlot } from './plan'
 
 const keys = (weeks: ReturnType<typeof monthGrid>): string[] => weeks.flat().map(({ key }) => key)
 const inMonth = (weeks: ReturnType<typeof monthGrid>): string[] => weeks.flat().filter((day) => day.inMonth).map(({ key }) => key)
 
-function entry(draftId: string, at: number | null, status: EditorialStatus = 'approved'): EditorialEntry {
+function entry(draftId: string, at: number | null, status: EditorialStatus = 'approved', decision: EditorialDecision | null = null): EditorialEntry {
+  const time = at === null ? null : { at, timeZone: 'UTC' }
   return {
-    draftId, versionId: `${draftId}-v`, revision: 1, caption: draftId, status, publishedBefore: null,
-    review: { id: `${draftId}-r`, versionId: `${draftId}-v`, revision: 1, submittedAt: 0, decision: null, decidedAt: null,
-      planned: at === null ? null : { at, timeZone: 'UTC' } }
+    draftId, versionId: `${draftId}-v`, revision: 1, caption: draftId, status, time, publishedBefore: null,
+    review: { id: `${draftId}-r`, versionId: `${draftId}-v`, revision: 1, submittedAt: 0, decision, decidedAt: null, planned: time }
   }
 }
 
@@ -76,12 +76,26 @@ describe('calendarItems and itemsByDay', () => {
     expect(grouped.get('2026-03-29')!.map((item) => item.entry?.draftId)).toEqual(['before', 'after'])
   })
 
-  it('excludes drafts and entries without a planned time', () => {
-    const grouped = plannedByDay([
-      entry('draft', Date.UTC(2026, 11, 1), 'draft'), entry('unplanned', null, 'inReview'),
+  it('keeps a draft with a time on its day and leaves out entries without one', () => {
+    const entries = [
+      entry('edited', Date.UTC(2026, 11, 1), 'draft'), entry('unplanned', null, 'inReview'),
       entry('review', Date.UTC(2026, 11, 1, 9), 'inReview')
-    ], 'UTC')
-    expect([...grouped.values()].flat().map((item) => item.entry?.draftId)).toEqual(['review'])
+    ]
+    expect([...plannedByDay(entries, 'UTC').values()].flat().map((item) => item.entry?.draftId)).toEqual(['edited', 'review'])
+    expect(unplannedEntries(entries, []).map(({ draftId }) => draftId)).toEqual(['unplanned'])
+  })
+
+  it('shows a slot with requested changes once, on its own day, and tells it from a plain draft', () => {
+    const slot = (id: string, draftId: string | null): PlanSlot => ({
+      id, planned: { at: Date.UTC(2026, 11, 5), timeZone: 'UTC' }, pillar: 'Light', recurringFormat: 'Quick lesson', postType: 'reel', angle: id, idea: null, draftId
+    })
+    const entries = [entry('changes', Date.UTC(2026, 11, 2), 'draft', 'changesRequested'), entry('draft', null, 'draft'), entry('live', Date.UTC(2026, 11, 6), 'published')]
+    const open = openSlots([slot('one', 'changes'), slot('two', 'draft'), slot('three', null)], entries)
+    expect(calendarItems(entries, open).map((item) => [item.slot?.id ?? item.entry?.draftId, item.at, item.state])).toEqual([
+      ['one', Date.UTC(2026, 11, 5), 'changesRequested'], ['two', Date.UTC(2026, 11, 5), 'draft'], ['three', Date.UTC(2026, 11, 5), 'empty'],
+      ['live', Date.UTC(2026, 11, 6), 'published']
+    ])
+    expect(unplannedEntries(entries, open)).toEqual([])
   })
 
   it('shows every entry once, also when a post leaves its slot for review without a time', () => {
