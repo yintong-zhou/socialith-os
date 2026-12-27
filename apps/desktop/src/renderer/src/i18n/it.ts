@@ -954,7 +954,8 @@ export const it: Messages = {
       workspaceNameTaken: 'Un altro workspace ha già questo nome.',
       workspaceInUse: 'Un file di questo workspace è aperto, quindi non è stato eliminato nulla. Chiudi anteprime e sessioni degli agenti, poi riprova.',
       accountExists: 'Questo account è già in questo workspace.',
-      accountMissing: 'Questo account non è più in questo workspace.'
+      accountMissing: 'Questo account non è più in questo workspace.',
+      accountRequired: 'Scegli l’account a cui è destinato il post.'
     }
   },
   workspaces: {
@@ -975,7 +976,8 @@ export const it: Messages = {
     editAccount: (name: string): string => `Modifica ${name}`,
     removeAccount: (name: string): string => `Rimuovi ${name}`,
     confirmRemove: (name: string): string => `Rimuovi ${name}`,
-    removeHint: 'I post registrati e le loro metriche restano in questo workspace, senza account.'
+    removeHint: 'I post registrati e le loro metriche restano in questo workspace, senza account. I post in revisione o approvati per questo account richiedono una nuova revisione.',
+    renameHint: 'I post in revisione o approvati per il nome utente attuale richiedono una nuova revisione.'
   },
   editorial: {
     publishingIntro: 'Rivedi, approva, esporta e registra i post. La pianificazione è in Strategia.',
@@ -996,10 +998,13 @@ export const it: Messages = {
     requestChanges: 'Richiedi modifiche',
     superseded: 'Superata',
     changePlan: 'Cambia orario previsto',
+    planAndAccount: 'Orario previsto e account',
+    changePlanAndAccount: 'Cambia orario previsto o account',
+    accountChanged: (name: string): string => `Questa versione era destinata a ${name}, che è stato rinominato o rimosso. Inviala di nuovo in revisione.`,
     resubmit: 'Invia per una nuova revisione',
     history: 'Cronologia revisioni',
     target: 'Destinazione',
-    manualTarget: (workspace: string): string => `${workspace} · Pubblicazione manuale su Instagram`,
+    manualTarget: (workspace: string, account?: string): string => `${workspace}${account ? ` · @${account}` : ''} · Pubblicazione manuale su Instagram`,
     preparePost: 'Esporta per la pubblicazione manuale',
     recordPublished: 'Registra come pubblicato',
     close: 'Chiudi revisione',
@@ -1040,6 +1045,7 @@ export const it: Messages = {
     publishedOn: (date: string, zone: string): string => `Pubblicato ${date} (${zone})`,
     account: 'Account',
     chooseAccount: 'Scegli un account',
+    approvedFor: (name: string): string => `Questa versione è stata approvata per ${name}.`,
     allAccounts: 'Tutti gli account',
     noAccount: 'Nessun account',
     noneForAccount: 'Nessun post registrato per questa selezione.',

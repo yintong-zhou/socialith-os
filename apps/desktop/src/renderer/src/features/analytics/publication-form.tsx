@@ -17,7 +17,11 @@ export function PublicationForm({ approved, accounts, initialReviewId, busy, onS
   const t = m.publications
   const timeId = useId()
   const [reviewId, setReviewId] = useState(() => approved.find((item) => item.reviewId === initialReviewId && !item.recorded)?.reviewId ?? '')
-  const [accountId, setAccountId] = useState(accounts.length === 1 ? accounts[0]!.id : '')
+  /** The account a version was approved for, unless it left the workspace. Only a suggestion: the record says where the post really went. */
+  const target = (id: string) => accounts.find((account) => account.id === approved.find((item) => item.reviewId === id)?.accountId)
+  const suggested = (id: string) => target(id)?.id ?? (accounts.length === 1 ? accounts[0]!.id : '')
+  const [accountId, setAccountId] = useState(() => suggested(reviewId))
+  const approvedFor = target(reviewId)
   const [permalink, setPermalink] = useState('')
   const [time, setTime] = useState('')
   const [timeZone, setTimeZone] = useState(deviceTimeZone)
@@ -31,7 +35,10 @@ export function PublicationForm({ approved, accounts, initialReviewId, busy, onS
       <p className="text-text-secondary">{t.formHint}</p>
       <label className="grid min-w-0 grid-cols-1 gap-1 text-label">
         {t.version}
-        <NativeSelect className="w-full" required value={reviewId} disabled={busy} onChange={(event) => setReviewId(event.target.value)}>
+        <NativeSelect className="w-full" required value={reviewId} disabled={busy} onChange={(event) => {
+          setReviewId(event.target.value)
+          setAccountId(suggested(event.target.value))
+        }}>
           <option value="">{t.chooseVersion}</option>
           {approved.map((item) => (
             <option key={item.reviewId} value={item.reviewId}>
@@ -47,6 +54,7 @@ export function PublicationForm({ approved, accounts, initialReviewId, busy, onS
           <option value="">{t.chooseAccount}</option>
           {accounts.map(({ id, handle }) => <option key={id} value={id}>@{handle}</option>)}
         </NativeSelect>
+        {approvedFor && accountId !== approvedFor.id && <span className="text-caption text-warning">{t.approvedFor(`@${approvedFor.handle}`)}</span>}
       </label>}
       <label className="grid min-w-0 grid-cols-1 gap-1 text-label">
         {t.permalink}

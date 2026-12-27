@@ -68,7 +68,8 @@ export function listPublications(store: Store, workspaceId: string): Publication
         }
       }),
       approved: reviews.map(({ review, version }): ApprovedVersion => ({
-        reviewId: review.id, revision: version.number, caption: version.caption, approvedAt: review.decidedAt!, recorded: recorded.has(review.id)
+        reviewId: review.id, revision: version.number, caption: version.caption, approvedAt: review.decidedAt!, recorded: recorded.has(review.id),
+        accountId: review.accountId
       }))
     }
   })

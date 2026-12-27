@@ -232,6 +232,10 @@ export const editorialReviews = sqliteTable(
     fingerprint: text('fingerprint').notNull(),
     plannedAt: integer('planned_at'),
     timeZone: text('time_zone'),
+    // The target account and the username it had (YIN-82). No foreign key: the history outlives the account, and one would rebuild the
+    // table, whose old copy cascades to the publications and their metrics.
+    accountId: text('account_id'),
+    accountHandle: text('account_handle'),
     decision: text('decision', { enum: ['approved', 'changesRequested'] }),
     decidedAt: integer('decided_at'),
     createdAt: createdAt()

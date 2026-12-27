@@ -48,7 +48,9 @@ async function addPost(workspaceId: string, shortcode: string, accountId?: strin
   const asset = await importStudioAsset(store, workspaceId, path)
   const draft = createDraft(store, workspaceId, { format: 'image', assetIds: [asset.id], caption: `Synthetic ${shortcode}` })
   const ref = { draftId: draft.id, versionId: draft.version.id }
-  const reviewId = (await submitEditorialReview(store, workspaceId, ref, null)).entry.review!.id
+  // A post can be recorded without its account, but not approved without one while the workspace has any.
+  const target = accountId ?? listWorkspaces(store).find(({ id }) => id === workspaceId)!.accounts[0]?.id ?? null
+  const reviewId = (await submitEditorialReview(store, workspaceId, ref, null, target)).entry.review!.id
   await decideEditorialReview(store, workspaceId, { ...ref, reviewId }, 'approved', async () => true)
   const input = { reviewId, permalink: `https://www.instagram.com/p/${shortcode}/`, publishedAt: utc(publishedAt), boosted: false, accountId }
   const id = recordPublication(store, workspaceId, input, after(1)).publications.find((post) => post.permalink.includes(shortcode))!.id

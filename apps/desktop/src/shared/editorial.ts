@@ -26,6 +26,8 @@ export type EditorialReview = {
   decision: EditorialDecision | null
   decidedAt: number | null
   planned: PlannedTime | null
+  /** The target account, with the username it had. `current` is false once it was renamed or removed: the approval no longer holds. */
+  account: { id: string; handle: string; current: boolean } | null
 }
 export type EditorialEntry = {
   draftId: string

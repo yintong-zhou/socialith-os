@@ -99,8 +99,8 @@ export type Publication = {
   /** Newest first: the first one counts, the others are the values it corrected. */
   snapshots: Record<SnapshotWindow, MetricSnapshot[]>
 }
-/** An approved version that can be recorded as published, also when the draft changed or was archived later. */
-export type ApprovedVersion = { reviewId: string; revision: number; caption: string; approvedAt: number; recorded: boolean }
+/** An approved version that can be recorded as published, also when the draft changed or was archived later. `accountId` is the account it was approved for. */
+export type ApprovedVersion = { reviewId: string; revision: number; caption: string; approvedAt: number; recorded: boolean; accountId: string | null }
 export type PublicationLibrary = { publications: Publication[]; approved: ApprovedVersion[] }
 
 export type Derived = { value: number; quality: 'actual' | 'estimated' } | { missing: 'component' | 'reachZero' }

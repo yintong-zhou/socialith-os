@@ -242,6 +242,21 @@ it('removes a record entered by mistake, but never one that has metrics', async 
   expect(() => removePublication(store, workspaceId, again)).toThrow(code('publicationHasMetrics'))
 })
 
+it('suggests the account the version was approved for, and stays published when it is renamed', async () => {
+  const { workspaceId, draftId } = await setup('Accounts workspace', null)
+  const rename = (accountId: string | null, handle: string) => saveAccount(store, workspaceId, accountId, { platform: 'instagram', handle, focus: '' })
+  rename(null, 'first')
+  const accountId = listWorkspaces(store).find(({ id }) => id === workspaceId)!.accounts[0]!.id
+  const ref = { draftId, versionId: readEditorialDetail(store, workspaceId, draftId).version.id }
+  const reviewId = (await submitEditorialReview(store, workspaceId, ref, null, accountId)).entry.review!.id
+  await decideEditorialReview(store, workspaceId, { ...ref, reviewId }, 'approved', async () => true)
+  expect(listPublications(store, workspaceId).approved).toMatchObject([{ reviewId, accountId }])
+  recordPublication(store, workspaceId, { reviewId, permalink, publishedAt: utc(publishedAt), boosted: false, accountId }, after(1))
+  rename(accountId, 'second')
+  expect(listEditorialCalendar(store, workspaceId)).toMatchObject([{ status: 'published', review: { id: reviewId } }])
+  expect(listPublications(store, workspaceId).publications).toMatchObject([{ accountId }])
+})
+
 it('attributes posts to accounts of the same workspace and keeps their metrics when the account is removed', async () => {
   const { workspaceId, input } = await setup()
   const other = ensureWorkspace(store, 'Other workspace').id

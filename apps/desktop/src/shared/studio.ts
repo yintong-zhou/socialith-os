@@ -74,6 +74,6 @@ export type StudioError =
   | 'publicationMissing' | 'publicationHasMetrics' | 'permalinkInvalid' | 'permalinkTaken' | 'publishedTimeInvalid'
   | 'snapshotOutsideWindow' | 'snapshotStillOpen'
   | 'slotMissing' | 'slotUnavailable' | 'slotHasDraft' | 'slotOutsideBrief'
-  | 'workspaceNameTaken' | 'workspaceInUse' | 'accountExists' | 'accountMissing'
+  | 'workspaceNameTaken' | 'workspaceInUse' | 'accountExists' | 'accountMissing' | 'accountRequired'
 export type StudioResult<T> = { ok: true; value: T } | { ok: false; error: StudioError }
 export type MediaPreview = { mime: string; bytes: Uint8Array<ArrayBuffer> }

@@ -10,7 +10,7 @@ function entry(draftId: string, at: number | null, status: EditorialStatus = 'ap
   const time = at === null ? null : { at, timeZone: 'UTC' }
   return {
     draftId, versionId: `${draftId}-v`, revision: 1, caption: draftId, status, time, publishedBefore: null,
-    review: { id: `${draftId}-r`, versionId: `${draftId}-v`, revision: 1, submittedAt: 0, decision, decidedAt: null, planned: time }
+    review: { id: `${draftId}-r`, versionId: `${draftId}-v`, revision: 1, submittedAt: 0, decision, decidedAt: null, planned: time, account: null }
   }
 }
 

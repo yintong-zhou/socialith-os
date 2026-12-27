@@ -6,7 +6,7 @@ import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { WorkspaceForm } from '@/features/content-studio/content-studio'
 import { useI18n } from '@/i18n'
-import { ACCOUNT_FOCUS_MAX, accountInput, type AccountInput, type SocialAccount } from '../../../../shared/accounts'
+import { ACCOUNT_FOCUS_MAX, accountHandle, accountInput, type AccountInput, type SocialAccount } from '../../../../shared/accounts'
 import type { StudioError, StudioResult, StudioWorkspace } from '../../../../shared/studio'
 
 /** Resolves to true when the change was saved. */
@@ -59,6 +59,7 @@ function AccountForm({ account, busy, onSubmit, onCancel }: {
         </label>
       </div>
       {invalid && <p role="alert" className="text-danger">{t.handleInvalid}</p>}
+      {account && !invalid && accountHandle.safeParse(handle).data !== account.handle && <p className="text-warning">{t.renameHint}</p>}
       <div className="flex flex-wrap gap-2">
         <Button type="submit" disabled={busy || !handle.trim()} loading={busy}>{busy ? studio.saving : account ? t.save : t.addAccount}</Button>
         <Button variant="ghost" disabled={busy} onClick={onCancel}>{t.cancel}</Button>
