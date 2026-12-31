@@ -46,8 +46,8 @@ export function SettingsPage({ section, onSectionChange, ...props }: Omit<Sectio
   const current = settingsSections.find(({ id }) => id === section) ?? settingsSections[0]
 
   return (
-    <div className="mx-auto grid max-w-5xl grid-cols-1 gap-6 @3xl:grid-cols-[13rem_minmax(0,1fr)]">
-      <nav aria-label={m.settings.label}>
+    <div className="grid grid-cols-1 gap-6 @3xl:grid-cols-[13rem_minmax(0,1fr)]">
+      <nav aria-label={m.settings.label} className="@3xl:sticky @3xl:top-0 @3xl:self-start">
         <ul className="flex flex-wrap gap-1 @3xl:flex-col">
           {settingsSections.map(({ id, icon: Icon }) => (
             <li key={id} className="shrink-0">
@@ -63,7 +63,7 @@ export function SettingsPage({ section, onSectionChange, ...props }: Omit<Sectio
           ))}
         </ul>
       </nav>
-      <div className="min-w-0">
+      <div className="page-width min-w-0">
         <KeptPages active={current.id}
           render={(id) => settingsSections.find((item) => item.id === id)!.render({ ...props, onOpenAi: () => onSectionChange('ai') })} />
       </div>

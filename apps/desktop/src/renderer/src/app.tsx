@@ -108,8 +108,8 @@ function AppShell({ profile, onProfileChange, theme, onToggleTheme }: AppShellPr
     return () => { active = false }
   }, [attempt])
 
-  // A new module starts at the top.
-  useEffect(() => { main.current?.scrollTo(0, 0) }, [active])
+  // A new module or settings section starts at the top.
+  useEffect(() => { main.current?.scrollTo(0, 0) }, [active, settingsSection])
 
   function navigate(module: ModuleId, section?: SettingsSectionId): void {
     if (module === active) { if (section) setSettingsSection(section); return }
@@ -291,7 +291,8 @@ function AppShell({ profile, onProfileChange, theme, onToggleTheme }: AppShellPr
           )}
           <main ref={main} className="relative min-h-0 flex-1 overflow-y-auto px-4 py-8 md:px-8">
             {/* Pages size themselves on this box, not on the window: the sidebar takes 56 to 240px of it. */}
-            <div className="@container mx-auto w-full max-w-[90rem]">
+            {/* Settings has its own menu, which stays at the left edge: there only the section beside it has the limit. */}
+            <div className={active === 'settings' ? '@container' : '@container page-width'}>
               <KeptPages active={workspaceModules.has(active) ? `${active}:${workspaceId}` : active} render={renderPage} />
             </div>
           </main>
