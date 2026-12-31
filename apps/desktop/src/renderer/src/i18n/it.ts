@@ -1,7 +1,15 @@
 import type { Messages } from './en'
+import { it as strategy } from './notes/strategy'
+import { it as research } from './notes/research'
+import { it as create } from './notes/create'
+import { it as measure } from './notes/measure'
+import { it as start } from './start'
 
 export const it: Messages = {
+  start,
+  notes: { strategy, research, create, measure },
   controls: {
+    about: (subject: string): string => `Informazioni: ${subject}`,
     openCalendar: 'Apri il calendario',
     previousMonth: 'Mese precedente',
     nextMonth: 'Mese successivo',
@@ -64,7 +72,7 @@ export const it: Messages = {
     profileWork: 'Profilo locale',
     kinds: {
       contentFields: 'Testo del post', scenes: 'Scene e slide', weekPlan: 'Piano editoriale', ideas: 'Idee di contenuto', competitors: 'Ricerca competitor', brand: 'Ricerca sul brand',
-      nicheBrief: 'Brief di nicchia', logAdvice: 'Consigli sui log', chat: 'Messaggio a Codex', render: 'Rendering dei media', voice: 'Voce del Reel (ElevenLabs)'
+      nicheBrief: 'Strategia', logAdvice: 'Consigli sui log', chat: 'Messaggio a Codex', render: 'Rendering dei media', voice: 'Voce del Reel (ElevenLabs)'
     },
     steps: {
       preparing: 'Preparo la richiesta', confirming: 'In attesa della tua conferma', readingImages: 'Leggo le immagini',
@@ -93,7 +101,8 @@ export const it: Messages = {
     edit: 'Modifica slot',
     details: 'Dettagli',
     title: 'Piano editoriale',
-    intro: 'Cosa pubblicherà questo workspace e quando. Apri uno slot per vedere i dettagli e portarlo in Content Studio.',
+    intro: 'Cosa pubblicherà questo workspace e quando. Uno slot tiene libero un orario per un post: aprilo per vedere i dettagli e portarlo in Content Studio.',
+    nothingPlanned: 'Nessun post in programma per questo mese. Usa “Proponi piano” per farti suggerire gli slot dall’AI, o aggiungine uno a mano.',
     open: 'Apri il piano editoriale',
     slot: 'Slot pianificato',
     empty: 'Slot vuoto',
@@ -116,9 +125,9 @@ export const it: Messages = {
     openDraft: 'Apri in Content Studio',
     close: 'Chiudi',
     delete: 'Elimina slot',
-    noBrief: 'Una proposta usa i pilastri e i format ricorrenti del brief di nicchia. Salva prima un brief per questo workspace.',
-    withoutBrief: 'Questo workspace non ha un brief di nicchia, quindi non ci sono pilastri o format ricorrenti da scegliere. Puoi scriverne uno più avanti in Strategia.',
-    openStrategy: 'Apri il brief',
+    noBrief: 'Questo workspace non ha ancora una strategia. Per proporre un piano, all’AI servono i suoi pilastri e format ricorrenti: prima scrivi e salva la strategia, poi torna qui.',
+    withoutBrief: 'Questo workspace non ha ancora una strategia, quindi non ci sono pilastri o format ricorrenti da scegliere. Puoi scriverla più avanti in Strategia.',
+    openStrategy: 'Apri Strategia',
     suggestedTime: 'Suggerito dallo slot nel calendario. Puoi cambiarlo.',
     week: {
       propose: 'Proponi piano',
@@ -130,7 +139,7 @@ export const it: Messages = {
         week: [(range: string): string => `Questa settimana, ${range}`, (range: string): string => `Settimana prossima, ${range}`],
         month: [(month: string): string => `Resto di ${month}`]
       },
-      sentBrief: (niche: string): string => `Brief di nicchia: ${niche} (pubblico, posizionamento, pilastri e format ricorrenti con descrizione e cadenza)`,
+      sentBrief: (niche: string): string => `La tua strategia: ${niche} (pubblico, posizionamento, pilastri e format ricorrenti con descrizione e cadenza)`,
       sentIdeas: (count: number): string => count === 0 ? 'Nessuna idea dalla ricerca: non ce ne sono di salvate o selezionate'
         : `Titoli delle idee salvate e selezionate: ${count}, prima le selezionate. Se non ci stanno tutti, gli ultimi restano fuori`,
       sentSlots: (count: number): string => count === 0 ? 'Nessuno slot: questo periodo non ne ha ancora'
@@ -141,7 +150,7 @@ export const it: Messages = {
       ready: (range: string): string => `La proposta per ${range} è pronta da controllare.`,
       reopen: 'Apri la proposta',
       results: (range: string): string => `Proposta per ${range}`,
-      skipped: (count: number): string => count === 1 ? '1 slot proposto è stato escluso: non rientrava nel periodo, nel brief o nelle tue idee, oppure l’orario o l’idea erano già usati.' : `${count} slot proposti sono stati esclusi: non rientravano nel periodo, nel brief o nelle tue idee, oppure l’orario o l’idea erano già usati.`,
+      skipped: (count: number): string => count === 1 ? '1 slot proposto è stato escluso: non rientrava nel periodo, nella tua strategia o nelle tue idee, oppure l’orario o l’idea erano già usati.' : `${count} slot proposti sono stati esclusi: non rientravano nel periodo, nella tua strategia o nelle tue idee, oppure l’orario o l’idea erano già usati.`,
       weekOf: (range: string, count: number): string => `${range} · ${count} slot`,
       times: (timeZone: string): string => `Orari in ${timeZone}. Sono suggerimenti del modello, non basati sui tuoi risultati.`,
       include: (angle: string): string => `Includi: ${angle}`,
@@ -151,9 +160,9 @@ export const it: Messages = {
       add: (count: number): string => count === 1 ? 'Aggiungi 1 slot' : `Aggiungi ${count} slot`,
       added: (count: number): string => count === 1 ? '1 slot aggiunto al calendario.' : `${count} slot aggiunti al calendario.`,
       again: 'Ricomincia',
-      nothing: 'L’AI non ha proposto slot: considera questo periodo già coperto.',
-      noGo: 'Il brief di nicchia è segnato No-go, quindi non si può proporre un piano. Cambia la decisione nel brief o aggiungi gli slot a mano.',
-      invalid: 'L’AI non ha restituito slot utilizzabili: nessuno rientra nel periodo, nel brief e nelle tue idee, oppure la risposta è stata troncata. Prova con un periodo più breve o con un altro modello.',
+      nothing: 'L’AI non ha proposto slot: considera questo periodo già coperto. Usa “Ricomincia” per sceglierne un altro.',
+      noGo: 'Hai segnato questa strategia come No-go, cioè da non seguire, quindi l’AI non propone un piano da qui. Apri Strategia per cambiare l’argomento o la decisione, oppure aggiungi gli slot a mano.',
+      invalid: 'L’AI non ha restituito slot utilizzabili: nessuno rientra nel periodo, nella tua strategia e nelle tue idee, oppure la risposta è stata troncata. Prova con un periodo più breve o con un altro modello.',
       tooLong: 'Questo periodo ha già più slot di quanti ne entrano in una richiesta. Proponi una sola settimana o aggiungi gli slot a mano.'
     }
   },
@@ -202,7 +211,7 @@ export const it: Messages = {
     actions: {
       title: 'Prossime azioni',
       intro: 'Cosa richiede la tua attenzione in questo workspace. Nulla viene pubblicato senza la tua approvazione.',
-      none: 'Al momento non c’è nulla da fare.',
+      none: 'Al momento non ci sono bozze da rivedere, post da pubblicare o numeri da leggere. Una bozza compare qui quando la invii in revisione.',
       reviews: (count: number): string => count === 1 ? '1 bozza attende la revisione' : `${count} bozze attendono la revisione`,
       changes: (count: number): string => count === 1 ? '1 bozza attende le modifiche che hai richiesto' : `${count} bozze attendono le modifiche che hai richiesto`,
       posts: (count: number): string => count === 1 ? '1 post approvato da pubblicare a mano' : `${count} post approvati da pubblicare a mano`,
@@ -221,7 +230,7 @@ export const it: Messages = {
     upcoming: {
       title: 'Contenuti in arrivo',
       openCalendar: 'Apri calendario',
-      none: 'Da ora in poi non c’è nulla in programma. Aggiungi uno slot al piano editoriale, oppure dai un orario a un post quando lo invii in revisione.',
+      none: 'I prossimi post compaiono qui quando hanno una data: quella di uno slot del piano editoriale, o l’orario che scegli quando invii un post in revisione.',
       contentTitle: 'Titolo',
       schedule: 'Programmazione',
       status: 'Stato'
@@ -229,7 +238,7 @@ export const it: Messages = {
   },
   competitors: {
     heading: 'Ricerca competitor con AI', niche: 'Nicchia da esplorare', search: 'Trova competitor', searching: 'Ricerca in corso…',
-    hint: 'Codex cerca nel suo indice web, Claude Code sul web in tempo reale, usando la nicchia che inserisci. I confronti vengono salvati in questo workspace.',
+    hint: 'Trova chi parla già al tuo pubblico. La nicchia che inserisci viene inviata all’AI, che cerca sul web.',
     setup: 'Apri Provider AI in Impostazioni', changeModel: 'Cambia modello in Impostazioni', history: 'Confronto salvato', competitor: 'Competitor', audience: 'Pubblico',
     offer: 'Offerta o formato', evidence: 'Evidenza e fonte', direct: 'Diretto', adjacent: 'Affine',
     tracedSource: 'URL presente nella traccia di ricerca', suggestedSource: 'URL suggerito dall’AI',
@@ -242,7 +251,7 @@ export const it: Messages = {
   },
   brand: {
     heading: 'Ricerca sul nome del prodotto', name: 'Nome del prodotto', description: 'Cosa fa', search: 'Avvia la ricerca sul nome',
-    hint: 'Codex cerca nel suo indice web, Claude Code sul web in tempo reale. Il nome e la descrizione vengono inviati all’AI. La verifica viene salvata nel tuo profilo, non in un workspace.',
+    hint: 'Per il nome di un prodotto o di un marchio: trova chi lo usa già, o ne usa uno simile. Il nome e la descrizione vengono inviati all’AI, che cerca sul web.',
     disclaimer: 'Questa è una ricerca preliminare, non una verifica di anteriorità del marchio né una consulenza legale.',
     loading: 'Caricamento delle verifiche salvate…', empty: 'Nessuna verifica salvata.', history: 'Verifiche salvate',
     savedAside: (name: string): string => `La verifica di “${name}” è salvata. Qui hai ancora modifiche non salvate: salvale o scartale, poi selezionala tra le verifiche salvate.`,
@@ -273,9 +282,10 @@ export const it: Messages = {
     }
   },
   research: {
-    scope: 'Ambito della ricerca',
-    scopes: { workspace: 'Questo workspace', profile: 'Il mio profilo' },
-    addIdea: 'Aggiungi idea',
+    section: 'Sezioni di Ricerca',
+    sections: { ideas: 'Idee', competitors: 'Competitor', brand: 'Nome del prodotto' },
+    about: 'Trova di cosa parlare. Idee propone post a partire dalla tua strategia e conserva quelli che salvi. Competitor mostra chi parla già al tuo pubblico. Nome del prodotto controlla un nome prima che lo usi.',
+    addIdea: 'Aggiungi un’idea a mano',
     title: 'Titolo dell’idea',
     source: 'URL della fonte',
     niche: 'Nicchia',
@@ -294,19 +304,18 @@ export const it: Messages = {
     allNiches: 'Tutte le nicchie',
     allStatuses: 'Tutti gli stati',
     noResults: 'Nessuna idea corrisponde a questi filtri.',
-    empty: 'Questo workspace non contiene ancora idee.',
+    empty: 'Ancora nessuna idea',
     clearFilters: 'Azzera filtri',
-    duplicate: 'Questa idea è già nel backlog.',
+    duplicate: 'Hai già questa idea.',
     openExisting: 'Apri idea esistente',
     invalidSource: 'Inserisci un URL HTTPS senza credenziali.',
     operationFailed: 'Impossibile completare la richiesta.',
     loading: 'Caricamento…',
     retry: 'Riprova',
-    newWorkspace: 'Nuovo workspace',
     proposals: {
       heading: 'Proposte di idee con AI', run: 'Proponi idee',
-      hint: 'L’AI parte dal brief di nicchia e cerca fonti sul web: Codex nel suo indice, Claude Code in tempo reale. Nulla viene salvato finché non salvi un’idea.',
-      sentBrief: (niche: string): string => `Brief di nicchia: ${niche} (pubblico, posizionamento e pilastri)`,
+      hint: 'L’AI propone post a partire dalla tua strategia, ognuno con una fonte da controllare. Nulla viene salvato finché non salvi un’idea.',
+      sentBrief: (niche: string): string => `La tua strategia: ${niche} (pubblico, posizionamento e pilastri)`,
       sentIdeas: (count: number): string => count === 0 ? 'Nessun titolo: questo workspace non ha ancora idee'
         : `Titoli delle idee già presenti, anche archiviate: ${count}, per non riproporle. Se non ci stanno tutti, i più vecchi restano fuori`,
       results: (count: number): string => `Idee proposte dall’AI da verificare (${count})`,
@@ -314,12 +323,12 @@ export const it: Messages = {
       kinds: { teach: 'Insegnamento', opinion: 'Opinione', proof: 'Prova', story: 'Storia', offer: 'Offerta' },
       ownFacts: 'Richiede fatti tuoi: l’AI non può conoscerli.',
       edit: 'Modifica', doneEditing: 'Chiudi modifica', discard: 'Scarta', discardAll: 'Scarta tutte',
-      saved: (count: number): string => count === 1 ? '1 idea salvata nel backlog.' : `${count} idee salvate nel backlog.`,
+      saved: (count: number): string => count === 1 ? '1 idea salvata: la trovi qui sotto, in Le tue idee.' : `${count} idee salvate: le trovi qui sotto, in Le tue idee.`,
       linkFailed: 'Non è stato possibile aprire la pagina. Riprova.',
       outcomes: {
-        no_brief: 'Le proposte partono dal brief di nicchia. Salva prima un brief per questo workspace.',
-        no_go: 'Il brief di nicchia è segnato No-go, quindi non si possono proporre idee. Cambia la decisione in Strategia o aggiungi le idee a mano.',
-        no_results: 'Nessuna idea nuova con una fonte. Riprova più tardi o rivedi il brief.',
+        no_brief: 'Questo workspace non ha ancora una strategia. All’AI serve per proporre idee: dice di cosa parla il profilo e a chi si rivolge. Parti da lì, poi torna qui.',
+        no_go: 'Hai segnato questa strategia come No-go, cioè da non seguire, quindi l’AI non propone idee da qui. Apri Strategia per cambiare l’argomento o la decisione.',
+        no_results: 'Nessuna idea nuova con una fonte. Riprova più tardi o rivedi la strategia.',
         invalid_result: 'Il modello non ha restituito idee utilizzabili dalla ricerca web. Riprova.',
         timed_out: 'La ricerca ha superato i cinque minuti. Riprova.',
         error: 'Impossibile completare la richiesta.'
@@ -345,7 +354,7 @@ export const it: Messages = {
   },
   lock: {
     title: 'Password di sicurezza',
-    body: 'La password protegge l’accesso a SocialithOS all’avvio e dopo l’uscita dal profilo. I dati sul disco restano leggibili.',
+    body: 'La password protegge l’accesso a SocialithOS all’avvio e dopo l’uscita dal profilo. I dati sul disco restano leggibili. Una password dimenticata non si può recuperare: la schermata di accesso spiega come azzerarla, e il profilo e i workspace vengono conservati.',
     on: 'La password è impostata.',
     off: 'Nessuna password impostata.',
     current: 'Password attuale',
@@ -382,7 +391,7 @@ export const it: Messages = {
   },
   skills: {
     usedTitle: 'Usate da SocialithOS',
-    usedHint: 'Skill di terze parti, verificate e bloccate a una versione. Se ne disattivi una, nessuna AI riceve le sue istruzioni o regole, in nessun workspace. Un’AI può leggere le istruzioni complete solo se le consenti lo strumento apposito. I controlli locali restano attivi, in Content Studio e come strumenti MCP, perché fanno parte dell’app.',
+    usedHint: 'Se ne disattivi una, nessuna AI riceve le sue istruzioni o regole, in nessun workspace. I controlli locali restano attivi, in Content Studio e come strumenti MCP, perché fanno parte dell’app.',
     loading: 'Carico le skill…',
     loadError: 'Non è stato possibile leggere le skill.',
     saveError: 'La modifica non è stata salvata. Riprova.',
@@ -465,6 +474,7 @@ export const it: Messages = {
     stop: 'Arresta MCP',
     clients: 'Accesso dei client',
     tools: 'Strumenti consentiti',
+    tokenHint: 'Il token di accesso viene copiato una volta sola e non viene mai mostrato qui. Incollalo entro un minuto: poi l’app lo toglie dagli appunti, ma la cronologia degli appunti di Windows (Win+V) può conservarne una copia. Scade dopo 1 ora.',
     grant: 'Concedi accesso',
     revoke: 'Revoca',
     expires: 'Scade',
@@ -508,8 +518,16 @@ export const it: Messages = {
     }
   },
   agent: {
-    title: 'Agenti AI',
-    intro: 'Configura Codex e Claude Code con i tuoi abbonamenti.',
+    title: 'Provider AI',
+    intro: 'Per iniziare configura un provider: Codex se hai un piano ChatGPT, oppure Claude Code se hai un abbonamento Claude. OpenRouter ed ElevenLabs sono facoltativi e si pagano a parte.',
+    needs: {
+      codex: ['Serve un piano ChatGPT. Le esecuzioni usano la quota di quel piano.'],
+      claude: [
+        'Serve un abbonamento Claude. Le esecuzioni usano la quota di quel piano.',
+        'Se non lo cambi, ogni sezione parte da Codex. Per usare solo Claude Code, scegli un suo modello per ogni sezione in Modelli per sezione, in fondo a questa pagina.',
+        'Nelle versioni installate di SocialithOS i modelli Claude sono disattivati per impostazione predefinita, anche quando questa scheda dice Pronto.'
+      ]
+    },
     account: {
       usual: (agent: string): string => `Il tuo profilo ${agent} abituale`,
       app: 'Profilo SocialithOS',
@@ -535,7 +553,7 @@ export const it: Messages = {
     choose: 'Scegli eseguibile',
     detected: 'Rilevato:',
     useDetected: 'Usa percorso rilevato',
-    notFound: 'Nessun eseguibile nativo trovato. Le installazioni npm non vengono rilevate. Scegli l’eseguibile manualmente.',
+    notFound: (agent: string): string => `${agent} non è stato trovato su questo computer. Installalo con il suo programma di installazione ufficiale, poi esci da questa sezione e riaprila. Le installazioni npm non vengono rilevate. Se hai già l’eseguibile nativo, sceglilo a mano.`,
     check: 'Verifica accesso',
     conversation: 'Conversazione',
     fresh: (workspace: string): string => `Ogni messaggio apre una nuova sessione Codex in ${workspace}. Codex non vede i messaggi precedenti e qui non viene salvato nulla.`,
@@ -605,19 +623,19 @@ export const it: Messages = {
   },
   studio: {
     workspace: 'Workspace locale',
-    noWorkspace: 'Crea un workspace locale per iniziare a modificare i contenuti.',
+    noWorkspace: 'Crea un workspace per iniziare. Tiene insieme i contenuti, la strategia e i risultati di un profilo.',
     newWorkspace: 'Nuovo workspace',
     workspaceName: 'Nome del workspace',
     createWorkspace: 'Crea workspace',
     drafts: 'Bozze',
     newDraft: 'Nuova bozza',
     untitled: 'Bozza senza titolo',
-    noDrafts: 'Nessuna bozza in questo workspace.',
+    noDrafts: 'Nessuna bozza: inizia qui sotto',
     platform: 'Piattaforma',
     platforms: { instagram: 'Instagram' },
     ai: {
       heading: 'Genera con l’AI',
-      hint: 'L’AI scrive titolo, descrizione e hashtag. Riceve ciò che è elencato qui. I suggerimenti non vengono salvati, approvati o pubblicati finché non li applichi e salvi la bozza. Non garantiscono copertura.',
+      hint: 'I suggerimenti non vengono salvati, approvati o pubblicati finché non li applichi e salvi la bozza. Non garantiscono copertura.',
       model: 'Modello',
       reloadModels: 'Carica modelli',
       effort: 'Livello di ragionamento',
@@ -640,9 +658,9 @@ export const it: Messages = {
       contextDraft: 'Didascalia, script e formato di questa bozza, e i campi qui sotto',
       contextSlot: (values: string): string => `Slot pianificato: ${values}`,
       contextIdea: (title: string): string => `Idea collegata: ${title} (titolo ed evidenze)`,
-      contextBrief: (niche: string): string => `Brief di nicchia: ${niche} (pubblico, posizionamento, voce e pilastri)`,
-      briefMissing: 'Nessun brief di nicchia salvato in Strategia, quindi il testo non seguirà la voce dell’account.',
-      briefNoGo: 'Il brief di nicchia è segnato No-go, quindi non viene usato.',
+      contextBrief: (niche: string): string => `La tua strategia: ${niche} (pubblico, posizionamento, voce e pilastri)`,
+      briefMissing: 'Nessuna strategia: non ne hai ancora salvata una, quindi il testo non seguirà la voce dell’account. Puoi scriverla in Strategia.',
+      briefNoGo: 'Nessuna strategia: l’hai segnata come No-go, quindi non viene usata.',
       apply: 'Applica alla didascalia',
       applyHint: 'Sostituisce la didascalia con titolo, descrizione e hashtag. Salva la bozza per conservarla.',
       tooLong: (max: number): string => `La didascalia combinata supera ${max} caratteri.`,
@@ -659,7 +677,7 @@ export const it: Messages = {
     captionChecks: {
       title: 'Controlli della didascalia',
       verdicts: { ready: 'Pronta', review: 'Da rivedere', fix: 'Da correggere' },
-      note: 'Euristiche locali pensate per didascalie in inglese. Descrivono il testo, non la sua copertura.',
+      note: 'Questi controlli descrivono il testo, non la sua copertura.',
       asks: { keyword: 'commenta una parola chiave', dm: 'scrivimi in DM', save: 'salva il post', share: 'condividi', follow: 'segui', linkInBio: 'link in bio', swipe: 'scorri o tocca', question: 'rispondi a una domanda' },
       length: (characters: number, limit: number): string => `${characters} caratteri su ${limit}, oltre il limite.`,
       blank: 'La didascalia inizia con una riga vuota.',
@@ -680,7 +698,7 @@ export const it: Messages = {
       title: 'Punteggio dell’hook',
       score: (score: string): string => `${score} / 100`,
       verdicts: { strong: 'Forte', ok: 'Discreto', weak: 'Debole' },
-      note: 'Valuta la prima riga dello script con euristiche locali pensate per l’inglese. Individuano le aperture deboli, non prevedono le visualizzazioni.',
+      note: 'Il punteggio individua le aperture deboli. Non prevede le visualizzazioni.',
       flags: {
         stopScrolling: 'Inizia con “stop scrolling”. Chiedere attenzione dimostra di non essersela guadagnata.',
         preamble: 'Preambolo del video. Toglilo e apri sul risultato.',
@@ -709,7 +727,7 @@ export const it: Messages = {
       abstractRun: (from: number, to: number): string => `I beat ${from}–${to} non hanno nulla di concreto. Metti un numero, un nome o un prezzo in uno di essi.`,
       loop: (words: string): string => `Loop: l’ultimo beat riprende “${words}” dall’hook.`,
       noLoop: 'Nessun loop. Riprendi una parola dell’hook nell’ultimo beat per invitare a rivedere il video.',
-      note: 'Stima dal numero di parole, con euristiche locali pensate per l’inglese. Cronometra una lettura reale prima di girare.'
+      note: 'Stima dal numero di parole. Cronometra una lettura reale prima di girare.'
     },
     plainWriting: {
       title: 'Scrittura semplice',
@@ -742,7 +760,7 @@ export const it: Messages = {
         followBait: 'Una call to action generica. Tienine una, e chiedi l’azione che questo post si merita.'
       },
       uniformSentences: (variation: string): string => `Le frasi hanno tutte più o meno la stessa lunghezza (variazione ${variation}). Spezzane una e lasciane correre un’altra.`,
-      note: 'Regole locali per testi in inglese e in italiano. Non cambia nulla finché non usi il testo suggerito e salvi una revisione.'
+      note: 'Trova parole gonfiate, schemi abusati, punteggiatura insolita e caratteri invisibili, con regole per l’inglese e l’italiano che girano su questo computer. Non cambia nulla finché non usi il testo suggerito e salvi una revisione.'
     },
     writingChecks: {
       title: 'Controlli di scrittura',
@@ -768,7 +786,7 @@ export const it: Messages = {
         `${contractions} contrazioni e ${pronouns} pronomi personali ogni 100 parole, ${tells === 1 ? '1 schema' : `${tells} schemi`} da riscrivere.`,
       uniformBullets: 'Gli elenchi puntati hanno tutti la stessa lunghezza.',
       weakest: (name: string): string => `Punto più debole: ${name}. Parti da lì.`,
-      note: 'Euristiche locali pensate per l’inglese. Descrivono come si legge il testo, non chi o cosa l’ha scritto.'
+      note: 'Questi controlli descrivono come si legge il testo, non chi o cosa l’ha scritto.'
     },
     version: (number: number): string => `Versione ${number}`,
     history: 'Cronologia versioni',
@@ -950,7 +968,7 @@ export const it: Messages = {
       slotMissing: 'Questo slot non è più nel piano. Ricarica il calendario.',
       slotUnavailable: 'Questo slot è stato rimosso o ha già una bozza. Salva di nuovo per tenere questa bozza senza lo slot.',
       slotHasDraft: 'Questo slot ha una bozza: non si può eliminare, e tipo di post e idea non si possono cambiare.',
-      slotOutsideBrief: 'Scegli un pilastro e un format ricorrente dal brief di nicchia attuale.',
+      slotOutsideBrief: 'Scegli un pilastro e un format ricorrente dalla tua strategia attuale.',
       workspaceNameTaken: 'Un altro workspace ha già questo nome.',
       workspaceInUse: 'Un file di questo workspace è aperto, quindi non è stato eliminato nulla. Chiudi anteprime e sessioni degli agenti, poi riprova.',
       accountExists: 'Questo account è già in questo workspace.',
@@ -960,7 +978,7 @@ export const it: Messages = {
   },
   workspaces: {
     title: 'Workspace',
-    intro: 'Ogni workspace tiene separati contenuti, ricerche, strategia e risultati. Gli account social sono facoltativi.',
+    intro: 'Ogni workspace tiene separati contenuti, ricerche, strategia e risultati, quindi usane uno per brand. Gli account social sono facoltativi. Qui un account è solo un nome utente per distinguere i post: nulla viene collegato a Instagram.',
     active: 'Attivo',
     rename: 'Rinomina',
     delete: 'Elimina',
@@ -980,11 +998,11 @@ export const it: Messages = {
     renameHint: 'I post in revisione o approvati per il nome utente attuale richiedono una nuova revisione.'
   },
   editorial: {
-    publishingIntro: 'Rivedi, approva, esporta e registra i post. La pianificazione è in Strategia.',
+    publishingIntro: 'Approva un post, esportalo, pubblicalo a mano su Instagram, poi registralo, così Analytics può seguirlo. SocialithOS non pubblica mai al posto tuo. La pianificazione è in Strategia.',
     planned: 'Post pianificati',
     unscheduled: 'Senza orario previsto',
-    noPlanned: 'Nessun post in programma per questo mese.',
-    noUnscheduled: 'Nessuna bozza senza orario previsto.',
+    noPlanned: 'Nessun post in programma per questo mese. Apri il piano editoriale per decidere cosa esce e quando.',
+    noUnscheduled: 'Nessuna bozza senza orario previsto. Una bozza salvata in Content Studio compare qui finché non ne ha uno.',
     previousMonth: 'Mese precedente',
     nextMonth: 'Mese successivo',
     currentMonth: 'Oggi',
@@ -1105,7 +1123,7 @@ export const it: Messages = {
     disclaimer: 'Simulazione della bozza attuale. Non è una schermata di Instagram e non viene pubblicato nulla.',
     mockup: (format: string): string => `Simulazione su telefono, ${format}`,
     noFormat: 'Scegli un formato per vedere la bozza su un telefono.',
-    noMedia: 'Nessun media allegato. Allegane uno per vederlo qui.',
+    noMedia: 'Nessun media allegato. Allegane uno dalla libreria media per vederlo qui.',
     noCaption: 'Nessuna didascalia.',
     more: 'altro',
     less: 'meno',
@@ -1115,20 +1133,19 @@ export const it: Messages = {
   },
   strategy: {
     section: 'Sezioni di Strategia',
-    sections: { brief: 'Brief', plan: 'Piano editoriale' },
-    intro: 'Definisci la nicchia di questo workspace, mettila alla prova con l’AI come ipotesi e decidi tu se procedere.',
-    loading: 'Caricamento del brief di nicchia…',
-    loadError: 'Impossibile caricare il brief di nicchia.',
+    sections: { brief: 'Strategia', plan: 'Piano editoriale', compare: 'Confronta nicchie' },
+    intro: 'Decidi di cosa parla il profilo, a chi si rivolge e cosa pubblichi. Idee, piani e testi partono da qui. L’AI propone, e una proposta diventa la tua strategia solo quando la salvi.',
+    loading: 'Caricamento della strategia…',
+    loadError: 'Impossibile caricare la strategia.',
     retry: 'Riprova',
     accounts: {
       heading: 'Account',
-      body: 'Il brief di nicchia qui sotto vale per tutti. Usa il ruolo per dire che cosa aggiunge ogni account.',
-      empty: 'Questo workspace non ha account. Sono facoltativi: aggiungi quelli a cui è rivolta questa strategia, se vuoi distinguerli.',
-      noFocus: 'Nessun ruolo indicato',
+      body: 'Questa strategia vale per tutti. In Impostazioni puoi dare a ognuno un ruolo, per dire che cosa aggiunge.',
+      empty: 'Nessun account in questo workspace. Sono facoltativi.',
       manage: 'Gestisci account'
     },
     editor: {
-      heading: 'Brief di nicchia',
+      heading: 'La tua strategia',
       niche: 'Nicchia',
       audience: 'Pubblico',
       positioning: 'Posizionamento',
@@ -1149,10 +1166,11 @@ export const it: Messages = {
       comparison: 'Ricerca competitor collegata',
       noComparison: 'Nessuna',
       comparisonOption: (niche: string, date: string, count: number): string => `${niche} · ${date} · ${count} competitor`,
-      save: 'Salva brief',
+      save: 'Salva strategia',
       saving: 'Salvataggio…',
-      saved: 'Brief salvato.',
-      saveError: 'Impossibile salvare il brief. Le modifiche sono ancora qui.',
+      saved: 'Strategia salvata.',
+      saveError: 'Impossibile salvare la strategia. Le modifiche sono ancora qui.',
+      replaces: 'Nel frattempo un altro programma ha salvato una strategia. Qui c’è la proposta dell’AI: se la salvi, sostituisce quella. Per vederla torna al riepilogo.',
       invalid: 'Compila tutti i campi: da 3 a 6 pilastri e da 3 a 5 format completi.',
       notSaved: 'Non ancora salvato',
       unsaved: 'Modifiche non salvate',
@@ -1165,8 +1183,8 @@ export const it: Messages = {
       storedAssessment: 'Valutazione salvata'
     },
     ai: {
-      heading: 'Genera con l’AI',
-      hint: 'L’AI propone un brief e valuta la nicchia usando solo la ricerca competitor collegata. Nulla viene salvato finché non applichi una proposta e salvi il brief.',
+      heading: 'Migliora con l’AI',
+      hint: 'L’AI riceve la tua strategia, comprese le modifiche che non hai ancora salvato, e la ricerca competitor collegata, senza cercare sul web. Propone modifiche e valuta la nicchia. Nulla viene salvato finché non applichi una proposta e salvi.',
       billing: 'Codex usa la quota del tuo piano ChatGPT e Claude Code quella del tuo piano Claude. OpenRouter è a pagamento sul tuo account OpenRouter: prima di ogni esecuzione SocialithOS ti chiede di confermare modelli e prezzi.',
       mode: 'Modalità',
       modes: { single: 'Un solo autore', panel: 'Panel: Codex e OpenRouter' },
@@ -1188,14 +1206,14 @@ export const it: Messages = {
       listTimedOut: 'L’elenco dei modelli non è arrivato in tempo. Riprova.',
       openRouterMissing: 'OpenRouter non è configurato. Aggiungi la tua API key in Impostazioni per usarlo.',
       openRouterSetup: 'Configura OpenRouter',
-      needsNiche: 'Prima inserisci la nicchia nel brief.',
-      run: 'Genera',
+      needsNiche: 'Prima scrivi la nicchia.',
+      run: 'Proponi miglioramenti',
       running: 'Generazione…',
       results: 'Proposte',
       applyAll: 'Applica tutta la proposta',
       apply: (field: string): string => `Applica ${field.toLowerCase()}`,
       useAssessment: 'Usa questa valutazione',
-      applied: 'Applicato al brief. Salva il brief per mantenerlo.',
+      applied: 'Applicato alla strategia. Salvala per mantenere le modifiche.',
       cost: (usd: string): string => `Costo riportato: USD ${usd}`,
       costUnavailable: 'Costo non disponibile',
       planQuota: { codex: 'Quota del piano ChatGPT', claude: 'Quota del piano Claude' },
@@ -1218,7 +1236,7 @@ export const it: Messages = {
         insufficient_credits: 'Il tuo account OpenRouter ha esaurito i crediti.',
         rate_limited: 'Il provider sta limitando le richieste. Attendi e riprova.',
         provider_error: 'Il provider del modello ha restituito un errore. Riprova o scegli un altro modello.',
-        invalid_result: 'La risposta non rispetta il formato del brief. Riprova o scegli un altro modello.'
+        invalid_result: 'La risposta non ha il formato previsto. Riprova o scegli un altro modello.'
       },
       openRouterOutcomes: {
         not_configured: 'Prima aggiungi la tua key OpenRouter in Impostazioni.',
@@ -1239,14 +1257,13 @@ export const it: Messages = {
     },
     compare: {
       heading: 'Confronta nicchie',
-      hint: 'Due workspace del pilot affiancati. Go o no-go lo decidi tu: AI e client MCP non possono impostarlo.',
+      hint: 'Le strategie di due workspace affiancate, per scegliere quale nicchia seguire. Go o no-go lo decidi tu: AI e client MCP non possono impostarlo.',
       first: 'Primo workspace',
       second: 'Secondo workspace',
       same: 'Scegli due workspace diversi.',
-      needsTwo: 'Crea un secondo workspace per confrontare le nicchie.',
       loading: 'Caricamento…',
       error: 'Impossibile caricare il confronto.',
-      noBrief: 'Nessun brief salvato.',
+      noBrief: 'Nessuna strategia salvata.',
       research: 'Ricerca competitor',
       competitors: (count: number): string => `${count} competitor`,
       noResearch: 'Nessuna ricerca collegata',
@@ -1262,7 +1279,7 @@ export const it: Messages = {
   },
   aiDefaults: {
     heading: 'Modelli predefiniti',
-    intro: 'Ogni sezione usa questi predefiniti, a meno che tu non scelga un modello specifico qui sotto. SocialithOS non cambia mai provider da solo e chiede sempre conferma prima di ogni esecuzione OpenRouter a pagamento.',
+    intro: 'SocialithOS non cambia mai provider da solo e chiede sempre conferma prima di ogni esecuzione OpenRouter a pagamento.',
     current: 'In uso',
     cliDefault: {
       codex: (model?: string): string => model ? `Predefinito di Codex (${model})` : 'Predefinito di Codex',
@@ -1281,7 +1298,7 @@ export const it: Messages = {
     needsWorkspace: 'Crea prima un workspace per caricare i modelli.',
     sectionsHeading: 'Modelli per sezione',
     troubleshooting: 'Diagnosi dei log',
-    sectionsHint: 'In Content Studio, Strategia e Log puoi comunque scegliere un altro modello per una singola esecuzione. Le proposte di piano in Strategia usano la scelta di Content Studio.',
+    sectionsHint: 'Se qui non scegli, una sezione usa il predefinito di Codex qui sopra. In Content Studio, Strategia e Log puoi comunque scegliere un altro modello per una singola esecuzione. Le proposte di piano in Strategia usano la scelta di Content Studio.',
     sectionsLoad: 'Carica i modelli qui sopra per sceglierne uno per una sezione.',
     useDefault: (choice: string): string => `Usa predefinito: ${choice}`,
     strategyHint: 'imposta l’autore; il revisore usa i predefiniti dei provider',
@@ -1295,7 +1312,7 @@ export const it: Messages = {
   },
   openRouter: {
     heading: 'OpenRouter',
-    intro: 'Provider opzionale a pagamento per Content Studio, le proposte di piano, la validazione della nicchia e la diagnosi dei log. Le richieste sono addebitate sul tuo account OpenRouter. Dopo aver salvato la key, scegli il modello in Modelli predefiniti, in fondo a questa pagina.',
+    intro: 'Provider opzionale a pagamento per Content Studio, Strategia, le proposte di piano e la diagnosi dei log. Non funziona in Ricerca. Le richieste sono addebitate sul tuo account OpenRouter. Dopo aver salvato la key, scegli il modello in Modelli predefiniti, in fondo a questa pagina.',
     configured: 'Key salvata',
     notConfigured: 'Nessuna key salvata',
     encryptionUnavailable: 'L’archiviazione sicura non è disponibile su questo sistema, quindi non è possibile salvare una key.',

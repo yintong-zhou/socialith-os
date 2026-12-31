@@ -1,6 +1,7 @@
 import { CircleAlert, CircleX } from 'lucide-react'
 import { useMemo } from 'react'
 import { StatusBadge, type Status } from '@/components/ui/badge'
+import { InfoNote } from '@/components/ui/info-note'
 import { intlLocale, useI18n } from '@/i18n'
 import type { Messages } from '@/i18n/en'
 import { CAPTION_HASHTAG_LIMIT, CAPTION_VISIBLE_CHARACTERS, lintCaption, type CaptionFinding, type CaptionLint } from '../../../../shared/caption-lint'
@@ -23,7 +24,7 @@ function message(finding: CaptionFinding, t: Messages['studio']['captionChecks']
 }
 
 export function CaptionChecks({ caption }: { caption: string }) {
-  const { locale, m: { studio: { captionChecks: t } } } = useI18n()
+  const { locale, m: { studio: { captionChecks: t }, notes } } = useI18n()
   const result = useMemo(() => caption.trim() && caption.length <= MAX_CAPTION_LENGTH ? lintCaption({ caption }) : null, [caption])
   if (!result) return null
   const format = (value: number): string => value.toLocaleString(intlLocale[locale], { maximumFractionDigits: 1 })
@@ -32,7 +33,10 @@ export function CaptionChecks({ caption }: { caption: string }) {
   return (
     <section aria-label={t.title} className="grid grid-cols-1 gap-2 rounded-input border border-border p-3">
       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-        <span className="text-label">{t.title}</span>
+        <div className="flex items-center gap-1">
+          <span className="text-label">{t.title}</span>
+          <InfoNote about={t.title}><p>{notes.create.captionChecks}</p></InfoNote>
+        </div>
         <StatusBadge status={verdictStatus[result.verdict]} label={t.verdicts[result.verdict]} />
       </div>
       {issues.length > 0 && (

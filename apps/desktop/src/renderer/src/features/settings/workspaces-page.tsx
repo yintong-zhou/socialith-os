@@ -3,6 +3,7 @@ import { useRef, useState, type ReactNode } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
+import { InfoNote } from '@/components/ui/info-note'
 import { Input } from '@/components/ui/input'
 import { WorkspaceForm } from '@/features/content-studio/content-studio'
 import { useI18n } from '@/i18n'
@@ -189,9 +190,9 @@ export function WorkspacesPage({ workspaces, workspaceId, loading, onCreate, onC
   return (
     <div className="grid grid-cols-1 gap-5">
       <Card className="grid gap-4">
-        <div>
+        <div className="flex items-center gap-1">
           <h1 className="text-section-title">{t.title}</h1>
-          <p className="mt-1 text-text-secondary">{t.intro}</p>
+          <InfoNote about={t.title}><p>{t.intro}</p></InfoNote>
         </div>
         {/* A new key per workspace added: the form empties once its workspace is in the list. */}
         {workspaces ? <WorkspaceForm key={workspaces.length} onCreate={create} /> : loading}

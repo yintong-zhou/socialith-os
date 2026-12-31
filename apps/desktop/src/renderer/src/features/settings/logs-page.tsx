@@ -4,6 +4,7 @@ import { usePageShown } from '@/components/layout/kept-pages'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
+import { InfoNote } from '@/components/ui/info-note'
 import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -71,7 +72,10 @@ export function LogsPage({ workspaceId, onOpenAi }: { workspaceId: string; onOpe
     <Card className="grid min-w-0 grid-cols-1 gap-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="grid min-w-0 flex-1 basis-56 gap-1">
-          <h2 className="text-section-title">{t.heading}</h2>
+          <div className="flex items-center gap-1">
+            <h2 className="text-section-title">{t.heading}</h2>
+            <InfoNote about={t.heading}><p>{m.notes.measure.settings.logs}</p></InfoNote>
+          </div>
           <p className="text-sm text-text-secondary">{t.intro}</p>
         </div>
         <Button variant="secondary" loading={loading} disabled={loading} onClick={refresh}>

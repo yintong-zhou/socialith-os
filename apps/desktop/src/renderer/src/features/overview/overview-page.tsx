@@ -10,6 +10,7 @@ import {
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
+import { InfoNote } from '@/components/ui/info-note'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { WorkspaceForm } from '@/features/content-studio/content-studio'
@@ -74,11 +75,13 @@ function useWork(workspaceId: string | undefined, refresh: number): { result: St
   }
 }
 
-export function OverviewPage({ workspace, workspacesLoading, refresh, onCreateWorkspace, onNavigate, onOpenAccounts, onOpenPlan, ...open }: {
+export function OverviewPage({ workspace, workspacesLoading, refresh, startPath, onCreateWorkspace, onNavigate, onOpenAccounts, onOpenPlan, ...open }: {
   workspace?: StudioWorkspace
   /** Shown in place of the next actions while the workspaces are not known yet. False once they are. */
   workspacesLoading: ReactNode
   refresh: number
+  /** The steps to the first post. Renders nothing once there is one. */
+  startPath: ReactNode
   onCreateWorkspace: (name: string) => Promise<void>
   onOpenAccounts: () => void
   /** Opens the editorial plan in Strategy, on the month of `at`. */
@@ -86,10 +89,13 @@ export function OverviewPage({ workspace, workspacesLoading, refresh, onCreateWo
 } & OpenAction) {
   const { m } = useI18n()
   const o = m.overview
+  const notes = m.notes.measure.overview
   const work = useWork(workspace?.id, refresh)
   const root = useRef<HTMLDivElement>(null)
   /** There is surely no workspace yet: only its form makes sense. */
   const starting = !workspace && !workspacesLoading
+  /** Without a draft the start path has the main action. */
+  const guided = work.result?.ok && work.result.value.entries.length === 0
 
   // One entrance per visit: blocks fade and rise 4px in reading order. Set before paint, so nothing flashes.
   useLayoutEffect(() => {
@@ -105,10 +111,13 @@ export function OverviewPage({ workspace, workspacesLoading, refresh, onCreateWo
     <div ref={root} className="flex flex-col gap-5">
       <div data-enter className="mb-3 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-page-title">{o.title}</h1>
+          <div className="flex items-center gap-1">
+            <h1 className="text-page-title">{o.title}</h1>
+            <InfoNote about={o.title}><p>{notes.page}</p></InfoNote>
+          </div>
           <p className="mt-1 text-text-secondary">{o.subtitle}</p>
         </div>
-        {!starting && <Button onClick={() => onNavigate('contentStudio')}>
+        {!starting && <Button variant={guided ? 'secondary' : 'primary'} onClick={() => onNavigate('contentStudio')}>
           <Plus aria-hidden />
           {o.createContent}
         </Button>}
@@ -123,15 +132,22 @@ export function OverviewPage({ workspace, workspacesLoading, refresh, onCreateWo
           <WorkspaceForm onCreate={onCreateWorkspace} />
         </Card>
       ) : <>
+        {startPath}
         <div data-enter className="grid grid-cols-1 gap-5 @5xl:grid-cols-12">
           <Card className="@5xl:col-span-8">
-            <h2 className="text-card-title">{o.performance.title}</h2>
+            <div className="flex items-center gap-1">
+              <h2 className="text-card-title">{o.performance.title}</h2>
+              <InfoNote about={o.performance.title}><p>{notes.median}</p><p>{notes.reach}</p></InfoNote>
+            </div>
             <p className="mt-2 mb-4 text-text-secondary">{o.performance.intro}</p>
             {workspace && <PerformanceTable key={workspace.id} workspaceId={workspace.id} accounts={workspace.accounts} refresh={refresh}
               onOpenAnalytics={() => onNavigate('analytics')} onOpenAccounts={onOpenAccounts} />}
           </Card>
           <Card className="@5xl:col-span-4">
-            <h2 className="text-card-title">{o.actions.title}</h2>
+            <div className="flex items-center gap-1">
+              <h2 className="text-card-title">{o.actions.title}</h2>
+              <InfoNote about={o.actions.title}><p>{notes.actions}</p></InfoNote>
+            </div>
             <p className="mt-2 mb-4 text-text-secondary">{o.actions.intro}</p>
             {workspace ? <WorkResult {...work}>{(value) => <NextActions work={value} onNavigate={onNavigate} {...open} />}</WorkResult>
               : workspacesLoading}
@@ -140,7 +156,10 @@ export function OverviewPage({ workspace, workspacesLoading, refresh, onCreateWo
 
         <Card data-enter className="p-0">
           <div className="flex flex-wrap items-center justify-between gap-3 p-5">
-            <h2 className="text-card-title">{o.upcoming.title}</h2>
+            <div className="flex items-center gap-1">
+              <h2 className="text-card-title">{o.upcoming.title}</h2>
+              <InfoNote about={o.upcoming.title}><p>{notes.upcoming}</p></InfoNote>
+            </div>
             <TextLink onClick={() => onOpenPlan()}>{o.upcoming.openCalendar}</TextLink>
           </div>
           {workspace && <WorkResult {...work} className="mx-5 mb-5">{(value) => <UpcomingContent work={value} onReview={open.onReview} onOpenPlan={onOpenPlan} />}</WorkResult>}

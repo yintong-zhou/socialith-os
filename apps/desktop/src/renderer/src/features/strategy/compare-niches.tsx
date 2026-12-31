@@ -1,12 +1,14 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import { useKeepPage, usePageShown } from '@/components/layout/kept-pages'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
+import { InfoNote } from '@/components/ui/info-note'
 import { controlClass } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { intlLocale, useI18n } from '@/i18n'
 import { cn } from '@/lib/utils'
-import { NICHE_LIMITS, type NicheBrief, type NicheDecision, type NicheSide } from '../../../../shared/niche'
+import { NICHE_LIMITS, type NicheDecision, type NicheSide } from '../../../../shared/niche'
 import type { StudioWorkspace } from '../../../../shared/studio'
 import { AssessmentView, DecisionBadge } from './niche-ui'
 
@@ -17,6 +19,8 @@ function Side({ side, busy, onDecide }: { side: NicheSide; busy: boolean; onDeci
   const { brief } = side
   const [note, setNote] = useState(brief?.decisionNote ?? '')
   const noteId = `decision-note-${side.workspaceId}`
+  // Reading the strategy in its tab must not lose the note.
+  useKeepPage(note.trim() !== (brief?.decisionNote ?? ''))
   const row = (label: string, value: ReactNode) => (
     <div className="grid gap-1 border-t pt-3"><dt className="text-label text-text-secondary">{label}</dt><dd className="text-sm break-words whitespace-pre-wrap">{value}</dd></div>
   )
@@ -43,7 +47,10 @@ function Side({ side, busy, onDecide }: { side: NicheSide; busy: boolean; onDeci
         {brief.decidedAt && <p className="text-caption text-text-secondary">{t.decidedAt(new Date(brief.decidedAt).toLocaleString(intlLocale[locale]))}</p>}
       </>}
       <div className="grid gap-2 border-t pt-3">
-        <label htmlFor={noteId} className="text-label">{t.note}</label>
+        <div className="flex items-center gap-1">
+          <label htmlFor={noteId} className="text-label">{t.note}</label>
+          <InfoNote about={labels.decision}><p>{m.notes.strategy.decision}</p></InfoNote>
+        </div>
         <textarea id={noteId} className={cn(controlClass, 'h-auto min-h-20 resize-y px-3 py-2')} maxLength={NICHE_LIMITS.decisionNote}
           value={note} disabled={!brief || busy} onChange={(event) => setNote(event.target.value)} />
         <div className="flex flex-wrap gap-2">
@@ -56,9 +63,9 @@ function Side({ side, busy, onDecide }: { side: NicheSide; busy: boolean; onDeci
   )
 }
 
-/** The pilot's two niches side by side. Go/no-go is an operator action only; no agent or MCP tool can set it. */
-export function CompareNiches({ workspaces, workspaceId, refresh, onDecided }: {
-  workspaces: StudioWorkspace[]; workspaceId: string; refresh: number; onDecided: (workspaceId: string, brief: NicheBrief) => void
+/** The pilot's two niches side by side. Its tab needs two workspaces. Go/no-go is an operator action only; no agent or MCP tool can set it. */
+export function CompareNiches({ workspaces, workspaceId, onDecided }: {
+  workspaces: StudioWorkspace[]; workspaceId: string; onDecided: () => void
 }) {
   const { m } = useI18n()
   const t = m.strategy.compare
@@ -67,6 +74,8 @@ export function CompareNiches({ workspaces, workspaceId, refresh, onDecided }: {
   const [sides, setSides] = useState<[NicheSide, NicheSide]>()
   const [busy, setBusy] = useState<string>()
   const [message, setMessage] = useState<'decisionSaved' | 'decisionError' | 'error'>()
+  const [refresh, setRefresh] = useState(0)
+  usePageShown(() => setRefresh((value) => value + 1))
   const ready = Boolean(first && second && first !== second)
   // Sides of an earlier pair stay hidden until the new pair loads.
   const shown = sides?.[0].workspaceId === first && sides[1].workspaceId === second ? sides : undefined
@@ -85,7 +94,7 @@ export function CompareNiches({ workspaces, workspaceId, refresh, onDecided }: {
     try {
       const brief = await window.socialith.setNicheDecision(side.workspaceId, { decision, note: note.trim() })
       setSides((current) => current?.map((item) => item.workspaceId === side.workspaceId ? { ...item, brief } : item) as [NicheSide, NicheSide])
-      onDecided(side.workspaceId, brief)
+      onDecided()
       setMessage('decisionSaved')
     } catch { setMessage('decisionError') }
     finally { setBusy(undefined) }
@@ -100,23 +109,21 @@ export function CompareNiches({ workspaces, workspaceId, refresh, onDecided }: {
   )
   return (
     <Card className="grid min-w-0 grid-cols-1 gap-4">
-      <div className="grid gap-1"><h2 className="text-section-title">{t.heading}</h2><p className="text-sm text-text-secondary">{t.hint}</p></div>
-      {workspaces.length < 2 ? <p className="text-sm text-text-secondary">{t.needsTwo}</p> : <>
-        <div className="grid gap-3 @md:grid-cols-2">
-          {select(t.first, first, setFirst)}
-          {select(t.second, second, setSecond)}
-        </div>
-        {!ready && <p className="text-sm text-warning">{t.same}</p>}
-        <div aria-live="polite" className="empty:absolute">
-          {message && <p role={message === 'decisionSaved' ? 'status' : 'alert'}
-            className={cn('text-sm', message === 'decisionSaved' ? 'text-success' : 'text-danger')}>{t[message]}</p>}
-        </div>
-        {ready && !shown && message !== 'error' && <Skeleton label={t.loading} rows={6} className="[&>div]:h-8" />}
-        {ready && shown && <div className="grid gap-4 @2xl:grid-cols-2">
-          {shown.map((side) => <Side key={`${side.workspaceId}-${side.brief?.updatedAt ?? 0}`} side={side} busy={busy !== undefined}
-            onDecide={(decision, note) => void decide(side, decision, note)} />)}
-        </div>}
-      </>}
+      <div className="flex items-center gap-1"><h2 className="text-section-title">{t.heading}</h2><InfoNote about={t.heading}><p>{t.hint}</p></InfoNote></div>
+      <div className="grid gap-3 @md:grid-cols-2">
+        {select(t.first, first, setFirst)}
+        {select(t.second, second, setSecond)}
+      </div>
+      {!ready && <p className="text-sm text-warning">{t.same}</p>}
+      <div aria-live="polite" className="empty:absolute">
+        {message && <p role={message === 'decisionSaved' ? 'status' : 'alert'}
+          className={cn('text-sm', message === 'decisionSaved' ? 'text-success' : 'text-danger')}>{t[message]}</p>}
+      </div>
+      {ready && !shown && message !== 'error' && <Skeleton label={t.loading} rows={6} className="[&>div]:h-8" />}
+      {ready && shown && <div className="grid gap-4 @2xl:grid-cols-2">
+        {shown.map((side) => <Side key={`${side.workspaceId}-${side.brief?.updatedAt ?? 0}`} side={side} busy={busy !== undefined}
+          onDecide={(decision, note) => void decide(side, decision, note)} />)}
+      </div>}
     </Card>
   )
 }

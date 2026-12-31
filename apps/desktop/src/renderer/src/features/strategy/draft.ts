@@ -8,7 +8,7 @@ export type Draft = Omit<NicheBriefFields, 'pillars' | 'formats'> & { pillars: s
 
 const blankFormat = (): NicheFormat => ({ name: '', description: '', cadence: '' })
 
-export function toDraft(brief: NicheBrief | null): Draft {
+export function toDraft(brief: (NicheBriefFields & Pick<NicheBrief, 'comparisonId'>) | null): Draft {
   if (!brief) {
     return { niche: '', audience: '', positioning: '', voice: '', pillars: ['', '', ''], formats: [blankFormat(), blankFormat(), blankFormat()], comparisonId: '' }
   }

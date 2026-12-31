@@ -4,6 +4,7 @@ import { Sidebar } from '@/components/layout/sidebar'
 import { Topbar } from '@/components/layout/topbar'
 import { EmptyState } from '@/components/patterns/empty-state'
 import { Button } from '@/components/ui/button'
+import { InfoNote } from '@/components/ui/info-note'
 import { NativeSelect } from '@/components/ui/native-select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ActivityProvider } from '@/features/activity/activity'
@@ -13,21 +14,30 @@ import { EditorialCalendar } from '@/features/editorial/editorial-calendar'
 import { EditorialReviewDialog } from '@/features/editorial/review-dialog'
 import { OverviewPage } from '@/features/overview/overview-page'
 import { BrandPanel } from '@/features/research/brand-panel'
+import { CompetitorPanel } from '@/features/research/competitor-panel'
 import { ResearchPage } from '@/features/research/research-page'
 import { ProfileSetup } from '@/features/profile/profile-setup'
 import { UnlockScreen } from '@/features/profile/unlock-screen'
 import { SettingsPage, type SettingsSectionId } from '@/features/settings/settings-page'
+import { StartPath } from '@/features/start/start-path'
+import { CompareNiches } from '@/features/strategy/compare-niches'
 import { StrategyPage } from '@/features/strategy/strategy-page'
 import { useTheme, type Theme } from '@/hooks/use-theme'
 import { useI18n } from '@/i18n'
 import { modules, type ModuleId } from '@/modules'
 import type { PlanSlot } from '../../shared/plan'
 import type { LocalProfile } from '../../shared/profile'
+import type { StartStep } from '../../shared/start-path'
 import type { StudioWorkspace } from '../../shared/studio'
 
 const activeWorkspaceKey = 'socialith.workspace'
-/** Modules with one page per workspace. Research separates its workspaces itself, below its scope buttons. */
+/** Modules with one page per workspace. Research separates its workspaces itself, below its tabs. */
 const workspaceModules: ReadonlySet<ModuleId> = new Set(['contentStudio', 'strategy', 'publishing', 'analytics'])
+const strategySections = ['brief', 'plan', 'compare'] as const
+type StrategySection = typeof strategySections[number]
+/** The product name belongs to the local profile, so its tab works without a workspace. */
+const researchSections = ['ideas', 'competitors', 'brand'] as const
+type ResearchSection = typeof researchSections[number]
 
 export function App() {
   const { m } = useI18n()
@@ -68,6 +78,27 @@ export function App() {
   )
 }
 
+/** The title of a module with its explanation, and the buttons of its sections. */
+function SectionHeader<Section extends string>({ title, note, label, sections, names, active, onChange }: {
+  title: string; note: string; label: string; sections: readonly Section[]; names: Record<Section, string>; active: Section; onChange: (section: Section) => void
+}) {
+  return (
+    <header className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex items-center gap-1">
+        <h1 className="text-page-title">{title}</h1>
+        <InfoNote about={title}><p>{note}</p></InfoNote>
+      </div>
+      <div role="group" aria-label={label} className="flex flex-wrap gap-1">
+        {sections.map((section) => (
+          <Button key={section} variant={active === section ? 'secondary' : 'ghost'} aria-pressed={active === section} onClick={() => onChange(section)}>
+            {names[section]}
+          </Button>
+        ))}
+      </div>
+    </header>
+  )
+}
+
 type AppShellProps = {
   profile: LocalProfile
   onProfileChange: (profile: LocalProfile) => void
@@ -80,25 +111,27 @@ function AppShell({ profile, onProfileChange, theme, onToggleTheme }: AppShellPr
   // ponytail: useState instead of a router; add one when screens need deep links or history.
   const [active, setActive] = useState<ModuleId>('overview')
   const main = useRef<HTMLElement>(null)
+  const opened = useRef(false)
   const [settingsSection, setSettingsSection] = useState<SettingsSectionId>('profile')
   const [workspaces, setWorkspaces] = useState<StudioWorkspace[] | null>(null)
   const [workspaceError, setWorkspaceError] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const [reviewDraftId, setReviewDraftId] = useState<string>()
   const [recordReviewId, setRecordReviewId] = useState<string>()
-  const [strategySection, setStrategySection] = useState<'brief' | 'plan'>('brief')
+  const [strategySection, setStrategySection] = useState<StrategySection>('brief')
+  const [researchSection, setResearchSection] = useState<ResearchSection>('ideas')
   /** The month to return to after taking a slot to Content Studio. */
   const [planAt, setPlanAt] = useState<number>()
   const [calendarAt, setCalendarAt] = useState<number>()
   const [draftStart, setDraftStart] = useState<{ workspaceId: string; start: DraftStart }>()
-  const [addingResearchWorkspace, setAddingResearchWorkspace] = useState(false)
-  const [chosenScope, setChosenScope] = useState<'workspace' | 'profile'>()
+  /** Changes when a page saves something that can complete a step of the start path. */
+  const [progress, setProgress] = useState(0)
   const [calendarRefresh, setCalendarRefresh] = useState(0)
   const [selectedId, setSelectedId] = useState(() => localStorage.getItem(activeWorkspaceKey) ?? '')
   const workspace = workspaces?.find(({ id }) => id === selectedId) ?? workspaces?.[0]
   const workspaceId = workspace?.id ?? ''
-  // The profile is the default only once there is surely no workspace: a late list must not swap the panel, nor a failed one stay hidden.
-  const researchScope = chosenScope ?? (workspaces?.length === 0 ? 'profile' : 'workspace')
+  const canCompare = (workspaces?.length ?? 0) > 1
+  const shownStrategy = strategySection === 'compare' && !canCompare ? 'brief' : strategySection
 
   useEffect(() => {
     let active = true
@@ -108,8 +141,12 @@ function AppShell({ profile, onProfileChange, theme, onToggleTheme }: AppShellPr
     return () => { active = false }
   }, [attempt])
 
-  // A new module or settings section starts at the top.
-  useEffect(() => { main.current?.scrollTo(0, 0) }, [active, settingsSection])
+  // A new module or section starts at the top. The button that led there can be gone: the page then takes its focus.
+  useEffect(() => {
+    main.current?.scrollTo(0, 0)
+    if (opened.current && document.activeElement === document.body) main.current?.focus({ preventScroll: true })
+    opened.current = true
+  }, [active, settingsSection, strategySection, researchSection])
 
   function navigate(module: ModuleId, section?: SettingsSectionId): void {
     if (module === active) { if (section) setSettingsSection(section); return }
@@ -117,15 +154,27 @@ function AppShell({ profile, onProfileChange, theme, onToggleTheme }: AppShellPr
     setDraftStart(undefined)
     setRecordReviewId(undefined)
     setCalendarAt(undefined)
-    setAddingResearchWorkspace(false)
     setActive(module)
   }
 
   /** `at` is in the month to show. */
-  function openStrategy(section: 'brief' | 'plan', at?: number): void {
+  function openStrategy(section: StrategySection, at?: number): void {
     setStrategySection(section)
     setPlanAt(at)
     navigate('strategy')
+  }
+
+  function openResearch(section: ResearchSection): void {
+    setResearchSection(section)
+    navigate('research')
+  }
+
+  const progressed = (): void => setProgress((value) => value + 1)
+
+  function openStep(workspaceId: string, step: StartStep, slot?: PlanSlot): void {
+    if (step === 'ideas') openResearch('ideas')
+    else if (step === 'post' && slot) takeToStudio(workspaceId, slot)
+    else openStrategy(step === 'strategy' ? 'brief' : 'plan')
   }
 
   function openDraft(workspaceId: string, start: DraftStart): void {
@@ -148,8 +197,6 @@ function AppShell({ profile, onProfileChange, theme, onToggleTheme }: AppShellPr
     setSelectedId(id)
     setDraftStart(undefined)
     setRecordReviewId(undefined)
-    setAddingResearchWorkspace(false)
-    setChosenScope(undefined)
     setPlanAt(undefined)
   }
 
@@ -182,6 +229,17 @@ function AppShell({ profile, onProfileChange, theme, onToggleTheme }: AppShellPr
     </p>
   ) : <Skeleton label={m.studio.loading} />
 
+  const firstWorkspace = (
+    <div className="space-y-4">
+      <p className="text-text-secondary">{m.studio.noWorkspace}</p>
+      <WorkspaceForm onCreate={createWorkspace} />
+    </div>
+  )
+
+  const startPath = (id: string, here?: StartStep): ReactNode => workspaces?.some((item) => item.id === id) && (
+    <StartPath workspaceId={id} refresh={progress + calendarRefresh} here={here} onOpen={(step, slot) => openStep(id, step, slot)} />
+  )
+
   /** A kept page belongs to the workspace it was opened in, which is not always the active one. */
   function renderPage(id: string): ReactNode {
     const [module, pageWorkspaceId = workspaceId] = id.split(':') as [ModuleId, string?]
@@ -189,11 +247,11 @@ function AppShell({ profile, onProfileChange, theme, onToggleTheme }: AppShellPr
     const withoutWorkspace = (
       <section className="space-y-4">
         <h1 className="text-page-title">{m.nav[module]}</h1>
-        {workspaces ? <WorkspaceForm onCreate={createWorkspace} /> : workspaceLoading}
+        {workspaces ? firstWorkspace : workspaceLoading}
       </section>
     )
     if (module === 'overview') return (
-      <OverviewPage workspace={workspace} workspacesLoading={!workspaces && workspaceLoading} refresh={calendarRefresh}
+      <OverviewPage workspace={workspace} workspacesLoading={!workspaces && workspaceLoading} refresh={calendarRefresh} startPath={startPath(workspaceId)}
         onCreateWorkspace={createWorkspace}
         onNavigate={navigate} onOpenAccounts={() => navigate('settings', 'workspaces')} onReview={setReviewDraftId}
         onEdit={(draftId) => openDraft(workspaceId, { draftId })} onOpenPlan={(at) => openStrategy('plan', at)}
@@ -210,34 +268,24 @@ function AppShell({ profile, onProfileChange, theme, onToggleTheme }: AppShellPr
     ) : workspaceLoading
     if (module === 'research') return (
       <div className="space-y-5">
-        <header className="flex flex-wrap items-center justify-between gap-2">
-          <h1 className="text-page-title">{m.nav.research}</h1>
-          <div role="group" aria-label={m.research.scope} className="flex flex-wrap gap-1">
-            {(['workspace', 'profile'] as const).map((value) => (
-              <Button key={value} variant={researchScope === value ? 'secondary' : 'ghost'} aria-pressed={researchScope === value}
-                onClick={() => setChosenScope(value)}>{m.research.scopes[value]}</Button>
-            ))}
-          </div>
-        </header>
-        <KeptPages active={researchScope === 'profile' ? 'profile' : workspaceId} render={renderResearch} />
+        <SectionHeader title={m.nav.research} note={m.research.about} label={m.research.section} sections={researchSections} names={m.research.sections}
+          active={researchSection} onChange={setResearchSection} />
+        {researchSection === 'ideas' && startPath(workspaceId, 'ideas')}
+        <KeptPages active={researchSection === 'brand' ? 'brand' : `${researchSection}:${workspaceId}`} render={renderResearch} />
       </div>
     )
     if (module === 'strategy') return workspace ? (
       <div className="space-y-5">
-        <header className="flex flex-wrap items-center justify-between gap-2">
-          <h1 className="text-page-title">{m.nav.strategy}</h1>
-          <div role="group" aria-label={m.strategy.section} className="flex flex-wrap gap-1">
-            {(['brief', 'plan'] as const).map((value) => (
-              <Button key={value} variant={strategySection === value ? 'secondary' : 'ghost'} aria-pressed={strategySection === value}
-                onClick={() => setStrategySection(value)}>{m.strategy.sections[value]}</Button>
-            ))}
-          </div>
-        </header>
-        <KeptPages active={strategySection} render={(section) => section === 'plan' ? (
+        <SectionHeader title={m.nav.strategy} note={m.strategy.intro} label={m.strategy.section} names={m.strategy.sections}
+          sections={strategySections.filter((section) => section !== 'compare' || canCompare)} active={shownStrategy} onChange={setStrategySection} />
+        {shownStrategy !== 'compare' && startPath(pageWorkspaceId, shownStrategy === 'brief' ? 'strategy' : 'plan')}
+        <KeptPages active={shownStrategy} render={(section) => section === 'plan' ? (
           <EditorialCalendar workspace={workspace} refresh={calendarRefresh} initialAt={planAt} onReview={setReviewDraftId} planning={{
-            onStudio: (slot) => takeToStudio(pageWorkspaceId, slot), onOpenBrief: () => setStrategySection('brief')
+            onStudio: (slot) => takeToStudio(pageWorkspaceId, slot), onOpenBrief: () => setStrategySection('brief'), onChanged: progressed
           }} />
-        ) : <StrategyPage workspace={workspace} workspaces={workspaces ?? []} onOpenSettings={(section) => navigate('settings', section)} />} />
+        ) : section === 'compare' ? <CompareNiches workspaces={workspaces ?? []} workspaceId={pageWorkspaceId} onDecided={progressed} />
+          : <StrategyPage workspace={workspace} onSaved={progressed} onOpenIdeas={() => openResearch('ideas')}
+            onOpenSettings={(section) => navigate('settings', section)} />} />
       </div>
     ) : withoutWorkspace
     if (module === 'publishing') return workspace ? (
@@ -260,16 +308,16 @@ function AppShell({ profile, onProfileChange, theme, onToggleTheme }: AppShellPr
     )
   }
 
-  /** The id is a workspace, or 'profile' for the brand research, which belongs to no workspace. */
+  /** The id is a tab with its workspace, or 'brand', which belongs to no workspace. */
   function renderResearch(id: string): ReactNode {
-    if (id === 'profile') return <BrandPanel onOpenAgent={() => navigate('settings', 'ai')} />
+    const [section, pageWorkspaceId = ''] = id.split(':') as [ResearchSection, string?]
+    const onOpenAgent = (): void => navigate('settings', 'ai')
+    if (section === 'brand') return <BrandPanel onOpenAgent={onOpenAgent} />
     if (!workspaces) return workspaceLoading
-    if (!workspaces.some((item) => item.id === id)) return <WorkspaceForm onCreate={createWorkspace} />
-    return (
-      <ResearchPage workspaceId={id} onAddWorkspace={() => setAddingResearchWorkspace(true)}
-        onOpenAgent={() => navigate('settings', 'ai')} onOpenStrategy={() => openStrategy('brief')}
-        workspaceForm={addingResearchWorkspace && <WorkspaceForm onCreate={createWorkspace} onCancel={() => setAddingResearchWorkspace(false)} />}
-        onCreateDraft={(idea) => openDraft(id, { idea })} />
+    if (!workspaces.some((item) => item.id === pageWorkspaceId)) return firstWorkspace
+    return section === 'competitors' ? <CompetitorPanel workspaceId={pageWorkspaceId} onOpenAgent={onOpenAgent} onOpenStrategy={() => openStrategy('brief')} /> : (
+      <ResearchPage workspaceId={pageWorkspaceId} onOpenAgent={onOpenAgent} onOpenStrategy={() => openStrategy('brief')} onChanged={progressed}
+        onCreateDraft={(idea) => openDraft(pageWorkspaceId, { idea })} />
     )
   }
 
@@ -289,7 +337,7 @@ function AppShell({ profile, onProfileChange, theme, onToggleTheme }: AppShellPr
               </NativeSelect>
             </div>
           )}
-          <main ref={main} className="relative min-h-0 flex-1 overflow-y-auto px-4 py-8 md:px-8">
+          <main ref={main} tabIndex={-1} className="relative min-h-0 flex-1 overflow-y-auto px-4 py-8 outline-none md:px-8">
             {/* Pages size themselves on this box, not on the window: the sidebar takes 56 to 240px of it. */}
             {/* Settings has its own menu, which stays at the left edge: there only the section beside it has the limit. */}
             <div className={active === 'settings' ? '@container' : '@container page-width'}>

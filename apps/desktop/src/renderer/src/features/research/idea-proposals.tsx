@@ -1,18 +1,22 @@
+import { Sparkles } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useKeepPage, usePageShown } from '@/components/layout/kept-pages'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
+import { InfoNote } from '@/components/ui/info-note'
 import { controlClass, Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { RunProgress } from '@/features/activity/run-progress'
 import { RunSkills } from '@/features/activity/run-skills'
-import { useChoiceLabel, useCliStatus } from '@/features/agent/model-select'
+import { useCliStatus } from '@/features/agent/model-select'
 import { useI18n } from '@/i18n'
 import { cn } from '@/lib/utils'
 import { sectionChoice, type AiDefaults } from '../../../../shared/ai-defaults'
 import type { NicheBrief } from '../../../../shared/niche'
-import { IDEA_LIMITS, needsOwnFacts, type IdeaProposal, type ProposeIdeasResult, type ResearchIdea } from '../../../../shared/research'
+import { IDEA_KINDS, IDEA_LIMITS, needsOwnFacts, type IdeaProposal, type ProposeIdeasResult, type ResearchIdea } from '../../../../shared/research'
 import { SourceLink } from './competitor-panel'
+import { proposalBlock } from './idea-rules'
+import { RunOptions } from './run-options'
 
 /** `niche` is the one of the brief that was sent: the brief can change before the idea is saved. */
 type Proposal = IdeaProposal & { id: number; niche: string }
@@ -68,12 +72,15 @@ function ProposalRow({ proposal, workspaceId, onSaved, onDiscard }: {
 }
 
 /** YIN-74: ideas from the niche brief and a web search. They live here until the operator saves them, one by one. */
-export function IdeaProposals({ workspaceId, ideaCount, onSaved, onOpenAgent, onOpenStrategy }: {
-  workspaceId: string; ideaCount: number; onSaved: (idea: ResearchIdea) => void; onOpenAgent: () => void; onOpenStrategy: () => void
+export function IdeaProposals({ workspaceId, ideaCount, onSaved, onBlocked, onOpenAgent, onOpenStrategy }: {
+  workspaceId: string; ideaCount: number; onSaved: (idea: ResearchIdea) => void
+  /** Whether the brief must be written or changed before anything can be proposed. */
+  onBlocked: (blocked: boolean) => void
+  onOpenAgent: () => void; onOpenStrategy: () => void
 }) {
   const { locale, m } = useI18n()
   const t = m.research.proposals
-  const describe = useChoiceLabel()
+  const notes = m.notes.research
   const cliStatus = useCliStatus()
   const [source, setSource] = useState<{ brief: NicheBrief | null; defaults: AiDefaults }>()
   const [attempt, setAttempt] = useState(0)
@@ -102,6 +109,8 @@ export function IdeaProposals({ workspaceId, ideaCount, onSaved, onOpenAgent, on
     void Promise.all([window.socialith.getNicheBrief(workspaceId), window.socialith.readAiDefaults()])
       .then(([brief, defaults]) => setSource({ brief, defaults })).catch(() => {})
   })
+  const block = source && proposalBlock(source.brief)
+  useEffect(() => onBlocked(block !== undefined), [block, onBlocked])
 
   async function propose(): Promise<void> {
     if (turn.current || !source?.brief) return
@@ -132,18 +141,21 @@ export function IdeaProposals({ workspaceId, ideaCount, onSaved, onOpenAgent, on
   const outcomeText = status && status !== 'cancelled' && (status === 'no_brief' || status === 'no_go' || status === 'no_results' || status === 'invalid_result'
     || status === 'timed_out' || status === 'error' ? t.outcomes[status] : cliStatus(status, choice?.provider === 'claude' ? 'claude' : 'codex'))
   // A decision made during a run must not hide what the run was asked.
-  const blocked = source && !running && (!brief ? t.outcomes.no_brief : brief.decision === 'no_go' ? t.outcomes.no_go : undefined)
+  const blocked = running ? undefined : block
   return <Card className="grid min-w-0 grid-cols-1 gap-4">
     <div className="grid gap-1">
-      <h2 ref={heading} tabIndex={-1} className="text-section-title outline-none">{t.heading}</h2>
+      <div className="flex items-center gap-1">
+        <h2 ref={heading} tabIndex={-1} className="text-section-title outline-none">{t.heading}</h2>
+        <InfoNote about={t.heading}><p>{notes.proposals}</p></InfoNote>
+      </div>
       <p className="text-sm text-text-secondary">{t.hint}</p>
     </div>
     {!source && (status === 'error'
       ? <Button variant="secondary" className="justify-self-start" onClick={() => { setStatus(undefined); setAttempt((value) => value + 1) }}>{m.research.retry}</Button>
       : <Skeleton label={m.research.loading} rows={4} />)}
     {blocked && <div className="grid justify-items-start gap-3">
-      <p className="text-sm">{blocked}</p>
-      <Button variant="secondary" onClick={onOpenStrategy}>{m.plan.openStrategy}</Button>
+      <p className="text-sm">{t.outcomes[blocked]}</p>
+      <Button onClick={onOpenStrategy}>{notes.openStrategy}</Button>
     </div>}
     {brief && !blocked && <>
       <div className="grid gap-1">
@@ -153,18 +165,12 @@ export function IdeaProposals({ workspaceId, ideaCount, onSaved, onOpenAgent, on
           <li>{t.sentIdeas(ideaCount)}</li>
         </ul>
       </div>
-      <RunSkills stage="ideas" busy={running} />
       <div className="flex flex-wrap gap-2">
         {/* A new run replaces the list, so it waits until every proposal is saved or discarded. */}
-        <Button disabled={running || proposals.length > 0} loading={running} onClick={() => void propose()}>{running ? m.competitors.searching : t.run}</Button>
+        <Button disabled={running || proposals.length > 0} loading={running} onClick={() => void propose()}>{!running && <Sparkles aria-hidden />}{running ? m.competitors.searching : t.run}</Button>
         {proposals.length > 0 && <Button variant="ghost" onClick={() => { setProposals([]); heading.current?.focus() }}>{t.discardAll}</Button>}
       </div>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <p className="min-w-0 text-sm break-words text-text-secondary">
-          {m.strategy.ai.model}: <span className="text-text">{describe(choice ?? null)}</span>
-        </p>
-        <Button variant="ghost" className="min-h-8 px-2" disabled={running} onClick={onOpenAgent}>{m.competitors.changeModel}</Button>
-      </div>
+      <RunOptions choice={choice ?? null} busy={running} onOpenAgent={onOpenAgent}><RunSkills stage="ideas" busy={running} /></RunOptions>
     </>}
     <RunProgress runId={runId} />
     {outcomeText && <p role="status" className="text-sm">{outcomeText}</p>}
@@ -172,9 +178,19 @@ export function IdeaProposals({ workspaceId, ideaCount, onSaved, onOpenAgent, on
       <Button variant="secondary" className="justify-self-start" onClick={onOpenAgent}>{m.competitors.setup}</Button>}
     {savedCount > 0 && <p role="status" className="text-sm text-success">{t.saved(savedCount)}</p>}
     {brief && proposals.length > 0 && <div className="grid min-w-0 gap-1">
-      <h3 className="text-card-title">{t.results(proposals.length)}</h3>
+      <div className="flex items-center gap-1">
+        <h3 className="text-card-title">{t.results(proposals.length)}</h3>
+        <InfoNote about={t.results(proposals.length)}><p>{notes.verify}</p></InfoNote>
+      </div>
       <p className="text-sm text-text-secondary">{t.resultsHint}</p>
-      <ul className="divide-y border-y">
+      <div className="flex items-center gap-1">
+        <p className="text-sm text-text-secondary">{notes.kindsLabel}: {IDEA_KINDS.map((kind) => t.kinds[kind]).join(', ')}</p>
+        <InfoNote about={notes.kindsLabel}>
+          {IDEA_KINDS.map((kind) => <p key={kind}><span className="font-medium">{t.kinds[kind]}</span>: {notes.kinds[kind]}</p>)}
+          <p>{notes.ownFacts}</p>
+        </InfoNote>
+      </div>
+      <ul className="mt-2 divide-y border-y">
         {proposals.map((proposal) => <ProposalRow key={proposal.id} proposal={proposal} workspaceId={workspaceId}
           onDiscard={() => remove(proposal.id)}
           onSaved={(idea) => { onSaved(idea); setSavedCount((count) => count + 1); remove(proposal.id) }} />)}

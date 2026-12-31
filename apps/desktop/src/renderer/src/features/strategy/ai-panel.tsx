@@ -1,17 +1,18 @@
-import { Sparkles } from 'lucide-react'
+import { ChevronDown, Sparkles } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { useKeepPage, usePageShown } from '@/components/layout/kept-pages'
 import { Button } from '@/components/ui/button'
+import { InfoNote } from '@/components/ui/info-note'
 import { NativeSelect } from '@/components/ui/native-select'
 import { RunProgress } from '@/features/activity/run-progress'
-import { ChoiceProblem, EffortSelect, ModelIdField, ModelOptions, problemProps, useBusyText } from '@/features/agent/model-select'
+import { ChoiceProblem, EffortSelect, ModelIdField, ModelOptions, problemProps, useBusyText, useChoiceLabel } from '@/features/agent/model-select'
 import { useCliModels } from '@/features/agent/use-cli-models'
 import { useI18n } from '@/i18n'
 import { cn } from '@/lib/utils'
 import { choiceProblem, cliModels, sectionChoice, SECTION_PROVIDERS, type AiDefaults, type ModelLists } from '../../../../shared/ai-defaults'
 import { CLI_PROVIDERS, type ApiKeyStatus, type OpenRouterModel, type ProviderChoice, type ProviderId } from '../../../../shared/ai-provider'
-import type {
-  NicheAssessment, NicheAuthorResult, NicheBriefFields, NicheRunStatus, NicheSuggestionRequest
+import {
+  NICHE_GOALS, type NicheAssessment, type NicheAuthorResult, type NicheBriefFields, type NicheGoal, type NicheRunStatus, type NicheSuggestionRequest
 } from '../../../../shared/niche'
 import { currentFields, type Draft } from './draft'
 import { AssessmentView } from './niche-ui'
@@ -20,7 +21,7 @@ import { authorSources, criticSources, resolvePick, toChoice, type Pick, type So
 type Status = NicheRunStatus | 'error'
 type Run = { critic: ProviderChoice | null; authors: NicheAuthorResult[] }
 
-function useOutcome() {
+export function useOutcome() {
   const { m } = useI18n()
   const t = m.strategy.ai
   const busyText = useBusyText()
@@ -28,6 +29,12 @@ function useOutcome() {
   const own: Partial<Record<ProviderId, Partial<Record<string, string>>>> = { claude: m.agent.claudeTurnStatuses, openrouter: t.openRouterOutcomes }
   return (status: Status, provider?: ProviderId): string =>
     status === 'error' ? m.agent.statuses.error : busyText(status, provider) ?? ((provider && own[provider]?.[status]) || outcomes[status])
+}
+
+/** What a run cost: the plan it used, or what OpenRouter reported. */
+export function useCost(): (provider: ProviderId, usd: string | null) => string {
+  const t = useI18n().m.strategy.ai
+  return (provider, usd) => provider !== 'openrouter' ? t.planQuota[provider] : usd ? t.cost(usd) : t.costUnavailable
 }
 
 export function ProviderPicker({ label, value: pick, onChange, fixed, providers = SECTION_PROVIDERS.strategy, sources, disabled }: {
@@ -81,7 +88,7 @@ function ResultCard({ author, critic, onApply, onUseAssessment }: {
   const labels = m.strategy.editor
   const outcome = useOutcome()
   const { choice, brief, assessment, critique } = author
-  const cost = (provider: ProviderId, usd: string | null) => provider !== 'openrouter' ? t.planQuota[provider] : usd ? t.cost(usd) : t.costUnavailable
+  const cost = useCost()
   const effort = choice.provider !== 'openrouter' && choice.effort ? ` · ${m.studio.ai.efforts[choice.effort] ?? choice.effort}` : ''
   return (
     <article className="grid min-w-0 gap-4 rounded-card border border-border p-4">
@@ -140,6 +147,8 @@ export function AiPanel({ workspaceId, draft, onApply, onUseAssessment, onOpenAg
 }) {
   const { locale, m } = useI18n()
   const t = m.strategy.ai
+  const notes = m.notes.strategy
+  const describe = useChoiceLabel()
   const outcome = useOutcome()
   const clis = { codex: useCliModels('codex', workspaceId), claude: useCliModels('claude', workspaceId) }
   // A list has its own, shorter limit than a run.
@@ -156,11 +165,15 @@ export function AiPanel({ workspaceId, draft, onApply, onUseAssessment, onOpenAg
   const [panelOpenRouter, setPanelOpenRouter] = useState<Pick>({ provider: 'openrouter', model: '', effort: '' })
   const [criticOn, setCriticOn] = useState(false)
   const [critic, setCritic] = useState<Pick>({ provider: 'codex', model: '', effort: '' })
+  const [goal, setGoal] = useState<NicheGoal | ''>('')
+  const [advanced, setAdvanced] = useState(false)
   const [running, setRunning] = useState(false)
   /** The last run, also after its end. `request` is set only while its answer is awaited. */
   const [runId, setRunId] = useState<string>()
   const [result, setResult] = useState<Run>()
   const [error, setError] = useState(false)
+  const modeId = useId()
+  const problemId = useId()
   const opened = useRef(false)
   const request = useRef<string | undefined>(undefined)
 
@@ -206,17 +219,27 @@ export function AiPanel({ workspaceId, draft, onApply, onUseAssessment, onOpenAg
   const forAuthors = authorSources(lists, defaults)
   const forCritic = criticSources(lists, defaults)
   const single = singlePick ?? { provider: (defaults && sectionChoice(defaults, 'strategy')?.provider) ?? 'codex', model: '', effort: '' }
-  const authors = (mode === 'single' ? [single] : [panelCodex, panelOpenRouter]).map((pick) => toChoice(pick, forAuthors))
+  const authorPicks = mode === 'single' ? [single] : [panelCodex, panelOpenRouter]
+  const authors = authorPicks.map((pick) => toChoice(pick, forAuthors))
   const criticChoice = criticOn ? toChoice(critic, forCritic) : null
   const niche = draft.niche.trim()
-  const loadingCli = CLI_PROVIDERS.some((provider) => clis[provider].loading)
+  // With the options closed, what the run will use and why it cannot start must still be on the page.
+  const resolved = [...authorPicks.map((pick) => resolvePick(pick, forAuthors)), ...(criticOn ? [resolvePick(critic, forCritic)] : [])]
+  const inUse = new Set(resolved.map(({ provider }) => provider))
+  // Each CLI has its own slot: the list of one that this run does not use keeps nothing waiting.
+  const loadingCli = CLI_PROVIDERS.some((provider) => inUse.has(provider) && clis[provider].loading)
   const canRun = !running && !loadingCli && Boolean(niche) && authors.every(Boolean) && (!criticOn || Boolean(criticChoice)) &&
     (mode === 'single' || (codexReady && openRouterReady))
+  const shown = (provider: ProviderId) => advanced || inUse.has(provider)
+  const problem = resolved.map((pick) => pick.model ? choiceProblem(pick, lists) : null).find(Boolean) ?? null
+  const label = ({ provider, model, effort }: Pick) =>
+    model ? describe(provider === 'openrouter' ? { provider, model } : { provider, model, effort: effort || null })
+      : provider === 'codex' ? describe(null) : t.providers[provider]
 
   async function run() {
     if (!canRun) return
     const suggestion: NicheSuggestionRequest = {
-      comparisonId: draft.comparisonId || null, niche, current: currentFields(draft), mode,
+      comparisonId: draft.comparisonId || null, niche, ...(goal && { goal }), current: currentFields(draft), mode,
       authors: authors.filter((value): value is ProviderChoice => value !== null), critic: criticChoice
     }
     const id = crypto.randomUUID()
@@ -238,55 +261,73 @@ export function AiPanel({ workspaceId, draft, onApply, onUseAssessment, onOpenAg
       onToggle={(event) => {
         if (event.currentTarget.open) void open()
       }}>
-      <summary className="flex cursor-pointer items-center gap-2 text-section-title"><Sparkles aria-hidden className="size-5" />{t.heading}</summary>
+      <summary className="flex cursor-pointer items-center gap-2 text-section-title"><Sparkles aria-hidden className="size-5" />{t.heading}
+        <ChevronDown aria-hidden className="ml-auto size-5 text-text-secondary transition-transform duration-(--duration-fast) ease-brand group-open:rotate-180" />
+      </summary>
       <div className="mt-4 grid gap-4">
         <p className="text-sm text-text-secondary">{t.hint}</p>
         <p className="text-sm text-text-secondary">{t.billing}</p>
         <div className="grid gap-2 empty:absolute" aria-live="polite">
           {CLI_PROVIDERS.map((provider) => {
             const { loading, status } = clis[provider]
+            if (!shown(provider)) return null
             if (loading) return <p key={provider} role="status" className="text-caption">{t.loadingCli[provider]}</p>
             return status && <p key={provider} className="text-sm text-danger">{t.providers[provider]}: {listOutcome(status, provider)}</p>
           })}
-          {loadingOpenRouter && <p role="status" className="text-caption">{t.loadingOpenRouter}</p>}
-          {openRouterStatus && <p className="text-sm text-danger">{listOutcome(openRouterStatus, 'openrouter')}</p>}
+          {shown('openrouter') && loadingOpenRouter && <p role="status" className="text-caption">{t.loadingOpenRouter}</p>}
+          {shown('openrouter') && openRouterStatus && <p className="text-sm text-danger">{listOutcome(openRouterStatus, 'openrouter')}</p>}
         </div>
         <div className="flex flex-wrap gap-2 empty:hidden">
-          {defaults && CLI_PROVIDERS.map((provider) => !clis[provider].models && !clis[provider].loading &&
+          {defaults && CLI_PROVIDERS.map((provider) => shown(provider) && !clis[provider].models && !clis[provider].loading &&
             <Button key={provider} variant="secondary" disabled={running} onClick={() => void clis[provider].load()}>{t.loadCli[provider]}</Button>)}
           {!defaults && error && <Button variant="secondary" onClick={() => void open()}>{m.strategy.retry}</Button>}
-          {openRouter?.configured && !openRouterModels && !loadingOpenRouter &&
+          {shown('openrouter') && openRouter?.configured && !openRouterModels && !loadingOpenRouter &&
             <Button variant="secondary" onClick={() => void loadOpenRouter()}>{t.loadOpenRouter}</Button>}
         </div>
-        {openRouter && !openRouter.configured && (
+        {shown('openrouter') && openRouter && !openRouter.configured && (
           <div className="flex flex-wrap items-center gap-3 rounded-input border border-border p-3">
             <p className="min-w-0 flex-1 basis-56 text-sm text-text-secondary">{t.openRouterMissing}</p>
             <Button variant="secondary" onClick={onOpenAgent}>{t.openRouterSetup}</Button>
           </div>
         )}
-        <label className="grid gap-1 text-label @md:max-w-xs">{t.mode}
-          <NativeSelect value={mode} disabled={running} onChange={(event) => setMode(event.target.value === 'panel' ? 'panel' : 'single')}>
-            <option value="single">{t.modes.single}</option>
-            <option value="panel" disabled={!codexReady || !openRouterReady}>{t.modes.panel}</option>
-          </NativeSelect>
-        </label>
-        {mode === 'single'
-          ? <ProviderPicker label={t.author} value={single} onChange={setSingle} {...pickerProps} />
-          : <>
-            <ProviderPicker label={t.codexAuthor} value={panelCodex} onChange={setPanelCodex} fixed {...pickerProps} />
-            <ProviderPicker label={t.openRouterAuthor} value={panelOpenRouter} onChange={setPanelOpenRouter} fixed {...pickerProps} />
-          </>}
-        <div className="grid gap-3">
-          <label className="flex items-center gap-2 text-label">
-            <input type="checkbox" className="size-4 shrink-0 accent-primary" checked={criticOn} disabled={running} onChange={(event) => setCriticOn(event.target.checked)} />
-            {t.critic}
-          </label>
-          <p className="text-caption text-text-secondary">{t.criticHint}</p>
-          {criticOn && <ProviderPicker label={t.criticLabel} value={critic} onChange={setCritic} sources={forCritic} disabled={running} />}
-        </div>
+        {defaults && <p className="text-sm break-words text-text-secondary">{t.model}: <span className="text-text">{resolved.map(label).join(' + ')}</span></p>}
+        {!advanced && <ChoiceProblem id={problemId} problem={problem} />}
         {!niche && <p className="text-caption text-warning">{t.needsNiche}</p>}
         <Button className="justify-self-start" disabled={!canRun} loading={running} onClick={() => void run()}>{running ? t.running : t.run}</Button>
         <RunProgress runId={runId} />
+        <details onToggle={(event) => setAdvanced(event.currentTarget.open)}>
+          <summary className="cursor-pointer text-label">{notes.advanced}</summary>
+          <div className="mt-3 grid gap-4">
+            <label className="grid gap-1 text-label @md:max-w-xs">{notes.guided.goal}
+              <NativeSelect value={goal} disabled={running} onChange={(event) => setGoal(NICHE_GOALS.find((value) => value === event.target.value) ?? '')}>
+                {(['', ...NICHE_GOALS] as const).map((value) => <option key={value} value={value}>{notes.guided.goals[value || 'none']}</option>)}
+              </NativeSelect>
+            </label>
+            <div className="grid gap-1 @md:max-w-xs">
+              <div className="flex items-center gap-1"><label htmlFor={modeId} className="text-label">{t.mode}</label><InfoNote about={t.mode}><p>{notes.panel}</p></InfoNote></div>
+              <NativeSelect id={modeId} value={mode} disabled={running} onChange={(event) => setMode(event.target.value === 'panel' ? 'panel' : 'single')}>
+                <option value="single">{t.modes.single}</option>
+                <option value="panel" disabled={!codexReady || !openRouterReady}>{t.modes.panel}</option>
+              </NativeSelect>
+            </div>
+            {mode === 'single'
+              ? <ProviderPicker label={t.author} value={single} onChange={setSingle} {...pickerProps} />
+              : <>
+                <ProviderPicker label={t.codexAuthor} value={panelCodex} onChange={setPanelCodex} fixed {...pickerProps} />
+                <ProviderPicker label={t.openRouterAuthor} value={panelOpenRouter} onChange={setPanelOpenRouter} fixed {...pickerProps} />
+              </>}
+            <div className="grid gap-3">
+              <div className="flex items-center gap-1">
+                <label className="flex items-center gap-2 text-label">
+                  <input type="checkbox" className="size-4 shrink-0 accent-primary" checked={criticOn} disabled={running} onChange={(event) => setCriticOn(event.target.checked)} />
+                  {t.critic}
+                </label>
+                <InfoNote about={t.criticLabel}><p>{t.criticHint}</p></InfoNote>
+              </div>
+              {criticOn && <ProviderPicker label={t.criticLabel} value={critic} onChange={setCritic} sources={forCritic} disabled={running} />}
+            </div>
+          </div>
+        </details>
         <div aria-live="polite" className="grid gap-3 empty:absolute">
           {error && <p role="alert" className="text-sm text-danger">{m.agent.statuses.error}</p>}
           {result && <>

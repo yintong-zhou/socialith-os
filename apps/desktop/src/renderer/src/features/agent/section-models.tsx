@@ -1,4 +1,5 @@
 import { useId, useState } from 'react'
+import { InfoNote } from '@/components/ui/info-note'
 import { NativeSelect } from '@/components/ui/native-select'
 import { useI18n } from '@/i18n'
 import {
@@ -35,8 +36,10 @@ export function SectionModels({ defaults, lists, onSave }: {
   return (
     <div className="grid grid-cols-1 gap-4 border-t pt-4">
       <div className="grid gap-1">
-        <h3 className="text-sm font-semibold">{t.sectionsHeading}</h3>
-        <p className="text-sm text-text-secondary">{t.sectionsHint}</p>
+        <div className="flex items-center gap-1">
+          <h3 className="text-sm font-semibold">{t.sectionsHeading}</h3>
+          <InfoNote about={t.sectionsHeading}><p>{t.sectionsHint}</p></InfoNote>
+        </div>
         {!codexModels && !claudeModels && <p className="text-caption text-text-secondary">{t.sectionsLoad}</p>}
       </div>
       {AI_SECTIONS.map((section) => {

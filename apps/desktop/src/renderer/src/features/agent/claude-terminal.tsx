@@ -54,7 +54,7 @@ function theme(): { background: string; foreground: string; cursor: string; sele
 
 /**
  * The embedded Claude Code terminal (ADR 0005). The user types every message; nothing here is stored.
- * Not mounted: it moved out of Settings and waits for a work section. Setup lives in Settings → AI agents.
+ * Not mounted: it moved out of Settings and waits for a work section. Setup lives in Settings → AI providers.
  * Mount it with key={workspaceId}: the remount ends the session when the workspace changes (ADR 0005).
  */
 export function ClaudeTerminal({ workspace }: { workspace: StudioWorkspace }) {

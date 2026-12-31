@@ -1,6 +1,7 @@
 import { Activity, LoaderCircle } from 'lucide-react'
 import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { InfoNote } from '@/components/ui/info-note'
 import { Skeleton } from '@/components/ui/skeleton'
 import { intlLocale, useI18n } from '@/i18n'
 import { place } from '@/lib/place'
@@ -44,7 +45,10 @@ export function ActivityMenu({ workspaces }: { workspaces: readonly StudioWorksp
       {open && (
         <div className="grid grid-cols-1 gap-4 text-sm">
           <section className="grid grid-cols-1 gap-2">
-            <h2 className="text-label">{t.runningNow}</h2>
+            <div className="flex items-center gap-1">
+              <h2 className="text-label">{t.runningNow}</h2>
+              <InfoNote about={t.runningNow}><p>{m.notes.measure.activity}</p></InfoNote>
+            </div>
             {running.length ? <RunningList runs={running} workspaces={workspaces} /> : <p className="text-text-secondary">{t.nothingRunning}</p>}
           </section>
           <section className="grid grid-cols-1 gap-2">

@@ -113,7 +113,7 @@ export function AiFields({ workspaceId, fields, imageIds, idea, slot, disabled, 
   return (
     <details className="group rounded-input border border-border p-3" open={startsOpen}
       onToggle={(event) => { if (event.currentTarget.open) void model.open() }}>
-      <summary className="flex cursor-pointer items-center gap-2 text-label"><Sparkles aria-hidden className="size-4" />{t.heading}</summary>
+      <summary className="flex cursor-pointer items-center gap-2 pr-8 text-label"><Sparkles aria-hidden className="size-4" />{t.heading}</summary>
       <div className="mt-3 grid gap-4">
         <p className="text-caption text-text-secondary">{t.hint}</p>
         <StudioModel model={model} busy={busy} />

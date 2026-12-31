@@ -1,4 +1,5 @@
 import { Card } from '@/components/ui/card'
+import { InfoNote } from '@/components/ui/info-note'
 import { useI18n } from '@/i18n'
 import type { LocalProfile } from '../../../../shared/profile'
 import { PasswordSection } from './password-section'
@@ -11,7 +12,10 @@ export function ProfileSection({ profile, onChange }: { profile: LocalProfile; o
   return (
     <div className="grid gap-5">
       <Card className="grid gap-4" aria-labelledby="profile-title">
-        <h1 id="profile-title" className="text-section-title">{labels.title}</h1>
+        <div className="flex items-center gap-1">
+          <h1 id="profile-title" className="text-section-title">{labels.title}</h1>
+          <InfoNote about={labels.title}><p>{m.notes.measure.settings.profile}</p></InfoNote>
+        </div>
         <ProfileForm initialName={profile.displayName} submitLabel={labels.save} savingLabel={labels.saving}
           successLabel={labels.saved} onSubmit={(name) => window.socialith.updateProfile(name)} onSaved={onChange} />
       </Card>

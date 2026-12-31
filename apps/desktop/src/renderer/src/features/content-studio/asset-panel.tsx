@@ -2,6 +2,7 @@ import { ArrowDown, ArrowUp, Film, Image, Paperclip, Plus, X } from 'lucide-reac
 import { useState, type Ref } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
+import { InfoNote } from '@/components/ui/info-note'
 import { Skeleton } from '@/components/ui/skeleton'
 import { intlLocale, useI18n } from '@/i18n'
 import { cn } from '@/lib/utils'
@@ -36,7 +37,7 @@ type AssetPanelProps = {
 }
 
 export function AssetPanel({ workspaceId, assets, assetIds, onChange, onImport, disabled, importing, readOnly, previewRef }: AssetPanelProps) {
-  const { locale, m: { studio } } = useI18n()
+  const { locale, m: { studio, notes: { create: notes } } } = useI18n()
   const [previewId, setPreviewId] = useState<string>()
   const selected = assets.find(({ id }) => id === (previewId ?? assetIds[0]))
   const canAttach = !disabled && !readOnly && assetIds.length < MAX_DRAFT_ASSETS
@@ -62,7 +63,10 @@ export function AssetPanel({ workspaceId, assets, assetIds, onChange, onImport, 
       </section>
       {assetIds.length > 0 && (
         <section>
-          <h2 className="mb-2 text-section-title">{studio.attachments}</h2>
+          <div className="mb-2 flex items-center gap-1">
+            <h2 className="text-section-title">{studio.attachments}</h2>
+            <InfoNote about={studio.attachments}><p>{notes.mediaOrder}</p></InfoNote>
+          </div>
           <ol className="space-y-1">
             {assetIds.map((id, index) => {
               const asset = assets.find((item) => item.id === id)
@@ -91,7 +95,10 @@ export function AssetPanel({ workspaceId, assets, assetIds, onChange, onImport, 
       {!readOnly && (
         <section className="border-t pt-4">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-section-title">{studio.library}</h2>
+            <div className="flex items-center gap-1">
+              <h2 className="text-section-title">{studio.library}</h2>
+              <InfoNote about={studio.library}><p>{notes.library}</p></InfoNote>
+            </div>
             <Button variant="secondary" disabled={disabled} loading={importing} onClick={onImport}>
               {!importing && <Plus aria-hidden />}{importing ? studio.importing : studio.importAsset}
             </Button>

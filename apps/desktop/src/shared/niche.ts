@@ -8,6 +8,9 @@ import { competitorNiche, MAX_COMPETITORS } from './competitors'
  */
 export const NICHE_DECISIONS = ['undecided', 'go', 'no_go'] as const
 export const NICHE_RATINGS = ['low', 'medium', 'high'] as const
+/** What the operator wants followers to do. It shapes a suggestion and is not saved: the brief says it in its own words. */
+export const NICHE_GOALS = ['community', 'contacts', 'sales', 'traffic'] as const
+export type NicheGoal = typeof NICHE_GOALS[number]
 export type NicheDecision = typeof NICHE_DECISIONS[number]
 
 export const NICHE_LIMITS = {
@@ -86,6 +89,7 @@ export type NicheSide = { workspaceId: string; workspaceName: string; brief: Nic
 export const nicheSuggestionRequest = z.strictObject({
   comparisonId: z.uuid().nullable(),
   niche: nicheName,
+  goal: z.enum(NICHE_GOALS).optional(),
   current: nicheBriefFields.omit({ niche: true }).partial().nullable(),
   mode: z.enum(['single', 'panel']),
   authors: z.array(providerChoice).min(1).max(2),

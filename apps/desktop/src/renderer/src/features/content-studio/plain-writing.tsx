@@ -1,6 +1,7 @@
 import { CircleAlert } from 'lucide-react'
 import { useMemo } from 'react'
 import { Button } from '@/components/ui/button'
+import { InfoNote } from '@/components/ui/info-note'
 import { intlLocale, useI18n } from '@/i18n'
 import { humanize } from '../../../../shared/humanize'
 import { MAX_SCRIPT_LENGTH } from '../../../../shared/studio'
@@ -36,7 +37,11 @@ export function PlainWriting({ label, text, max, onApply, quiet = false }: Plain
   return (
     <section aria-label={`${t.title}: ${label}`} className="grid gap-2 rounded-input border border-border p-3">
       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-        <span className="text-label">{t.title}</span>
+        <div className="flex items-center gap-1">
+          <span className="text-label">{t.title}</span>
+          {/* The quiet ones repeat in every scene, where a run disables the fieldset and its buttons. */}
+          {!quiet && <InfoNote about={`${t.title}: ${label}`}><p>{t.note}</p></InfoNote>}
+        </div>
         <span className="text-caption tabular-nums">{changed || result.structures.length ? t.summary(total, result.structures.length) : t.clean}</span>
       </div>
       {changes.length > 0 && <ul className="grid gap-1 text-caption text-text-muted">{changes.map((change) => <li key={change}>{change}</li>)}</ul>}
@@ -64,7 +69,6 @@ export function PlainWriting({ label, text, max, onApply, quiet = false }: Plain
           ))}
         </ul>
       )}
-      <p className="text-caption text-text-muted">{t.note}</p>
     </section>
   )
 }

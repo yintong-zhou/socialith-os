@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { usePageShown } from '@/components/layout/kept-pages'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
+import { InfoNote } from '@/components/ui/info-note'
 import { Skeleton } from '@/components/ui/skeleton'
 import { intlLocale, useI18n } from '@/i18n'
 import { cn } from '@/lib/utils'
@@ -108,12 +109,16 @@ export function EditorialCalendar({ workspace, refresh, initialAt, onReview, pla
   onReview: (id: string) => void
 } & ({
   /** `onStudio` starts the draft of the slot in Content Studio, or opens the one it has. */
-  planning: { onStudio: (slot: PlanSlot) => void; onOpenBrief: () => void }; publishing?: never
+  planning: {
+    onStudio: (slot: PlanSlot) => void; onOpenBrief: () => void
+    /** A slot was added, changed or removed. */
+    onChanged: () => void
+  }; publishing?: never
 } | {
   publishing: { onRecord: (reviewId: string) => void; onOpenPlan: () => void }; planning?: never
 })) {
   const { locale, m } = useI18n()
-  const { editorial, plan, studio } = m
+  const { editorial, plan, studio, notes: { create: notes } } = m
   const workspaceId = workspace.id
   const [timeZone, setTimeZone] = useState(deviceTimeZone)
   const [month, setMonth] = useState(() => currentMonth(deviceTimeZone, initialAt))
@@ -232,17 +237,17 @@ export function EditorialCalendar({ workspace, refresh, initialAt, onReview, pla
   return (
     <div className="space-y-5">
       <header className="flex flex-wrap items-end justify-between gap-3">
-        <div>
+        <div className="flex items-center gap-1">
           {planning ? <h2 className="text-section-title">{plan.title}</h2> : <h1 className="text-page-title">{m.nav.publishing}</h1>}
-          <p className="mt-1 max-w-prose text-text-secondary">{planning ? plan.intro : editorial.publishingIntro}</p>
+          <InfoNote about={planning ? plan.title : m.nav.publishing}><p>{planning ? plan.intro : editorial.publishingIntro}</p></InfoNote>
         </div>
         <div className="flex flex-wrap items-end gap-2">
-          <TimeZoneSelect value={timeZone} onChange={setTimeZone} />
+          <TimeZoneSelect value={timeZone} onChange={setTimeZone} note={notes.timeZone} />
           <Button variant="icon" title={editorial.reload} aria-label={editorial.reload} disabled={busyId !== undefined}
             onClick={reload}><RefreshCw aria-hidden /></Button>
           {planning ? <>
-            <Button variant="secondary" disabled={!calendar} onClick={() => { setNotice(''); setProposing('open') }}><Sparkles aria-hidden />{plan.week.propose}</Button>
-            <Button onClick={() => setOpened(null)}><Plus aria-hidden />{plan.add}</Button>
+            <Button disabled={!calendar} onClick={() => { setNotice(''); setProposing('open') }}><Sparkles aria-hidden />{plan.week.propose}</Button>
+            <Button variant="secondary" onClick={() => setOpened(null)}><Plus aria-hidden />{plan.add}</Button>
           </> : <Button variant="secondary" onClick={publishing.onOpenPlan}><CalendarDays aria-hidden />{plan.open}</Button>}
         </div>
       </header>
@@ -254,13 +259,17 @@ export function EditorialCalendar({ workspace, refresh, initialAt, onReview, pla
           setNotice(plan.week.added(count))
           setMonth(Date.parse(`${local.slice(0, 7)}-01`))
           reload()
+          planning.onChanged()
         }} />}
-      {publishing && calendar && <div role="group" aria-label={editorial.filter} className="flex flex-wrap gap-1">
-        {[undefined, ...POST_STATES].map((value) => (
-          <Button key={value ?? 'month'} variant={state === value ? 'secondary' : 'ghost'} aria-pressed={state === value} onClick={() => setState(value)}>
-            {value ? <>{m.status[value]} <span className="text-text-muted tabular-nums">{inState(value).length}</span></> : editorial.byMonth}
-          </Button>
-        ))}
+      {publishing && calendar && <div className="flex items-center gap-1">
+        <div role="group" aria-label={editorial.filter} className="flex flex-wrap gap-1">
+          {[undefined, ...POST_STATES].map((value) => (
+            <Button key={value ?? 'month'} variant={state === value ? 'secondary' : 'ghost'} aria-pressed={state === value} onClick={() => setState(value)}>
+              {value ? <>{m.status[value]} <span className="text-text-muted tabular-nums">{inState(value).length}</span></> : editorial.byMonth}
+            </Button>
+          ))}
+        </div>
+        <InfoNote about={editorial.filter}><p>{notes.states}</p><p>{notes.overdue}</p></InfoNote>
       </div>}
       {!state && <div className="flex flex-wrap items-center gap-2 border-y py-2">
         <Button variant="icon" title={editorial.previousMonth} aria-label={editorial.previousMonth}
@@ -288,7 +297,7 @@ export function EditorialCalendar({ workspace, refresh, initialAt, onReview, pla
             onOpenSlot={(slot) => { if (planning) setOpened(slot); else if (slot.draftId) onReview(slot.draftId) }} />
         </div>}
         <div className={cn(view === 'month' && '@2xl:hidden')}>
-          <Agenda rows={planned} title={editorial.planned} empty={editorial.noPlanned} {...agenda} />
+          <Agenda rows={planned} title={editorial.planned} empty={planning ? plan.nothingPlanned : editorial.noPlanned} {...agenda} />
         </div>
         {(publishing || unplanned.length > 0) && <Agenda rows={unplanned} title={editorial.unscheduled} empty={editorial.noUnscheduled} {...agenda} />}
         {publishing && calendar.archived.length > 0 && <ArchivedDrafts drafts={calendar.archived} timeZone={timeZone} busyId={busyId}
@@ -296,7 +305,7 @@ export function EditorialCalendar({ workspace, refresh, initialAt, onReview, pla
       </> : !error && <Skeleton label={studio.loading} rows={6} className="[&>div]:h-20" />}
       {planning && opened !== undefined && <SlotDialog key={opened?.id ?? 'new'} workspaceId={workspace.id} slot={opened} timeZone={timeZone}
         entry={entries.find(({ draftId }) => draftId === opened?.draftId)}
-        onClose={() => setOpened(undefined)} onChanged={reload} onStudio={(slot) => leaveTo(() => planning.onStudio(slot))}
+        onClose={() => setOpened(undefined)} onChanged={() => { reload(); planning.onChanged() }} onStudio={(slot) => leaveTo(() => planning.onStudio(slot))}
         onReview={(id) => leaveTo(() => onReview(id))} />}
     </div>
   )

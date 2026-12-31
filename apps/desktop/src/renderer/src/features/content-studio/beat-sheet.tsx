@@ -1,5 +1,6 @@
 import { CircleAlert, CircleCheck } from 'lucide-react'
 import { useMemo } from 'react'
+import { InfoNote } from '@/components/ui/info-note'
 import { intlLocale, useI18n } from '@/i18n'
 import type { Messages } from '@/i18n/en'
 import { beatSheetInput, buildBeatSheet, type BeatSheet as Sheet } from '../../../../shared/beat-sheet'
@@ -19,7 +20,7 @@ function message(note: Note, t: Messages['studio']['beatSheet'], format: (value:
 }
 
 export function BeatSheet({ script }: { script: string }) {
-  const { locale, m: { studio: { beatSheet: t } } } = useI18n()
+  const { locale, m: { studio: { beatSheet: t }, notes } } = useI18n()
   const sheet = useMemo(() => beatSheetInput.safeParse({ script }).success ? buildBeatSheet({ script }) : null, [script])
   if (!sheet) return null
   const format = (value: number): string => value.toLocaleString(intlLocale[locale], { maximumFractionDigits: 1 })
@@ -30,7 +31,10 @@ export function BeatSheet({ script }: { script: string }) {
   return (
     <section aria-label={t.title} className="grid grid-cols-1 gap-2 rounded-input border border-border p-3">
       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-        <span className="text-label">{t.title}</span>
+        <div className="flex items-center gap-1">
+          <span className="text-label">{t.title}</span>
+          <InfoNote about={t.title}><p>{notes.create.beatSheet}</p></InfoNote>
+        </div>
         <span className="text-caption tabular-nums">{t.summary(sheet.totalWords, format(sheet.totalSeconds), sheet.wpm)}</span>
       </div>
       <ol className="grid gap-1 text-caption">

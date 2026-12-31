@@ -6,8 +6,8 @@ import type { CliProvider, ProviderChoice } from '../../shared/ai-provider'
 import type { Competitor } from '../../shared/competitors'
 import {
   NICHE_DECISIONS, NICHE_LIMITS, NICHE_RATINGS, nicheAssessmentFields, nicheBriefFields, nicheBriefInput, nicheDecisionInput, nicheProvenance,
-  nicheSuggestionRequest, type NicheAssessment, type NicheAuthorResult, type NicheBrief, type NicheBriefFields, type NicheDecision, type NicheSide,
-  type NicheSuggestionResult
+  nicheSuggestionRequest, type NicheAssessment, type NicheAuthorResult, type NicheBrief, type NicheBriefFields, type NicheDecision, type NicheGoal,
+  type NicheSide, type NicheSuggestionResult
 } from '../../shared/niche'
 import { normalizeResearchText } from '../../shared/research'
 import { MAX_PROMPT_LENGTH } from '../agents/codex'
@@ -189,11 +189,24 @@ const assessmentRules = (locale: Locale) => [
   'Write in ' + (locale === 'it' ? 'Italian.' : 'English.')
 ]
 
+/** What followers should do, completing "The operator wants followers to". */
+const GOALS: Record<NicheGoal, string> = {
+  community: 'take part and come back, for example by commenting or by telling their own experience',
+  contacts: 'get in touch, for example by sending a message with a question',
+  sales: 'buy or book what the account sells',
+  traffic: 'open the link in the profile'
+}
+
+/** The goal belongs in the positioning: it is not saved, and ideas, plan and post texts all read that field. */
 export function authorPrompt(request: z.output<typeof nicheSuggestionRequest>, competitors: readonly Competitor[], locale: Locale): string {
   return fit((rows) => [
     'Propose a positioning brief for one Instagram account in the niche, then assess the niche.',
     `Brief: the audience and positioning in at most ${NICHE_LIMITS.audience} characters each, the voice in at most ${NICHE_LIMITS.voice}, 3 to 6 content pillars of at most ${NICHE_LIMITS.pillar} characters, and 3 to 5 recurring formats, each with a name of at most ${NICHE_LIMITS.formatName} characters, a description of at most ${NICHE_LIMITS.formatDescription} and a cadence such as "weekly" of at most ${NICHE_LIMITS.cadence}.`,
     'Keep what is useful in the current brief and differentiate from the competitors.',
+    ...(request.goal ? [`The operator wants followers to ${GOALS[request.goal]}. The positioning says in plain words what a follower can do next, consistent with this goal.`] : []),
+    'Together the formats do three jobs: being found by people who do not follow yet, building trust with those who do, and inviting them to the next step. Each description says which job its format does.',
+    'If neither the niche nor the current brief says what the account offers, keep the next step general. Never invent an offer, a price, a link or a proof.',
+    'Use plain words that a beginner can act on, without jargon, and propose only what one person can keep doing.',
     ...assessmentRules(locale),
     'Niche: ' + JSON.stringify(request.niche),
     'Current brief: ' + JSON.stringify(request.current),
