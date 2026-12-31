@@ -80,6 +80,44 @@ One row per register and variant. Record zero hits too. "Relevant" means a live 
 When section 5 records a positive outcome:
 
 - remove "working name" from the README note, PRD section 8 and `docs/design/brand-guidelines.md`;
-- unblock YIN-21 (domains and handles) and YIN-41 (release packaging).
+- unblock buying the domains and handles of section 7, and YIN-41 (release packaging).
 
 If the name is not cleared, choose a new name and run this protocol again before buying domains or handles.
+
+## 7. Domains and handles (YIN-21)
+
+**Checked on 2026-12-31, from 14:52 to 14:54 UTC. Nothing was bought, registered or reserved.** A purchase needs the owner's approval and, by section 6, a cleared name.
+
+"Not found" means that the registry has no record of the name. It does not promise that the name can be bought at the standard price: a registry can reserve a name or sell it as premium. Only a registrar's checkout shows that. Results go out of date, so repeat the check right before buying.
+
+### Domains
+
+| Name | .com | .dev | .ai | .io | .app | .it |
+| ---- | ---- | ---- | --- | --- | ---- | --- |
+| `socialithos` | Not found | Not found | Not found | Not found | Not found | Not found |
+| `socialith` | **Registered** | Not found | Not found | Not found | Not found | Not found |
+| `socialith-os` | Not found | Not found | Not found | Not found | Not found | Not found |
+
+`socialith.com` was created on 2025-04-12 and expires on 2027-04-12 (registrar NameCheap). It uses DreamHost name servers and has mail servers set up. Its home page answers with an empty body, so its use is unknown, and the check did not look for its holder. It is the distinctive part of the name: include it in the legal review.
+
+Sources: RDAP of [Verisign](https://rdap.verisign.com/com/v1/) (.com), [Google Registry](https://pubapi.registry.google/rdap/) (.dev, .app) and [Identity Digital](https://rdap.identitydigital.services/rdap/) (.ai, .io); WHOIS `whois.nic.it` (.it), because IANA lists no RDAP server for .it.
+
+### Handles and package names
+
+| Where | `socialithos` | `socialith` | `socialith-os` |
+| ----- | ------------- | ----------- | -------------- |
+| GitHub user or organization | Not found | Not found | Not found |
+| npm package | Not found | Not found | Not found |
+| npm organization (`@scope`) | Not found | Not found | Not found |
+| PyPI | Not found | Not found | Not found |
+| crates.io | Not found | Not found | Not found |
+| Docker Hub organization | Not found | Not found | Not found |
+| Instagram | To check by hand | To check by hand | Not a valid handle: no hyphens |
+
+The code uses the `@socialith` scope for a private package (`@socialith/desktop`). The npm organization was not found, so do not publish under that scope before the owner has it.
+
+**Instagram** is left to the owner, because agents do not automate Instagram pages. Check `socialithos`, `socialith`, `socialith.os` and `socialith_os` in the username field while creating or editing an account, without saving. A profile page that does not open is not enough: a disabled account can still hold the name.
+
+### Method
+
+Every source was also asked for a name that is certainly taken (such as `google` or `react`) and for a made-up one. It counts only because it told the two apart.
