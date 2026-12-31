@@ -136,6 +136,13 @@
   --text-caption--line-height: 18px;
 }
 
+/* The width limit of a page (brand guide §6). */
+@utility page-width {
+  margin-inline: auto;
+  width: 100%;
+  max-width: 90rem;
+}
+
 @layer base {
   html {
     color-scheme: light;

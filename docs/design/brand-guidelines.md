@@ -188,7 +188,8 @@ All pairs meet AA. Re-test any new pair, in both themes and in every state, befo
 - Mobile <768px: navigation drawer, single-column cards, simplified topbar.
 - Keep desktop navigation stable; main content scrolls independently.
 - Avoid page-level horizontal overflow at 320 CSS px; manage wide tables locally.
-- Page content is at most 1440px wide and centered.
+- Page content is at most 1440px wide and centered. The `page-width` utility sets this limit, in the shell: a page fills the space it gets. Inside it, short forms, prose, previews and empty states may be narrower.
+- The Settings menu is navigation: it stays at the left edge at every window width and while its section scrolls, and the limit applies only to the section beside it. In a narrow page it goes above the section.
 - Pages and cards are CSS containers: use container variants (`@md:`, `@3xl:`), because the sidebar and the columns make the window width misleading. Only the shell and the dialogs use window breakpoints.
 - Tables of records become stacked rows in a narrow card. Tables that compare columns keep their columns; if they must scroll sideways, the first column stays in place.
 - The month grid becomes the list when the page is narrower than 672px.

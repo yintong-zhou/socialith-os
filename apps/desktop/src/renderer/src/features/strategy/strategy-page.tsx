@@ -94,7 +94,7 @@ export function StrategyPage({ workspace, workspaces, onOpenSettings }: {
 
   const header = <p className="text-text-secondary">{t.intro}</p>
   if (brief === undefined) {
-    return <section className="grid max-w-5xl grid-cols-1 gap-5">{header}
+    return <section className="grid grid-cols-1 gap-5">{header}
       {loadError ? <div className="flex flex-wrap items-center gap-3">
         <p role="alert" className="text-danger">{t.loadError}</p>
         <Button variant="secondary" onClick={() => { setLoadError(false); setAttempt((value) => value + 1) }}>{t.retry}</Button>
@@ -108,7 +108,7 @@ export function StrategyPage({ workspace, workspaces, onOpenSettings }: {
     </label>
   )
   return (
-    <section className="grid max-w-5xl grid-cols-1 gap-5">
+    <section className="grid grid-cols-1 gap-5">
       {header}
       <Card className="grid gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
