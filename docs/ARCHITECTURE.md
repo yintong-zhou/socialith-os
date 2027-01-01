@@ -40,6 +40,7 @@ flowchart LR
     CLI["AI CLI subprocess"]
     META["Meta APIs"]
     BUCKET["Operator object storage"]
+    SITES["Source sites"]
     EXT["External MCP clients"]
     SKILL["Third party skills"]
     CLOUD["Future cloud"]
@@ -56,6 +57,7 @@ flowchart LR
     SVC -- B6 --> META
     SVC -- B9 --> BUCKET
     META -- B9 --> BUCKET
+    SVC -- B10 --> SITES
     SKILL -- B7 --> CLI
     SVC -. B8 .-> CLOUD
 ```
@@ -71,6 +73,7 @@ flowchart LR
 | B7 | Third-party skills into the agent | Skill instructions and files | Untrusted until audited and pinned. |
 | B8 | Local to cloud (future) | Sync and remote jobs | Not built. See section 5. |
 | B9 | Main to operator object storage | Approved media at publish time, presigned URLs | Optional. Only the approved version leaves the machine, under a random key, deleted once the outcome is known. Meta fetches it through a short-lived presigned URL. See [ADR 0004](adr/0004-publish-media-hosting.md). |
+| B10 | Main to source sites | One request per source address that an AI returned | The address and the answer are untrusted. Public HTTPS sites only, and only the status and the redirect address are read (see SECURITY.md, T22). |
 
 ## 3. Domain model
 

@@ -42,20 +42,20 @@ const pageDay = (date: string, locale: Locale): string =>
   new Intl.DateTimeFormat(intlLocale[locale], { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(date))
 
 /** What a dated page says is spreading. Only to read: what the operator can save are the ideas. */
-function TrendRow({ trend }: { trend: Trend }) {
+function TrendRow({ trend, missing }: { trend: Trend; missing: boolean }) {
   const { locale, m: { research: { proposals: t } } } = useI18n()
   const [linkFailed, setLinkFailed] = useState(false)
   return <li className="grid min-w-0 grid-cols-1 gap-2 py-4">
     <h4 className="break-words font-medium">{trend.title}</h4>
     <p className="whitespace-pre-wrap break-words text-sm">{trend.evidence}</p>
     <p className="text-caption text-text-secondary">{t.pageDate(pageDay(trend.publishedOn, locale))}</p>
-    <div><SourceLink row={trend} onOpened={(ok) => setLinkFailed(!ok)} /></div>
+    <div><SourceLink row={trend} missing={missing} onOpened={(ok) => setLinkFailed(!ok)} /></div>
     {linkFailed && <p role="alert" className="text-sm text-danger">{t.linkFailed}</p>}
   </li>
 }
 
-function ProposalRow({ proposal, workspaceId, onSaved, onDiscard }: {
-  proposal: Proposal; workspaceId: string; onSaved: (idea: ResearchIdea) => void; onDiscard: () => void
+function ProposalRow({ proposal, missing, workspaceId, onSaved, onDiscard }: {
+  proposal: Proposal; missing: boolean; workspaceId: string; onSaved: (idea: ResearchIdea) => void; onDiscard: () => void
 }) {
   const { locale, m: { research, studio, plan } } = useI18n()
   const t = research.proposals
@@ -101,7 +101,7 @@ function ProposalRow({ proposal, workspaceId, onSaved, onDiscard }: {
     </>}
     {proposal.opening && <p className="text-caption wrap-anywhere text-text-secondary">{t.builtOn(proposal.opening)}</p>}
     {proposal.publishedOn && <p className="text-caption text-text-secondary">{t.pageDate(pageDay(proposal.publishedOn, locale))}</p>}
-    <div><SourceLink row={proposal} onOpened={(ok) => setProblem(ok ? undefined : 'linkFailed')} /></div>
+    <div><SourceLink row={proposal} missing={missing} onOpened={(ok) => setProblem(ok ? undefined : 'linkFailed')} /></div>
     {needsOwnFacts(proposal.kind) && <p className="text-sm text-text-secondary">{t.ownFacts}</p>}
     {problem && <p role="alert" className="text-sm text-danger">{problem === 'linkFailed' ? t.linkFailed : research[problem]}</p>}
     <div className="flex flex-wrap gap-2">
@@ -145,6 +145,8 @@ export function IdeaProposals({ workspaceId, ideaCount, onSaved, onBlocked, onOp
   /** With the period of their run: a later run that fails leaves them here. */
   const [trends, setTrends] = useState<{ period: TrendPeriod; rows: Trend[] }>()
   const [proposals, setProposals] = useState<Proposal[]>([])
+  /** Sources whose page does not exist. It only grows, so the answer about an earlier run does no harm. */
+  const [missing, setMissing] = useState<ReadonlySet<string>>(new Set())
   const [savedCount, setSavedCount] = useState(0)
   const turn = useRef<string | undefined>(undefined)
   const heading = useRef<HTMLHeadingElement>(null)
@@ -184,6 +186,9 @@ export function IdeaProposals({ workspaceId, ideaCount, onSaved, onBlocked, onOp
         setTrends(period && result.trends?.length ? { period, rows: result.trends } : undefined)
         if (result.ideas.length === 0) setStatus('only_trends')
         else if (result.trends?.length === 0) setStatus('only_ideas')
+        // After the results, which do not wait for it. When it fails nothing is known, so nothing is said.
+        void window.socialith.checkIdeaSources(workspaceId, id)
+          .then((addresses) => setMissing((current) => new Set([...current, ...addresses]))).catch(() => {})
       } else {
         setStatus(result.status)
         if (result.status === 'no_results') setTrends(undefined)
@@ -261,6 +266,7 @@ export function IdeaProposals({ workspaceId, ideaCount, onSaved, onBlocked, onOp
           {reelIds.length > 0 && <li>{t.sentReels(reelIds.length)}</li>}
           {period && <li>{t.sentPeriod(period)}</li>}
         </ul>
+        <p className="text-caption text-text-secondary">{t.checksSources}</p>
       </div>
       <div className="flex flex-wrap gap-2">
         {/* A new run replaces both lists. It waits until every proposal is saved or discarded, not for the trends: those cannot be saved. */}
@@ -274,13 +280,14 @@ export function IdeaProposals({ workspaceId, ideaCount, onSaved, onBlocked, onOp
     {(status === 'not_configured' || status === 'authentication_required' || status === 'unavailable') &&
       <Button variant="secondary" className="justify-self-start" onClick={onOpenAgent}>{m.competitors.setup}</Button>}
     {savedCount > 0 && <p role="status" className="text-sm text-success">{t.saved(savedCount)}</p>}
+    {[...proposals, ...trends?.rows ?? []].some(({ sourceUrl }) => missing.has(sourceUrl)) && <p role="status" className="text-sm text-warning">{t.missingSources}</p>}
     {trends && <div className="grid min-w-0 grid-cols-1 gap-1">
       <div className="flex items-center gap-1">
         <h3 className="text-card-title">{t.trends(trends.period, trends.rows.length)}</h3>
         <InfoNote about={t.trends(trends.period, trends.rows.length)}><p>{notes.trends}</p></InfoNote>
       </div>
       <p className="text-sm text-text-secondary">{t.trendsHint}</p>
-      <ul className="mt-2 divide-y border-y">{trends.rows.map((trend, index) => <TrendRow key={index} trend={trend} />)}</ul>
+      <ul className="mt-2 divide-y border-y">{trends.rows.map((trend, index) => <TrendRow key={index} trend={trend} missing={missing.has(trend.sourceUrl)} />)}</ul>
     </div>}
     {brief && proposals.length > 0 && <div className="grid min-w-0 grid-cols-1 gap-1">
       <div className="flex items-center gap-1">
@@ -296,7 +303,7 @@ export function IdeaProposals({ workspaceId, ideaCount, onSaved, onBlocked, onOp
         </InfoNote>
       </div>
       <ul className="mt-2 divide-y border-y">
-        {proposals.map((proposal) => <ProposalRow key={proposal.id} proposal={proposal} workspaceId={workspaceId}
+        {proposals.map((proposal) => <ProposalRow key={proposal.id} proposal={proposal} missing={missing.has(proposal.sourceUrl)} workspaceId={workspaceId}
           onDiscard={() => remove(proposal.id)}
           onSaved={(idea) => { onSaved(idea); setSavedCount((count) => count + 1); remove(proposal.id) }} />)}
       </ul>

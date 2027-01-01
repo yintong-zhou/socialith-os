@@ -81,6 +81,7 @@ export const IPC = {
   listComparisons: 'research:list-comparisons',
   researchCompetitors: 'research:find-competitors',
   proposeIdeas: 'research:propose-ideas',
+  checkIdeaSources: 'research:check-idea-sources',
   addResearchIdea: 'research:add-idea',
   setResearchIdeaStatus: 'research:set-idea-status',
   listReels: 'research:list-reels',
@@ -222,6 +223,11 @@ export type SocialithApi = {
   researchCompetitors: (turnId: string, workspaceId: string, niche: string, locale: 'en' | 'it') => Promise<ComparisonResult>
   /** Main reads the brief, the existing ideas, the rows of the comparison and the picked Reels itself. Nothing is saved. */
   proposeIdeas: (turnId: string, workspaceId: string, request: ProposeIdeasRequest, locale: 'en' | 'it') => Promise<ProposeIdeasResult>
+  /**
+   * Asks the sites of the sources of a completed `proposeIdeas` run whether the pages exist, and returns the addresses of those that do not.
+   * It works once, and only for the last run of the workspace. Main knows the addresses: they are never an argument.
+   */
+  checkIdeaSources: (workspaceId: string, turnId: string) => Promise<string[]>
   addResearchIdea: (workspaceId: string, idea: IdeaInput) => Promise<AddIdeaResult>
   setResearchIdeaStatus: (workspaceId: string, ideaId: string, status: IdeaStatus) => Promise<ResearchIdea>
   /** Reels the operator collected by hand, newest first. Every change returns the new list. */

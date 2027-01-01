@@ -242,6 +242,7 @@ export const en = {
     setup: 'Open AI providers in Settings', changeModel: 'Change model in Settings', history: 'Saved comparison', competitor: 'Competitor', audience: 'Audience',
     offer: 'Offer or format', evidence: 'Evidence and source', direct: 'Direct', adjacent: 'Adjacent',
     tracedSource: 'URL recorded in search activity', suggestedSource: 'URL suggested by the AI',
+    missingSource: 'Page not found. The AI may have miswritten the address: look for the page on the site.',
     candidates: (count: number): string => `AI candidates to verify (${count})`,
     outcomes: {
       timed_out: 'Research timed out after five minutes. Try a narrower niche.',
@@ -393,6 +394,8 @@ export const en = {
       sentCompetitors: (count: number): string => `The selected competitors: at most ${count}, direct ones first, with name, relevance, audience and offer. Long texts are shortened`,
       sentReels: (count: number): string => `The picked Reels: ${count}, with opening line, views, usual views and multiple. A very long opening is shortened. The account and the link are not sent, unless the opening line itself contains them`,
       sentPeriod: (days: number): string => `The period: last ${days} days, with the first and the last date`,
+      checksSources: 'After the search the app contacts the source sites to see whether the pages exist. It adds nothing about you, but the sites see your IP address, as when you open a link.',
+      missingSources: 'Some sources lead to a page that does not exist. They are marked below.',
       trends: (days: number, count: number): string => `Signals from the web, last ${days} days (${count})`,
       trendsHint: 'What recent web pages report, not how posts perform on Instagram. Signals are not saved: the next completed search or closing the app removes them.',
       suggestedType: (type: string, reason: string): string => `Post type suggested by the AI: ${type}.${reason && ' ' + reason}`,
