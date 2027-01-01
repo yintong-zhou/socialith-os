@@ -218,7 +218,7 @@ it('researches a brand with the Research choice while no workspace exists', asyn
 })
 
 it('proposes ideas with the Research choice, and only for a workspace with a brief', async () => {
-  const evergreen = { period: null, comparisonId: null }
+  const evergreen = { period: null, comparisonId: null, reelIds: [] }
   const propose = (request: object = evergreen, language = 'en') => call(IPC.proposeIdeas, crypto.randomUUID(), workspaceId, request, language)
   await call(IPC.saveAiDefaults, { sections: { research: { provider: 'claude', model: 'claude-synthetic', effort: null } } })
   expect(await propose()).toEqual({ status: 'no_brief' })
@@ -236,7 +236,7 @@ it('proposes ideas with the Research choice, and only for a workspace with a bri
   expect(runTurn).not.toHaveBeenCalled()
   expect(runClaude).toHaveBeenCalledTimes(2)
   await expect(propose(evergreen, 'fr')).rejects.toThrow('Invalid request')
-  for (const change of [{ period: 14 }, { comparisonId: 'mine' }, { brief: 'mine' }]) await expect(propose({ ...evergreen, ...change })).rejects.toThrow('Invalid request')
+  for (const change of [{ period: 14 }, { comparisonId: 'mine' }, { reelIds: ['mine'] }, { reelIds: Array.from({ length: 11 }, () => crypto.randomUUID()) }, { brief: 'mine' }]) await expect(propose({ ...evergreen, ...change })).rejects.toThrow('Invalid request')
 })
 
 it('runs a week proposal on the chosen CLI, cancels it and refuses a malformed request', async () => {

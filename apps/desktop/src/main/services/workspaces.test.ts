@@ -13,6 +13,7 @@ import { decideEditorialReview, submitEditorialReview } from './editorial'
 import { saveNicheBrief } from './niche-validation'
 import { recordPublication, saveMetricSnapshot } from './publications'
 import { savePlanSlot } from './plan-slots'
+import { addReels } from './reels'
 import { createStudioDraft, saveStudioTemplate } from './studio'
 import { importStudioAsset } from './studio-media'
 import { deleteWorkspace, listWorkspaces, removeAccount, renameWorkspace, saveAccount } from './workspaces'
@@ -79,6 +80,7 @@ async function populated(name: string) {
   store.db.insert(runHistory).values({
     id: crypto.randomUUID(), workspaceId, kind: 'render', outcome: 'completed', startedAt: approvedAt, durationMs: 1000, steps: []
   }).run()
+  addReels(store, workspaceId, [{ account: 'northwind', usualViews: null, views: 1, hook: 'Opening', followers: null, permalink: null, publishedOn: null }])
   const format = { name: 'Format', description: 'Description', cadence: 'weekly' }
   saveNicheBrief(store, workspaceId, {
     niche: 'Niche', audience: 'Audience', positioning: 'Positioning', voice: 'Voice', pillars: ['A', 'B', 'C'], formats: [format, format, format], comparisonId

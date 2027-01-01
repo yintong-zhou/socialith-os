@@ -97,7 +97,7 @@ A new commit is a new audit. It also makes the test of the prompt rules fail: re
 | ig-story | allowed | |
 | ig-viral | restricted | Skip step 2: no agent-driven browsing of Instagram and no `yt-dlp`. Rank only rows the operator captured or pasted. Scripts never run; TypeScript ports replace them. Workspace state. |
 
-No skill is rejected. All 13 `SKILL.md` files, `caption.py`, `hookscore.py`, `beats.py`, `humanize.py` and `detect.py` were read in full. `swipe.py` was screened for imports and for file, network, subprocess and dynamic-code calls, and its argument parsing and entry point were read; it is read in full if it is ported. `slop.json` was reviewed line by line on 2026-12-20, with the findings in §6. `hooks.json` and `rubric.json` were not reviewed line by line. Two notes do not change a verdict:
+No skill is rejected. All 13 `SKILL.md` files, `caption.py`, `hookscore.py`, `beats.py`, `humanize.py` and `detect.py` were read in full. `swipe.py` was screened first and read in full on 2027-01-01, before its ranking was ported (YIN-86). `slop.json` was reviewed line by line on 2026-12-20, with the findings in §6. `hooks.json` and `rubric.json` were not reviewed line by line. Two notes do not change a verdict:
 
 - `ig-caption` states that Instagram capped hashtags at five per post on 18 December 2025, and `caption.py` enforces that limit. The claim is unverified here.
 - `ig-human` rewrites stock phrasing and typography. It tells the agent never to call text undetectable, and it removes no disclosure label. Keep it that way.
@@ -129,7 +129,7 @@ Approved by the owner on 2026-12-20. Python subprocesses were rejected: every us
 | `ig-reel/beats.py` | `apps/desktop/src/shared/beat-sheet.ts`: the Content Studio beat sheet on the whole script of a Reel, at 165 words a minute with no target length, and the `time_script` MCP tool | Done |
 | `ig-human/humanize.py`, `slop.json` | `apps/desktop/src/shared/humanize.ts`: the Content Studio plain writing check on the caption and the script, and the `humanize_text` MCP tool. It returns suggested text only; using it fills the field, and saving makes a normal draft revision, so approval invalidation and the audit trail still apply. | Done |
 | `ig-human/detect.py` | `apps/desktop/src/shared/writing-checks.ts`: the Content Studio writing checks on the caption and the script, and the `check_writing` MCP tool. Framed as writing checks, never as an AI detector. | Done |
-| `ig-viral/swipe.py` | | Not planned until research capture needs it |
+| `ig-viral/swipe.py` | `apps/desktop/src/shared/reels.ts`: the ranking in Research › Reels by views over the usual views of the account (YIN-86). Differences: a Reel without usual views is listed apart, where upstream falls back to the followers; `1.2M` and `11,2 mila` are read, where upstream keeps only the digits; a figure that could mean two things is refused. Not ported: the hook formulas of `hooks.json` and the output file. No MCP tool: the rows hold handles of third parties. | Done |
 
 ### Skills in the prompts
 
@@ -144,7 +144,7 @@ Prompts follow the editorial rules of the pinned skills, condensed in our own wo
 | Carousel slides | `ig-carousel`, `ig-human` | Scenes and slides ([YIN-81](https://linear.app/yintong/issue/YIN-81)) |
 | Reel scenes and script | `ig-reel`, `ig-human` | Scenes and slides (YIN-81) |
 
-- **Rules.** Each set is in [rules.ts](../apps/desktop/src/main/skills/rules.ts) with the skill and the commit it was written from. A test fails when the pinned commit changes, until the set is reviewed (section 3). No skill file is loaded into a prompt, `ig-viral` step 2 stays barred and `hooks.json` is not used. From `ig-viral` the prompt takes how to judge a source (a figure against what the account usually gets, and the size of the sample) and what to take from it (the structure, never the wording). The signals come from a web search, not from Instagram, and the app ranks nothing: that needs rows the operator collects and the port of `swipe.py`.
+- **Rules.** Each set is in [rules.ts](../apps/desktop/src/main/skills/rules.ts) with the skill and the commit it was written from. A test fails when the pinned commit changes, until the set is reviewed (section 3). No skill file is loaded into a prompt, `ig-viral` step 2 stays barred and `hooks.json` is not used. From `ig-viral` the prompt takes how to judge a source (a figure against what the account usually gets, and the size of the sample) and what to take from it (the structure, never the wording). The signals come from a web search, not from Instagram. The only ranking is the one of the Reels the operator collects, and code does it. When the operator picks some of them for a run, the rule to take the structure and never the wording is in the prompt whatever skills are on.
 - **One run.** The skills of a stage apply in one prompt, in order. `ig-human` is not a second AI call.
 - **Format and language.** The first line of a caption is the hook and opens on the most surprising fact of the brief, except for a Reel, whose video already has a hook. The plain writing rules exist for English and for Italian.
 - **Left out on purpose.** The posting quotas of `ig-plan`, because the cadence comes from the brief, and every claim about reach. Upstream's `{{your number}}` placeholders, because the renderer would print them.

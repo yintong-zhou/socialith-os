@@ -38,8 +38,15 @@ export type TrendPeriod = typeof TREND_PERIODS[number]
 export const MAX_TRENDS = 5
 /** Rows of the comparison that go into the prompt, direct competitors first. The panel names this limit. */
 export const MAX_SENT_COMPETITORS = 10
-/** `comparisonId` is a saved competitor comparison of the same workspace, so that the ideas fill the gaps those accounts leave. */
-export const proposeIdeasRequest = z.strictObject({ period: z.literal(TREND_PERIODS).nullable(), comparisonId: z.uuid().nullable() })
+/** Collected Reels the operator picks for a run. They always go into the prompt, so there are few. */
+export const MAX_SENT_REELS = 10
+/**
+ * `comparisonId` is a saved competitor comparison of the same workspace, so that the ideas fill the gaps those accounts leave.
+ * `reelIds` are ranked Reels of the same workspace (YIN-86), whose openings show a structure to adapt.
+ */
+export const proposeIdeasRequest = z.strictObject({
+  period: z.literal(TREND_PERIODS).nullable(), comparisonId: z.uuid().nullable(), reelIds: z.array(z.uuid()).max(MAX_SENT_REELS)
+})
 export type ProposeIdeasRequest = z.infer<typeof proposeIdeasRequest>
 
 /** What a dated web source says is spreading. Never a measure of Instagram: the date and every number are the AI's reading of the page. */

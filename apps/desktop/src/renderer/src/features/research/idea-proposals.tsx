@@ -13,22 +13,26 @@ import { useCliStatus } from '@/features/agent/model-select'
 import { intlLocale, useI18n, type Locale } from '@/i18n'
 import { cn } from '@/lib/utils'
 import { sectionChoice } from '../../../../shared/ai-defaults'
+import { rankReels } from '../../../../shared/reels'
 import {
   IDEA_KINDS, IDEA_LIMITS, MAX_SENT_COMPETITORS, needsOwnFacts, TREND_PERIODS,
   type IdeaProposal, type ProposeIdeasResult, type ResearchIdea, type Trend, type TrendPeriod
 } from '../../../../shared/research'
 import { SourceLink } from './competitor-panel'
 import { chosenComparison, proposalBlock } from './idea-rules'
+import { ReelPicker } from './reel-picker'
+import { keptPicks } from './reel-rules'
 import { RunOptions } from './run-options'
 
 /** `niche` is the one of the brief that was sent: the brief can change before the idea is saved. */
 type Proposal = IdeaProposal & { id: number; niche: string }
 
 async function readSource(workspaceId: string) {
-  const [brief, defaults, comparisons] = await Promise.all([
-    window.socialith.getNicheBrief(workspaceId), window.socialith.readAiDefaults(), window.socialith.listComparisons(workspaceId)
+  const [brief, defaults, comparisons, reels] = await Promise.all([
+    window.socialith.getNicheBrief(workspaceId), window.socialith.readAiDefaults(), window.socialith.listComparisons(workspaceId),
+    window.socialith.listReels(workspaceId)
   ])
-  return { brief, defaults, comparisons }
+  return { brief, defaults, comparisons, ranking: rankReels(reels) }
 }
 type Source = Awaited<ReturnType<typeof readSource>>
 
@@ -119,6 +123,8 @@ export function IdeaProposals({ workspaceId, ideaCount, onSaved, onBlocked, onOp
   const [period, setPeriod] = useState<TrendPeriod | null>(30)
   /** See chosenComparison. */
   const [picked, setPicked] = useState<string>()
+  /** See keptPicks. */
+  const [pickedReels, setPickedReels] = useState<string[]>([])
   const [attempt, setAttempt] = useState(0)
   const [running, setRunning] = useState(false)
   /** The last run, also after its end. `turn` is set only while its answer is awaited. */
@@ -144,7 +150,8 @@ export function IdeaProposals({ workspaceId, ideaCount, onSaved, onBlocked, onOp
       turn.current = undefined
     }
   }, [workspaceId, attempt])
-  useKeepPage(running || proposals.length > 0 || trends !== undefined)
+  // With Reels picked too: a look at the Reels tab must not drop them.
+  useKeepPage(running || proposals.length > 0 || trends !== undefined || pickedReels.length > 0)
   usePageShown(() => void readSource(workspaceId).then(setSource).catch(() => {}))
   const block = source && proposalBlock(source.brief)
   useEffect(() => onBlocked(block !== undefined), [block, onBlocked])
@@ -160,7 +167,7 @@ export function IdeaProposals({ workspaceId, ideaCount, onSaved, onBlocked, onOp
     setStatus(undefined)
     setSavedCount(0)
     try {
-      const result = await window.socialith.proposeIdeas(id, workspaceId, { period, comparisonId: comparison?.id ?? null }, locale)
+      const result = await window.socialith.proposeIdeas(id, workspaceId, { period, comparisonId: comparison?.id ?? null, reelIds }, locale)
       if (turn.current !== id) return
       if (result.status === 'completed') {
         setProposals(result.ideas.map((idea, index) => ({ ...idea, id: index, niche })))
@@ -186,6 +193,8 @@ export function IdeaProposals({ workspaceId, ideaCount, onSaved, onBlocked, onOp
   const brief = sent.source?.brief
   const comparisons = sent.source?.comparisons ?? []
   const comparison = brief ? chosenComparison(picked, brief, comparisons) : undefined
+  const ranking = sent.source?.ranking ?? rankReels([])
+  const reelIds = keptPicks(pickedReels, ranking.ranked)
   const choice = sent.source && sectionChoice(sent.source.defaults, 'research')
   /** The provider of the last run: the defaults can change after it. */
   const askedProvider = asked && sectionChoice(asked.source.defaults, 'research')?.provider
@@ -231,6 +240,7 @@ export function IdeaProposals({ workspaceId, ideaCount, onSaved, onBlocked, onOp
           <p className="text-label">{t.comparison}</p>
           <p className="text-sm text-text-secondary">{t.noSavedComparison}</p>
         </div>}
+        <ReelPicker ranking={ranking} picked={reelIds} disabled={running} onChange={setPickedReels} />
       </div>
       <div className="grid gap-1">
         <p className="text-label">{m.studio.ai.context}</p>
@@ -238,6 +248,7 @@ export function IdeaProposals({ workspaceId, ideaCount, onSaved, onBlocked, onOp
           <li>{t.sentBrief(brief.niche)}</li>
           <li>{t.sentIdeas(sent.ideaCount)}</li>
           {comparison && <li>{t.sentCompetitors(Math.min(MAX_SENT_COMPETITORS, comparison.competitors.length))}</li>}
+          {reelIds.length > 0 && <li>{t.sentReels(reelIds.length)}</li>}
           {period && <li>{t.sentPeriod(period)}</li>}
         </ul>
       </div>

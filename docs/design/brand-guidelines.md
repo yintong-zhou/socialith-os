@@ -271,7 +271,7 @@ All pairs meet AA. Re-test any new pair, in both themes and in every state, befo
 ## 9. Information Architecture
 
 - Overview: global status, priority actions, and performance.
-- Research: trends, competitors, audiences, and insights. Tabs: Ideas (proposals and backlog), Competitors, Product name.
+- Research: trends, competitors, audiences, and insights. Tabs: Ideas (proposals and backlog), Competitors, Reels (of other accounts, entered by hand and ranked), Product name.
 - Strategy: goals, content pillars, campaigns, and briefs. Tabs: Strategy (the brief), Editorial plan, Compare niches (with two or more workspaces).
 - Start path: until a workspace has a draft, Overview, Research and Strategy show the four steps to the first post (strategy, ideas, plan, first post) with one action for the current one.
 - Content Studio: ideation, assets, editing, reviews, and approvals.

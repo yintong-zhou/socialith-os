@@ -22,6 +22,11 @@ export const en = {
   competitor: 'A competitor is anyone who already speaks to the people you want to reach. Codex searches its web index, Claude Code the live web, and each comparison is saved in this workspace.',
   relevance: 'Direct: the same people with the same need. Adjacent: only a part is shared, for example the people.',
   comparisonUse: 'What it is for: Strategy and Ideas can use this comparison, so that the AI takes these competitors into account when it suggests how to stand out and what to post.',
+  usualViews: 'Put the views of the last 12 Reels in order, from the lowest to the highest, and take one of the two in the middle. Unlike the average, it does not move because of one Reel that did very well.',
+  noUsualViews: 'Do not enter the followers in its place. Without this figure the Reel is saved, but it stays out of the ranking.',
+  bands: 'Signal: at least 3 times the usual views. Above usual: from 1.5 to less than 3 times. Normal day: less than 1.5 times, as on any day of that account.',
+  signal: 'A signal says that a Reel stood out for its account. It does not say why, and the same opening can go differently for you.',
+  reelsUse: 'What it is for: in Ideas you can pick up to 10 ranked Reels, and the AI looks at how they open when it suggests what to post.',
   brand: 'Codex searches its web index, Claude Code the live web. The check is saved in your profile, so you find it from every workspace.'
 }
 
@@ -49,5 +54,10 @@ export const it: typeof en = {
   competitor: 'Un competitor è chiunque parli già alle persone che vuoi raggiungere. Codex cerca nel suo indice web, Claude Code sul web in tempo reale, e ogni confronto viene salvato in questo workspace.',
   relevance: 'Diretto: le stesse persone con lo stesso bisogno. Affine: in comune c’è solo una parte, per esempio le persone.',
   comparisonUse: 'A cosa serve: Strategia e Idee possono usare questo confronto, così l’AI tiene conto di questi competitor quando suggerisce come distinguerti e cosa pubblicare.',
+  usualViews: 'Metti in ordine le visualizzazioni degli ultimi 12 Reel, dalla più bassa alla più alta, e prendi una delle due in mezzo. A differenza della media, non si sposta per un solo Reel andato molto bene.',
+  noUsualViews: 'Non inserire i follower al loro posto. Senza questo numero il Reel viene salvato, ma resta fuori dalla classifica.',
+  bands: 'Segnale: almeno 3 volte le visualizzazioni abituali. Sopra il solito: da 1,5 a meno di 3 volte. Giorno normale: meno di 1,5 volte, come in un giorno qualsiasi di quell’account.',
+  signal: 'Un segnale dice che un Reel si è distinto per il suo account. Non dice perché, e a te la stessa apertura può andare diversamente.',
+  reelsUse: 'A cosa serve: in Idee puoi scegliere fino a 10 Reel della classifica, e l’AI guarda come si aprono quando suggerisce cosa pubblicare.',
   brand: 'Codex cerca nel suo indice web, Claude Code sul web in tempo reale. La verifica viene salvata nel tuo profilo, quindi la ritrovi da ogni workspace.'
 }
