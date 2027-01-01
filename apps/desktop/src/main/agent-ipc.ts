@@ -10,6 +10,7 @@ import type { AiStage } from '../shared/skills'
 import { IPC } from '../shared/ipc'
 import { brandInput } from '../shared/brand'
 import { competitorNiche } from '../shared/competitors'
+import { proposeIdeasRequest } from '../shared/research'
 import { CLI_PROVIDERS } from '../shared/ai-provider'
 import { aiDefaultsPatch, providerDefault, sectionChoice } from '../shared/ai-defaults'
 import { cliTurnOptions, createAiDefaults } from './services/ai-defaults'
@@ -352,11 +353,11 @@ export function registerAgent(
       return tracked(event.sender, turnId, 'brand', null, choice, (sessions) => researchBrand(store, sessions, turnId, brand, language, choice))
     })(event, ...input))
 
-  ipc.handle(IPC.proposeIdeas, (event, ...input) => createHandler(origins, z.tuple([z.uuid(), z.uuid(), z.enum(['en', 'it'])]),
-    (turnId, workspaceId, language) => {
+  ipc.handle(IPC.proposeIdeas, (event, ...input) => createHandler(origins, z.tuple([z.uuid(), z.uuid(), proposeIdeasRequest, z.enum(['en', 'it'])]),
+    (turnId, workspaceId, request, language) => {
       const choice = cliTurnOptions(sectionChoice(defaults.read(), 'research'))
       return tracked(event.sender, turnId, 'ideas', workspaceId, choice, (sessions, skills) =>
-        proposeIdeas(store, sessions, turnId, workspaceId, language, skills, choice), 'ideas')
+        proposeIdeas(store, sessions, turnId, workspaceId, request, language, skills, choice), request.period === null ? 'ideas' : 'trends')
     })(event, ...input))
 
   ipc.handle(IPC.readAiDefaults, createHandler(origins, z.tuple([]), () => defaults.read()))

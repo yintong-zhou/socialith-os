@@ -52,6 +52,12 @@ it('keeps the first 20 valid rows when Codex returns more', async () => {
   expect(result.status === 'completed' && result.comparison.competitors.map((c) => c.name)).toEqual(rows.slice(0, 20).map((r) => r.name))
 })
 
+it('drops rows with hidden characters, because later prompts read them', async () => {
+  const rows = [{ ...row, name: 'Hidden \u202E name' }, { ...row, name: 'Two\nlines' }, { ...row, name: 'Hidden offer', offer: 'Guides\u{E0041}' }, row]
+  const result = await researchCompetitors(store, provider(JSON.stringify({ competitors: rows })), crypto.randomUUID(), workspace, 'Work', 'en')
+  expect(result.status === 'completed' && result.comparison.competitors.map(({ name }) => name)).toEqual([row.name])
+})
+
 it('does not save unsourced, malformed, empty or interrupted responses', async () => {
   const valid = JSON.stringify({ competitors: [row] })
   const cases = [

@@ -51,7 +51,8 @@ flowchart TD
 
 ```text
 Field Notes / Research            [Ideas]  [Competitors]  [Product name]
-AI idea proposals                                       [Propose ideas]
+AI idea proposals
+[Period ▾]  [Competitors to take into account ▾]        [Propose ideas]
 Your ideas                                     [Add an idea by hand]
 [Search ideas__________________]  [Niche ▾]  [Status ▾]
 

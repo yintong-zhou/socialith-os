@@ -3,7 +3,8 @@ import type { ContentFormat } from '../../shared/studio'
 
 // The rules AI prompts take from pinned skills, condensed in our own words (docs/SKILL_SPEC.md, section 6). No skill file is loaded into
 // a prompt. Each set names the commit it was written from: after a re-pin a test fails until the set is reviewed against the new text.
-// Left out on purpose: posting quotas, which the brief decides, and claims about reach.
+// Left out on purpose: posting quotas, which the brief decides, claims about reach, and the parts of ig-viral that browse Instagram, run
+// yt-dlp or read hooks.json.
 
 type RuleSet<Rules> = { commit: string; rules: Rules }
 
@@ -14,6 +15,16 @@ const planRules = {
     'Vary what the posts do: proof (something that happened, with a number), teach (one thing to do today), opinion (a position some will reject), story (a scene with a cost), offer (what the account sells). Teach and opinion most often, offer least, never the same one twice in a row. The cadence of the brief still decides how many posts.',
     "Proof, story and offer need the operator's own facts: the angle says which fact to bring and never invents one.",
     'Unless the brief or the existing slots suggest other times, use hours when the audience is awake and not at work: early evening for consumers, early morning for businesses.'
+  ]
+}
+
+/** How to read what spreads. The limits on facts are in the prompt itself, so they stay when the skill is off. */
+const viralRules = {
+  trends: [
+    'A raw view count is not evidence. Prefer a source that compares a post with what its account usually gets, and quote both figures.',
+    'One example is not a pattern: when the source says how many posts or accounts it looked at, the evidence says it too.',
+    'Look also at neighbouring niches with the same audience, where formats appear first.',
+    "Take the structure of what spreads (opening, format, length), never its wording or script. Each idea is this account's own version, not \"make one like this\"."
   ]
 }
 
@@ -46,6 +57,7 @@ const plainWriting = (contractions: string, phrases: string, patterns: string): 
 
 export const SKILL_RULES = {
   'ig-plan': { commit: 'd03c56bb598be770c60b201f94237e5d1a4268a6', rules: planRules },
+  'ig-viral': { commit: 'd03c56bb598be770c60b201f94237e5d1a4268a6', rules: viralRules },
   'ig-caption': { commit: 'd03c56bb598be770c60b201f94237e5d1a4268a6', rules: captionRules },
   'ig-reel': { commit: 'd03c56bb598be770c60b201f94237e5d1a4268a6', rules: reelRules },
   'ig-carousel': { commit: 'd03c56bb598be770c60b201f94237e5d1a4268a6', rules: carouselRules },

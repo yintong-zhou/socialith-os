@@ -40,7 +40,7 @@ function readBrief(db: Reader, workspaceId: string): NicheBrief | null {
 }
 
 /** The rows of a comparison saved in this workspace; a comparison of another workspace is refused. */
-function readCompetitors(db: Reader, workspaceId: string, comparisonId: string | null): Competitor[] {
+export function readCompetitors(db: Reader, workspaceId: string, comparisonId: string | null): Competitor[] {
   if (comparisonId === null) return []
   const row = db.select({ competitors: comparisons.competitors }).from(comparisons)
     .where(and(eq(comparisons.id, comparisonId), eq(comparisons.workspaceId, workspaceId))).get()
@@ -169,10 +169,12 @@ export function readAssessment(answer: string, competitors: readonly Competitor[
 }
 
 const clip = (value: string) => value.length > 160 ? value.slice(0, 159) + '…' : value
+/** Evidence and source stay out: they say how a row was found, not what the account does. */
+export const competitorForPrompt = ({ name, relevance, audience, offer }: Competitor) => ({ name, relevance, audience: clip(audience), offer: clip(offer) })
 
 /** Drops competitor rows from the end until the prompt fits the turn limit. The brief's bounds leave room for it alone. */
 function fit(build: (rows: object[]) => string, competitors: readonly Competitor[]): string {
-  const rows = competitors.map(({ name, relevance, audience, offer }) => ({ name, relevance, audience: clip(audience), offer: clip(offer) }))
+  const rows = competitors.map(competitorForPrompt)
   let prompt = build(rows)
   while (prompt.length > MAX_PROMPT_LENGTH && rows.length) {
     rows.pop()

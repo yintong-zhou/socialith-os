@@ -137,13 +137,14 @@ Prompts follow the editorial rules of the pinned skills, condensed in our own wo
 
 | Stage | Skills, in order | Run today |
 | --- | --- | --- |
-| Content ideas | `ig-plan` | Idea proposals |
+| Content ideas | `ig-plan` | Idea proposals without a period |
+| Content ideas of a recent period | `ig-viral`, `ig-plan` | Idea proposals with a period |
 | Editorial plan | `ig-plan` | Plan proposal |
 | Title, description, hashtags | `ig-caption`, `ig-human` | Content fields |
 | Carousel slides | `ig-carousel`, `ig-human` | Scenes and slides ([YIN-81](https://linear.app/yintong/issue/YIN-81)) |
 | Reel scenes and script | `ig-reel`, `ig-human` | Scenes and slides (YIN-81) |
 
-- **Rules.** Each set is in [rules.ts](../apps/desktop/src/main/skills/rules.ts) with the skill and the commit it was written from. A test fails when the pinned commit changes, until the set is reviewed (section 3). No skill file is loaded into a prompt, `ig-viral` step 2 stays barred and `hooks.json` is not used.
+- **Rules.** Each set is in [rules.ts](../apps/desktop/src/main/skills/rules.ts) with the skill and the commit it was written from. A test fails when the pinned commit changes, until the set is reviewed (section 3). No skill file is loaded into a prompt, `ig-viral` step 2 stays barred and `hooks.json` is not used. From `ig-viral` the prompt takes how to judge a source (a figure against what the account usually gets, and the size of the sample) and what to take from it (the structure, never the wording). The signals come from a web search, not from Instagram, and the app ranks nothing: that needs rows the operator collects and the port of `swipe.py`.
 - **One run.** The skills of a stage apply in one prompt, in order. `ig-human` is not a second AI call.
 - **Format and language.** The first line of a caption is the hook and opens on the most surprising fact of the brief, except for a Reel, whose video already has a hook. The plain writing rules exist for English and for Italian.
 - **Left out on purpose.** The posting quotas of `ig-plan`, because the cadence comes from the brief, and every claim about reach. Upstream's `{{your number}}` placeholders, because the renderer would print them.

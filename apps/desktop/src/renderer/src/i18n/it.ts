@@ -284,7 +284,7 @@ export const it: Messages = {
   research: {
     section: 'Sezioni di Ricerca',
     sections: { ideas: 'Idee', competitors: 'Competitor', brand: 'Nome del prodotto' },
-    about: 'Trova di cosa parlare. Idee propone post a partire dalla tua strategia e conserva quelli che salvi. Competitor mostra chi parla già al tuo pubblico. Nome del prodotto controlla un nome prima che lo usi.',
+    about: 'Trova di cosa parlare. Idee propone post a partire dalla tua strategia e da una ricerca sul web, e conserva quelli che salvi. Competitor mostra chi parla già al tuo pubblico. Nome del prodotto controlla un nome prima che lo usi.',
     addIdea: 'Aggiungi un’idea a mano',
     title: 'Titolo dell’idea',
     source: 'URL della fonte',
@@ -314,21 +314,33 @@ export const it: Messages = {
     retry: 'Riprova',
     proposals: {
       heading: 'Proposte di idee con AI', run: 'Proponi idee',
-      hint: 'L’AI propone post a partire dalla tua strategia, ognuno con una fonte da controllare. Nulla viene salvato finché non salvi un’idea.',
+      hint: 'L’AI propone post a partire dalla tua strategia, ognuno con una fonte da controllare. Con un periodo riporta anche cosa si sta diffondendo nella tua nicchia secondo pagine web recenti. Nulla viene salvato finché non salvi un’idea.',
+      period: 'Periodo', lastDays: (days: number): string => `Ultimi ${days} giorni`, noPeriod: 'Nessun limite di tempo',
+      indexHint: 'Codex cerca in un indice che può essere indietro di alcuni giorni. Un modello di Claude Code cerca in tempo reale, quindi in un periodo breve può trovare di più.',
+      comparison: 'Competitor da tenere presenti', noComparison: 'Nessuno',
+      noSavedComparison: 'Ancora nessuno salvato. Una ricerca nella scheda Competitor aiuta le idee a distinguersi.',
       sentBrief: (niche: string): string => `La tua strategia: ${niche} (pubblico, posizionamento e pilastri)`,
       sentIdeas: (count: number): string => count === 0 ? 'Nessun titolo: questo workspace non ha ancora idee'
         : `Titoli delle idee già presenti, anche archiviate: ${count}, per non riproporle. Se non ci stanno tutti, i più vecchi restano fuori`,
+      sentCompetitors: (count: number): string => `I competitor selezionati: al massimo ${count}, prima quelli diretti, con nome, pertinenza, pubblico e offerta. I testi lunghi vengono accorciati`,
+      sentPeriod: (days: number): string => `Il periodo: ultimi ${days} giorni, con la prima e l’ultima data`,
+      trends: (days: number, count: number): string => `Segnali dal web, ultimi ${days} giorni (${count})`,
+      trendsHint: 'Quello che riportano pagine web recenti, non i risultati dei post su Instagram. I segnali non vengono salvati: li perdi con la prossima ricerca completata o se chiudi l’app.',
+      pageDate: (date: string): string => `Data della pagina, letta dall’AI: ${date}`,
+      noRecentResults: (days: number): string => `Nessuna idea nuova e nessun segnale con una fonte degli ultimi ${days} giorni. Prova ${days < 30 ? 'con un periodo più lungo o ' : ''}senza limite di tempo, oppure rivedi la strategia.`,
       results: (count: number): string => `Idee proposte dall’AI da verificare (${count})`,
-      resultsHint: 'Apri la fonte prima di salvare. Le proposte non si basano su dati di Instagram e si perdono se chiudi l’app. Salva o scarta tutte le proposte per chiederne altre.',
+      resultsHint: 'Apri la fonte prima di salvare. Le proposte vengono da pagine web e non misurano i risultati dei post su Instagram. Si perdono se chiudi l’app. Salva o scarta tutte le proposte per chiederne altre.',
       kinds: { teach: 'Insegnamento', opinion: 'Opinione', proof: 'Prova', story: 'Storia', offer: 'Offerta' },
       ownFacts: 'Richiede fatti tuoi: l’AI non può conoscerli.',
-      edit: 'Modifica', doneEditing: 'Chiudi modifica', discard: 'Scarta', discardAll: 'Scarta tutte',
+      edit: 'Modifica', doneEditing: 'Chiudi modifica', discard: 'Scarta', discardAll: 'Scarta tutto',
       saved: (count: number): string => count === 1 ? '1 idea salvata: la trovi qui sotto, in Le tue idee.' : `${count} idee salvate: le trovi qui sotto, in Le tue idee.`,
       linkFailed: 'Non è stato possibile aprire la pagina. Riprova.',
       outcomes: {
         no_brief: 'Questo workspace non ha ancora una strategia. All’AI serve per proporre idee: dice di cosa parla il profilo e a chi si rivolge. Parti da lì, poi torna qui.',
         no_go: 'Hai segnato questa strategia come No-go, cioè da non seguire, quindi l’AI non propone idee da qui. Apri Strategia per cambiare l’argomento o la decisione.',
         no_results: 'Nessuna idea nuova con una fonte. Riprova più tardi o rivedi la strategia.',
+        only_trends: 'Da questa ricerca non è uscita nessuna idea nuova, solo i segnali qui sotto.',
+        only_ideas: 'Questa ricerca non ha trovato segnali con una fonte nel periodo scelto.',
         invalid_result: 'Il modello non ha restituito idee utilizzabili dalla ricerca web. Riprova.',
         timed_out: 'La ricerca ha superato i cinque minuti. Riprova.',
         error: 'Impossibile completare la richiesta.'
@@ -414,6 +426,7 @@ export const it: Messages = {
     },
     uses: {
       planning: 'Le proposte di idee e i piani dell’AI seguono le sue regole.',
+      trends: 'Le proposte di idee con un periodo seguono le sue regole.',
       copy: 'L’AI segue le sue regole per titoli, descrizioni e hashtag. Content Studio ha anche controlli locali ricavati da questa skill.',
       slides: 'L’AI segue le sue regole per i testi delle slide.',
       reel: 'L’AI segue le sue regole per scene e script dei Reel. Content Studio ha anche controlli locali ricavati da questa skill.',
@@ -427,7 +440,8 @@ export const it: Messages = {
       'ig-caption': 'come costruire prima riga, testo, richiesta e hashtag',
       'ig-reel': 'l’aggancio iniziale, un’idea per scena e un finale che riporta all’inizio',
       'ig-carousel': 'la copertina, un’idea per slide e un riepilogo che sta in piedi da solo',
-      'ig-human': 'scrittura semplice, senza frasi fatte'
+      'ig-human': 'scrittura semplice, senza frasi fatte',
+      'ig-viral': 'come giudicare un risultato rispetto a quelli abituali dell’account e prendere la struttura, non le parole'
     },
     details: (count: number): string => count === 0 ? 'Descrizione' : `Descrizione e restrizioni (${count})`,
     restrictionTexts: {

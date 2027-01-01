@@ -2,6 +2,7 @@ import { desc, eq } from 'drizzle-orm'
 import { z } from 'zod'
 import { competitorNiche, competitorOutput, competitorRow, MAX_COMPETITORS, type ComparisonResult } from '../../shared/competitors'
 import type { CliProvider } from '../../shared/ai-provider'
+import { line, text } from '../../shared/niche'
 import { normalizeResearchText } from '../../shared/research'
 import type { createAgentSessions } from '../agents/sessions'
 import { externalUrl } from '../ipc'
@@ -11,9 +12,10 @@ import { logProviderOutcome } from './app-log'
 import { getWorkspace } from './drafts'
 
 const fields = { id: comparisons.id, niche: comparisons.niche, createdAt: comparisons.createdAt, competitors: comparisons.competitors }
-const description = z.string().trim().min(1).max(1000)
+/** Later prompts read these rows, so they follow the rules for model text: no control, bidi or tag characters. */
+const description = text(1000)
 export const candidate = competitorRow.extend({
-  name: z.string().trim().min(1).max(160), audience: description, evidence: description, offer: description,
+  name: line(160), audience: description, evidence: description, offer: description,
   sourceUrl: externalUrl.refine((value) => z.regexes.domain.test(new URL(value).hostname))
 })
 export type Sessions = Pick<ReturnType<typeof createAgentSessions>, 'start'>

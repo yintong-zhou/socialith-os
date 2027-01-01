@@ -4,7 +4,8 @@ export const en = {
   niche: 'A niche is one topic for one group of people. “Quick dinners for students” is a niche, “food” is too broad.',
   fromStrategy: 'The field starts from the niche of your strategy, and you can change it.',
   verify: 'The AI can misread a page. Open the source and check what it says, with more care when the AI only suggested the link.',
-  proposals: 'The AI reads your strategy and looks for sources on the web: Codex in its index, Claude Code live. It searches for topics, not for how posts perform on Instagram.',
+  proposals: 'The AI reads your strategy and looks for sources on the web: Codex in its index, Claude Code live. With a period it also looks for what recent pages say is spreading, and with competitors for what those accounts leave out. It does not measure how posts perform on Instagram.',
+  trends: 'This is what dated web pages report. The date and the numbers are what the AI read on the page, so check them on the source. It does not measure how posts perform on Instagram.',
   kindsLabel: 'Kinds of idea',
   kinds: {
     teach: 'one thing people can do today.', opinion: 'a position that some will reject.', proof: 'something that happened, with a number.',
@@ -20,7 +21,7 @@ export const en = {
   evidence: 'What the source says that is worth a post: a fact, a number, a common question. The AI can read it when it writes the post, so keep to what the source says.',
   competitor: 'A competitor is anyone who already speaks to the people you want to reach. Codex searches its web index, Claude Code the live web, and each comparison is saved in this workspace.',
   relevance: 'Direct: the same people with the same need. Adjacent: only a part is shared, for example the people.',
-  comparisonUse: 'What it is for: Strategy can use this comparison, so that the AI takes these competitors into account when it suggests how to stand out.',
+  comparisonUse: 'What it is for: Strategy and Ideas can use this comparison, so that the AI takes these competitors into account when it suggests how to stand out and what to post.',
   brand: 'Codex searches its web index, Claude Code the live web. The check is saved in your profile, so you find it from every workspace.'
 }
 
@@ -30,7 +31,8 @@ export const it: typeof en = {
   niche: 'Una nicchia è un argomento per un gruppo di persone. “Cene veloci per studenti” è una nicchia, “cucina” è troppo ampio.',
   fromStrategy: 'Il campo parte dalla nicchia della tua strategia e puoi cambiarlo.',
   verify: 'L’AI può leggere male una pagina. Apri la fonte e controlla cosa dice, con più attenzione quando il link è solo suggerito dall’AI.',
-  proposals: 'L’AI legge la tua strategia e cerca fonti sul web: Codex nel suo indice, Claude Code in tempo reale. Cerca argomenti, non i risultati dei post su Instagram.',
+  proposals: 'L’AI legge la tua strategia e cerca fonti sul web: Codex nel suo indice, Claude Code in tempo reale. Con un periodo cerca anche cosa si sta diffondendo secondo pagine recenti, e con dei competitor cosa quegli account lasciano scoperto. Non misura i risultati dei post su Instagram.',
+  trends: 'È quello che riportano pagine web con una data. La data e i numeri sono quelli che l’AI ha letto nella pagina, quindi controllali sulla fonte. Non misura i risultati dei post su Instagram.',
   kindsLabel: 'Tipi di idea',
   kinds: {
     teach: 'una cosa che si può fare oggi stesso.', opinion: 'una posizione che qualcuno rifiuterà.', proof: 'qualcosa che è successo, con un numero.',
@@ -46,6 +48,6 @@ export const it: typeof en = {
   evidence: 'Cosa dice la fonte che merita un post: un fatto, un numero, una domanda frequente. L’AI può leggerlo quando scrive il post, quindi attieniti a quello che dice la fonte.',
   competitor: 'Un competitor è chiunque parli già alle persone che vuoi raggiungere. Codex cerca nel suo indice web, Claude Code sul web in tempo reale, e ogni confronto viene salvato in questo workspace.',
   relevance: 'Diretto: le stesse persone con lo stesso bisogno. Affine: in comune c’è solo una parte, per esempio le persone.',
-  comparisonUse: 'A cosa serve: Strategia può usare questo confronto, così l’AI tiene conto di questi competitor quando suggerisce come distinguerti.',
+  comparisonUse: 'A cosa serve: Strategia e Idee possono usare questo confronto, così l’AI tiene conto di questi competitor quando suggerisce come distinguerti e cosa pubblicare.',
   brand: 'Codex cerca nel suo indice web, Claude Code sul web in tempo reale. La verifica viene salvata nel tuo profilo, quindi la ritrovi da ogni workspace.'
 }

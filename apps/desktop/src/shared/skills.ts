@@ -3,8 +3,8 @@ import type { CliProvider } from './ai-provider'
 // Settings › Skills (YIN-79). Names and descriptions come from skill files: untrusted text, shown as plain text only.
 
 export type SkillStage = 'research' | 'plan' | 'copy' | 'carousel' | 'reel' | 'story' | 'community' | 'analytics' | 'profile'
-/** The prompts that carry the rules of a skill today. All but `planning` and `slides` also have local checks ported to TypeScript. */
-export type SkillUse = 'planning' | 'copy' | 'slides' | 'reel' | 'writing'
+/** The prompts that carry the rules of a skill today. All but `planning`, `trends` and `slides` also have local checks ported to TypeScript. */
+export type SkillUse = 'planning' | 'trends' | 'copy' | 'slides' | 'reel' | 'writing'
 
 /** The content stages each pinned skill is for, and its use in the app. A test fails when a pinned skill has no entry. */
 export const SKILL_ROLES: Partial<Record<string, { stages: SkillStage[]; use?: SkillUse }>> = {
@@ -20,7 +20,7 @@ export const SKILL_ROLES: Partial<Record<string, { stages: SkillStage[]; use?: S
   'ig-reply': { stages: ['community'] },
   'ig-repurpose': { stages: ['copy'] },
   'ig-story': { stages: ['story'] },
-  'ig-viral': { stages: ['research'] }
+  'ig-viral': { stages: ['research'], use: 'trends' }
 }
 
 export type SkillRef = { sourceId: string; skillName: string }
@@ -28,10 +28,11 @@ export type SkillRef = { sourceId: string; skillName: string }
 export const INSTAGRAM_SKILLS = 'instagram-agent-skill'
 /**
  * The skills of each kind of AI writing, in the order their rules apply (YIN-80). Fixed: no AI picks a skill. `caption` is title,
- * description and hashtags in every format. `carousel` is the text of the slides, `reel` the text of the scenes and the script (YIN-81).
+ * description and hashtags in every format. `trends` is an idea proposal limited to a recent period. `carousel` is the text of the slides, `reel` the text of the scenes and the script (YIN-81).
  */
 export const STAGE_SKILLS = {
   ideas: ['ig-plan'],
+  trends: ['ig-viral', 'ig-plan'],
   plan: ['ig-plan'],
   caption: ['ig-caption', 'ig-human'],
   carousel: ['ig-carousel', 'ig-human'],

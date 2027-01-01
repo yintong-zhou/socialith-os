@@ -284,7 +284,7 @@ export const en = {
   research: {
     section: 'Research sections',
     sections: { ideas: 'Ideas', competitors: 'Competitors', brand: 'Product name' },
-    about: 'Find what to talk about. Ideas suggests posts from your strategy and keeps the ones you save. Competitors shows who already speaks to your audience. Product name checks a name before you use it.',
+    about: 'Find what to talk about. Ideas suggests posts from your strategy and a web search, and keeps the ones you save. Competitors shows who already speaks to your audience. Product name checks a name before you use it.',
     addIdea: 'Add an idea by hand',
     title: 'Idea title',
     source: 'Source URL',
@@ -314,12 +314,22 @@ export const en = {
     retry: 'Try again',
     proposals: {
       heading: 'AI idea proposals', run: 'Propose ideas',
-      hint: 'The AI suggests posts from your strategy, each with a source to check. Nothing is saved until you save an idea.',
+      hint: 'The AI suggests posts from your strategy, each with a source to check. With a period it also reports what recent web pages say is spreading in your niche. Nothing is saved until you save an idea.',
+      period: 'Period', lastDays: (days: number): string => `Last ${days} days`, noPeriod: 'No time limit',
+      indexHint: 'Codex searches an index that can be days behind. A Claude Code model searches live, so it can find more in a short period.',
+      comparison: 'Competitors to take into account', noComparison: 'None',
+      noSavedComparison: 'None saved yet. A search in the Competitors tab helps the ideas stand out.',
       sentBrief: (niche: string): string => `Your strategy: ${niche} (audience, positioning and pillars)`,
       sentIdeas: (count: number): string => count === 0 ? 'No titles: this workspace has no ideas yet'
         : `Titles of the existing ideas, archived ones too: ${count}, so they are not proposed again. If they do not all fit, the oldest are left out`,
+      sentCompetitors: (count: number): string => `The selected competitors: at most ${count}, direct ones first, with name, relevance, audience and offer. Long texts are shortened`,
+      sentPeriod: (days: number): string => `The period: last ${days} days, with the first and the last date`,
+      trends: (days: number, count: number): string => `Signals from the web, last ${days} days (${count})`,
+      trendsHint: 'What recent web pages report, not how posts perform on Instagram. Signals are not saved: the next completed search or closing the app removes them.',
+      pageDate: (date: string): string => `Page date, as read by the AI: ${date}`,
+      noRecentResults: (days: number): string => `No new idea and no signal with a source from the last ${days} days. Try ${days < 30 ? 'a longer period or ' : ''}no time limit, or review the strategy.`,
       results: (count: number): string => `Ideas proposed by AI, to verify (${count})`,
-      resultsHint: 'Open the source before you save. Proposals are not based on Instagram data, and they are lost if you close the app. Save or discard all of them to ask for more.',
+      resultsHint: 'Open the source before you save. Proposals come from web pages and do not measure how posts perform on Instagram. They are lost if you close the app. Save or discard all of them to ask for more.',
       kinds: { teach: 'Teach', opinion: 'Opinion', proof: 'Proof', story: 'Story', offer: 'Offer' },
       ownFacts: 'Needs your own facts: the AI cannot know them.',
       edit: 'Edit', doneEditing: 'Close editing', discard: 'Discard', discardAll: 'Discard all',
@@ -329,6 +339,8 @@ export const en = {
         no_brief: 'This workspace has no strategy yet. The AI needs one to suggest ideas: it says what the profile is about and who it is for. Start there, then come back.',
         no_go: 'You marked this strategy No-go, which means not to follow it, so the AI does not suggest ideas from it. Open Strategy to change the topic or the decision.',
         no_results: 'No new idea with a source. Try again later or review the strategy.',
+        only_trends: 'No new idea came out of this search, only the signals below.',
+        only_ideas: 'This search found no signal with a source from the chosen period.',
         invalid_result: 'The model did not return usable ideas from a web search. Try again.',
         timed_out: 'The search took longer than five minutes. Try again.',
         error: 'The request could not be completed.'
@@ -414,6 +426,7 @@ export const en = {
     },
     uses: {
       planning: 'The idea proposals and the AI plans follow its rules.',
+      trends: 'The idea proposals with a period follow its rules.',
       copy: 'The AI follows its rules for titles, descriptions and hashtags. Content Studio also has local checks taken from it.',
       slides: 'The AI follows its rules for the text of carousel slides.',
       reel: 'The AI follows its rules for Reel scenes and scripts. Content Studio also has local checks taken from it.',
@@ -428,7 +441,8 @@ export const en = {
       'ig-caption': 'how the first line, the body, the request and the hashtags are built',
       'ig-reel': 'the hook, one idea per scene, and an ending that leads back to the start',
       'ig-carousel': 'the cover, one idea per slide, and a recap that stands on its own',
-      'ig-human': 'plain writing, without stock phrases'
+      'ig-human': 'plain writing, without stock phrases',
+      'ig-viral': 'how to judge a result against what the account usually gets, and to take the structure, not the words'
     },
     details: (count: number): string => count === 0 ? 'Description' : `Description and restrictions (${count})`,
     /** The registry is in English, so it needs no other text here. */
