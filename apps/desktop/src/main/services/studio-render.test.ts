@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { mkdtemp, readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -9,8 +10,10 @@ import * as assetStorage from '../storage/assets'
 import { openStore, type Store } from '../storage/store'
 import { logEvent } from './app-log'
 import { createDraft, ensureWorkspace } from './drafts'
+import { saveAiImage } from './image-generation'
 import { saveRecording } from './reel-voice'
 import { exportStudioPackage, prepareStudioPackage } from './studio'
+import { importStudioAsset } from './studio-media'
 import { createStudioRenderer } from './studio-render'
 
 vi.mock('../rendering/local-pilot', async (original) => ({
@@ -23,6 +26,7 @@ const input: StudioRenderInput = {
     { headline: 'First', body: 'First slide' }, { headline: 'Second', body: 'Second slide' }
   ]
 }
+const pixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0ioAAAAASUVORK5CYII=', 'base64')
 const importBatch = assetStorage.importAssets
 let directory: string
 let store: Store
@@ -170,4 +174,41 @@ it('puts a saved recording in the Reel, and the exported package names the synth
   await expect(render(ensureWorkspace(store, 'Other workspace').id, reel)).rejects.toMatchObject({ code: 'assetMissing' })
   await expect(render(workspaceId, { ...reel, voiceAssetId: asset!.id })).rejects.toMatchObject({ code: 'assetMissing' })
   expect(renderLocalMedia).toHaveBeenCalledOnce()
+})
+
+it('accepts an AI image as background, says so on the slides and in the package, and never takes a slide for one', async () => {
+  const aiImage = { provider: 'codex', model: 'gpt-synthetic', prompt: 'A lighthouse', source: null, onlyAi: true } as const
+  const image = (mark: number) => { const bytes = Buffer.from(pixel); bytes.writeUInt32BE(mark, 16); return bytes.toString('base64') }
+  const made = await saveAiImage(store, workspaceId, image(1), aiImage)
+  const changed = await saveAiImage(store, workspaceId, image(2), { ...aiImage, onlyAi: false })
+  const photo = join(directory, 'photo.png')
+  await writeFile(photo, Buffer.from(image(3), 'base64'))
+  const imported = await importStudioAsset(store, workspaceId, photo)
+  const render = createStudioRenderer(store, undefined)
+  const over = (assetId: string, type: 'generated' | 'owned') => render(workspaceId, { ...input, background: { assetId, rights: { type } } })
+
+  // Whoever declares "only AI" must be right about it.
+  for (const { id } of [changed!, imported]) await expect(over(id, 'generated')).rejects.toMatchObject({ code: 'renderBackgroundInvalid' })
+  expect(renderLocalMedia).not.toHaveBeenCalled()
+  const [slide] = await over(made!.id, 'generated')
+  expect(slide).toMatchObject({ origin: 'generated', aiBackground: true })
+  expect(slide).not.toHaveProperty('aiImage')
+  await expect(over(slide!.id, 'owned')).rejects.toMatchObject({ code: 'renderBackgroundInvalid' })
+
+  const draft = createDraft(store, workspaceId, { format: 'carousel', caption: 'Synthetic caption', assetIds: [slide!.id, made!.id] })
+  const provenance = { sourceAssetId: made!.id, rights: { type: 'generated' }, ai: true }
+  expect(draft.version.mediaProvenance?.[slide!.id]).toMatchObject(provenance)
+  const { folder } = await exportStudioPackage(store, await prepareStudioPackage(store, workspaceId, draft.id, draft.version.id), directory)
+  const { media } = JSON.parse(await readFile(join(directory, folder, 'manifest.json'), 'utf8')) as { media: unknown[] }
+  expect(media).toEqual([expect.objectContaining({ backgroundProvenance: expect.objectContaining(provenance) }), expect.objectContaining({ aiImage })])
+})
+
+it('keeps the record of an imported background as it was before AI images', async () => {
+  const photo = join(directory, 'photo.png')
+  await writeFile(photo, pixel)
+  const { id, sha256 } = await importStudioAsset(store, workspaceId, photo)
+  await createStudioRenderer(store, undefined)(workspaceId, { ...input, background: { assetId: id, rights: { type: 'owned' } } })
+  const record = { sourceAssetId: id, sourceSha256: sha256, sourceName: 'photo.png', rights: { type: 'owned' } }
+  expect(vi.mocked(renderLocalMedia).mock.calls[0]![0].background?.fingerprint)
+    .toBe('socialith-background-v1:' + createHash('sha256').update(JSON.stringify(record)).digest('hex'))
 })

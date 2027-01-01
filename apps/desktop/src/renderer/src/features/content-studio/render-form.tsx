@@ -75,7 +75,7 @@ export function RenderForm({
   const current = recording && reads(recording, texts) ? recording : undefined
   const locked = disabled || aiRunning || voiceRunning
   useKeepPage(filled)
-  const backgrounds = assets.filter(({ origin, mime }) => origin === 'imported' && isBackgroundMime(mime))
+  const backgrounds = assets.filter(({ origin, aiImage, mime }) => (origin === 'imported' || aiImage) && isBackgroundMime(mime))
   const rights = rightsType === 'licensed' ? { type: rightsType, reference } : { type: rightsType }
   const parsed = studioRenderInput.safeParse({
     format, template, topic, panels: panels.map(({ headline, body }) => ({ headline, body })),
@@ -156,6 +156,7 @@ export function RenderForm({
               <label htmlFor={`${fieldPrefix}-rights`}>{render.rightsDeclaration}</label>
               <NativeSelect id={`${fieldPrefix}-rights`} value={rightsType} required onChange={(event) => setRightsType(event.target.value)}>
                 <option value="">{render.chooseRights}</option>
+                {backgrounds.find(({ id }) => id === backgroundId)?.aiImage?.onlyAi && <option value="generated">{render.rights.generated}</option>}
                 <option value="owned">{render.rights.owned}</option>
                 <option value="licensed">{render.rights.licensed}</option>
               </NativeSelect>

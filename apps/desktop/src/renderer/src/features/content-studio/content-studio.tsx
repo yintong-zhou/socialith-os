@@ -9,11 +9,12 @@ import { NativeSelect } from '@/components/ui/native-select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { intlLocale, useI18n } from '@/i18n'
 import { postState, type EditorialEntry, type PostState } from '../../../../shared/editorial'
-import type { DraftFields, StudioDraft, StudioError, StudioLibrary, StudioResult, StudioVersion } from '../../../../shared/studio'
+import type { DraftFields, StudioAsset, StudioDraft, StudioError, StudioLibrary, StudioResult, StudioVersion } from '../../../../shared/studio'
 import type { PlanSlot } from '../../../../shared/plan'
 import type { ResearchReference } from '../../../../shared/research'
 import type { StudioRenderInput } from '../../../../shared/studio-render'
 import { SlotSummary, StateBadge } from '@/features/editorial/plan-slot'
+import { AiImagePanel } from './ai-image'
 import { AssetPanel } from './asset-panel'
 import { DraftForm } from './draft-form'
 import { PhonePreview } from './phone-preview'
@@ -146,10 +147,11 @@ function WorkspaceStudio({ workspaceId, workspaceName, refresh, ref, onReview, s
   const [status, setStatus] = useState('')
   const [continuation, setContinuation] = useState<(() => void) | null>(null)
   const [renderCount, setRenderCount] = useState(0)
-  /** The two AI panels report on their own, so neither clears the work of the other. */
+  /** The AI panels report on their own, so none clears the work of another. */
   const [textWork, setTextWork] = useState(false)
   const [sceneWork, setSceneWork] = useState(false)
-  const aiWork = textWork || sceneWork
+  const [imageWork, setImageWork] = useState(false)
+  const aiWork = textWork || sceneWork || imageWork
   const [scenesRunning, setScenesRunning] = useState(false)
   const [voiceRunning, setVoiceRunning] = useState(false)
   /** Changes with the draft being edited, not with its first save: that one must not end an AI run. */
@@ -289,10 +291,11 @@ function WorkspaceStudio({ workspaceId, workspaceName, refresh, ref, onReview, s
       if (result) setStatus(studio.exported(result.folder))
     })
   }
+  const addAsset = (added: StudioAsset): void => setLibrary((previous) => previous && {
+    ...previous, assets: [added, ...previous.assets.filter(({ id }) => id !== added.id)]
+  })
   const importAsset = (): void => {
-    void run('import', () => window.socialith.importStudioAsset(workspaceId)).then((result) => {
-      if (result) setLibrary((previous) => previous && { ...previous, assets: [result, ...previous.assets.filter(({ id }) => id !== result.id)] })
-    })
+    void run('import', () => window.socialith.importStudioAsset(workspaceId)).then((result) => { if (result) addAsset(result) })
   }
   const renderMedia = async (runId: string, input: StudioRenderInput): Promise<boolean> => {
     const generated = await run('render', () => window.socialith.renderStudioMedia(runId, workspaceId, input))
@@ -403,6 +406,11 @@ function WorkspaceStudio({ workspaceId, workspaceName, refresh, ref, onReview, s
           <AssetPanel key={`${viewing?.id ?? selection?.id ?? 'new'}:${renderCount}`} workspaceId={workspaceId} assets={library.assets}
             assetIds={activeFields.assetIds} onChange={(ids) => setFields({ ...fields, assetIds: ids })} onImport={importAsset}
             disabled={disabled} importing={pending === 'import'} readOnly={viewing !== null} previewRef={preview} />
+          {/* Apart from the media panel, which starts again with each save: that would end a run. */}
+          <div hidden={viewing !== null}>
+            <AiImagePanel key={editing} workspaceId={workspaceId} fields={fields} slot={slot} assets={library.assets} disabled={disabled}
+              onCreated={addAsset} onAttach={(id) => setFields((current) => ({ ...current, assetIds: [...current.assetIds, id] }))} onWork={setImageWork} />
+          </div>
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-3 border-t py-3">

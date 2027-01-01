@@ -28,6 +28,7 @@ export interface AssetInput {
   originalName?: string
   backgroundProvenance?: NonNullable<Asset['backgroundProvenance']>
   voice?: NonNullable<Asset['voice']>
+  aiImage?: NonNullable<Asset['aiImage']>
 }
 
 type AssetSource = { sourcePath: string; input: AssetInput | ((stagedPath: string) => Promise<AssetInput>) }

@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import type { SocialAccount } from './accounts'
+import type { AiImage } from './image-generation'
 import type { PlanSlot } from './plan'
 import type { ResearchReference } from './research'
 import type { BackgroundProvenance } from './studio-render'
@@ -55,6 +56,10 @@ export type StudioAsset = {
   origin: 'imported' | 'generated'
   /** Name of the ElevenLabs voice in this Reel. Absent without one. */
   syntheticVoice?: string
+  /** Set on an image made with AI. */
+  aiImage?: Pick<AiImage, 'prompt' | 'onlyAi'>
+  /** Slides or a Reel over an image made with AI. */
+  aiBackground?: true
 }
 export type StudioLibrary = {
   drafts: StudioDraft[]

@@ -2,7 +2,7 @@ import type { ChildProcessWithoutNullStreams } from 'node:child_process'
 import { EventEmitter } from 'node:events'
 import { PassThrough } from 'node:stream'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { DISABLED_FEATURES, MCP_TOKEN_VARIABLE, runCodexProtocol } from './codex-protocol'
+import { DISABLED_FEATURES, MAX_IMAGE_BYTES, MCP_TOKEN_VARIABLE, runCodexProtocol } from './codex-protocol'
 
 interface Message {
   id?: number
@@ -27,6 +27,7 @@ class FakeCodex extends EventEmitter {
   closeOnEnd = true
   sandbox = 'readOnly'
   webSearch = 'disabled'
+  features: Record<string, unknown> = {}
   models: unknown[] = []
   onModelList: (message: Message) => void = (message) => this.reply(message, { data: this.models, nextCursor: null })
 
@@ -57,7 +58,7 @@ class FakeCodex extends EventEmitter {
           forced_login_method: 'chatgpt',
           web_search: this.webSearch,
           cli_auth_credentials_store: 'keyring',
-          features: Object.fromEntries(DISABLED_FEATURES.map((feature) => [feature, false])),
+          features: { ...Object.fromEntries(DISABLED_FEATURES.map((feature) => [feature, false])), ...this.features },
           mcp_servers: this.mcpServers
         } })
         break
@@ -194,6 +195,14 @@ describe('Codex App Server protocol', () => {
     fake.webSearch = 'cached'
     expect(await run(fake)).toBe('configuration_rejected')
     expect(fake.requests.some((request) => request.method === 'turn/start')).toBe(false)
+  })
+
+  // Codex leaves out a feature that nobody set, and this one is on by default.
+  it.each([true, undefined])('rejects a turn when the profile can generate images (%s)', async (image_generation) => {
+    const fake = new FakeCodex()
+    fake.features = { image_generation }
+    expect(await run(fake)).toBe('configuration_rejected')
+    expect(fake.requests.some(({ method }) => method === 'thread/start')).toBe(false)
   })
 
   it('rejects a research turn with live search before sending the prompt', async () => {
@@ -432,6 +441,60 @@ describe('Codex App Server protocol', () => {
       }
       expect(await run(fake, attach ? { images: large } : {})).toBe(expected)
     }
+  })
+
+  describe('image turn', () => {
+    const attempt = async (items: object[], { image_generation = true as unknown, status = 'completed', structured = false } = {}) => {
+      const fake = new FakeCodex()
+      fake.features = { image_generation }
+      fake.onTurnStart = (request) => {
+        fake.reply(request, { turn: { id: turnId } })
+        for (const { owner = threadId, ...item } of items as { owner?: string }[]) {
+          const line = JSON.stringify({ method: 'item/completed', params: { threadId: owner, turnId, item: { type: 'imageGeneration', id: 'image-1', status: 'completed', ...item } } }) + '\n'
+          for (let start = 0; start < line.length; start += 64 * 1024) fake.stdout.write(line.slice(start, start + 64 * 1024))
+        }
+        fake.complete(status)
+      }
+      const onImage = vi.fn()
+      const onThread = vi.fn()
+      const result = await run(fake, structured ? { structured: { outputSchema: {}, webSearch: false, onAnswer: vi.fn() } } : { image: { onImage }, onThread })
+      return { result, images: onImage.mock.calls.map(([base64]) => base64 as string), thread: onThread.mock.calls[0]?.[0] as unknown, asked: fake.requests.some(({ method }) => method === 'turn/start') }
+    }
+
+    it('returns the image of its own thread in one long line, and names the thread', async () => {
+      // As long as the one Codex returned for a 1122 x 1402 PNG.
+      const result = 'A'.repeat(3_900_000)
+      expect(await attempt([{ result: 'foreign', owner: 'thread-2' }, { result, inputImages: [] }]))
+        .toEqual({ result: 'completed', images: [result], thread: threadId, asked: true })
+    })
+
+    it.each([false, undefined])('asks nothing when the profile reports the image tool as %s', async (image_generation) => {
+      expect(await attempt([{ result: 'AAAA' }], { image_generation: image_generation ?? null })).toMatchObject({ result: 'configuration_rejected', images: [], asked: false })
+    })
+
+    it('asks nothing when any other tool is on', async () => {
+      const fake = new FakeCodex()
+      fake.features = { image_generation: true, shell_tool: true }
+      expect(await run(fake, { image: { onImage: vi.fn() } })).toBe('configuration_rejected')
+    })
+
+    it('stops when Codex read an image file from this computer', async () => {
+      expect(await attempt([{ result: 'AAAA', inputImages: [{ path: 'C:\\private.png', sha256: 'x' }] }])).toMatchObject({ result: 'protocol_error', images: [] })
+    })
+
+    it('reports the usage limit of the plan, whatever the turn says, unless an image came after all', async () => {
+      const limit = { status: 'failed', failure: { type: 'usageLimitExceeded', limitId: 'images', resetsAt: null } }
+      for (const status of ['completed', 'failed']) expect((await attempt([limit], { status })).result).toBe('rate_limited')
+      expect(await attempt([limit, { result: 'AAAA' }])).toMatchObject({ result: 'completed', images: ['AAAA'] })
+    })
+
+    it('completes without an image when there is none, as with a file ID or a failure', async () => {
+      expect(await attempt([{ result: '', fileId: 'file-1' }, { status: 'failed', failure: null }])).toMatchObject({ result: 'completed', images: [] })
+    })
+
+    it('refuses a line beyond the largest image', async () => {
+      expect(await attempt([{ result: 'A'.repeat(Math.ceil(MAX_IMAGE_BYTES / 3) * 4 + 1024 * 1024) }])).toMatchObject({ result: 'protocol_error', images: [] })
+    })
   })
 
   it('stops on malformed output', async () => {

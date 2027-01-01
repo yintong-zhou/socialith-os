@@ -28,7 +28,7 @@ async function withSyntheticStore(check: (store: Store, root: string) => Promise
   }
 }
 
-it.skipIf(!executable).each(['chat', 'research'])('validates the installed CLI in %s mode before sign-in', async (mode) => {
+it.skipIf(!executable).each(['chat', 'research', 'image'])('validates the installed CLI in %s mode before sign-in', async (mode) => {
   await withSyntheticStore(async (store, root) => {
     const workspace = ensureWorkspace(store, 'Synthetic workspace')
     const onText = vi.fn()
@@ -36,7 +36,7 @@ it.skipIf(!executable).each(['chat', 'research'])('validates the installed CLI i
       store,
       { executable: executable!, codexHome: join(root, 'codex') },
       { workspaceId: workspace.id, mcpTools: mode === 'chat' ? ['get_workspace'] : [], timeoutMs: 10_000 },
-      { onText, structured: mode === 'research' ? { outputSchema: {}, webSearch: true, onSearch: vi.fn(), onAnswer: vi.fn() } : undefined }
+      { onText, structured: mode === 'research' ? { outputSchema: {}, webSearch: true, onSearch: vi.fn(), onAnswer: vi.fn() } : undefined, image: mode === 'image' ? { onImage: vi.fn() } : undefined }
     )
 
     expect(status).toBe('authentication_required')

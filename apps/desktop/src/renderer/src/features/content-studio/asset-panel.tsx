@@ -9,7 +9,7 @@ import { cn } from '@/lib/utils'
 import { MAX_DRAFT_ASSETS, type StudioAsset } from '../../../../shared/studio'
 import { useMediaPreview } from './use-media-preview'
 
-function MediaView({ workspaceId, asset }: { workspaceId: string; asset: StudioAsset }) {
+export function MediaView({ workspaceId, asset }: { workspaceId: string; asset: StudioAsset }) {
   const { m: { studio } } = useI18n()
   const { preview, error, fail } = useMediaPreview(workspaceId, asset.id)
 
@@ -90,6 +90,9 @@ export function AssetPanel({ workspaceId, assets, assetIds, onChange, onImport, 
               )
             })}
           </ol>
+          {/* The review dialog shows this panel too, so whoever approves the post reads it. */}
+          {assets.some(({ id, aiImage, aiBackground }) => assetIds.includes(id) && (aiImage || aiBackground)) &&
+            <p className="mt-2 text-caption text-text-secondary">{studio.aiImage.labelReminder}</p>}
         </section>
       )}
       {!readOnly && (
@@ -119,6 +122,8 @@ export function AssetPanel({ workspaceId, assets, assetIds, onChange, onImport, 
                         <span className="block text-caption text-text-muted">
                           {asset.mime} · {studio.assetSize(numbers.format(asset.size / 1_000_000))} · {studio.assetOrigins[asset.origin]}
                         </span>
+                        {asset.aiImage && <span className="block truncate text-caption text-text-muted" data-tooltip={asset.aiImage.prompt}>{studio.aiImage.madeFrom(asset.aiImage.prompt)}</span>}
+                        {asset.aiBackground && <span className="block text-caption text-text-muted">{studio.render.aiBackground}</span>}
                         {asset.syntheticVoice && <span className="block text-caption text-text-muted">{studio.reelVoice.inReel(asset.syntheticVoice)}</span>}
                       </span>
                     </button>

@@ -9,6 +9,7 @@ import type { Competitor } from '../../shared/competitors'
 import { METRIC_QUALITIES, METRIC_SOURCES, METRICS, MISSING_REASONS, SNAPSHOT_WINDOWS } from '../../shared/publications'
 import { NICHE_DECISIONS, type NicheAssessment, type NicheFormat } from '../../shared/niche'
 import { CONTENT_FORMATS, PLATFORMS } from '../../shared/studio'
+import type { AiImage } from '../../shared/image-generation'
 import type { BackgroundProvenance } from '../../shared/studio-render'
 import type { ReelVoiceSource, VoiceRecording } from '../../shared/voice'
 
@@ -127,6 +128,8 @@ export const assets = sqliteTable(
     backgroundProvenance: text('background_provenance', { mode: 'json' }).$type<BackgroundProvenance>(),
     /** Synthetic voice (YIN-81): the recording on an audio asset, its source on a Reel that uses it. */
     voice: text('voice', { mode: 'json' }).$type<VoiceRecording | ReelVoiceSource>(),
+    /** Only on an image made with AI (YIN-76), not on the slides that use it: those name it in `backgroundProvenance`. */
+    aiImage: text('ai_image', { mode: 'json' }).$type<AiImage>(),
     createdAt: createdAt()
   },
   (table) => [

@@ -1,0 +1,1 @@
+ALTER TABLE `assets` ADD `ai_image` text;

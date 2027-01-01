@@ -1,12 +1,14 @@
 import { execFile, spawn } from 'node:child_process'
-import { mkdir, mkdtemp, rmdir } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, rmdir, unlink } from 'node:fs/promises'
 import { isAbsolute, join } from 'node:path'
 import { z } from 'zod'
 import { mcpTool } from '../mcp/access'
 import { startMcpServer } from '../mcp/http'
 import { getWorkspace } from '../services/drafts'
 import type { Store } from '../storage/store'
-import { DISABLED_FEATURES, MCP_TOKEN_VARIABLE, runCodexProtocol, type CodexTurnStatus, type StructuredTurn } from './codex-protocol'
+import {
+  DISABLED_FEATURES, IMAGE_FEATURE, MCP_TOKEN_VARIABLE, runCodexProtocol, type CodexTurnStatus, type ImageTurn, type StructuredTurn
+} from './codex-protocol'
 import { codexEffort, codexModelId, type CodexModel } from '../../shared/content-fields'
 import type { AgentAccount } from '../../shared/agent'
 import type { ReportStep } from '../../shared/activity'
@@ -42,13 +44,14 @@ interface TurnObserver {
   onText: (delta: string) => void
   signal?: AbortSignal
   structured?: StructuredTurn
+  image?: ImageTurn
   onModels?: (models: CodexModel[]) => void
   onStep?: ReportStep
 }
 
-const serverArgs = [
+const serverArgs = (image: boolean): string[] => [
   'app-server', '--listen', 'stdio://',
-  ...DISABLED_FEATURES.flatMap((feature) => ['--disable', feature]),
+  ...DISABLED_FEATURES.flatMap((feature) => [image && feature === IMAGE_FEATURE ? '--enable' : '--disable', feature]),
   '-c', 'agents.enabled=false',
   '-c', 'skills.include_instructions=false',
   '-c', 'shell_environment_policy.inherit="none"',
@@ -82,17 +85,30 @@ export function readCodexLogin(executable: string, env: NodeJS.ProcessEnv, keyri
   })
 }
 
+/**
+ * Codex keeps a copy of every image, also of a turn that was cancelled. Its folder has the name of the thread, which belongs to this
+ * turn alone: the path is built here, never taken from what Codex reports, and anything unexpected in it stays.
+ */
+async function removeSavedImages(codexHome: string, threadId: string): Promise<void> {
+  if (!/^[\w-]+$/.test(threadId)) return
+  const folder = join(codexHome, 'generated_images', threadId)
+  for (const file of await readdir(folder, { withFileTypes: true })) {
+    if (file.isFile() && file.name.endsWith('.png')) await unlink(join(folder, file.name))
+  }
+  await rmdir(folder)
+}
+
 /** Main-process entry point. The caller supplies the authorized workspace, if the turn has one, and requests each turn. */
 export async function runWorkspaceCodexTurn(
   store: Store,
   settings: Settings,
   input: TurnInput,
-  { onText, signal, structured, onModels, onStep }: TurnObserver
+  { onText, signal, structured, image, onModels, onStep }: TurnObserver
 ): Promise<CodexTurnStatus> {
   const { executable, codexHome } = settingsSchema.parse(settings)
   const { workspaceId, prompt, images, mcpTools, model, effort, timeoutMs } = inputSchema.parse(input)
   const workspace = workspaceId === undefined ? null : getWorkspace(store, workspaceId)
-  if (mcpTools.length && (structured || !workspace)) return 'configuration_rejected'
+  if (mcpTools.length && (structured || image || !workspace)) return 'configuration_rejected'
   if (signal?.aborted) return 'cancelled'
 
   await mkdir(codexHome, { recursive: true })
@@ -100,9 +116,10 @@ export async function runWorkspaceCodexTurn(
   const cwd = await mkdtemp(join(codexHome, 'turn-'))
   let mcp: Awaited<ReturnType<typeof startMcpServer>> | undefined
   let mcpUrl: string | undefined
+  let threadId: string | undefined
   try {
     if (signal?.aborted) return 'cancelled'
-    const args = [...serverArgs, '-c', structured?.webSearch ? 'web_search="cached"' : 'web_search="disabled"']
+    const args = [...serverArgs(image !== undefined), '-c', structured?.webSearch ? 'web_search="cached"' : 'web_search="disabled"']
     const env: NodeJS.ProcessEnv = { ...platformEnv(), CODEX_HOME: codexHome }
     if (workspace && mcpTools.length > 0) {
       mcp = await startMcpServer({ store, workspaceId: workspace.id, port: 0 })
@@ -118,13 +135,16 @@ export async function runWorkspaceCodexTurn(
     }
     if (signal?.aborted) return 'cancelled'
     const child = spawn(executable, args, { cwd, env, shell: false, windowsHide: true })
-    return await runCodexProtocol(child, { cwd, mcpUrl, prompt, images, signal, timeoutMs, onText, structured, model, effort, onModels, onStep })
+    return await runCodexProtocol(child, {
+      cwd, mcpUrl, prompt, images, signal, timeoutMs, onText, structured, image, onThread: (id) => { threadId = id }, model, effort, onModels, onStep
+    })
   } finally {
     try {
       await mcp?.close()
     } finally {
       // This directory belongs to this turn. Never recurse into unexpected contents.
       await rmdir(cwd).catch(() => {})
+      if (image && threadId) await removeSavedImages(codexHome, threadId).catch(() => {})
     }
   }
 }

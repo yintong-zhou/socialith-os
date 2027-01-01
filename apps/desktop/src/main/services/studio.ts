@@ -14,8 +14,11 @@ import { researchReferenceFields } from './research'
 import { inspectMedia, StudioFailure } from './studio-media'
 
 export function studioAsset(asset: Asset): StudioAsset {
-  const { id, mime, size, origin, originalName, voice } = asset
-  return { id, mime, size, origin, originalName: originalName ? win32.basename(originalName) : null, ...(voice && { syntheticVoice: voice.voiceName }) }
+  const { id, mime, size, origin, originalName, voice, aiImage, backgroundProvenance } = asset
+  return {
+    id, mime, size, origin, originalName: originalName ? win32.basename(originalName) : null, ...(voice && { syntheticVoice: voice.voiceName }),
+    ...(aiImage && { aiImage: { prompt: aiImage.prompt, onlyAi: aiImage.onlyAi } }), ...(backgroundProvenance?.ai && { aiBackground: true as const })
+  }
 }
 
 export function readStudioLibrary(store: Store, workspaceId: string): StudioLibrary {
@@ -94,8 +97,9 @@ async function copyPackageAsset(
   return {
     file, originalName, mime: media.mime, size: media.size, sha256: asset.sha256, origin,
     ...(backgroundProvenance && { backgroundProvenance }),
-    // Whoever publishes the package must be able to declare the voice.
-    ...(asset.voice && { voice: asset.voice })
+    // Whoever publishes the package must be able to declare the voice and the AI image.
+    ...(asset.voice && { voice: asset.voice }),
+    ...(asset.aiImage && { aiImage: asset.aiImage })
   }
 }
 
