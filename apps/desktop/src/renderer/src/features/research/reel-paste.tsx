@@ -42,7 +42,7 @@ export function ReelPaste({ reels, onAdd }: {
   const [result, setResult] = useState<number | 'error'>()
   useKeepPage(saving || Boolean(text.trim()))
   const pasted = useMemo(() => readPastedReels(text, reels), [text, reels])
-  const { rows, missing, ignored } = pasted
+  const { rows, incomplete, ignored } = pasted
   const groups = (['unreadable', 'ready', 'duplicate'] as const).map((kind) => ({ kind, rows: rows.filter((row) => row.kind === kind) }))
   const ready = rows.flatMap((row) => row.kind === 'ready' ? [row.reel] : [])
   const tooMany = ready.length > MAX_ADDED_REELS
@@ -75,7 +75,7 @@ export function ReelPaste({ reels, onAdd }: {
       {typeof result === 'number' && <p role="status" className="text-sm text-success">{t.added(result)}</p>}
       {typeof result === 'number' && text && <p className="text-sm">{t.linesLeft}</p>}
       {result === 'error' && <p role="alert" className="text-sm text-danger">{t.saveFailed}</p>}
-      {missing.length > 0 && <p role="alert" className="text-sm text-danger">{t.missingColumns(missing.map((field) => t.fields[field]).join(', '))}</p>}
+      {incomplete && <p role="alert" className="text-sm text-danger">{t.missingColumns(incomplete.line, incomplete.missing.map((field) => t.fields[field]).join(', '))}</p>}
       {rows.length > 0 && <>
         {ignored.length > 0 && <p className="text-sm wrap-anywhere">{t.ignoredColumns(ignored.join(', '))}</p>}
         {typeof result !== 'number' && <p role="status" className="text-sm">{t.read(ready.length, rows.length)}</p>}

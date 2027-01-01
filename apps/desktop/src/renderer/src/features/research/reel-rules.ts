@@ -5,9 +5,9 @@ export const reelCells = (reel?: ReelInput): Record<ReelField, string> =>
   Object.fromEntries(REEL_FIELDS.map((field) => [field, String(reel?.[field] ?? '')])) as Record<ReelField, string>
 
 /** The lines to correct, once the others are saved, under the names of their columns: without them they would be read in another order. */
-export function remainingPaste({ header, rows }: PastedReels): string {
-  const left = rows.flatMap((row) => row.kind === 'unreadable' ? [row.text] : [])
-  return left.length ? [header, ...left].filter(Boolean).join('\n') : ''
+export function remainingPaste({ headers, rows }: PastedReels): string {
+  const left = rows.filter((row) => row.kind === 'unreadable')
+  return left.length ? [...headers, ...left].toSorted((a, b) => a.line - b.line).map(({ text }) => text).join('\n') : ''
 }
 
 /** The picked Reels that are still in the ranking. */

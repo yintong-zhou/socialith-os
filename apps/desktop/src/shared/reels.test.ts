@@ -23,35 +23,41 @@ it('reads one Reel, keeps a missing figure missing and names the fields it canno
 })
 
 it('reads pasted rows in the documented order, and keeps the unreadable and the repeated ones in sight', () => {
-  const { rows, header } = readPastedReels(['', '@harbour.notes\t11K\t412K\tNobody tells you this', 'quay\t\t900\t"He said ""stop"" twice"', 'quay\t900\tmany\tHi\t\tnope', 'no columns here',
+  const { rows, headers } = readPastedReels(['', '@harbour.notes\t11K\t412K\tNobody tells you this', 'quay\t\t900\t"He said ""stop"" twice"', 'quay\t900\tmany\tHi\t\tnope', 'no columns here',
     'HARBOUR.NOTES\t12K\t500K\tnobody  tells you THIS', `dock\t10\t20\tHi\t\t${link}`, `dock\t10\t20\tOther words\t\t${link}`].join('\r\n'), [{ ...reel, account: 'quay', hook: 'He said "stop" twice' }])
   expect(rows.map((row) => [row.line, row.kind, row.kind === 'unreadable' ? row.problems : row.reel.hook])).toEqual([
     [2, 'ready', 'Nobody tells you this'], [3, 'duplicate', 'He said "stop" twice'], [4, 'unreadable', ['views', 'permalink']], [5, 'unreadable', []],
     [6, 'duplicate', 'nobody  tells you THIS'], [7, 'ready', 'Hi'], [8, 'duplicate', 'Other words']
   ])
   expect(rows[0]).toMatchObject({ reel })
-  expect(header).toBe('')
+  expect(headers).toEqual([])
 })
 
 it('follows the names of the columns, in the order of the skill too, and ignores the others', () => {
   const rows = [{ line: 2, kind: 'ready', reel: { ...reel, followers: 48_000 } }]
   const names = 'account\tfollowers\tmedian_views\tviews\thook'
-  expect(readPastedReels(names + '\n@harbour.notes\t48000\t11000\t412000\tNobody tells you this', [])).toEqual({ rows, header: names, missing: [], ignored: [] })
+  expect(readPastedReels(names + '\n@harbour.notes\t48000\t11000\t412000\tNobody tells you this', [])).toMatchObject({ rows, headers: [{ line: 1, text: names }], ignored: [] })
   expect(readPastedReels('Frase di apertura\tCTA\tVisualizzazioni\tAccount\tVisualizzazioni abituali\tFollower\tViews\nNobody tells you this\tFollow\t412.000\tharbour.notes\t11 mila\t48 mila\t1', [])).toMatchObject({ rows, ignored: ['CTA', 'Views'] })
   // Followers never become the usual views.
   expect(readPastedReels('account\tfollowers\tviews\thook\nharbour.notes\t48000\t412000\tNobody tells you this', [])).toMatchObject({ rows: [{ reel: { usualViews: null, followers: 48_000 } }] })
-  expect(readPastedReels(' \n', [])).toEqual({ rows: [], header: '', missing: [], ignored: [] })
+  expect(readPastedReels(' \n', [])).toEqual({ rows: [], headers: [], ignored: [] })
   expect(readPastedReels('a\t\t1\t"No" is a full "sentence"', [])).toMatchObject({ rows: [{ reel: { hook: '"No" is a full "sentence"' } }] })
 })
 
 it('reads no row under names that lack a required column, so that no figure takes the place of another', () => {
   const row = '\nquay\t48000\t412000\tNobody tells you this'
-  const missing = (first: string) => { const pasted = readPastedReels(first + row, []); return [pasted.rows.length, pasted.header, pasted.missing] }
-  expect(missing('account\tfollowers\tplays\thook')).toEqual([0, 'account\tfollowers\tplays\thook', ['views']])
-  expect(missing('profile\tfans\tplays\ttext')).toEqual([0, 'profile\tfans\tplays\ttext', ['account', 'views', 'hook']])
-  // A title above the names.
-  expect(missing('My Reels\t\t\t\naccount\tfollowers\tviews\thook')).toEqual([0, 'My Reels\t\t\t', ['account', 'views', 'hook']])
-  expect(readPastedReels('My Reels\naccount\tfollowers\tviews\thook' + row, []).rows).toMatchObject([{ line: 1, kind: 'unreadable' }, { line: 3, reel: { usualViews: null, followers: 48_000 } }])
+  const missing = (first: string) => { const pasted = readPastedReels(first + row, []); return [pasted.rows.length, pasted.incomplete] }
+  expect(missing('account\tfollowers\tplays\thook')).toEqual([0, { line: 1, missing: ['views'] }])
+  expect(missing('profile\tfans\tplays\ttext')).toEqual([0, { line: 1, missing: ['account', 'views', 'hook'] }])
+  // What stands above the names is never read in the default order: a title, a total, or a Reel.
+  const names = 'account\tfollowers\tviews\thook'
+  for (const above of ['My Reels', 'My Reels\t\t\t', 'Reels collected\t40\t\t', 'dock\t11000\t412000\tHi']) {
+    expect(readPastedReels(above + '\n' + names + row, []).rows).toEqual([{ line: 1, kind: 'unreadable', text: above, problems: [] }, { line: 3, kind: 'ready', reel: { ...reel, account: 'quay', usualViews: null, followers: 48_000 } }])
+  }
+  // Two tables at once: each row follows the names above it.
+  const two = 'account\tusual views\tviews\thook\ndock\t10\t20\tHi\n'
+  expect(readPastedReels(two + names + row, []).rows).toMatchObject([{ line: 2, reel: { usualViews: 10, followers: null } }, { line: 4, reel: { usualViews: null, followers: 48_000 } }])
+  expect(missing(two + 'account\tfollowers\tplays')).toEqual([0, { line: 3, missing: ['views', 'hook'] }])
   // A first Reel with an unreadable figure is still a Reel.
   expect(readPastedReels('link\t11000\tmany\tHi' + row, []).rows.map(({ kind }) => kind)).toEqual(['unreadable', 'ready'])
 })

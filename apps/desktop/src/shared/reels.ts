@@ -82,16 +82,16 @@ const HEADERS: Record<ReelField, readonly string[]> = {
 }
 const fieldOf = (header: string) => REEL_FIELDS.find((field) => HEADERS[field].includes(normalizeResearchText(header.replaceAll('_', ' '))))
 
-/** `line` counts from 1 in the pasted text. Without tabs there are no columns to read, and `problems` is empty. */
+/** `line` counts from 1 in the pasted text. `problems` is empty for a line without columns to read: it has no tabs, or is above the names. */
 export type PastedReel =
   | { line: number; kind: 'ready' | 'duplicate'; reel: ReelInput }
   | { line: number; kind: 'unreadable'; text: string; problems: ReelField[] }
 export type PastedReels = {
   rows: PastedReel[]
-  /** The line with the names of the columns, as pasted. Empty without one. */
-  header: string
-  /** Columns that line must name and does not. Then no row is read: in the default order the followers could pass for the usual views. */
-  missing: ReelField[]
+  /** The lines with the names of the columns, as pasted. */
+  headers: { line: number; text: string }[]
+  /** A line of names that lacks a required column. Then no row is read: in the default order the followers could pass for the usual views. */
+  incomplete?: { line: number; missing: ReelField[] }
   /** Columns with a name that is not known, or that repeats another. */
   ignored: string[]
 }
@@ -117,22 +117,23 @@ function readCells(pasted: string): { text: string; line: number; cells: string[
 }
 
 /**
- * Rows copied from a spreadsheet. The first line with columns names them when it holds two known names, or no count at all: a Reel has at
- * least its views. Without such a line the columns are REEL_FIELDS. `saved` are the Reels the workspace already has.
+ * Rows copied from a spreadsheet. A line with two known names names the columns of the lines below it. Without one, the first line with
+ * columns does when it holds no count at all: a Reel has at least its views. Without names the columns are REEL_FIELDS. `saved` are the
+ * Reels the workspace already has.
  */
 export function readPastedReels(pasted: string, saved: readonly ReelInput[]): PastedReels {
-  const lines = readCells(pasted.replace(/\r\n?/g, '\n'))
+  const lines = readCells(pasted.replace(/\r\n?/g, '\n')).map((row) => ({ ...row, names: row.cells.map(fieldOf) }))
+  const named = lines.filter(({ names }) => names.filter(Boolean).length > 1)
   const first = lines.find(({ cells }) => cells.length > 1)
-  const named = first?.cells.map(fieldOf) ?? []
-  const header = first && (named.filter(Boolean).length > 1 || first.cells.every((cell) => parseCount(cell) === null)) ? first : undefined
-  const missing = header ? REQUIRED_REEL_FIELDS.filter((field) => !named.includes(field)) : []
-  const ignored = header?.cells.filter((cell, index) => cell.trim() && (!named[index] || named.indexOf(named[index]) !== index)) ?? []
-  if (header && missing.length) return { rows: [], header: header.text, missing, ignored }
-  const columns = header ? named : REEL_FIELDS
+  const headers = named.length ? named : first?.cells.every((cell) => parseCount(cell) === null) ? [first] : []
+  const ignored = headers.flatMap(({ cells, names }) => cells.filter((cell, index) => cell.trim() && (!names[index] || names.indexOf(names[index]) !== index)))
+  const [incomplete] = headers.map(({ line, names }) => ({ line, missing: REQUIRED_REEL_FIELDS.filter((field) => !names.includes(field)) })).filter(({ missing }) => missing.length)
+  if (incomplete) return { rows: [], headers, incomplete, ignored }
   // ponytail: compares each row with every Reel, 32 ms for 500 rows of 9 accounts; key them by link and by opening if sheets of one account get long.
   const seen = [...saved]
-  const rows = lines.filter((row) => row !== header).map(({ text, line, cells }): PastedReel => {
-    if (cells.length === 1) return { line, kind: 'unreadable', text, problems: [] }
+  const rows = lines.filter((row) => !headers.includes(row)).map(({ text, line, cells }): PastedReel => {
+    const columns = headers.length ? headers.findLast((header) => header.line < line)?.names : REEL_FIELDS
+    if (!columns || cells.length === 1) return { line, kind: 'unreadable', text, problems: [] }
     const result = readReel(Object.fromEntries(columns.flatMap((field, index) => field && columns.indexOf(field) === index ? [[field, cells[index] ?? '']] : [])))
     if ('problems' in result) return { line, kind: 'unreadable', text, problems: result.problems }
     const { reel } = result
@@ -140,7 +141,7 @@ export function readPastedReels(pasted: string, saved: readonly ReelInput[]): Pa
     seen.push(reel)
     return { line, kind: 'ready', reel }
   })
-  return { rows, header: header?.text ?? '', missing, ignored }
+  return { rows, headers, ignored }
 }
 
 export type ReelBand = 'signal' | 'above' | 'normal'

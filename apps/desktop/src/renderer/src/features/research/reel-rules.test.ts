@@ -25,12 +25,12 @@ it('names the columns with words that a pasted header accepts, in both languages
 })
 
 it('keeps the lines to correct with the names of their columns, and nothing when every line was read', () => {
-  const pasted = ['views\taccount\thook', '10\tharbour.notes\tOne', 'many\tquay\tTwo', '10\tharbour.notes\tone', '', '10\ta b\t"On two', 'lines"', 'no columns'].join('\r\n')
+  const pasted = ['Total\t3', 'views\taccount\thook', '10\tharbour.notes\tOne', 'many\tquay\tTwo', '10\tharbour.notes\tone', '', '10\ta b\t"On two', 'lines"', 'no columns'].join('\r\n')
   const read = readPastedReels(pasted, [])
-  expect(read.rows.map(({ kind }) => kind)).toEqual(['ready', 'unreadable', 'duplicate', 'unreadable', 'unreadable'])
+  expect(read.rows.map(({ kind }) => kind)).toEqual(['unreadable', 'ready', 'unreadable', 'duplicate', 'unreadable', 'unreadable'])
   const left = remainingPaste(read)
-  expect(left).toBe('views\taccount\thook\nmany\tquay\tTwo\n10\ta b\t"On two\nlines"\nno columns')
-  expect(readPastedReels(left.replace('many', '20'), []).rows[0]).toMatchObject({ line: 2, kind: 'ready', reel: { account: 'quay', views: 20 } })
+  expect(left).toBe('Total\t3\nviews\taccount\thook\nmany\tquay\tTwo\n10\ta b\t"On two\nlines"\nno columns')
+  expect(readPastedReels(left.replace('many', '20'), []).rows[1]).toMatchObject({ line: 3, kind: 'ready', reel: { account: 'quay', views: 20 } })
   expect(remainingPaste(readPastedReels('harbour.notes\t\t10\tOne', []))).toBe('')
 })
 
