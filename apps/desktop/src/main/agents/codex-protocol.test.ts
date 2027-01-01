@@ -27,6 +27,7 @@ class FakeCodex extends EventEmitter {
   closeOnEnd = true
   sandbox = 'readOnly'
   webSearch = 'disabled'
+  features: Record<string, unknown> = {}
   models: unknown[] = []
   onModelList: (message: Message) => void = (message) => this.reply(message, { data: this.models, nextCursor: null })
 
@@ -57,7 +58,7 @@ class FakeCodex extends EventEmitter {
           forced_login_method: 'chatgpt',
           web_search: this.webSearch,
           cli_auth_credentials_store: 'keyring',
-          features: Object.fromEntries(DISABLED_FEATURES.map((feature) => [feature, false])),
+          features: { ...Object.fromEntries(DISABLED_FEATURES.map((feature) => [feature, false])), ...this.features },
           mcp_servers: this.mcpServers
         } })
         break
@@ -194,6 +195,14 @@ describe('Codex App Server protocol', () => {
     fake.webSearch = 'cached'
     expect(await run(fake)).toBe('configuration_rejected')
     expect(fake.requests.some((request) => request.method === 'turn/start')).toBe(false)
+  })
+
+  // Codex leaves out a feature that nobody set, and this one is on by default.
+  it.each([true, undefined])('rejects a turn when the profile can generate images (%s)', async (image_generation) => {
+    const fake = new FakeCodex()
+    fake.features = { image_generation }
+    expect(await run(fake)).toBe('configuration_rejected')
+    expect(fake.requests.some(({ method }) => method === 'thread/start')).toBe(false)
   })
 
   it('rejects a research turn with live search before sending the prompt', async () => {

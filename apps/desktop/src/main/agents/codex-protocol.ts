@@ -11,8 +11,9 @@ export type { CodexTurnStatus }
 const MAX_LINE_LENGTH = 1024 * 1024
 const STOP_GRACE_MS = 1_000
 
+/** `image_generation` is on by default: a text turn could make an image, use plan quota for it and leave a file in the profile (YIN-76). */
 export const DISABLED_FEATURES = [
-  'apps', 'plugins', 'hooks', 'shell_tool', 'shell_snapshot', 'view_image',
+  'apps', 'plugins', 'hooks', 'shell_tool', 'shell_snapshot', 'view_image', 'image_generation',
   'browser_use', 'in_app_browser', 'computer_use', 'skill_mcp_dependency_install', 'fast_mode'
 ]
 export const MCP_TOKEN_VARIABLE = 'SOCIALITH_AGENT_MCP_TOKEN'
