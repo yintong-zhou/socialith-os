@@ -14,8 +14,10 @@ import type { BrandCompetitor } from '../../../../shared/brand'
 import type { Comparison, ComparisonResult, Competitor } from '../../../../shared/competitors'
 import { RunOptions } from './run-options'
 
-/** The link to a source, and whether the search itself recorded it. */
-export function SourceLink({ row, onOpened }: { row: Pick<Competitor, 'sourceUrl' | 'sourceInSearchTrace'>; onOpened: (ok: boolean) => void }) {
+/** The link to a source, and whether the search itself recorded it. `missing`: its site says that the page does not exist. */
+export function SourceLink({ row, missing = false, onOpened }: {
+  row: Pick<Competitor, 'sourceUrl' | 'sourceInSearchTrace'>; missing?: boolean; onOpened: (ok: boolean) => void
+}) {
   const { m: { competitors: labels } } = useI18n()
   return <>
     <button type="button" className="mt-1 block break-all text-left text-primary underline" data-tooltip={row.sourceUrl} aria-description={row.sourceUrl}
@@ -24,6 +26,7 @@ export function SourceLink({ row, onOpened }: { row: Pick<Competitor, 'sourceUrl
     </button><span className="text-caption text-text-secondary">
       {row.sourceInSearchTrace ? labels.tracedSource : labels.suggestedSource}
     </span>
+    {missing && <p className="text-sm text-warning">{labels.missingSource}</p>}
   </>
 }
 

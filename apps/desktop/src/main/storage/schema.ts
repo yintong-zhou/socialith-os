@@ -85,6 +85,8 @@ export const researchIdeas = sqliteTable('research_ideas', {
   niche: text('niche').notNull(),
   evidence: text('evidence').notNull(),
   status: text('status', { enum: IDEA_STATUSES }).notNull(),
+  /** The type of post that suits the idea (YIN-87). Null while nobody chose one, as for every older idea. */
+  postType: text('post_type', { enum: CONTENT_FORMATS }),
   createdAt: createdAt()
 }, (table) => [
   uniqueIndex('research_ideas_identity').on(table.workspaceId, table.titleKey, table.sourceKey),

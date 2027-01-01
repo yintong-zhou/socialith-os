@@ -10,12 +10,14 @@ import type { RunActivity } from '../shared/activity'
 
 const runTurn = vi.fn()
 const runClaude = vi.fn()
+const missingPages = vi.fn<(addresses: readonly string[]) => Promise<string[]>>()
 const app = vi.hoisted(() => ({ isPackaged: false, on: () => {} }))
 vi.mock('electron', () => ({ app, dialog: {} }))
 vi.mock('./agents/claude-turn', () => ({ runClaudeTurn: (...args: unknown[]) => runClaude(...args) }))
 vi.mock('./agents/codex', async (original) => ({
   ...await original<typeof import('./agents/codex')>(), runWorkspaceCodexTurn: (...args: unknown[]) => runTurn(...args)
 }))
+vi.mock('./services/source-check', () => ({ missingPages: (addresses: readonly string[]) => missingPages(addresses) }))
 const { registerAgent } = await import('./agent-ipc')
 const { registerContentAi } = await import('./content-ai-ipc')
 const { openStore } = await import('./storage/store')
@@ -237,6 +239,40 @@ it('proposes ideas with the Research choice, and only for a workspace with a bri
   expect(runClaude).toHaveBeenCalledTimes(2)
   await expect(propose(evergreen, 'fr')).rejects.toThrow('Invalid request')
   for (const change of [{ period: 14 }, { comparisonId: 'mine' }, { reelIds: ['mine'] }, { reelIds: Array.from({ length: 11 }, () => crypto.randomUUID()) }, { brief: 'mine' }]) await expect(propose({ ...evergreen, ...change })).rejects.toThrow('Invalid request')
+})
+
+it('checks the sources of the last completed idea search once, and takes no address from the page', async () => {
+  const sourceUrl = 'https://example.test/fog'
+  const row = { title: 'Fog', evidence: 'The guide says so.', publishedOn: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10), sourceUrl }
+  const idea = { ...row, kind: 'teach', pillar: 'Light', postType: 'image', postTypeReason: 'One fact.' }
+  const other = ensureWorkspace(store, 'Other workspace').id
+  for (const id of [workspaceId, other]) saveNicheBrief(store, id, {
+    niche: 'Harbours', audience: 'Hobbyists', positioning: 'Practical', voice: 'Calm', pillars: ['Light', 'Gear', 'Places'],
+    formats: ['Quick lesson', 'Field notes', 'Before and after'].map((name) => ({ name, description: 'Synthetic', cadence: 'weekly' }))
+  })
+  await call(IPC.saveAiDefaults, { sections: { research: { provider: 'claude', model: 'claude-synthetic', effort: null } } })
+  const propose = async (workspace = workspaceId) => {
+    const id = crypto.randomUUID()
+    return [id, await call(IPC.proposeIdeas, id, workspace, { period: 30, comparisonId: null, reelIds: [] }, 'en')] as const
+  }
+  missingPages.mockReset().mockResolvedValue([sourceUrl])
+  const [failed] = await propose()
+  runClaude.mockImplementation(async (_settings, _input, { structured }) => {
+    structured.onSearch(sourceUrl)
+    structured.onAnswer(JSON.stringify({ trends: [{ ...row, sourceUrl: sourceUrl + '/trend' }], ideas: [idea] }))
+    return 'completed'
+  })
+  const [first] = await propose()
+  const [last, result] = await propose()
+  expect(result).toMatchObject({ status: 'completed', ideas: [{ sourceUrl }] })
+  await propose(other)
+  for (const [workspace, turn] of [[workspaceId, failed], [workspaceId, first], [other, last], [crypto.randomUUID(), last]]) expect(await call(IPC.checkIdeaSources, workspace, turn)).toEqual([])
+  expect(missingPages).not.toHaveBeenCalled()
+  expect(await call(IPC.checkIdeaSources, workspaceId, last)).toEqual([sourceUrl])
+  expect(missingPages.mock.calls).toEqual([[[sourceUrl, sourceUrl + '/trend']]])
+  expect(await call(IPC.checkIdeaSources, workspaceId, last)).toEqual([])
+  expect(missingPages).toHaveBeenCalledTimes(1)
+  for (const extra of [[sourceUrl], [workspaceId, sourceUrl], [workspaceId, last, [sourceUrl]]]) await expect(call(IPC.checkIdeaSources, ...extra)).rejects.toThrow('Invalid request')
 })
 
 it('runs a week proposal on the chosen CLI, cancels it and refuses a malformed request', async () => {

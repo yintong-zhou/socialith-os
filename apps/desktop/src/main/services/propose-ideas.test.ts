@@ -20,7 +20,7 @@ const brief: NicheBriefFields = {
   niche: 'Harbours', audience: 'Hobbyists', positioning: 'Practical', voice: 'Excluded voice', pillars: ['Light', 'Gear', 'Places'],
   formats: ['Quick lesson', 'Field notes', 'Before and after'].map((name) => ({ name, description: 'Excluded format', cadence: 'weekly' }))
 }
-const idea = { title: 'Why fog beats sunrise', kind: 'opinion', pillar: 'Light', evidence: 'The guide says fog softens contrast.', sourceUrl: 'https://example.test/fog' }
+const idea = { title: 'Why fog beats sunrise', kind: 'opinion', pillar: 'Light', postType: 'carousel', postTypeReason: 'It compares two skies.', evidence: 'The guide says fog softens contrast.', sourceUrl: 'https://example.test/fog' }
 let folder: string
 let store: Store
 let workspace: string
@@ -100,6 +100,20 @@ it('returns checked ideas and saves nothing', async () => {
   ] }))
   expect(result).toEqual({ status: 'completed', ideas: [{ ...idea, sourceInSearchTrace: true }, { ...untraced, sourceInSearchTrace: false }] })
   expect(listResearchIdeas(store, workspace)).toHaveLength(1)
+})
+
+it('asks for a post type with a reason, and keeps an idea whose type or reason is unusable', async () => {
+  const reason = idea.postTypeReason
+  const answers: [unknown, unknown][] = [['image', reason], ['story', reason], [undefined, undefined], ['reel', 'x'.repeat(201)], ['reel', 'Hidden \u202E text']]
+  const session = provider({ ideas: answers.map(([postType, postTypeReason], index) => ({ ...idea, title: `Idea ${index}`, postType, postTypeReason })) })
+  const result = await propose(session)
+  expect(result.status === 'completed' && result.ideas.map(({ postType, postTypeReason }) => [postType, postTypeReason]))
+    .toEqual([['image', reason], [null, reason], [null, ''], ['reel', ''], ['reel', '']])
+  const [, { prompt }, , options] = session.start.mock.calls[0]!
+  for (const rule of ['postType: image, carousel, reel.', 'Never say that a type performs better', 'Write title, evidence and postTypeReason in English.']) expect(prompt).toContain(rule)
+  const schema = options!.structured!.outputSchema as { properties: { ideas: { items: { required: string[]; properties: object } } } }
+  expect(schema.properties.ideas.items.required).toEqual(expect.arrayContaining(['postType', 'postTypeReason']))
+  expect(schema.properties.ideas.items.properties).toMatchObject({ postType: { type: 'string', enum: ['image', 'carousel', 'reel'] } })
 })
 
 it('keeps at most 10 ideas', async () => {
@@ -205,7 +219,7 @@ it('sends the opening and the figures of the picked Reels, best first and nothin
   for (const prompt of [off!, on!]) {
     expect(prompt.split('\n')).toContain('Collected Reels: [{"number":1,"opening":"Nobody tells you this","views":412000,"usualViews":11000,"multiple":37.4},{"number":2,"opening":"I \\"lost\\" a lens","views":33999,"usualViews":11000,"multiple":3}]')
     expect(prompt).not.toMatch(/xcluded|7654321|2026-11|Not picked|signal/)
-    for (const rule of ['entered their figures by hand', 'divided by the usual views of that account', 'at least half of the titles on the structure of one of these openings', 'never take their wording', 'never claim it for this account', 'never become evidence or a sourceUrl', 'every idea still needs a web source', 'Do not search for these Reels or their accounts', 'do not claim that a format works because of them']) {
+    for (const rule of ['entered their figures by hand', 'divided by the usual views of that account', 'at least half of the titles on the structure of one of these openings', 'never take their wording', 'never claim it for this account', 'never become evidence or a sourceUrl', 'every idea still needs a web source', 'Do not search for these Reels or their accounts', 'do not claim that a format works because of them', 'They are no reason to choose reel']) {
       expect(prompt).toContain(rule)
     }
   }

@@ -18,6 +18,7 @@ import { researchBrand } from './services/brand-research'
 import { researchCompetitors } from './services/competitor-research'
 import { proposeIdeas } from './services/propose-ideas'
 import { listGenerationModels } from './services/content-fields'
+import { missingPages } from './services/source-check'
 import { MCP_TOOLS, type McpTool } from '../shared/mcp'
 import { claudeEnv, createClaudeTerminal, readClaudeAccount, readClaudeAuth } from './agents/claude'
 import { runClaudeTurn } from './agents/claude-turn'
@@ -353,12 +354,23 @@ export function registerAgent(
       return tracked(event.sender, turnId, 'brand', null, choice, (sessions) => researchBrand(store, sessions, turnId, brand, language, choice))
     })(event, ...input))
 
+  /** The sources of the last completed idea search of each workspace, until the panel asks for their check. */
+  const unchecked = new Map<string, { turnId: string; addresses: string[] }>()
   ipc.handle(IPC.proposeIdeas, (event, ...input) => createHandler(origins, z.tuple([z.uuid(), z.uuid(), proposeIdeasRequest, z.enum(['en', 'it'])]),
-    (turnId, workspaceId, request, language) => {
+    async (turnId, workspaceId, request, language) => {
       const choice = cliTurnOptions(sectionChoice(defaults.read(), 'research'))
-      return tracked(event.sender, turnId, 'ideas', workspaceId, choice, (sessions, skills) =>
+      const result = await tracked(event.sender, turnId, 'ideas', workspaceId, choice, (sessions, skills) =>
         proposeIdeas(store, sessions, turnId, workspaceId, request, language, skills, choice), request.period === null ? 'ideas' : 'trends')
+      if (result.status === 'completed') unchecked.set(workspaceId, { turnId, addresses: [...result.ideas, ...result.trends ?? []].map(({ sourceUrl }) => sourceUrl) })
+      return result
     })(event, ...input))
+
+  ipc.handle(IPC.checkIdeaSources, createHandler(origins, z.tuple([z.uuid(), z.uuid()]), (workspaceId, turnId) => {
+    const sources = unchecked.get(workspaceId)
+    if (sources?.turnId !== turnId) return []
+    unchecked.delete(workspaceId)
+    return missingPages(sources.addresses)
+  }))
 
   ipc.handle(IPC.readAiDefaults, createHandler(origins, z.tuple([]), () => defaults.read()))
   ipc.handle(IPC.saveAiDefaults, createHandler(origins, z.tuple([aiDefaultsPatch]), (patch) => defaults.save(patch)))

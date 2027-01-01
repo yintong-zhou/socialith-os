@@ -64,6 +64,7 @@ const api: SocialithApi = {
   listComparisons: (workspaceId) => ipcRenderer.invoke(IPC.listComparisons, workspaceId),
   researchCompetitors: (turnId, workspaceId, niche, locale) => ipcRenderer.invoke(IPC.researchCompetitors, turnId, workspaceId, niche, locale),
   proposeIdeas: (turnId, workspaceId, request, locale) => ipcRenderer.invoke(IPC.proposeIdeas, turnId, workspaceId, request, locale),
+  checkIdeaSources: (workspaceId, turnId) => ipcRenderer.invoke(IPC.checkIdeaSources, workspaceId, turnId),
   addResearchIdea: (workspaceId, idea) => ipcRenderer.invoke(IPC.addResearchIdea, workspaceId, idea),
   setResearchIdeaStatus: (workspaceId, ideaId, status) => ipcRenderer.invoke(IPC.setResearchIdeaStatus, workspaceId, ideaId, status),
   listReels: (workspaceId) => ipcRenderer.invoke(IPC.listReels, workspaceId),

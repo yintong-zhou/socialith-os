@@ -141,7 +141,7 @@ export const it: Messages = {
       },
       sentBrief: (niche: string): string => `La tua strategia: ${niche} (pubblico, posizionamento, pilastri e format ricorrenti con descrizione e cadenza)`,
       sentIdeas: (count: number): string => count === 0 ? 'Nessuna idea dalla ricerca: non ce ne sono di salvate o selezionate'
-        : `Titoli delle idee salvate e selezionate: ${count}, prima le selezionate. Se non ci stanno tutti, gli ultimi restano fuori`,
+        : `Titoli delle idee salvate e selezionate: ${count}, prima le selezionate, con il tipo di post se è deciso. Se non ci stanno tutti, gli ultimi restano fuori`,
       sentSlots: (count: number): string => count === 0 ? 'Nessuno slot: questo periodo non ne ha ancora'
         : `Slot già presenti in questo periodo: ${count} (orario, pilastro, format ricorrente, tipo di post e taglio)`,
       run: 'Proponi slot',
@@ -242,6 +242,7 @@ export const it: Messages = {
     setup: 'Apri Provider AI in Impostazioni', changeModel: 'Cambia modello in Impostazioni', history: 'Confronto salvato', competitor: 'Competitor', audience: 'Pubblico',
     offer: 'Offerta o formato', evidence: 'Evidenza e fonte', direct: 'Diretto', adjacent: 'Affine',
     tracedSource: 'URL presente nella traccia di ricerca', suggestedSource: 'URL suggerito dall’AI',
+    missingSource: 'Pagina non trovata. L’AI può aver scritto male l’indirizzo: cerca la pagina sul sito.',
     candidates: (count: number): string => `Candidati proposti dall’AI da verificare (${count})`,
     outcomes: {
       timed_out: 'La ricerca ha superato i cinque minuti. Prova con una nicchia più specifica.',
@@ -358,6 +359,8 @@ export const it: Messages = {
     saved: 'Idea salvata.',
     openSource: 'Apri fonte',
     createDraft: 'Crea bozza',
+    noPostType: 'Da decidere',
+    postTypeHint: 'La bozza parte da questo tipo di post, e lì puoi cambiarlo.',
     used: 'In uso',
     usedHint: 'Uno slot o una bozza viene da questa idea, quindi le nuove proposte del piano la saltano.',
     linkedIdea: 'Riferimento alla ricerca',
@@ -390,8 +393,11 @@ export const it: Messages = {
       sentCompetitors: (count: number): string => `I competitor selezionati: al massimo ${count}, prima quelli diretti, con nome, pertinenza, pubblico e offerta. I testi lunghi vengono accorciati`,
       sentReels: (count: number): string => `I Reel scelti: ${count}, con frase di apertura, visualizzazioni, visualizzazioni abituali e multiplo. Un’apertura molto lunga viene accorciata. L’account e il link non vengono inviati, a meno che non siano scritti nella frase di apertura`,
       sentPeriod: (days: number): string => `Il periodo: ultimi ${days} giorni, con la prima e l’ultima data`,
+      checksSources: 'Dopo la ricerca l’app contatta i siti delle fonti per vedere se le pagine esistono. Non aggiunge nulla su di te, ma i siti vedono il tuo indirizzo IP, come quando apri un link.',
+      missingSources: 'Alcune fonti portano a una pagina che non esiste. Le trovi segnate qui sotto.',
       trends: (days: number, count: number): string => `Segnali dal web, ultimi ${days} giorni (${count})`,
       trendsHint: 'Quello che riportano pagine web recenti, non i risultati dei post su Instagram. I segnali non vengono salvati: li perdi con la prossima ricerca completata o se chiudi l’app.',
+      suggestedType: (type: string, reason: string): string => `Tipo di post suggerito dall’AI: ${type}.${reason && ' ' + reason}`,
       builtOn: (opening: string): string => `L’AI dice che il titolo segue la struttura di: «${opening}»`,
       pageDate: (date: string): string => `Data della pagina, letta dall’AI: ${date}`,
       noRecentResults: (days: number): string => `Nessuna idea nuova e nessun segnale con una fonte degli ultimi ${days} giorni. Prova ${days < 30 ? 'con un periodo più lungo o ' : ''}senza limite di tempo, oppure rivedi la strategia.`,
