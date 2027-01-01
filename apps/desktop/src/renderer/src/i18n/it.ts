@@ -141,7 +141,7 @@ export const it: Messages = {
       },
       sentBrief: (niche: string): string => `La tua strategia: ${niche} (pubblico, posizionamento, pilastri e format ricorrenti con descrizione e cadenza)`,
       sentIdeas: (count: number): string => count === 0 ? 'Nessuna idea dalla ricerca: non ce ne sono di salvate o selezionate'
-        : `Titoli delle idee salvate e selezionate: ${count}, prima le selezionate. Se non ci stanno tutti, gli ultimi restano fuori`,
+        : `Titoli delle idee salvate e selezionate: ${count}, prima le selezionate, con il tipo di post se è deciso. Se non ci stanno tutti, gli ultimi restano fuori`,
       sentSlots: (count: number): string => count === 0 ? 'Nessuno slot: questo periodo non ne ha ancora'
         : `Slot già presenti in questo periodo: ${count} (orario, pilastro, format ricorrente, tipo di post e taglio)`,
       run: 'Proponi slot',
@@ -358,6 +358,8 @@ export const it: Messages = {
     saved: 'Idea salvata.',
     openSource: 'Apri fonte',
     createDraft: 'Crea bozza',
+    noPostType: 'Da decidere',
+    postTypeHint: 'La bozza parte da questo tipo di post, e lì puoi cambiarlo.',
     used: 'In uso',
     usedHint: 'Uno slot o una bozza viene da questa idea, quindi le nuove proposte del piano la saltano.',
     linkedIdea: 'Riferimento alla ricerca',
@@ -392,6 +394,7 @@ export const it: Messages = {
       sentPeriod: (days: number): string => `Il periodo: ultimi ${days} giorni, con la prima e l’ultima data`,
       trends: (days: number, count: number): string => `Segnali dal web, ultimi ${days} giorni (${count})`,
       trendsHint: 'Quello che riportano pagine web recenti, non i risultati dei post su Instagram. I segnali non vengono salvati: li perdi con la prossima ricerca completata o se chiudi l’app.',
+      suggestedType: (type: string, reason: string): string => `Tipo di post suggerito dall’AI: ${type}.${reason && ' ' + reason}`,
       builtOn: (opening: string): string => `L’AI dice che il titolo segue la struttura di: «${opening}»`,
       pageDate: (date: string): string => `Data della pagina, letta dall’AI: ${date}`,
       noRecentResults: (days: number): string => `Nessuna idea nuova e nessun segnale con una fonte degli ultimi ${days} giorni. Prova ${days < 30 ? 'con un periodo più lungo o ' : ''}senza limite di tempo, oppure rivedi la strategia.`,

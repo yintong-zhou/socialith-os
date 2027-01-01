@@ -7,7 +7,7 @@ import { getWorkspace, ServiceError } from './drafts'
 
 export const researchReferenceFields = {
   id: researchIdeas.id, title: researchIdeas.title, sourceUrl: researchIdeas.sourceUrl,
-  niche: researchIdeas.niche, evidence: researchIdeas.evidence
+  niche: researchIdeas.niche, evidence: researchIdeas.evidence, postType: researchIdeas.postType
 }
 const ideaFields = { ...researchReferenceFields, status: researchIdeas.status }
 

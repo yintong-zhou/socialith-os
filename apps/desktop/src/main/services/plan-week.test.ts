@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { NicheBriefFields } from '../../shared/niche'
 import type { PlanSlotInput, ProposeWeekRequest } from '../../shared/plan'
-import type { IdeaStatus } from '../../shared/research'
+import type { IdeaInput, IdeaStatus } from '../../shared/research'
 import { MAX_PROMPT_LENGTH } from '../agents/codex'
 import { runJob } from '../agents/structured-runner'
 import { openStore, type Store } from '../storage/store'
@@ -42,8 +42,8 @@ beforeEach(() => {
 })
 afterEach(() => { store.close(); rmSync(directory, { recursive: true, force: true }); vi.useRealTimers() })
 
-function saveIdea(title: string, status: IdeaStatus = 'saved', workspace = workspaceId): string {
-  const saved = addResearchIdea(store, workspace, { title, sourceUrl: 'https://excluded.example.test/' + encodeURIComponent(title), niche: 'Photo', evidence: 'Excluded evidence', status })
+function saveIdea(title: string, status: IdeaStatus = 'saved', workspace = workspaceId, postType: IdeaInput['postType'] = null): string {
+  const saved = addResearchIdea(store, workspace, { title, sourceUrl: 'https://excluded.example.test/' + encodeURIComponent(title), niche: 'Photo', evidence: 'Excluded evidence', status, postType })
   if (saved.kind !== 'created') throw new Error('Expected a new idea')
   return saved.idea.id
 }
@@ -99,6 +99,17 @@ describe('what a proposal sends', () => {
     expect(promptOf(session)).toContain('Write the angles in English.')
   })
 
+  it('sends the post type of an idea only when it is decided, with the rule to follow it', async () => {
+    saveIdea('Undecided')
+    const [without, decided] = [answering(), answering()]
+    await propose(without)
+    saveIdea('Decided', 'shortlisted', workspaceId, 'carousel')
+    await propose(decided)
+    expect(sent(decided, 'Ideas')).toEqual([{ ref: '1', title: 'Decided', postType: 'carousel' }, { ref: '2', title: 'Undecided' }])
+    expect(promptOf(decided)).toContain('an idea with a postType')
+    expect(promptOf(without)).not.toContain('an idea with a postType')
+  })
+
   it('follows ig-plan only while the skill is on, and always keeps the limits on facts', async () => {
     const [on, off] = [answering(), answering()]
     await propose(on)
@@ -119,6 +130,8 @@ describe('what a proposal sends', () => {
   })
 
   it('drops the last ideas when the prompt is too long, and then refuses their refs', async () => {
+    // The oldest idea is the last one, so its post type goes too, with the rule about it.
+    saveIdea('Dropped with its type', 'saved', workspaceId, 'carousel')
     for (let index = 0; index < 150; index++) saveIdea(`${'"'.repeat(150)} ${index}`)
     const kept = saveIdea('Kept', 'shortlisted')
     const session = answering({ ...proposed, idea: '1' })
@@ -127,6 +140,7 @@ describe('what a proposal sends', () => {
     const rows = sent(session, 'Ideas') as object[]
     expect(rows.length).toBeGreaterThan(1)
     expect(rows.length).toBeLessThan(151)
+    expect(promptOf(session)).not.toMatch(/Dropped with its type|an idea with a postType/)
     expect(await propose(answering({ ...proposed, idea: String(rows.length) }))).toMatchObject({ status: 'completed' })
     expect(await propose(answering({ ...proposed, idea: String(rows.length + 1) }))).toEqual({ status: 'invalid_result' })
   })

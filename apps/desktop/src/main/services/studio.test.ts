@@ -120,7 +120,7 @@ it('opens a pre-Studio database and preserves its existing draft versions', () =
 
 const ideaInput = {
   title: 'Trail checklist', sourceUrl: 'https://example.test/guide', niche: 'Hiking',
-  evidence: 'Readers ask about short hikes.', status: 'saved' as const
+  evidence: 'Readers ask about short hikes.', status: 'saved' as const, postType: 'image' as const
 }
 const draftFields = { platform: 'instagram' as const, caption: 'Original copy', script: '', format: null, assetIds: [] }
 
@@ -139,7 +139,7 @@ it('keeps a research reference across revisions and rejects links across workspa
   reviseDraft(store, id, { draftId: draft.id, caption: 'Revised copy' })
   expect(readStudioLibrary(store, id)).toMatchObject({
     drafts: [{ id: draft.id, version: { number: 2 } }],
-    draftIdeas: { [draft.id]: { id: added.idea.id, title: ideaInput.title, sourceUrl: ideaInput.sourceUrl, evidence: ideaInput.evidence } }
+    draftIdeas: { [draft.id]: { id: added.idea.id, title: ideaInput.title, sourceUrl: ideaInput.sourceUrl, evidence: ideaInput.evidence, postType: 'image' } }
   })
   expect(readStudioLibrary(store, other).draftIdeas).toEqual({})
 })
@@ -150,7 +150,7 @@ it.each(['research', 'editorial'])('adds the linked draft migration to a standal
   for (const migration of readdirSync(migrations)) {
     // Plan slots reference an index that the draft link migration creates, so they always come after it.
     if (['_draft_research_link', '_plan_slots'].some((name) => migration.endsWith(name))) continue
-    const research = migration.endsWith('_research_ideas')
+    const research = ['_research_ideas', '_idea_post_type'].some((name) => migration.endsWith(name))
     // Publications and the review account need the editorial reviews, so a database without the reviews cannot have them yet.
     const editorial = ['_content_studio', '_editorial_reviews', '_publications', '_review_account'].some((name) =>
       migration.endsWith(name)

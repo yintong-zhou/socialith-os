@@ -1,22 +1,25 @@
 import { z } from 'zod'
 import type { AgentTurnStatus } from './agent'
+import { CONTENT_FORMATS, type ContentFormat } from './studio'
 
 export const IDEA_STATUSES = ['saved', 'shortlisted', 'archived'] as const
 export const ideaStatus = z.enum(IDEA_STATUSES)
-export const IDEA_LIMITS = { title: 160, niche: 200 } as const
+export const IDEA_LIMITS = { title: 160, niche: 200, postTypeReason: 200 } as const
 export const ideaInput = z.strictObject({
   title: z.string().trim().min(1).max(IDEA_LIMITS.title),
   sourceUrl: z.string().trim().min(1).max(2048),
   /** As long as the niche of a brief, which a proposed idea takes over. */
   niche: z.string().trim().min(1).max(IDEA_LIMITS.niche),
   evidence: z.string().trim().min(1).max(4000),
-  status: ideaStatus
+  status: ideaStatus,
+  /** A starting point for the draft and the plan. Null is not decided yet. */
+  postType: z.enum(CONTENT_FORMATS).nullable().default(null)
 })
 
-export type IdeaInput = z.infer<typeof ideaInput>
+export type IdeaInput = z.input<typeof ideaInput>
 export type IdeaStatus = z.infer<typeof ideaStatus>
 /** `used`: a slot of the plan or a draft already comes from it. Those of an archived draft do not count. */
-export type ResearchIdea = IdeaInput & { id: string; used: boolean }
+export type ResearchIdea = z.output<typeof ideaInput> & { id: string; used: boolean }
 export type ResearchReference = Omit<ResearchIdea, 'status' | 'used'>
 export type AddIdeaResult = { kind: 'created' | 'duplicate'; idea: ResearchIdea } | { kind: 'invalidSource' }
 
@@ -26,9 +29,10 @@ export type IdeaKind = typeof IDEA_KINDS[number]
 /** These build on what happened to the operator or on what they sell. No search finds that, so the AI must not fill it in. */
 export const needsOwnFacts = (kind: IdeaKind): boolean => kind !== 'teach' && kind !== 'opinion'
 
-/** An AI proposal (YIN-74). Proposing saves nothing: the operator saves an idea through addResearchIdea, without kind and pillar. */
+/** An AI proposal (YIN-74). Proposing saves nothing: the operator saves an idea through addResearchIdea, without kind, pillar and the reason of the post type. */
 export const ideaProposalRow = z.strictObject({
-  title: z.string(), kind: z.enum(IDEA_KINDS), pillar: z.string(), evidence: z.string(), sourceUrl: z.string()
+  title: z.string(), kind: z.enum(IDEA_KINDS), pillar: z.string(), postType: z.enum(CONTENT_FORMATS), postTypeReason: z.string(),
+  evidence: z.string(), sourceUrl: z.string()
 })
 
 /** Days to look back for what is spreading in the niche. A run without a period looks for ideas of any age. */
@@ -62,7 +66,9 @@ export function trendWindow(period: TrendPeriod, now = new Date()): { from: stri
 }
 
 /** `publishedOn` is set only by a run with a period. */
-export type IdeaProposal = z.infer<typeof ideaProposalRow> & {
+export type IdeaProposal = Omit<z.infer<typeof ideaProposalRow>, 'postType'> & {
+  /** Null when the AI named none that exists. The reason is then of no use, and it can also be missing on its own: ''. */
+  postType: ContentFormat | null
   publishedOn?: string
   sourceInSearchTrace?: boolean
   /** The opening line of the picked Reel on which the AI says it built the title. */

@@ -59,18 +59,19 @@ Your ideas                                     [Add an idea by hand]
 
 Idea                    Niche      Status      Source
 Trail checklist         Hiking     Saved       Open source
+    [Carousel]
     Evidence: readers ask which items to pack for a short trail.
     [Create draft]
 ```
 
-- The AI proposals come first ([AGENT_RUNTIME](../AGENT_RUNTIME.md#idea-proposals)). **Add an idea by hand** captures an idea, authorized source URL, niche, evidence and status. Search and filters run within the active workspace and show above six ideas, or while one is in use. Empty results offer **Clear filters**. An empty backlog points to the proposals above it.
+- The AI proposals come first ([AGENT_RUNTIME](../AGENT_RUNTIME.md#idea-proposals)). **Add an idea by hand** captures an idea, authorized source URL, niche, evidence, status and an optional post type. The AI suggests a post type for each proposal, and the operator can change it before saving. Search and filters run within the active workspace and show above six ideas, or while one is in use. Empty results offer **Clear filters**. An empty backlog points to the proposals above it.
 - **Reels** holds Reels of other accounts that the operator enters by hand, one by one or pasted ([AGENT_RUNTIME](../AGENT_RUNTIME.md#collected-reels)). Code ranks them by views over the usual views of their account. The operator can pick up to 10 of them for the AI proposals.
 - If an entry matches an existing idea under the deduplication rules of YIN-29, show the matching entry and offer **Open existing idea**. Keep the form values available while the operator checks the match.
 - **Create draft** opens Content Studio with the idea reference available alongside the draft. The operator writes original copy and chooses local assets.
 
 Search matches all entered terms across the title, niche, evidence and source. An idea is a duplicate when the same workspace already contains its normalized title and source URL. Title matching folds case and whitespace. Source matching ignores URL fragments and UTM parameters. The original source link opens in the browser.
 
-**Create draft** starts a blank draft with the idea's title, niche, evidence and source link visible in Content Studio. The first save records the link. Later revisions retain the reference. **Generate with AI** can start from it before the operator writes anything: the panel lists what it sends, which includes the idea's title and evidence but not its source link.
+**Create draft** starts a blank draft with the idea's title, niche, evidence and source link visible in Content Studio, and with its post type already chosen when it has one. In the slot dialog, picking an idea fills an empty post type. The first save records the link. Later revisions retain the reference. **Generate with AI** can start from it before the operator writes anything: the panel lists what it sends, which includes the idea's title and evidence but not its source link.
 
 ## Content Studio
 

@@ -24,6 +24,8 @@ type StudioNavigation = { leave: (next: () => void) => void; begin: (start: Draf
 /** What a new draft starts from, linked by the first save, or the saved draft to open. */
 export type DraftStart = { idea?: ResearchReference; slot?: PlanSlot; draftId?: string }
 const emptyDraft: DraftFields = { platform: 'instagram', caption: '', script: '', format: null, assetIds: [] }
+/** The post type of the slot, else of the idea, is a starting point, not an edit: leaving an untouched draft asks nothing. */
+const blankDraft = ({ slot, idea }: DraftStart): DraftFields => ({ ...emptyDraft, format: slot?.postType ?? idea?.postType ?? null })
 
 function draftFields({ platform, caption, script, format, assetIds }: DraftFields): DraftFields {
   return { platform, caption, script, format, assetIds }
@@ -130,8 +132,7 @@ function WorkspaceStudio({ workspaceId, workspaceName, refresh, ref, onReview, s
 }) {
   const { locale, m: { studio, editorial, plan, research, status: states, notes: { create: notes } } } = useI18n()
   const draftsId = useId()
-  // The post type of the slot is a starting point, not an edit: leaving an untouched draft asks nothing.
-  const blank = { ...emptyDraft, format: start.slot?.postType ?? null }
+  const blank = blankDraft(start)
   const [library, setLibrary] = useState<StudioLibrary>()
   const [entries, setEntries] = useState<EditorialEntry[]>([])
   const [loadError, setLoadError] = useState<StudioError>()
@@ -206,7 +207,7 @@ function WorkspaceStudio({ workspaceId, workspaceName, refresh, ref, onReview, s
   function newDraft(next: DraftStart): void {
     setSelection(null)
     onStartChange(next)
-    setFields({ ...emptyDraft, format: next.slot?.postType ?? null })
+    setFields(blankDraft(next))
     setViewing(null)
     setNewerVersions(undefined)
     setError(undefined)

@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs'
+import { cpSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it } from 'vitest'
@@ -11,7 +11,7 @@ import { createStudioDraft } from './studio'
 const migrations = join(import.meta.dirname, '../../../drizzle')
 const fixture: IdeaInput = {
   title: 'Trail checklist', sourceUrl: 'https://example.test/guide?q=day%20hike', niche: 'Hiking',
-  evidence: 'Readers asked what to bring on a short loop.', status: 'saved'
+  evidence: 'Readers asked what to bring on a short loop.', status: 'saved', postType: 'carousel'
 }
 let directory: string
 let store: Store
@@ -33,7 +33,7 @@ it('deduplicates ideas per workspace without overwriting existing evidence or st
   expect(saved).toMatchObject({ kind: 'created', idea: fixture })
   const duplicate = addResearchIdea(store, first, {
     ...fixture, title: ' TRAIL  checklist ', sourceUrl: 'https://EXAMPLE.test/guide?q=day+hike&utm_medium=feed#overview',
-    evidence: 'Different notes', status: 'archived'
+    evidence: 'Different notes', status: 'archived', postType: 'reel'
   })
   expect(duplicate).toEqual({ ...saved, kind: 'duplicate' })
   expect(addResearchIdea(store, first, { ...fixture, title: 'Boot care' }).kind).toBe('created')
@@ -41,6 +41,21 @@ it('deduplicates ideas per workspace without overwriting existing evidence or st
   expect(addResearchIdea(store, second, fixture).kind).toBe('created')
   expect(listResearchIdeas(store, first)).toHaveLength(3)
   expect(listResearchIdeas(store, second)).toHaveLength(1)
+})
+
+it('leaves the post type of an idea undecided when nobody chose one, also for an idea saved before the column existed', () => {
+  store.close()
+  const older = join(directory, 'older-migrations')
+  for (const name of readdirSync(migrations)) if (!name.endsWith('_idea_post_type')) cpSync(join(migrations, name), join(older, name), { recursive: true })
+  const data = join(directory, 'older-store')
+  store = openStore(data, older)
+  const { id } = ensureWorkspace(store, 'Older workspace')
+  store.client.prepare("INSERT INTO research_ideas (id, workspace_id, title, title_key, source_url, source_key, niche, evidence, status, created_at) VALUES ('old', ?, 'Old', 'old', 's', 's', 'n', 'e', 'saved', 1)").run(id)
+  store.close()
+  store = openStore(data, migrations)
+  addResearchIdea(store, id, { ...fixture, postType: undefined })
+  expect(listResearchIdeas(store, id).map(({ title, postType }) => [title, postType])).toEqual([[fixture.title, null], ['Old', null]])
+  expect(() => addResearchIdea(store, id, { ...fixture, title: 'Wrong type', postType: 'story' as 'reel' })).toThrow()
 })
 
 it('persists workspace-scoped status changes and filters by query, niche and status', () => {

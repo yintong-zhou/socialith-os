@@ -141,7 +141,7 @@ export const en = {
       },
       sentBrief: (niche: string): string => `Your strategy: ${niche} (audience, positioning, pillars, and recurring formats with their description and cadence)`,
       sentIdeas: (count: number): string => count === 0 ? 'No research ideas: none is saved or shortlisted'
-        : `Titles of the saved and shortlisted ideas: ${count}, shortlisted first. If they do not all fit, the last ones are left out`,
+        : `Titles of the saved and shortlisted ideas: ${count}, shortlisted first, with their post type when it is decided. If they do not all fit, the last ones are left out`,
       sentSlots: (count: number): string => count === 0 ? 'No slots: this period has none yet'
         : `Slots already in this period: ${count} (time, pillar, recurring format, post type and angle)`,
       run: 'Propose slots',
@@ -359,6 +359,8 @@ export const en = {
     saved: 'Idea saved.',
     openSource: 'Open source',
     createDraft: 'Create draft',
+    noPostType: 'Not decided',
+    postTypeHint: 'The draft starts from this post type, and you can change it there.',
     used: 'In use',
     usedHint: 'A slot or a draft comes from this idea, so new plan proposals leave it out.',
     linkedIdea: 'Research reference',
@@ -393,6 +395,7 @@ export const en = {
       sentPeriod: (days: number): string => `The period: last ${days} days, with the first and the last date`,
       trends: (days: number, count: number): string => `Signals from the web, last ${days} days (${count})`,
       trendsHint: 'What recent web pages report, not how posts perform on Instagram. Signals are not saved: the next completed search or closing the app removes them.',
+      suggestedType: (type: string, reason: string): string => `Post type suggested by the AI: ${type}.${reason && ' ' + reason}`,
       builtOn: (opening: string): string => `The AI says the title follows the structure of: “${opening}”`,
       pageDate: (date: string): string => `Page date, as read by the AI: ${date}`,
       noRecentResults: (days: number): string => `No new idea and no signal with a source from the last ${days} days. Try ${days < 30 ? 'a longer period or ' : ''}no time limit, or review the strategy.`,

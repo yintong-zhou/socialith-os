@@ -1,0 +1,1 @@
+ALTER TABLE `research_ideas` ADD `post_type` text;

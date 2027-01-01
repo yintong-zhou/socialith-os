@@ -24,7 +24,7 @@ function IdeaCard({ idea, focused, quiet, onStatus, onSource, onCreateDraft, dis
   onCreateDraft: () => void
   disabled: boolean
 }) {
-  const { m: { research } } = useI18n()
+  const { m: { research, studio } } = useI18n()
   const heading = useRef<HTMLHeadingElement>(null)
   useEffect(() => { if (focused) heading.current?.focus() }, [focused])
   return (
@@ -33,7 +33,10 @@ function IdeaCard({ idea, focused, quiet, onStatus, onSource, onCreateDraft, dis
         <div className="min-w-0">
           <h3 ref={heading} tabIndex={-1} className="break-words text-card-title">{idea.title}</h3>
           <p className="break-words text-label text-text-secondary">{idea.niche}</p>
-          {idea.used && <Badge className="mt-2" data-tooltip={research.usedHint}>{research.used}</Badge>}
+          {(idea.postType || idea.used) && <div className="mt-2 flex flex-wrap gap-2">
+            {idea.postType && <Badge data-tooltip={research.postTypeHint}>{studio.formats[idea.postType]}</Badge>}
+            {idea.used && <Badge data-tooltip={research.usedHint}>{research.used}</Badge>}
+          </div>}
         </div>
         <NativeSelect className="min-w-36" aria-label={`${research.status} · ${idea.title}`} value={idea.status} disabled={disabled}
           onChange={(event) => onStatus(ideaStatus.parse(event.target.value))}>

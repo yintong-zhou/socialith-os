@@ -6,8 +6,9 @@ import { controlClass, Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
 import { useI18n } from '@/i18n'
 import { IDEA_LIMITS, IDEA_STATUSES, ideaStatus, type IdeaInput, type ResearchIdea } from '../../../../shared/research'
+import { PostTypeSelect } from './post-type-select'
 
-const emptyIdea: IdeaInput = { title: '', sourceUrl: '', niche: '', evidence: '', status: 'saved' }
+const emptyIdea: IdeaInput = { title: '', sourceUrl: '', niche: '', evidence: '', status: 'saved', postType: null }
 
 export function IdeaForm({ workspaceId, onSaved, onOpen, onClose }: {
   workspaceId: string
@@ -15,7 +16,7 @@ export function IdeaForm({ workspaceId, onSaved, onOpen, onClose }: {
   onOpen: (idea: ResearchIdea) => void
   onClose: () => void
 }) {
-  const { m: { research, studio, notes: { research: notes } } } = useI18n()
+  const { m: { research, studio, plan, notes: { research: notes, create } } } = useI18n()
   const id = useId()
   const [fields, setFields] = useState(emptyIdea)
   const [busy, setBusy] = useState(false)
@@ -71,6 +72,13 @@ export function IdeaForm({ workspaceId, onSaved, onOpen, onClose }: {
               {IDEA_STATUSES.map((status) => <option key={status} value={status}>{research.statuses[status]}</option>)}
             </NativeSelect>
           </label>
+          <div className="grid min-w-0 gap-1">
+            <div className="flex items-center gap-1">
+              <label htmlFor={id + '-type'} className="text-label">{plan.postType}</label>
+              <InfoNote about={plan.postType}><p>{create.format}</p></InfoNote>
+            </div>
+            <PostTypeSelect id={id + '-type'} value={fields.postType ?? null} disabled={busy} onChange={(postType) => change('postType', postType)} />
+          </div>
         </div>
         <div className="grid gap-1">
           <div className="flex items-center gap-1">

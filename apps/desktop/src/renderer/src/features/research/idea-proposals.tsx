@@ -20,6 +20,7 @@ import {
 } from '../../../../shared/research'
 import { SourceLink } from './competitor-panel'
 import { chosenComparison, proposalBlock } from './idea-rules'
+import { PostTypeSelect } from './post-type-select'
 import { ReelPicker } from './reel-picker'
 import { keptPicks } from './reel-rules'
 import { RunOptions } from './run-options'
@@ -56,10 +57,11 @@ function TrendRow({ trend }: { trend: Trend }) {
 function ProposalRow({ proposal, workspaceId, onSaved, onDiscard }: {
   proposal: Proposal; workspaceId: string; onSaved: (idea: ResearchIdea) => void; onDiscard: () => void
 }) {
-  const { locale, m: { research, studio } } = useI18n()
+  const { locale, m: { research, studio, plan } } = useI18n()
   const t = research.proposals
   const [title, setTitle] = useState(proposal.title)
   const [evidence, setEvidence] = useState(proposal.evidence)
+  const [postType, setPostType] = useState(proposal.postType)
   const [editing, setEditing] = useState(false)
   const [saving, setSaving] = useState(false)
   const [problem, setProblem] = useState<'duplicate' | 'operationFailed' | 'linkFailed'>()
@@ -68,7 +70,7 @@ function ProposalRow({ proposal, workspaceId, onSaved, onDiscard }: {
     setSaving(true)
     setProblem(undefined)
     try {
-      const result = await window.socialith.addResearchIdea(workspaceId, { title, evidence, niche: proposal.niche, sourceUrl: proposal.sourceUrl, status: 'saved' })
+      const result = await window.socialith.addResearchIdea(workspaceId, { title, evidence, postType, niche: proposal.niche, sourceUrl: proposal.sourceUrl, status: 'saved' })
       if (result.kind === 'created') return onSaved(result.idea)
       setProblem(result.kind === 'duplicate' ? 'duplicate' : 'operationFailed')
     } catch { setProblem('operationFailed') }
@@ -86,9 +88,16 @@ function ProposalRow({ proposal, workspaceId, onSaved, onDiscard }: {
         <textarea className={cn(controlClass, 'h-auto min-h-24 resize-y px-3 py-2')} maxLength={4000} value={evidence} disabled={saving}
           onChange={(event) => setEvidence(event.target.value)} />
       </label>
+      <label className="grid gap-1 justify-self-start text-label">{plan.postType}
+        <PostTypeSelect value={postType} disabled={saving} onChange={setPostType} />
+      </label>
     </> : <>
       <h4 className="break-words font-medium">{title}</h4>
       <p className="whitespace-pre-wrap break-words text-sm">{evidence}</p>
+      {/* The reason is the AI's, for its own choice only. */}
+      {postType && <p className="break-words text-sm text-text-secondary">
+        {postType === proposal.postType ? t.suggestedType(studio.formats[postType], proposal.postTypeReason) : `${plan.postType}: ${studio.formats[postType]}`}
+      </p>}
     </>}
     {proposal.opening && <p className="text-caption wrap-anywhere text-text-secondary">{t.builtOn(proposal.opening)}</p>}
     {proposal.publishedOn && <p className="text-caption text-text-secondary">{t.pageDate(pageDay(proposal.publishedOn, locale))}</p>}

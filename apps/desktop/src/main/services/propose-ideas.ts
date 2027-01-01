@@ -7,6 +7,7 @@ import {
   IDEA_KINDS, IDEA_LIMITS, ideaProposalRow, MAX_PROPOSED_IDEAS, MAX_SENT_COMPETITORS, MAX_TRENDS, normalizeResearchText,
   trendRow, trendWindow, type IdeaProposal, type ProposeIdeasRequest, type ProposeIdeasResult
 } from '../../shared/research'
+import { CONTENT_FORMATS } from '../../shared/studio'
 import { MAX_PROMPT_LENGTH } from '../agents/codex'
 import { SKILL_RULES } from '../skills/rules'
 import type { Store } from '../storage/store'
@@ -25,7 +26,7 @@ const competitorRows = (competitors: readonly Competitor[]) =>
     .map(competitorForPrompt)
 
 /** With it 10 Reels and the longest brief fit the turn limit, also when JSON doubles every character. */
-const MAX_SENT_OPENING = 350
+const MAX_SENT_OPENING = 330
 /** Handle, link, followers and dates are never sent. A cut leaves no half emoji: JSON would write it as six characters. */
 const reelForPrompt = ({ hook, views, usualViews, multiple }: RankedReel, index: number) => ({
   number: index + 1, opening: hook.length > MAX_SENT_OPENING ? hook.slice(0, MAX_SENT_OPENING - 1).replace(/\p{Cs}$/u, '') + '…' : hook, views, usualViews, multiple
@@ -66,6 +67,8 @@ export function ideasPrompt(
     `kind: ${IDEA_KINDS.join(', ')}. Teach is one thing the viewer can do today, opinion a position some will reject, proof something that happened with a number, story a scene with a cost, offer what the account sells.${rule(ideaMix)}`,
     "Proof, story and offer need the operator's own facts. Say in the title which kind of fact to bring, and never invent one.",
     'pillar: copied exactly from the pillars of the brief. Spread the ideas over the pillars.',
+    `postType: ${CONTENT_FORMATS.join(', ')}. Choose by what the idea has to show: carousel for steps, a list or a comparison, reel for a movement, a scene or one claim said aloud, image for one fact or figure complete on its own.`,
+    'postTypeReason: why, in one line of at most 140 characters about this idea. Never say that a type performs better.',
     'evidence: only what the source says and who says it, in at most 600 characters. Keep your own reasoning and suggestions out of it.'
       + (window ? ' If the source gives a number, quote that number.' : ''),
     `sourceUrl: a concrete HTTPS page supporting the evidence. ${exactUrl(provider)} Omit unsupported ${rows}.`,
@@ -76,12 +79,12 @@ export function ideasPrompt(
       'The operator collected the Reels below from other accounts and entered their figures by hand. The multiple is the views divided by the usual views of that account.',
       'Build at least half of the titles on the structure of one of these openings, and not always the same one. The structure is the kind of sentence and the order of its parts, for example a question, an order, a number with its result, or a scene: a reader must recognize it in the title. Change the topic and the words: never take their wording. A number or an event in an opening belongs to its author, so never claim it for this account.',
       'opening: the number of the Reel whose structure the title follows, or none. Name one only when the title really follows it.',
-      'The collected Reels are not a source: they never become evidence or a sourceUrl, and every idea still needs a web source. Do not search for these Reels or their accounts, and do not claim that a format works because of them.'
+      'The collected Reels are not a source: they never become evidence or a sourceUrl, and every idea still needs a web source. Do not search for these Reels or their accounts, and do not claim that a format works because of them. They are no reason to choose reel.'
     ] : []),
     window ? 'Say that something is spreading or went viral only when the source says so, and name the source. Never estimate views or other numbers, never infer how a post performs on Instagram, and never promise reach or growth.'
       : 'Never claim that something is viral, trending or working on Instagram, and never promise reach or growth.',
     `Return fewer ${rows} or none when evidence is insufficient.`,
-    'Write title and evidence in ' + (locale === 'it' ? 'Italian.' : 'English.'),
+    'Write title, evidence and postTypeReason in ' + (locale === 'it' ? 'Italian.' : 'English.'),
     'Niche brief: ' + JSON.stringify({ niche, audience, positioning, pillars }),
     ...(rivals.length ? ['Competitors: ' + JSON.stringify(rivals)] : []),
     ...(reels.length ? ['Collected Reels: ' + JSON.stringify(reels.map(reelForPrompt))] : []),
@@ -120,8 +123,11 @@ export async function proposeIdeas(
   if (status !== 'completed') return { status }
 
   const checked = { title: line(IDEA_LIMITS.title), evidence: text(1000), sourceUrl: candidate.shape.sourceUrl }
-  // A wrong number costs the idea its label, not its place.
-  const row = ideaProposalRow.extend({ ...checked, pillar: z.enum(brief.pillars), opening: openings.catch('none').optional() })
+  // A wrong number, post type or reason costs the idea that label, not its place.
+  const row = ideaProposalRow.extend({
+    ...checked, pillar: z.enum(brief.pillars), opening: openings.catch('none').optional(),
+    postType: z.enum(CONTENT_FORMATS).nullable().catch(null), postTypeReason: line(IDEA_LIMITS.postTypeReason).catch('')
+  })
   const proposal: z.ZodType<IdeaProposal> = window ? row.extend({ publishedOn: z.string() }) : row
   const inWindow = ({ publishedOn = '' }: { publishedOn?: string }) =>
     !window || (z.iso.date().safeParse(publishedOn).success && publishedOn >= window.from && publishedOn <= window.to)

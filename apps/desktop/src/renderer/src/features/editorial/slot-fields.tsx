@@ -100,7 +100,11 @@ export function SlotFields({ value, onChange, stored, brief, ideas, disabled, li
       </div>
       <label className="grid gap-1 text-label">
         {plan.idea}
-        <NativeSelect className="w-full" value={value.ideaId} disabled={disabled || linked} onChange={(event) => set({ ideaId: event.target.value })}>
+        <NativeSelect className="w-full" value={value.ideaId} disabled={disabled || linked} onChange={(event) => {
+          const ideaId = event.target.value
+          // A type already chosen stays.
+          set({ ideaId, postType: value.postType || (ideas.find(({ id }) => id === ideaId)?.postType ?? '') })
+        }}>
           <option value="">{plan.noIdea}</option>
           {ideas.filter(({ id, status }) => status !== 'archived' || id === stored?.ideaId).map(({ id, title }) => <option key={id} value={id}>{title}</option>)}
         </NativeSelect>
