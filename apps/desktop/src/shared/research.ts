@@ -30,7 +30,6 @@ export const needsOwnFacts = (kind: IdeaKind): boolean => kind !== 'teach' && ki
 export const ideaProposalRow = z.strictObject({
   title: z.string(), kind: z.enum(IDEA_KINDS), pillar: z.string(), evidence: z.string(), sourceUrl: z.string()
 })
-export const ideaProposalOutput = z.strictObject({ ideas: z.array(ideaProposalRow) })
 
 /** Days to look back for what is spreading in the niche. A run without a period looks for ideas of any age. */
 export const TREND_PERIODS = [7, 15, 30] as const
@@ -51,9 +50,6 @@ export type ProposeIdeasRequest = z.infer<typeof proposeIdeasRequest>
 
 /** What a dated web source says is spreading. Never a measure of Instagram: the date and every number are the AI's reading of the page. */
 export const trendRow = z.strictObject({ title: z.string(), evidence: z.string(), publishedOn: z.string(), sourceUrl: z.string() })
-export const trendProposalOutput = z.strictObject({
-  trends: z.array(trendRow), ideas: z.array(ideaProposalRow.extend({ publishedOn: z.string() }))
-})
 export type Trend = z.infer<typeof trendRow> & { sourceInSearchTrace?: boolean }
 
 /** First and last day of a period, as YYYY-MM-DD in local time. `period` is how many days back the first one is. */
@@ -66,7 +62,12 @@ export function trendWindow(period: TrendPeriod, now = new Date()): { from: stri
 }
 
 /** `publishedOn` is set only by a run with a period. */
-export type IdeaProposal = z.infer<typeof ideaProposalRow> & { publishedOn?: string; sourceInSearchTrace?: boolean }
+export type IdeaProposal = z.infer<typeof ideaProposalRow> & {
+  publishedOn?: string
+  sourceInSearchTrace?: boolean
+  /** The opening line of the picked Reel on which the AI says it built the title. */
+  opening?: string
+}
 /** `trends` is set only by a run with a period. One of the two lists can then be empty, never both. */
 export type ProposeIdeasResult =
   | { status: 'completed'; ideas: IdeaProposal[]; trends?: Trend[] }

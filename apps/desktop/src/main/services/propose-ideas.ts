@@ -4,7 +4,7 @@ import type { Competitor } from '../../shared/competitors'
 import { line, text, type NicheBriefFields } from '../../shared/niche'
 import type { RankedReel } from '../../shared/reels'
 import {
-  IDEA_KINDS, IDEA_LIMITS, ideaProposalOutput, ideaProposalRow, MAX_PROPOSED_IDEAS, MAX_SENT_COMPETITORS, MAX_TRENDS, normalizeResearchText, trendProposalOutput,
+  IDEA_KINDS, IDEA_LIMITS, ideaProposalRow, MAX_PROPOSED_IDEAS, MAX_SENT_COMPETITORS, MAX_TRENDS, normalizeResearchText,
   trendRow, trendWindow, type IdeaProposal, type ProposeIdeasRequest, type ProposeIdeasResult
 } from '../../shared/research'
 import { MAX_PROMPT_LENGTH } from '../agents/codex'
@@ -25,10 +25,10 @@ const competitorRows = (competitors: readonly Competitor[]) =>
     .map(competitorForPrompt)
 
 /** With it 10 Reels and the longest brief fit the turn limit, also when JSON doubles every character. */
-const MAX_SENT_OPENING = 380
+const MAX_SENT_OPENING = 350
 /** Handle, link, followers and dates are never sent. A cut leaves no half emoji: JSON would write it as six characters. */
-const reelForPrompt = ({ hook, views, usualViews, multiple }: RankedReel) => ({
-  opening: hook.length > MAX_SENT_OPENING ? hook.slice(0, MAX_SENT_OPENING - 1).replace(/\p{Cs}$/u, '') + '…' : hook, views, usualViews, multiple
+const reelForPrompt = ({ hook, views, usualViews, multiple }: RankedReel, index: number) => ({
+  number: index + 1, opening: hook.length > MAX_SENT_OPENING ? hook.slice(0, MAX_SENT_OPENING - 1).replace(/\p{Cs}$/u, '') + '…' : hook, views, usualViews, multiple
 })
 
 const trendTask = ({ from, to }: Window, skills: readonly string[]) => [
@@ -74,7 +74,8 @@ export function ideasPrompt(
     ...(rivals.length ? ['For the ideas, look for what the competitors cover little or not at all, or for a different angle on what they cover. Do not imitate them.'] : []),
     ...(reels.length ? [
       'The operator collected the Reels below from other accounts and entered their figures by hand. The multiple is the views divided by the usual views of that account.',
-      'For the titles of the ideas, take only the structure of these openings: how they start, what they promise and how long they are. Never take their wording.',
+      'Build at least half of the titles on the structure of one of these openings, and not always the same one. The structure is the kind of sentence and the order of its parts, for example a question, an order, a number with its result, or a scene: a reader must recognize it in the title. Change the topic and the words: never take their wording. A number or an event in an opening belongs to its author, so never claim it for this account.',
+      'opening: the number of the Reel whose structure the title follows, or none. Name one only when the title really follows it.',
       'The collected Reels are not a source: they never become evidence or a sourceUrl, and every idea still needs a web source. Do not search for these Reels or their accounts, and do not claim that a format works because of them.'
     ] : []),
     window ? 'Say that something is spreading or went viral only when the source says so, and name the source. Never estimate views or other numbers, never infer how a post performs on Instagram, and never promise reach or growth.'
@@ -109,13 +110,18 @@ export async function proposeIdeas(
   // Read once: a run can cross midnight, and the answer is checked against the days the prompt named.
   const window = period && trendWindow(period)
   const { provider = 'codex' } = choice
+  const openings = z.enum(['none', ...reels.map((_, index) => String(index + 1))])
   const { status, answer, searchPages } = await searchTurn(sessions, turnId,
     { workspaceId, prompt: ideasPrompt(brief, titles, locale, provider, skills, { window, competitors, reels }), locale },
-    window ? trendProposalOutput : ideaProposalOutput, choice)
+    z.strictObject({
+      ...(window && { trends: z.array(trendRow) }),
+      ideas: z.array(ideaProposalRow.extend({ ...(window && { publishedOn: z.string() }), ...(reels.length && { opening: openings }) }))
+    }), choice)
   if (status !== 'completed') return { status }
 
   const checked = { title: line(IDEA_LIMITS.title), evidence: text(1000), sourceUrl: candidate.shape.sourceUrl }
-  const row = ideaProposalRow.extend({ ...checked, pillar: z.enum(brief.pillars) })
+  // A wrong number costs the idea its label, not its place.
+  const row = ideaProposalRow.extend({ ...checked, pillar: z.enum(brief.pillars), opening: openings.catch('none').optional() })
   const proposal: z.ZodType<IdeaProposal> = window ? row.extend({ publishedOn: z.string() }) : row
   const inWindow = ({ publishedOn = '' }: { publishedOn?: string }) =>
     !window || (z.iso.date().safeParse(publishedOn).success && publishedOn >= window.from && publishedOn <= window.to)
@@ -126,6 +132,7 @@ export async function proposeIdeas(
   const trendRows = window ? readRows(answer, 'trends', trendRow.extend(checked), Infinity, searchPages, identity) : []
   const existing = new Set(titles.map(normalizeResearchText))
   const ideas = (ideaRows ?? []).filter((idea) => inWindow(idea) && !existing.has(titleKey(idea))).slice(0, MAX_PROPOSED_IDEAS)
+    .map((idea) => ({ ...idea, opening: reels[Number(idea.opening) - 1]?.hook }))
   const trends = (trendRows ?? []).filter(inWindow).slice(0, MAX_TRENDS)
   // A list without a usable row must not cost the operator the other one.
   if (ideas.length || trends.length) return { status, ideas, ...(window && { trends }) }

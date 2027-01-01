@@ -90,6 +90,7 @@ function ProposalRow({ proposal, workspaceId, onSaved, onDiscard }: {
       <h4 className="break-words font-medium">{title}</h4>
       <p className="whitespace-pre-wrap break-words text-sm">{evidence}</p>
     </>}
+    {proposal.opening && <p className="text-caption wrap-anywhere text-text-secondary">{t.builtOn(proposal.opening)}</p>}
     {proposal.publishedOn && <p className="text-caption text-text-secondary">{t.pageDate(pageDay(proposal.publishedOn, locale))}</p>}
     <div><SourceLink row={proposal} onOpened={(ok) => setProblem(ok ? undefined : 'linkFailed')} /></div>
     {needsOwnFacts(proposal.kind) && <p className="text-sm text-text-secondary">{t.ownFacts}</p>}
