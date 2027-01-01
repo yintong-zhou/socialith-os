@@ -15,7 +15,8 @@ import type { EditorialDecision, EditorialDetail, EditorialDraftRef, EditorialEn
 import type { PublicationInput, PublicationLibrary, SnapshotInput } from './publications'
 import type { PlanSlot, PlanSlotInput, ProposeWeekRequest, ProposeWeekResult } from './plan'
 import type { LocalProfile } from './profile'
-import type { AddIdeaResult, IdeaInput, IdeaStatus, ProposeIdeasResult, ResearchIdea } from './research'
+import type { AddReelsResult, CollectedReel, ReelInput, UpdateReelResult } from './reels'
+import type { AddIdeaResult, IdeaInput, IdeaStatus, ProposeIdeasRequest, ProposeIdeasResult, ResearchIdea } from './research'
 import type { GenerateScenesRequest, GenerateScenesResult } from './scenes'
 import type { InstalledSkills, PinnedSource, SkillRef } from './skills'
 import type { DraftFields, MediaPreview, StudioAsset, StudioDraft, StudioLibrary, StudioResult, StudioTemplate, StudioVersion, StudioWorkspace, TemplateInput } from './studio'
@@ -82,6 +83,11 @@ export const IPC = {
   proposeIdeas: 'research:propose-ideas',
   addResearchIdea: 'research:add-idea',
   setResearchIdeaStatus: 'research:set-idea-status',
+  listReels: 'research:list-reels',
+  addReels: 'research:add-reels',
+  updateReel: 'research:update-reel',
+  deleteReel: 'research:delete-reel',
+  deleteAccountReels: 'research:delete-account-reels',
   listBrandChecks: 'brand:list-checks',
   researchBrand: 'brand:research',
   saveBrandReview: 'brand:save-review',
@@ -214,10 +220,17 @@ export type SocialithApi = {
   listResearchIdeas: (workspaceId: string) => Promise<ResearchIdea[]>
   listComparisons: (workspaceId: string) => Promise<Comparison[]>
   researchCompetitors: (turnId: string, workspaceId: string, niche: string, locale: 'en' | 'it') => Promise<ComparisonResult>
-  /** Main reads the brief and the existing ideas itself. Nothing is saved. */
-  proposeIdeas: (turnId: string, workspaceId: string, locale: 'en' | 'it') => Promise<ProposeIdeasResult>
+  /** Main reads the brief, the existing ideas, the rows of the comparison and the picked Reels itself. Nothing is saved. */
+  proposeIdeas: (turnId: string, workspaceId: string, request: ProposeIdeasRequest, locale: 'en' | 'it') => Promise<ProposeIdeasResult>
   addResearchIdea: (workspaceId: string, idea: IdeaInput) => Promise<AddIdeaResult>
   setResearchIdeaStatus: (workspaceId: string, ideaId: string, status: IdeaStatus) => Promise<ResearchIdea>
+  /** Reels the operator collected by hand, newest first. Every change returns the new list. */
+  listReels: (workspaceId: string) => Promise<CollectedReel[]>
+  /** All or nothing, except a Reel the workspace already has: it is left out and not counted in `added`. */
+  addReels: (workspaceId: string, reels: ReelInput[]) => Promise<AddReelsResult>
+  updateReel: (workspaceId: string, reelId: string, reel: ReelInput) => Promise<UpdateReelResult>
+  deleteReel: (workspaceId: string, reelId: string) => Promise<CollectedReel[]>
+  deleteAccountReels: (workspaceId: string, account: string) => Promise<CollectedReel[]>
   /** Brand research belongs to the local profile: these three calls take no workspace. */
   listBrandChecks: () => Promise<BrandCheck[]>
   researchBrand: (turnId: string, input: BrandInput, locale: 'en' | 'it') => Promise<BrandResearchResult>

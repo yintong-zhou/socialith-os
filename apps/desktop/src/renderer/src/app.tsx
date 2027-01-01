@@ -15,6 +15,7 @@ import { EditorialReviewDialog } from '@/features/editorial/review-dialog'
 import { OverviewPage } from '@/features/overview/overview-page'
 import { BrandPanel } from '@/features/research/brand-panel'
 import { CompetitorPanel } from '@/features/research/competitor-panel'
+import { ReelsPanel } from '@/features/research/reels-panel'
 import { ResearchPage } from '@/features/research/research-page'
 import { ProfileSetup } from '@/features/profile/profile-setup'
 import { UnlockScreen } from '@/features/profile/unlock-screen'
@@ -36,7 +37,7 @@ const workspaceModules: ReadonlySet<ModuleId> = new Set(['contentStudio', 'strat
 const strategySections = ['brief', 'plan', 'compare'] as const
 type StrategySection = typeof strategySections[number]
 /** The product name belongs to the local profile, so its tab works without a workspace. */
-const researchSections = ['ideas', 'competitors', 'brand'] as const
+const researchSections = ['ideas', 'competitors', 'reels', 'brand'] as const
 type ResearchSection = typeof researchSections[number]
 
 export function App() {
@@ -315,6 +316,7 @@ function AppShell({ profile, onProfileChange, theme, onToggleTheme }: AppShellPr
     if (section === 'brand') return <BrandPanel onOpenAgent={onOpenAgent} />
     if (!workspaces) return workspaceLoading
     if (!workspaces.some((item) => item.id === pageWorkspaceId)) return firstWorkspace
+    if (section === 'reels') return <ReelsPanel workspaceId={pageWorkspaceId} onOpenIdeas={() => setResearchSection('ideas')} />
     return section === 'competitors' ? <CompetitorPanel workspaceId={pageWorkspaceId} onOpenAgent={onOpenAgent} onOpenStrategy={() => openStrategy('brief')} /> : (
       <ResearchPage workspaceId={pageWorkspaceId} onOpenAgent={onOpenAgent} onOpenStrategy={() => openStrategy('brief')} onChanged={progressed}
         onCreateDraft={(idea) => openDraft(pageWorkspaceId, { idea })} />

@@ -50,8 +50,10 @@ flowchart TD
 ## Research and idea backlog
 
 ```text
-Field Notes / Research            [Ideas]  [Competitors]  [Product name]
-AI idea proposals                                       [Propose ideas]
+Field Notes / Research   [Ideas]  [Competitors]  [Reels]  [Product name]
+AI idea proposals
+[Period ▾]  [Competitors to take into account ▾]        [Propose ideas]
+[ ] 4.2x  "The opening line of a collected Reel"        @example
 Your ideas                                     [Add an idea by hand]
 [Search ideas__________________]  [Niche ▾]  [Status ▾]
 
@@ -62,6 +64,7 @@ Trail checklist         Hiking     Saved       Open source
 ```
 
 - The AI proposals come first ([AGENT_RUNTIME](../AGENT_RUNTIME.md#idea-proposals)). **Add an idea by hand** captures an idea, authorized source URL, niche, evidence and status. Search and filters run within the active workspace and show above six ideas, or while one is in use. Empty results offer **Clear filters**. An empty backlog points to the proposals above it.
+- **Reels** holds Reels of other accounts that the operator enters by hand, one by one or pasted ([AGENT_RUNTIME](../AGENT_RUNTIME.md#collected-reels)). Code ranks them by views over the usual views of their account. The operator can pick up to 10 of them for the AI proposals.
 - If an entry matches an existing idea under the deduplication rules of YIN-29, show the matching entry and offer **Open existing idea**. Keep the form values available while the operator checks the match.
 - **Create draft** opens Content Studio with the idea reference available alongside the draft. The operator writes original copy and chooses local assets.
 

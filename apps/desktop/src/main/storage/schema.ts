@@ -92,6 +92,24 @@ export const researchIdeas = sqliteTable('research_ideas', {
   check('research_ideas_status', sql`${table.status} in ('saved', 'shortlisted', 'archived')`)
 ])
 
+/** Reels of other accounts that the operator read on Instagram (YIN-86). An empty figure is missing, never zero. The multiple is calculated when read. */
+export const collectedReels = sqliteTable('collected_reels', {
+  id: text('id').primaryKey().$defaultFn(() => uuidv7()),
+  workspaceId: text('workspace_id').notNull().references(() => workspaces.id, { onDelete: 'cascade' }),
+  account: text('account').notNull(),
+  usualViews: integer('usual_views'),
+  views: integer('views').notNull(),
+  hook: text('hook').notNull(),
+  followers: integer('followers'),
+  permalink: text('permalink'),
+  publishedOn: text('published_on'),
+  enteredAt: integer('entered_at').notNull()
+}, (table) => [
+  index('collected_reels_workspace').on(table.workspaceId),
+  check('collected_reels_usual_views', sql`${table.usualViews} is null or ${table.usualViews} > 0`),
+  check('collected_reels_counts', sql`${table.views} >= 0 and (${table.followers} is null or ${table.followers} >= 0)`)
+])
+
 export const assets = sqliteTable(
   'assets',
   {
