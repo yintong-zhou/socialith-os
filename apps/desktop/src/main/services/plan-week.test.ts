@@ -132,6 +132,8 @@ describe('what a proposal sends', () => {
   it('drops the last ideas when the prompt is too long, and then refuses their refs', async () => {
     // The oldest idea is the last one, so its post type goes too, with the rule about it.
     saveIdea('Dropped with its type', 'saved', workspaceId, 'carousel')
+    // The clock of the test stands still, and ideas of the same millisecond have no order.
+    vi.setSystemTime(Date.now() + 1)
     for (let index = 0; index < 150; index++) saveIdea(`${'"'.repeat(150)} ${index}`)
     const kept = saveIdea('Kept', 'shortlisted')
     const session = answering({ ...proposed, idea: '1' })
