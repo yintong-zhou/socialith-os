@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { StatusBadge, type Status } from '@/components/ui/badge'
+import { InfoNote } from '@/components/ui/info-note'
 import { intlLocale, useI18n } from '@/i18n'
 import type { Messages } from '@/i18n/en'
 import { MAX_SCRIPT_LENGTH } from '../../../../shared/studio'
@@ -19,7 +20,7 @@ function detail(check: Result['checks'][number], t: Messages['studio']['writingC
 }
 
 export function WritingChecks({ label, text }: { label: string; text: string }) {
-  const { locale, m: { studio: { writingChecks: t } } } = useI18n()
+  const { locale, m: { studio: { writingChecks: t }, notes } } = useI18n()
   const result = useMemo(() => text.trim() && text.length <= MAX_SCRIPT_LENGTH ? checkWriting({ text }) : null, [text])
   if (!result) return null
   const format = (value: number): string => value.toLocaleString(intlLocale[locale], { maximumFractionDigits: 2 })
@@ -29,7 +30,10 @@ export function WritingChecks({ label, text }: { label: string; text: string }) 
   return (
     <section aria-label={`${t.title}: ${label}`} className="grid gap-2 rounded-input border border-border p-3">
       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-        <span className="text-label">{t.title}</span>
+        <div className="flex items-center gap-1">
+          <span className="text-label">{t.title}</span>
+          <InfoNote about={`${t.title}: ${label}`}><p>{notes.create.writingChecks}</p></InfoNote>
+        </div>
         {judged
           ? <span className="flex items-center gap-2">
             <span className="text-caption tabular-nums">{t.score(format(result.overall))}</span>

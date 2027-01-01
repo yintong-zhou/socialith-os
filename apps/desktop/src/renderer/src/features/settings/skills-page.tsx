@@ -4,6 +4,7 @@ import { usePageShown } from '@/components/layout/kept-pages'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
+import { InfoNote } from '@/components/ui/info-note'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { intlLocale, useI18n } from '@/i18n'
@@ -46,7 +47,10 @@ function PinnedSkills() {
   return (
     <Card className="grid min-w-0 grid-cols-1 gap-4">
       <div className="grid gap-1">
-        <h1 className="text-section-title">{t.usedTitle}</h1>
+        <div className="flex items-center gap-1">
+          <h1 className="text-section-title">{t.usedTitle}</h1>
+          <InfoNote about={t.usedTitle}><p>{m.notes.measure.settings.skills}</p></InfoNote>
+        </div>
         <p className="text-sm text-text-secondary">{t.usedHint}</p>
       </div>
       {error && <p role="alert" className="text-sm text-danger">{t[error]}</p>}
@@ -146,9 +150,11 @@ function AccountSkills() {
     <Card className="grid min-w-0 grid-cols-1 gap-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="grid min-w-0 flex-1 basis-56 gap-1">
-          <h1 className="text-section-title">{t.accountTitle}</h1>
+          <div className="flex items-center gap-1">
+            <h1 className="text-section-title">{t.accountTitle}</h1>
+            <InfoNote about={t.accountTitle}><p>{t.accountAudit}</p></InfoNote>
+          </div>
           <p className="text-sm text-text-secondary">{t.accountHint}</p>
-          <p className="text-sm text-text-secondary">{t.accountAudit}</p>
         </div>
         <Button variant="secondary" loading={loading} disabled={loading} onClick={refresh}>
           {!loading && <RefreshCw aria-hidden />}{loading ? t.loading : t.refresh}

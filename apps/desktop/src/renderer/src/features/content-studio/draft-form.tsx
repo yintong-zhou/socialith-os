@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
+import { InfoNote } from '@/components/ui/info-note'
 import { Input, controlClass } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
 import { useI18n } from '@/i18n'
@@ -33,7 +34,8 @@ type DraftFormProps = {
 }
 
 export function DraftForm({ workspaceId, fields, imageIds, idea, slot, onChange, onAiWork, templates, onSaveTemplate, readOnly, disabled, formatLocked, error }: DraftFormProps) {
-  const { m: { studio } } = useI18n()
+  const { m: { studio, notes: { create: notes } } } = useI18n()
+  const field = useId()
   const [name, setName] = useState('')
   const canSaveTemplate = Boolean(name.trim() && (fields.caption.trim() || fields.script.trim() || fields.format))
   const textareaClass = cn(controlClass, 'h-auto min-h-32 resize-y px-3 py-2')
@@ -53,7 +55,7 @@ export function DraftForm({ workspaceId, fields, imageIds, idea, slot, onChange,
           </NativeSelect>
         </label>
       )}
-      <div className="grid gap-4 @xs:grid-cols-2">
+      <div className="grid items-end gap-4 @xs:grid-cols-2">
         <label className="grid gap-1 text-label">
           {studio.platform}
           <NativeSelect value={fields.platform} disabled={disabled || readOnly || formatLocked} onChange={(event) => {
@@ -65,37 +67,47 @@ export function DraftForm({ workspaceId, fields, imageIds, idea, slot, onChange,
             {PLATFORMS.map((platform) => <option key={platform} value={platform}>{studio.platforms[platform]}</option>)}
           </NativeSelect>
         </label>
-        <label className="grid gap-1 text-label">
-          {studio.format}
-          <NativeSelect value={fields.format ?? ''} disabled={disabled || readOnly || formatLocked} aria-invalid={error === 'formatRequired'}
+        <div className="grid gap-1 text-label">
+          <div className="flex items-center gap-1">
+            <label htmlFor={`${field}-format`}>{studio.format}</label>
+            <InfoNote about={studio.format}><p>{notes.format}</p></InfoNote>
+          </div>
+          <NativeSelect id={`${field}-format`} value={fields.format ?? ''} disabled={disabled || readOnly || formatLocked} aria-invalid={error === 'formatRequired'}
             onChange={(event) => onChange({ ...fields, format: formats.find((format) => format === event.target.value) ?? null })}>
             <option value="">{studio.chooseFormat}</option>
             {formats.map((format) => <option key={format} value={format}>{studio.formats[format]}</option>)}
           </NativeSelect>
-        </label>
+        </div>
       </div>
       {/* Hidden, not removed: looking at an older version must not end a run. */}
-      <div hidden={readOnly}>
+      <div hidden={readOnly} className="relative">
         <AiFields workspaceId={workspaceId} fields={fields} imageIds={imageIds} idea={idea} slot={slot} disabled={disabled} onWork={onAiWork}
           onApply={(caption) => onChange({ ...fields, caption })} />
+        {/* Beside the panel: inside its <details>, the note would be hidden while that is closed. */}
+        <div className="absolute top-2.5 right-2"><InfoNote about={studio.ai.heading}><p>{notes.aiText}</p></InfoNote></div>
       </div>
-      <label className="grid gap-1 text-label">
-        <span className="flex justify-between gap-2">{studio.caption}
-          <span className="text-caption text-text-muted tabular-nums">{fields.caption.length} / {MAX_CAPTION_LENGTH}</span>
-        </span>
-        <textarea className={textareaClass} value={fields.caption} maxLength={MAX_CAPTION_LENGTH}
+      <div className="grid gap-1 text-label">
+        <div className="flex items-center gap-1">
+          <label htmlFor={`${field}-caption`}>{studio.caption}</label>
+          <InfoNote about={studio.caption}><p>{notes.caption}</p></InfoNote>
+          <span id={`${field}-caption-length`} className="ml-auto text-caption text-text-muted tabular-nums">{fields.caption.length} / {MAX_CAPTION_LENGTH}</span>
+        </div>
+        <textarea id={`${field}-caption`} aria-describedby={`${field}-caption-length`} className={textareaClass} value={fields.caption} maxLength={MAX_CAPTION_LENGTH}
           readOnly={readOnly} disabled={disabled} aria-invalid={error === 'captionRequired'}
           onChange={(event) => onChange({ ...fields, caption: event.target.value })} />
-      </label>
+      </div>
       <CaptionChecks caption={fields.caption} />
       <PlainWriting label={studio.caption} text={fields.caption} max={MAX_CAPTION_LENGTH}
         onApply={readOnly || disabled ? undefined : (caption) => onChange({ ...fields, caption })} />
       <WritingChecks label={studio.caption} text={fields.caption} />
-      <label className="grid gap-1 text-label">
-        {studio.script}
-        <textarea className={textareaClass} value={fields.script} maxLength={MAX_SCRIPT_LENGTH}
+      <div className="grid gap-1 text-label">
+        <div className="flex items-center gap-1">
+          <label htmlFor={`${field}-script`}>{studio.script}</label>
+          <InfoNote about={studio.script}><p>{notes.script}</p></InfoNote>
+        </div>
+        <textarea id={`${field}-script`} className={textareaClass} value={fields.script} maxLength={MAX_SCRIPT_LENGTH}
           readOnly={readOnly} disabled={disabled} onChange={(event) => onChange({ ...fields, script: event.target.value })} />
-      </label>
+      </div>
       {fields.format === 'reel' && <HookChecks script={fields.script} />}
       {fields.format === 'reel' && <BeatSheet script={fields.script} />}
       <PlainWriting label={studio.script} text={fields.script} max={MAX_SCRIPT_LENGTH}
@@ -106,10 +118,13 @@ export function DraftForm({ workspaceId, fields, imageIds, idea, slot, onChange,
           event.preventDefault()
           if (canSaveTemplate) void onSaveTemplate(name).then((saved) => { if (saved) setName('') })
         }}>
-          <label className="grid min-w-0 flex-1 basis-36 gap-1 text-label">
-            {studio.templateName}
-            <Input value={name} maxLength={80} disabled={disabled} onChange={(event) => setName(event.target.value)} />
-          </label>
+          <div className="grid min-w-0 flex-1 basis-36 gap-1 text-label">
+            <div className="flex items-center gap-1">
+              <label htmlFor={`${field}-template`}>{studio.templateName}</label>
+              <InfoNote about={studio.templateName}><p>{notes.template}</p></InfoNote>
+            </div>
+            <Input id={`${field}-template`} value={name} maxLength={80} disabled={disabled} onChange={(event) => setName(event.target.value)} />
+          </div>
           <Button type="submit" variant="secondary" disabled={disabled || !canSaveTemplate}>{studio.saveTemplate}</Button>
         </form>
       )}

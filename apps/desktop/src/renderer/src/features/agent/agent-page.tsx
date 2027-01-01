@@ -3,6 +3,7 @@ import { Check } from 'lucide-react'
 import { StatusBadge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
+import { InfoNote } from '@/components/ui/info-note'
 import { useI18n } from '@/i18n'
 import { cn } from '@/lib/utils'
 import type { AgentAccount, AgentSettings, ClaudeSettings } from '../../../../shared/agent'
@@ -25,14 +26,17 @@ const calls: Record<Agent, { inspect: () => Promise<Settings>; choose: () => Pro
   }
 }
 
-/** Settings → AI agents: setup only. No control here starts a conversation or a terminal session. */
+/** Settings → AI providers: setup only. No control here starts a conversation or a terminal session. */
 export function AgentPage({ workspaceId }: { workspaceId: string }) {
   const { m } = useI18n()
   const [keyChanges, setKeyChanges] = useState(0)
   return (
     <div className="grid grid-cols-1 gap-5">
       <header className="grid gap-1">
-        <h1 className="text-section-title">{m.agent.title}</h1>
+        <div className="flex items-center gap-1">
+          <h1 className="text-section-title">{m.agent.title}</h1>
+          <InfoNote about={m.agent.title}><p>{m.notes.measure.settings.providers}</p></InfoNote>
+        </div>
         <p className="text-text-secondary">{m.agent.intro}</p>
       </header>
       <AgentSetup agent="codex" />
@@ -44,7 +48,7 @@ export function AgentPage({ workspaceId }: { workspaceId: string }) {
   )
 }
 
-function Step({ n, title, done, doneLabel, children }: { n: number; title: string; done: boolean; doneLabel: string; children: ReactNode }) {
+function Step({ n, title, note, done, doneLabel, children }: { n: number; title: string; note?: string; done: boolean; doneLabel: string; children: ReactNode }) {
   return (
     <li className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-2">
       <span aria-hidden className={cn('flex size-6 items-center justify-center rounded-full border text-caption',
@@ -52,7 +56,10 @@ function Step({ n, title, done, doneLabel, children }: { n: number; title: strin
         {done ? <Check className="size-3.5" /> : n}
       </span>
       <div className="grid grid-cols-1 gap-2">
-        <h3 className="text-sm leading-6 font-semibold">{title}{done && <span className="sr-only"> ({doneLabel})</span>}</h3>
+        <div className="flex items-center gap-1">
+          <h3 className="text-sm leading-6 font-semibold">{title}{done && <span className="sr-only"> ({doneLabel})</span>}</h3>
+          {note && <InfoNote about={title}><p>{note}</p></InfoNote>}
+        </div>
         {children}
       </div>
     </li>
@@ -67,6 +74,7 @@ function AgentSetup({ agent }: { agent: Agent }) {
   const { m } = useI18n()
   const labels = m.agent
   const t = labels.account
+  const notes = m.notes.measure.settings
   const [settings, setSettings] = useState<Settings | null>(null)
   const [failed, setFailed] = useState(false)
   const [checking, setChecking] = useState(false)
@@ -109,12 +117,16 @@ function AgentSetup({ agent }: { agent: Agent }) {
   return (
     <Card className="grid grid-cols-1 gap-5">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-card-title">{name}</h2>
+        <div className="flex items-center gap-1">
+          <h2 className="text-card-title">{name}</h2>
+          <InfoNote about={name}><p>{notes[agent]}</p></InfoNote>
+        </div>
         {settings && <StatusBadge status={signedIn ? 'approved' : 'inReview'} label={signedIn ? t.ready : t.incomplete} />}
       </div>
+      <div className="grid gap-1 text-sm text-text-secondary">{labels.needs[agent].map((text) => <p key={text}>{text}</p>)}</div>
       {failed && <p role="alert" className="text-sm text-danger">{labels.statuses.error}</p>}
       <ol className="grid gap-5">
-        <Step n={1} title={t.steps.executable} done={pathWorks} doneLabel={t.done}>
+        <Step n={1} title={t.steps.executable} note={notes.executable(name)} done={pathWorks} doneLabel={t.done}>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <code className="min-w-0 truncate text-sm text-text-secondary">{executable ?? labels.notChosen}</code>
             <Button variant="secondary" onClick={() => void load(calls[agent].choose)}>{labels.choose}</Button>
@@ -124,7 +136,7 @@ function AgentSetup({ agent }: { agent: Agent }) {
               <p className="min-w-0 text-sm text-text-secondary">{labels.detected} <code className="break-all">{settings.detected}</code></p>
               <Button variant="secondary" onClick={() => void load(calls[agent].useDetected)}>{labels.useDetected}</Button>
             </div>
-          ) : <p className="text-sm text-text-secondary">{labels.notFound}</p>)}
+          ) : <p className="text-sm text-text-secondary">{labels.notFound(name)}</p>)}
           {executable && !pathWorks && <p role="alert" className="text-sm text-danger">{t.broken}</p>}
         </Step>
 

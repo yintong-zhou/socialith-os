@@ -1,5 +1,6 @@
 import { useId } from 'react'
 import { DateTimeInput } from '@/components/ui/date-time-input'
+import { InfoNote } from '@/components/ui/info-note'
 import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
 import { useI18n } from '@/i18n'
@@ -42,49 +43,61 @@ export function SlotFields({ value, onChange, stored, brief, ideas, disabled, li
   linked?: boolean
 }) {
   const { m } = useI18n()
-  const { plan, studio } = m
-  const timeId = useId()
+  const { plan, studio, notes: { create: notes } } = m
+  const field = useId()
   const pillars = withStored(brief?.pillars ?? [], stored?.pillar)
   const formats = withStored(brief?.formats.map(({ name }) => name) ?? [], stored?.recurringFormat)
   const set = (change: Partial<SlotForm>) => onChange({ ...value, ...change })
   return <>
     <div className="flex flex-wrap items-end gap-3">
       <div className="grid min-w-0 gap-1 text-label">
-        <label htmlFor={timeId}>{m.editorial.plannedTime}</label>
-        <DateTimeInput id={timeId} required value={value.time} disabled={disabled} onValueChange={(time) => set({ time })} />
+        <label htmlFor={`${field}-time`}>{m.editorial.plannedTime}</label>
+        <DateTimeInput id={`${field}-time`} required value={value.time} disabled={disabled} onValueChange={(time) => set({ time })} />
       </div>
       <TimeZoneSelect value={value.zone} onChange={(zone) => set({ zone })} disabled={disabled} />
     </div>
     {/* Without a brief there is nothing to choose from. */}
     {(pillars.length > 0 || formats.length > 0) && <div className="grid gap-4 sm:grid-cols-2">
-      <label className="grid gap-1 text-label">
-        {plan.pillar}
-        <NativeSelect className="w-full" value={value.pillar} disabled={disabled} onChange={(event) => set({ pillar: event.target.value })}>
+      <div className="grid gap-1 text-label">
+        <div className="flex items-center gap-1">
+          <label htmlFor={`${field}-pillar`}>{plan.pillar}</label>
+          <InfoNote about={plan.pillar}><p>{notes.pillar}</p></InfoNote>
+        </div>
+        <NativeSelect id={`${field}-pillar`} className="w-full" value={value.pillar} disabled={disabled} onChange={(event) => set({ pillar: event.target.value })}>
           <option value="">{plan.none}</option>
           {pillars.map((pillar) => <option key={pillar} value={pillar}>{pillar}</option>)}
         </NativeSelect>
-      </label>
-      <label className="grid gap-1 text-label">
-        {plan.recurringFormat}
-        <NativeSelect className="w-full" value={value.recurringFormat} disabled={disabled} onChange={(event) => set({ recurringFormat: event.target.value })}>
+      </div>
+      <div className="grid gap-1 text-label">
+        <div className="flex items-center gap-1">
+          <label htmlFor={`${field}-format`}>{plan.recurringFormat}</label>
+          <InfoNote about={plan.recurringFormat}><p>{notes.recurringFormat}</p></InfoNote>
+        </div>
+        <NativeSelect id={`${field}-format`} className="w-full" value={value.recurringFormat} disabled={disabled} onChange={(event) => set({ recurringFormat: event.target.value })}>
           <option value="">{plan.none}</option>
           {formats.map((name) => <option key={name} value={name}>{name}</option>)}
         </NativeSelect>
-      </label>
+      </div>
     </div>}
-    <label className="grid gap-1 text-label">
-      {plan.angle}
-      <Input required maxLength={MAX_ANGLE_LENGTH} placeholder={plan.angleExample} value={value.angle} disabled={disabled}
+    <div className="grid gap-1 text-label">
+      <div className="flex items-center gap-1">
+        <label htmlFor={`${field}-angle`}>{plan.angle}</label>
+        <InfoNote about={plan.angle}><p>{notes.angle}</p></InfoNote>
+      </div>
+      <Input id={`${field}-angle`} required maxLength={MAX_ANGLE_LENGTH} placeholder={plan.angleExample} value={value.angle} disabled={disabled}
         onChange={(event) => set({ angle: event.target.value })} />
-    </label>
-    <div className="grid gap-4 sm:grid-cols-2">
-      <label className="grid gap-1 text-label">
-        {plan.postType}
-        <NativeSelect className="w-full" required value={value.postType} disabled={disabled || linked} onChange={(event) => set({ postType: event.target.value })}>
+    </div>
+    <div className="grid items-end gap-4 sm:grid-cols-2">
+      <div className="grid gap-1 text-label">
+        <div className="flex items-center gap-1">
+          <label htmlFor={`${field}-type`}>{plan.postType}</label>
+          <InfoNote about={plan.postType}><p>{notes.format}</p></InfoNote>
+        </div>
+        <NativeSelect id={`${field}-type`} className="w-full" required value={value.postType} disabled={disabled || linked} onChange={(event) => set({ postType: event.target.value })}>
           <option value="">{plan.choose}</option>
           {CONTENT_FORMATS.map((format) => <option key={format} value={format}>{studio.formats[format]}</option>)}
         </NativeSelect>
-      </label>
+      </div>
       <label className="grid gap-1 text-label">
         {plan.idea}
         <NativeSelect className="w-full" value={value.ideaId} disabled={disabled || linked} onChange={(event) => set({ ideaId: event.target.value })}>

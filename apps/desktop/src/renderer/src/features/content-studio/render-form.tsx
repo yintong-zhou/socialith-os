@@ -3,6 +3,7 @@ import { useEffect, useId, useState } from 'react'
 import { useKeepPage } from '@/components/layout/kept-pages'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
+import { InfoNote } from '@/components/ui/info-note'
 import { Input, controlClass } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
 import { RunProgress } from '@/features/activity/run-progress'
@@ -45,7 +46,7 @@ const emptyPanel = (id: string): Panel => ({ id, headline: '', body: '', spoken:
 export function RenderForm({
   format, disabled, rendering, replacing, assets, draft, onRender, onScript, onAiWork, aiRunning, onAiRunning, voiceRunning, onVoiceRunning
 }: RenderFormProps) {
-  const { m: { studio: { render, reelVoice, scenes: aiText, unnamedAsset } } } = useI18n()
+  const { m: { studio: { render, reelVoice, scenes: aiText, unnamedAsset }, notes: { create: notes } } } = useI18n()
   const fieldPrefix = useId()
   const [template, setTemplate] = useState<RenderTemplate>(DEFAULT_RENDER_TEMPLATE)
   const [topic, setTopic] = useState('')
@@ -88,7 +89,10 @@ export function RenderForm({
 
   return (
     <Card className="min-w-0 space-y-3">
-      <h2 className="text-section-title">{format === 'reel' ? render.reel : render.carousel}</h2>
+      <div className="flex items-center gap-1">
+        <h2 className="text-section-title">{render[format]}</h2>
+        <InfoNote about={render[format]}><p>{notes.render[format]}</p></InfoNote>
+      </div>
       {format === 'reel' && (
         <label className="flex items-start gap-2 text-label">
           <input type="checkbox" role="switch" className="mt-0.5 size-4 shrink-0 accent-primary" checked={voiceOn} disabled={locked}
@@ -100,14 +104,17 @@ export function RenderForm({
         </label>
       )}
       {/* Outside the form, so its fields and buttons are no part of the render request. */}
-      <AiScenes draft={draft} format={format} voice={voice} disabled={disabled || voiceRunning} onRunning={onAiRunning} onWork={setAiPending} onScript={onScript}
-        current={filled ? { topic, panels: panels.map(({ headline, body, spoken }) => ({ headline, body, ...(voice && { spoken }) })) } : null}
-        onFill={(scenes) => {
-          setTopic(scenes.topic)
-          setPanels(scenes.panels.map((panel) => ({ ...panel, spoken: panel.spoken ?? '', id: crypto.randomUUID() })))
-          setAiFilled(true)
-          setSpokenLoose(scenes.panels.some(({ spoken }) => spoken))
-        }} />
+      <div className="relative">
+        <AiScenes draft={draft} format={format} voice={voice} disabled={disabled || voiceRunning} onRunning={onAiRunning} onWork={setAiPending} onScript={onScript}
+          current={filled ? { topic, panels: panels.map(({ headline, body, spoken }) => ({ headline, body, ...(voice && { spoken }) })) } : null}
+          onFill={(scenes) => {
+            setTopic(scenes.topic)
+            setPanels(scenes.panels.map((panel) => ({ ...panel, spoken: panel.spoken ?? '', id: crypto.randomUUID() })))
+            setAiFilled(true)
+            setSpokenLoose(scenes.panels.some(({ spoken }) => spoken))
+          }} />
+        <div className="absolute top-2.5 right-2"><InfoNote about={aiText.heading[format]}><p>{aiText.hint[format]}</p></InfoNote></div>
+      </div>
       <form className="space-y-4" aria-busy={rendering} onSubmit={(event) => {
         event.preventDefault()
         if (!parsed.success || locked) return
@@ -161,7 +168,10 @@ export function RenderForm({
           </fieldset>
         )}
         <div className="grid gap-1 text-label">
-          <label htmlFor={`${fieldPrefix}-topic`}>{render.topic}</label>
+          <div className="flex items-center gap-1">
+            <label htmlFor={`${fieldPrefix}-topic`}>{render.topic}</label>
+            <InfoNote about={render.topic}><p>{notes.topic}</p></InfoNote>
+          </div>
           <Input id={`${fieldPrefix}-topic`} value={topic} required maxLength={MAX_RENDER_TOPIC_LENGTH} disabled={locked}
             onChange={(event) => setTopic(event.target.value)} />
         </div>

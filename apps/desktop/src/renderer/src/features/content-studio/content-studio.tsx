@@ -1,8 +1,9 @@
 import { Download, Plus } from 'lucide-react'
-import { useEffect, useEffectEvent, useImperativeHandle, useRef, useState, type Ref } from 'react'
+import { useEffect, useEffectEvent, useId, useImperativeHandle, useRef, useState, type Ref } from 'react'
 import { useKeepPage, usePageShown } from '@/components/layout/kept-pages'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
+import { InfoNote } from '@/components/ui/info-note'
 import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -97,7 +98,10 @@ export function ContentStudio({
   return (
     <div className="flex flex-col gap-5">
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-page-title">{m.nav.contentStudio}</h1>
+        <div className="flex items-center gap-1">
+          <h1 className="text-page-title">{m.nav.contentStudio}</h1>
+          <InfoNote about={m.nav.contentStudio}><p>{m.notes.create.studio}</p></InfoNote>
+        </div>
         {workspaceId && !adding && (
           <Button variant="secondary" onClick={() => {
             if (editor.current) editor.current.leave(() => setAdding(true))
@@ -124,7 +128,8 @@ function WorkspaceStudio({ workspaceId, workspaceName, refresh, ref, onReview, s
   workspaceId: string; workspaceName: string; refresh: number; ref: Ref<StudioNavigation>; onReview: (id: string) => void
   start: DraftStart; onStartChange: (start: DraftStart) => void
 }) {
-  const { locale, m: { studio, editorial, plan, research, status: states } } = useI18n()
+  const { locale, m: { studio, editorial, plan, research, status: states, notes: { create: notes } } } = useI18n()
+  const draftsId = useId()
   // The post type of the slot is a starting point, not an edit: leaving an untouched draft asks nothing.
   const blank = { ...emptyDraft, format: start.slot?.postType ?? null }
   const [library, setLibrary] = useState<StudioLibrary>()
@@ -327,9 +332,12 @@ function WorkspaceStudio({ workspaceId, workspaceName, refresh, ref, onReview, s
   return (
     <>
       <div className="flex flex-wrap items-end gap-3">
-        <label className="grid w-full max-w-72 gap-1 text-label">
-          {studio.drafts}
-          <NativeSelect value={selection?.id ?? ''} disabled={disabled} onChange={(event) => openDraft(event.target.value)}>
+        <div className="grid w-full max-w-72 gap-1 text-label">
+          <div className="flex items-center gap-1">
+            <label htmlFor={draftsId}>{studio.drafts}</label>
+            <InfoNote about={studio.drafts}><p>{notes.drafts}</p></InfoNote>
+          </div>
+          <NativeSelect id={draftsId} value={selection?.id ?? ''} disabled={disabled} onChange={(event) => openDraft(event.target.value)}>
             <option value="">{library.drafts.length ? studio.newDraft : studio.noDrafts}</option>
             {library.drafts.map((draft) => {
               const { id, version } = draft
@@ -339,7 +347,7 @@ function WorkspaceStudio({ workspaceId, workspaceName, refresh, ref, onReview, s
               </option>
             })}
           </NativeSelect>
-        </label>
+        </div>
         {selection && (
           <label className="grid w-full max-w-72 gap-1 text-label">
             {studio.history}
@@ -355,7 +363,10 @@ function WorkspaceStudio({ workspaceId, workspaceName, refresh, ref, onReview, s
         {state && <span className="flex min-h-10 items-center"><StateBadge state={state} /></span>}
       </div>
       {slot && <Card className="space-y-1">
-        <h2 className="text-section-title">{plan.slot}</h2>
+        <div className="flex items-center gap-1">
+          <h2 className="text-section-title">{plan.slot}</h2>
+          <InfoNote about={plan.slot}><p>{notes.slot}</p></InfoNote>
+        </div>
         <p className="break-words font-medium">{slot.angle}</p>
         <p className="break-words text-text-secondary"><SlotSummary slot={slot} /></p>
         <p className="text-caption text-text-muted">{new Intl.DateTimeFormat(intlLocale[locale], {
@@ -400,10 +411,13 @@ function WorkspaceStudio({ workspaceId, workspaceName, refresh, ref, onReview, s
         {selection && !viewing && <Button variant="secondary" disabled={disabled || dirty} onClick={() => onReview(selection.id)}>
           {editorial.review}
         </Button>}
-        <Button variant="secondary" disabled={disabled || !version || (dirty && !viewing)} loading={pending === 'export'}
-          onClick={exportPackage}>
-          {pending !== 'export' && <Download aria-hidden />}{pending === 'export' ? studio.exporting : studio.export}
-        </Button>
+        <div className="flex max-w-full items-center gap-1">
+          <Button variant="secondary" className="min-w-0 shrink" disabled={disabled || !version || (dirty && !viewing)} loading={pending === 'export'}
+            onClick={exportPackage}>
+            {pending !== 'export' && <Download aria-hidden />}{pending === 'export' ? studio.exporting : studio.export}
+          </Button>
+          <InfoNote about={studio.export}><p>{notes.export}</p></InfoNote>
+        </div>
         {dirty && !viewing && <p className="text-caption text-text-muted">{studio.saveBeforeExport}</p>}
         {error && (error === 'renderCancelled' ? <p className="text-text-secondary" role="status">{studio.errors[error]}</p>
           : <p className="text-danger" role="alert">{studio.errors[error]}</p>)}

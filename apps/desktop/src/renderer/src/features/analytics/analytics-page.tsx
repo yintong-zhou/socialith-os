@@ -2,6 +2,7 @@ import { Plus } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
+import { InfoNote } from '@/components/ui/info-note'
 import { NativeSelect } from '@/components/ui/native-select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useI18n } from '@/i18n'
@@ -15,6 +16,7 @@ export function AnalyticsPage({ workspace: { id: workspaceId, accounts }, initia
 }) {
   const { m } = useI18n()
   const t = m.publications
+  const notes = m.notes.measure.analytics
   const [library, setLibrary] = useState<PublicationLibrary>()
   const [error, setError] = useState<StudioError>()
   // Where the last action started, so its error shows next to it: a post id or the form.
@@ -71,7 +73,10 @@ export function AnalyticsPage({ workspace: { id: workspaceId, accounts }, initia
     <section className="space-y-5">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-page-title">{t.title}</h1>
+          <div className="flex items-center gap-1">
+            <h1 className="text-page-title">{t.title}</h1>
+            <InfoNote about={t.title}><p>{notes.page}</p></InfoNote>
+          </div>
           <p className="mt-1 text-text-secondary">{t.subtitle}</p>
         </div>
         {library && library.approved.length > 0 && !adding && <Button disabled={busy} onClick={() => setAdding(true)}><Plus aria-hidden />{t.record}</Button>}
@@ -116,6 +121,14 @@ export function AnalyticsPage({ workspace: { id: workspaceId, accounts }, initia
         </div>
       ))}
       {library && library.publications.length > 0 && shown.length === 0 && <p className="text-text-secondary">{t.noneForAccount}</p>}
+      {/* Once for the page: every card below has the same table. */}
+      {shown.length > 0 && (
+        <ul aria-label={notes.howToRead} className="flex flex-wrap gap-x-4 gap-y-1 text-caption text-text-secondary">
+          {[notes.windows, notes.counts, notes.rates, notes.quality].map(({ title, body }) => (
+            <li key={title} className="flex items-center gap-1">{title}<InfoNote about={title}><p>{body}</p></InfoNote></li>
+          ))}
+        </ul>
+      )}
       {shown.length > 0 && (
         <ul className="grid grid-cols-1 items-start gap-4 @6xl:grid-cols-2">
           {shown.map((publication) => (

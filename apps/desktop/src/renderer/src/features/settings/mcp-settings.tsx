@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
+import { InfoNote } from '@/components/ui/info-note'
 import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -11,6 +12,7 @@ import type { StudioWorkspace } from '../../../../shared/studio'
 export function McpSettingsPage({ onWorkspacesChange }: { onWorkspacesChange: (items: StudioWorkspace[]) => void }) {
   const { locale, m } = useI18n()
   const labels = m.mcp
+  const notes = m.notes.measure.settings
   const [settings, setSettings] = useState<McpSettings | null>(null)
   const [selected, setSelected] = useState('')
   const [name, setName] = useState('')
@@ -86,7 +88,10 @@ export function McpSettingsPage({ onWorkspacesChange }: { onWorkspacesChange: (i
   return (
     <div className="grid grid-cols-1 gap-5">
       <Card className="grid grid-cols-1 gap-4">
-        <h1 className="text-section-title">{labels.title}</h1>
+        <div className="flex items-center gap-1">
+          <h1 className="text-section-title">{labels.title}</h1>
+          <InfoNote about={labels.title}><p>{notes.mcp}</p></InfoNote>
+        </div>
         {notice && (
           <p role={notice === 'error' ? 'alert' : 'status'} className="text-sm text-text-secondary">
             {labels[notice]}
@@ -133,7 +138,10 @@ export function McpSettingsPage({ onWorkspacesChange }: { onWorkspacesChange: (i
 
       {listener && (
         <Card className="grid grid-cols-1 gap-4">
-          <h2 className="text-card-title">{labels.clients}</h2>
+          <div className="flex items-center gap-1">
+            <h2 className="text-card-title">{labels.clients}</h2>
+            <InfoNote about={labels.clients}><p>{notes.mcpClients}</p></InfoNote>
+          </div>
           <fieldset className="grid gap-2 @md:grid-cols-2" disabled={busy}>
             <legend className="mb-2 text-label">{labels.tools}</legend>
             {MCP_TOOLS.map((tool) => (
@@ -144,6 +152,7 @@ export function McpSettingsPage({ onWorkspacesChange }: { onWorkspacesChange: (i
               </label>
             ))}
           </fieldset>
+          <p className="text-sm text-text-secondary">{labels.tokenHint}</p>
           <Button className="justify-self-start" disabled={busy || tools.length === 0} onClick={grant}>
             {labels.grant}
           </Button>
@@ -167,7 +176,10 @@ export function McpSettingsPage({ onWorkspacesChange }: { onWorkspacesChange: (i
       {workspaceId && (
         <Card className="grid grid-cols-1 gap-4">
           <div className="flex items-center justify-between gap-3">
-            <h2 className="text-card-title">{labels.audit}</h2>
+            <div className="flex items-center gap-1">
+              <h2 className="text-card-title">{labels.audit}</h2>
+              <InfoNote about={labels.audit}><p>{notes.mcpAudit}</p></InfoNote>
+            </div>
             <Button variant="secondary" disabled={busy} onClick={() => {
               void run(async () => setEvents(await window.socialith.readMcpAudit(workspaceId)))
             }}>{labels.refresh}</Button>

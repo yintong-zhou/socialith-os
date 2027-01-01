@@ -1,6 +1,7 @@
 import { useEffect, useId, useState, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
+import { InfoNote } from '@/components/ui/info-note'
 import { NativeSelect } from '@/components/ui/native-select'
 import { useI18n } from '@/i18n'
 import { cn } from '@/lib/utils'
@@ -50,7 +51,10 @@ export function DefaultModels({ workspaceId, keyChanges }: { workspaceId: string
   return (
     <Card className="grid grid-cols-1 gap-5">
       <div className="grid gap-1">
-        <h2 className="text-card-title">{t.heading}</h2>
+        <div className="flex items-center gap-1">
+          <h2 className="text-card-title">{t.heading}</h2>
+          <InfoNote about={t.heading}><p>{m.notes.measure.settings.models}</p></InfoNote>
+        </div>
         <p className="text-sm text-text-secondary">{t.intro}</p>
       </div>
       {CLI_PROVIDERS.map((provider) => {
@@ -83,7 +87,7 @@ export function DefaultModels({ workspaceId, keyChanges }: { workspaceId: string
         )
       })}
       <ProviderDefault name={ai.providers.openrouter} saved={defaults && (openRouter ? describe({ provider: 'openrouter', ...openRouter }) : t.openRouterDefault)}
-        hint={noKey ? ai.openRouterOutcomes.not_configured : t.openRouterHint}
+        note={t.openRouterHint} hint={noKey ? ai.openRouterOutcomes.not_configured : undefined}
         error={openRouterStatus && !noKey && (openRouterStatus === 'error' ? t.error : openRouterStatus === 'timed_out' ? ai.listTimedOut
           : ai.openRouterOutcomes[openRouterStatus] ?? ai.outcomes[openRouterStatus])}
         load={<Button variant="secondary" loading={loadingOpenRouter} disabled={loadingOpenRouter} onClick={() => void loadOpenRouter()}>
@@ -111,13 +115,16 @@ export function DefaultModels({ workspaceId, keyChanges }: { workspaceId: string
   )
 }
 
-function ProviderDefault({ name, saved, error, hint, load, reset, children }: {
-  name: string; saved?: string; error?: string | false; hint?: string; load: ReactNode; reset: ReactNode; children: ReactNode
+function ProviderDefault({ name, note, saved, error, hint, load, reset, children }: {
+  name: string; note?: string; saved?: string; error?: string | false; hint?: string; load: ReactNode; reset: ReactNode; children: ReactNode
 }) {
   const { m } = useI18n()
   return (
     <div role="group" aria-label={name} className="grid min-w-0 grid-cols-1 gap-3 border-t pt-4">
-      <h3 className="text-sm font-semibold">{name}</h3>
+      <div className="flex items-center gap-1">
+        <h3 className="text-sm font-semibold">{name}</h3>
+        {note && <InfoNote about={name}><p>{note}</p></InfoNote>}
+      </div>
       {saved && <p className="text-sm break-words text-text-secondary">{m.aiDefaults.current}: <span className="text-text">{saved}</span></p>}
       <div className="grid grid-cols-1 gap-3 empty:hidden @md:grid-cols-2">{children}</div>
       <div className="flex flex-wrap gap-2">{load}{reset}</div>

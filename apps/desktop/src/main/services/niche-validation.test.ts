@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ProviderChoice } from '../../shared/ai-provider'
 import type { Competitor } from '../../shared/competitors'
-import { NICHE_LIMITS, type NicheBriefFields, type NicheSuggestionRequest } from '../../shared/niche'
+import { NICHE_GOALS, NICHE_LIMITS, type NicheBriefFields, type NicheGoal, type NicheSuggestionRequest } from '../../shared/niche'
 import { MAX_PROMPT_LENGTH } from '../agents/codex'
 import type { StructuredRun } from '../agents/structured-runner'
 import { competitorComparisons } from '../storage/schema'
@@ -124,7 +124,8 @@ describe('prompts and answers', () => {
   const request: NicheSuggestionRequest = { comparisonId: null, niche: longest.niche, current: longest, mode: 'single', authors: [codex], critic: null }
 
   it('fits the turn limit with a maximal brief and 20 maximal competitors, dropping rows from the end', () => {
-    for (const prompt of [authorPrompt(request, crowded, 'it'), criticPrompt(longest, crowded, 'it')]) {
+    const authors = [undefined, ...NICHE_GOALS].map((goal) => authorPrompt({ ...request, goal }, crowded, 'it'))
+    for (const prompt of [...authors, criticPrompt(longest, crowded, 'it')]) {
       expect(prompt.length).toBeLessThanOrEqual(MAX_PROMPT_LENGTH)
       expect(prompt).toContain(JSON.stringify(longest.niche))
       expect(prompt).toContain('Competitors: [{"name":"0')
@@ -133,6 +134,27 @@ describe('prompts and answers', () => {
       expect(prompt).toContain('Write in Italian.')
     }
     expect(authorPrompt(request, [], 'en')).toContain('Competitors: []')
+  })
+
+  it('adds one fixed line for a goal, about the positioning, and none without it', () => {
+    const lines = (goal?: NicheGoal) => authorPrompt({ ...request, current: null, goal }, [row], 'en').split('\n')
+    const without = lines()
+    expect(without.join('\n')).not.toContain('The operator wants followers to')
+    const added = NICHE_GOALS.map((goal) => {
+      const extra = lines(goal).filter((value) => !without.includes(value))
+      expect(extra).toEqual([expect.stringMatching(/^The operator wants followers to .+\. The positioning says in plain words what a follower can do next/)])
+      return extra[0]
+    })
+    expect(new Set(added).size).toBe(NICHE_GOALS.length)
+  })
+
+  it('asks for formats that do three jobs and for nothing invented, with or without a goal', () => {
+    for (const goal of [undefined, 'sales'] as const) {
+      const prompt = authorPrompt({ ...request, goal }, [], 'en')
+      for (const rule of ['being found by people who do not follow yet, building trust with those who do, and inviting them to the next step',
+        'Each description says which job its format does', 'Never invent an offer, a price, a link or a proof', 'what one person can keep doing',
+        '3 to 5 recurring formats', 'Keep what is useful in the current brief', 'growth promises, and do not claim causality']) expect(prompt).toContain(rule)
+    }
   })
 
   it('treats the niche as quoted data', () => {

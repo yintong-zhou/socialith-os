@@ -1,5 +1,14 @@
+import { en as strategy } from './notes/strategy'
+import { en as research } from './notes/research'
+import { en as create } from './notes/create'
+import { en as measure } from './notes/measure'
+import { en as start } from './start'
+
 export const en = {
+  start,
+  notes: { strategy, research, create, measure },
   controls: {
+    about: (subject: string): string => `About: ${subject}`,
     openCalendar: 'Open calendar',
     previousMonth: 'Previous month',
     nextMonth: 'Next month',
@@ -62,7 +71,7 @@ export const en = {
     profileWork: 'Local profile',
     kinds: {
       contentFields: 'Post text', scenes: 'Scenes and slides', weekPlan: 'Editorial plan', ideas: 'Content ideas', competitors: 'Competitor search', brand: 'Brand research',
-      nicheBrief: 'Niche brief', logAdvice: 'Log advice', chat: 'Codex message', render: 'Media render', voice: 'Reel voice (ElevenLabs)'
+      nicheBrief: 'Strategy', logAdvice: 'Log advice', chat: 'Codex message', render: 'Media render', voice: 'Reel voice (ElevenLabs)'
     },
     steps: {
       preparing: 'Preparing the request', confirming: 'Waiting for your confirmation', readingImages: 'Reading the images',
@@ -91,7 +100,8 @@ export const en = {
     edit: 'Edit slot',
     details: 'Details',
     title: 'Editorial plan',
-    intro: 'What this workspace will publish and when. Open a slot to see its details and take it to Content Studio.',
+    intro: 'What this workspace will publish and when. A slot keeps a time free for one post: open it to see its details and take it to Content Studio.',
+    nothingPlanned: 'No posts planned this month. Use “Propose plan” to let the AI suggest the slots, or add one by hand.',
     open: 'Open the editorial plan',
     slot: 'Planned slot',
     empty: 'Empty slot',
@@ -114,9 +124,9 @@ export const en = {
     openDraft: 'Open in Content Studio',
     close: 'Close',
     delete: 'Delete slot',
-    noBrief: 'A proposal uses the pillars and recurring formats of the niche brief. Save a brief for this workspace first.',
-    withoutBrief: 'This workspace has no niche brief, so there are no pillars or recurring formats to choose from. You can write one later in Strategy.',
-    openStrategy: 'Open the brief',
+    noBrief: 'This workspace has no strategy yet. The AI needs its pillars and recurring formats to propose a plan: write and save the strategy first, then come back.',
+    withoutBrief: 'This workspace has no strategy yet, so there are no pillars or recurring formats to choose from. You can write it later in Strategy.',
+    openStrategy: 'Open Strategy',
     suggestedTime: 'Suggested by the slot in the calendar. You can change it.',
     week: {
       propose: 'Propose plan',
@@ -129,7 +139,7 @@ export const en = {
         week: [(range: string): string => `This week, ${range}`, (range: string): string => `Next week, ${range}`],
         month: [(month: string): string => `Rest of ${month}`]
       },
-      sentBrief: (niche: string): string => `Niche brief: ${niche} (audience, positioning, pillars, and recurring formats with their description and cadence)`,
+      sentBrief: (niche: string): string => `Your strategy: ${niche} (audience, positioning, pillars, and recurring formats with their description and cadence)`,
       sentIdeas: (count: number): string => count === 0 ? 'No research ideas: none is saved or shortlisted'
         : `Titles of the saved and shortlisted ideas: ${count}, shortlisted first. If they do not all fit, the last ones are left out`,
       sentSlots: (count: number): string => count === 0 ? 'No slots: this period has none yet'
@@ -140,7 +150,7 @@ export const en = {
       ready: (range: string): string => `The proposal for ${range} is ready to check.`,
       reopen: 'Open the proposal',
       results: (range: string): string => `Proposal for ${range}`,
-      skipped: (count: number): string => count === 1 ? '1 proposed slot was left out: it did not fit the period, the brief or your ideas, or its time or idea was already taken.' : `${count} proposed slots were left out: they did not fit the period, the brief or your ideas, or their time or idea was already taken.`,
+      skipped: (count: number): string => count === 1 ? '1 proposed slot was left out: it did not fit the period, your strategy or your ideas, or its time or idea was already taken.' : `${count} proposed slots were left out: they did not fit the period, your strategy or your ideas, or their time or idea was already taken.`,
       weekOf: (range: string, count: number): string => `${range} · ${count === 1 ? '1 slot' : `${count} slots`}`,
       times: (timeZone: string): string => `Times in ${timeZone}. They are suggestions of the model, not based on your results.`,
       include: (angle: string): string => `Include: ${angle}`,
@@ -150,9 +160,9 @@ export const en = {
       add: (count: number): string => count === 1 ? 'Add 1 slot' : `Add ${count} slots`,
       added: (count: number): string => count === 1 ? '1 slot added to the calendar.' : `${count} slots added to the calendar.`,
       again: 'Start over',
-      nothing: 'The AI proposed no slots: it considers this period already covered.',
-      noGo: 'The niche brief is marked No-go, so no plan can be proposed. Change the decision in the brief, or add slots by hand.',
-      invalid: 'The AI returned no usable slots: none fits the period, the brief and your ideas, or the answer was cut short. Try a shorter period or another model.',
+      nothing: 'The AI proposed no slots: it considers this period already covered. Use “Start over” to choose another one.',
+      noGo: 'You marked this strategy No-go, which means not to follow it, so the AI does not propose a plan from it. Open Strategy to change the topic or the decision, or add slots by hand.',
+      invalid: 'The AI returned no usable slots: none fits the period, your strategy and your ideas, or the answer was cut short. Try a shorter period or another model.',
       tooLong: 'This period already has more slots than one request can carry. Propose a single week, or add slots by hand.'
     }
   },
@@ -201,7 +211,7 @@ export const en = {
     actions: {
       title: 'Next actions',
       intro: 'What this workspace needs from you now. Nothing is published without your approval.',
-      none: 'Nothing is due right now.',
+      none: 'No drafts to review, posts to publish or numbers to read right now. A draft appears here once you send it for review.',
       reviews: (count: number): string => count === 1 ? '1 draft waits for review' : `${count} drafts wait for review`,
       changes: (count: number): string => count === 1 ? '1 draft needs the changes you requested' : `${count} drafts need the changes you requested`,
       posts: (count: number): string => count === 1 ? '1 approved post to publish by hand' : `${count} approved posts to publish by hand`,
@@ -220,7 +230,7 @@ export const en = {
     upcoming: {
       title: 'Upcoming content',
       openCalendar: 'Open calendar',
-      none: 'Nothing is planned from now on. Add a slot to the editorial plan, or give a post a time when you send it for review.',
+      none: 'The next posts appear here once they have a date: from a slot of the editorial plan, or from the time you choose when you send a post for review.',
       contentTitle: 'Title',
       schedule: 'Schedule',
       status: 'Status'
@@ -228,7 +238,7 @@ export const en = {
   },
   competitors: {
     heading: 'AI competitor research', niche: 'Niche to explore', search: 'Find competitors', searching: 'Searching…',
-    hint: 'Codex searches its web index, Claude Code searches the live web, using the niche you enter. Comparisons are saved in this workspace.',
+    hint: 'Find who already speaks to your audience. The niche you enter is sent to the AI, which searches the web.',
     setup: 'Open AI providers in Settings', changeModel: 'Change model in Settings', history: 'Saved comparison', competitor: 'Competitor', audience: 'Audience',
     offer: 'Offer or format', evidence: 'Evidence and source', direct: 'Direct', adjacent: 'Adjacent',
     tracedSource: 'URL recorded in search activity', suggestedSource: 'URL suggested by the AI',
@@ -241,7 +251,7 @@ export const en = {
   },
   brand: {
     heading: 'Product name research', name: 'Product name', description: 'What it does', search: 'Research the name',
-    hint: 'Codex searches its web index, Claude Code searches the live web. The name and the description are sent to the AI. The check is saved in your profile, not in a workspace.',
+    hint: 'For the name of a product or a brand: find who already uses it, or one like it. The name and the description are sent to the AI, which searches the web.',
     disclaimer: 'This is preliminary research, not a trademark clearance or legal advice.',
     loading: 'Loading saved checks…', empty: 'No saved checks yet.', history: 'Saved checks',
     savedAside: (name: string): string => `The check for “${name}” is saved. Your unsaved edits are still open here: save or discard them, then select it from the saved checks.`,
@@ -272,9 +282,10 @@ export const en = {
     }
   },
   research: {
-    scope: 'Research scope',
-    scopes: { workspace: 'This workspace', profile: 'My profile' },
-    addIdea: 'Add idea',
+    section: 'Research sections',
+    sections: { ideas: 'Ideas', competitors: 'Competitors', brand: 'Product name' },
+    about: 'Find what to talk about. Ideas suggests posts from your strategy and keeps the ones you save. Competitors shows who already speaks to your audience. Product name checks a name before you use it.',
+    addIdea: 'Add an idea by hand',
     title: 'Idea title',
     source: 'Source URL',
     niche: 'Niche',
@@ -293,19 +304,18 @@ export const en = {
     allNiches: 'All niches',
     allStatuses: 'All statuses',
     noResults: 'No ideas match these filters.',
-    empty: 'No ideas in this workspace yet.',
+    empty: 'No ideas yet',
     clearFilters: 'Clear filters',
-    duplicate: 'This idea is already in the backlog.',
+    duplicate: 'You already have this idea.',
     openExisting: 'Open existing idea',
     invalidSource: 'Enter an HTTPS source URL without credentials.',
     operationFailed: 'The request could not be completed.',
     loading: 'Loading…',
     retry: 'Try again',
-    newWorkspace: 'New workspace',
     proposals: {
       heading: 'AI idea proposals', run: 'Propose ideas',
-      hint: 'The AI starts from the niche brief and looks for sources on the web: Codex in its index, Claude Code live. Nothing is saved until you save an idea.',
-      sentBrief: (niche: string): string => `Niche brief: ${niche} (audience, positioning and pillars)`,
+      hint: 'The AI suggests posts from your strategy, each with a source to check. Nothing is saved until you save an idea.',
+      sentBrief: (niche: string): string => `Your strategy: ${niche} (audience, positioning and pillars)`,
       sentIdeas: (count: number): string => count === 0 ? 'No titles: this workspace has no ideas yet'
         : `Titles of the existing ideas, archived ones too: ${count}, so they are not proposed again. If they do not all fit, the oldest are left out`,
       results: (count: number): string => `Ideas proposed by AI, to verify (${count})`,
@@ -313,12 +323,12 @@ export const en = {
       kinds: { teach: 'Teach', opinion: 'Opinion', proof: 'Proof', story: 'Story', offer: 'Offer' },
       ownFacts: 'Needs your own facts: the AI cannot know them.',
       edit: 'Edit', doneEditing: 'Close editing', discard: 'Discard', discardAll: 'Discard all',
-      saved: (count: number): string => count === 1 ? '1 idea saved to the backlog.' : `${count} ideas saved to the backlog.`,
+      saved: (count: number): string => count === 1 ? '1 idea saved: it is in Your ideas, below.' : `${count} ideas saved: they are in Your ideas, below.`,
       linkFailed: 'The page could not be opened. Try again.',
       outcomes: {
-        no_brief: 'Proposals start from the niche brief. Save a brief for this workspace first.',
-        no_go: 'The niche brief is marked No-go, so ideas cannot be proposed. Change the decision in Strategy or add ideas by hand.',
-        no_results: 'No new idea with a source. Try again later or review the brief.',
+        no_brief: 'This workspace has no strategy yet. The AI needs one to suggest ideas: it says what the profile is about and who it is for. Start there, then come back.',
+        no_go: 'You marked this strategy No-go, which means not to follow it, so the AI does not suggest ideas from it. Open Strategy to change the topic or the decision.',
+        no_results: 'No new idea with a source. Try again later or review the strategy.',
         invalid_result: 'The model did not return usable ideas from a web search. Try again.',
         timed_out: 'The search took longer than five minutes. Try again.',
         error: 'The request could not be completed.'
@@ -344,7 +354,7 @@ export const en = {
   },
   lock: {
     title: 'Security password',
-    body: 'Use a password to protect access when you start SocialithOS or sign out. Data on disk remains readable.',
+    body: 'Use a password to protect access when you start SocialithOS or sign out. Data on disk remains readable. A forgotten password cannot be recovered: the sign-in screen explains how to reset it, and your profile and workspaces are kept.',
     on: 'A password is set.',
     off: 'No password is set.',
     current: 'Current password',
@@ -381,7 +391,7 @@ export const en = {
   },
   skills: {
     usedTitle: 'Used by SocialithOS',
-    usedHint: 'Third-party skills, audited and pinned to one version. When you turn one off, no AI gets its instructions or rules, in any workspace. An AI can read the full instructions only if you allow it the tool for that. The local checks stay on, in Content Studio and as MCP tools, because they are part of the app.',
+    usedHint: 'When you turn one off, no AI gets its instructions or rules, in any workspace. The local checks stay on, in Content Studio and as MCP tools, because they are part of the app.',
     loading: 'Loading skills…',
     loadError: 'The skills could not be read.',
     saveError: 'The change was not saved. Try again.',
@@ -445,6 +455,7 @@ export const en = {
     stop: 'Stop MCP',
     clients: 'Client access',
     tools: 'Allowed tools',
+    tokenHint: 'The access token is copied once and never shown here. Paste it within a minute: then the app clears it from the clipboard, but the Windows clipboard history (Win+V) can keep a copy. It expires after 1 hour.',
     grant: 'Grant access',
     revoke: 'Revoke',
     expires: 'Expires',
@@ -488,8 +499,16 @@ export const en = {
     }
   },
   agent: {
-    title: 'AI agents',
-    intro: 'Set up Codex and Claude Code with your own subscriptions.',
+    title: 'AI providers',
+    intro: 'To start, set up one provider: Codex if you have a ChatGPT plan, or Claude Code if you have a Claude subscription. OpenRouter and ElevenLabs are optional, and you pay them separately.',
+    needs: {
+      codex: ['Needs a ChatGPT plan. Its runs use the quota of that plan.'],
+      claude: [
+        'Needs a Claude subscription. Its runs use the quota of that plan.',
+        'Unless you change it, every section starts with Codex. To use only Claude Code, choose one of its models for every section in Models by section, at the end of this page.',
+        'Installed builds of SocialithOS keep Claude models off by default, even when this card says Ready.'
+      ]
+    },
     account: {
       usual: (agent: string): string => `Your usual ${agent} profile`,
       app: 'SocialithOS profile',
@@ -515,7 +534,7 @@ export const en = {
     choose: 'Choose executable',
     detected: 'Detected:',
     useDetected: 'Use detected path',
-    notFound: 'No native executable found. npm installs are not detected. Choose the executable manually.',
+    notFound: (agent: string): string => `${agent} was not found on this computer. Install it with its official installer, then leave this section and open it again. npm installs are not detected. If you already have the native executable, choose it by hand.`,
     check: 'Check sign-in',
     conversation: 'Conversation',
     fresh: (workspace: string): string => `Each message starts a new Codex session in ${workspace}. Codex does not see earlier messages, and nothing here is saved.`,
@@ -586,19 +605,19 @@ export const en = {
   },
   studio: {
     workspace: 'Local workspace',
-    noWorkspace: 'Create a local workspace to start editing.',
+    noWorkspace: 'Create a workspace to start. It keeps the content, the strategy and the results of a profile together.',
     newWorkspace: 'New workspace',
     workspaceName: 'Workspace name',
     createWorkspace: 'Create workspace',
     drafts: 'Drafts',
     newDraft: 'New draft',
     untitled: 'Untitled draft',
-    noDrafts: 'No drafts in this workspace.',
+    noDrafts: 'No drafts yet, start one below',
     platform: 'Platform',
     platforms: { instagram: 'Instagram' },
     ai: {
       heading: 'Generate with AI',
-      hint: 'The AI writes a title, description and hashtags. It receives what is listed here. Suggestions are not saved, approved or published until you apply them and save the draft. They are no guarantee of reach.',
+      hint: 'Suggestions are not saved, approved or published until you apply them and save the draft. They are no guarantee of reach.',
       model: 'Model',
       reloadModels: 'Load models',
       effort: 'Reasoning effort',
@@ -621,9 +640,9 @@ export const en = {
       contextDraft: 'This draft’s caption, script and format, and the fields below',
       contextSlot: (values: string): string => `Planned slot: ${values}`,
       contextIdea: (title: string): string => `Linked idea: ${title} (title and evidence)`,
-      contextBrief: (niche: string): string => `Niche brief: ${niche} (audience, positioning, voice and pillars)`,
-      briefMissing: 'No niche brief is saved in Strategy, so the text will not follow an account voice.',
-      briefNoGo: 'The niche brief is marked No-go, so it is not used.',
+      contextBrief: (niche: string): string => `Your strategy: ${niche} (audience, positioning, voice and pillars)`,
+      briefMissing: 'No strategy: none is saved yet, so the text will not follow an account voice. You can write one in Strategy.',
+      briefNoGo: 'No strategy: you marked it No-go, so it is not used.',
       apply: 'Apply to caption',
       applyHint: 'Replaces the caption with the title, description and hashtags. Save the draft to keep it.',
       tooLong: (max: number): string => `The combined caption is longer than ${max} characters.`,
@@ -640,7 +659,7 @@ export const en = {
     captionChecks: {
       title: 'Caption checks',
       verdicts: { ready: 'Ready', review: 'Review', fix: 'Fix' },
-      note: 'Local heuristics tuned for English captions. They describe the text, not its reach.',
+      note: 'These checks describe the text, not its reach.',
       asks: { keyword: 'comment a keyword', dm: 'DM me', save: 'save this', share: 'share this', follow: 'follow', linkInBio: 'link in bio', swipe: 'swipe or tap', question: 'answer a question' },
       length: (characters: number, limit: number): string => `${characters} of ${limit} characters, over the limit.`,
       blank: 'The caption starts with a blank line.',
@@ -661,7 +680,7 @@ export const en = {
       title: 'Hook score',
       score: (score: string): string => `${score} / 100`,
       verdicts: { strong: 'Strong', ok: 'OK', weak: 'Weak' },
-      note: 'Scores the first line of the script with local heuristics tuned for English. They catch weak openings; they do not predict views.',
+      note: 'The score catches weak openings. It does not predict views.',
       flags: {
         stopScrolling: 'Opens with “stop scrolling”. Asking for attention shows it has not been earned.',
         preamble: 'Video preamble. Cut it and open on the payoff.',
@@ -690,7 +709,7 @@ export const en = {
       abstractRun: (from: number, to: number): string => `Beats ${from}–${to} have nothing concrete. Put a number, a name or a price in one of them.`,
       loop: (words: string): string => `Loops: the last beat repeats “${words}” from the hook.`,
       noLoop: 'No loop. Echo one word from the hook in the last beat to earn a replay.',
-      note: 'Estimated from word count with local heuristics tuned for English. Time a real read before you shoot.'
+      note: 'Estimated from the word count. Time a real read before you shoot.'
     },
     plainWriting: {
       title: 'Plain writing',
@@ -723,7 +742,7 @@ export const en = {
         followBait: 'A generic call to action. Keep one, and ask for the action this post earns.'
       },
       uniformSentences: (variation: string): string => `Sentences are all about the same length (variation ${variation}). Break one in half and let another run long.`,
-      note: 'Local rules for English and Italian text. Nothing changes until you use the suggested text and save a revision.'
+      note: 'Finds inflated words, overused patterns, odd punctuation and invisible characters, with rules for English and Italian that run on this computer. Nothing changes until you use the suggested text and save a revision.'
     },
     writingChecks: {
       title: 'Writing checks',
@@ -749,7 +768,7 @@ export const en = {
         `${contractions} contractions and ${pronouns} personal pronouns per 100 words, ${tells === 1 ? '1 pattern' : `${tells} patterns`} to rewrite.`,
       uniformBullets: 'Bullets are all the same length.',
       weakest: (name: string): string => `Weakest: ${name}. Fix that first.`,
-      note: 'Local heuristics tuned for English. They describe how the text reads, not who or what wrote it.'
+      note: 'These checks describe how the text reads, not who or what wrote it.'
     },
     version: (number: number): string => `Version ${number}`,
     history: 'Version history',
@@ -932,7 +951,7 @@ export const en = {
       slotMissing: 'This slot is no longer in the plan. Reload the calendar.',
       slotUnavailable: 'This slot was removed or already has a draft. Save again to keep this draft without it.',
       slotHasDraft: 'This slot has a draft: it cannot be deleted, and its post type and idea cannot change.',
-      slotOutsideBrief: 'Choose a pillar and a recurring format from the current niche brief.',
+      slotOutsideBrief: 'Choose a pillar and a recurring format from your current strategy.',
       workspaceNameTaken: 'Another workspace has this name.',
       workspaceInUse: 'A file of this workspace is open, so nothing was deleted. Close previews and agent sessions, then try again.',
       accountExists: 'This account is already in this workspace.',
@@ -942,7 +961,7 @@ export const en = {
   },
   workspaces: {
     title: 'Workspaces',
-    intro: 'Each workspace keeps its own content, research, strategy and results. Social accounts are optional.',
+    intro: 'Each workspace keeps its own content, research, strategy and results, so use one per brand. Social accounts are optional. An account here is only a username that tells posts apart: nothing is connected to Instagram.',
     active: 'Active',
     rename: 'Rename',
     delete: 'Delete',
@@ -962,11 +981,11 @@ export const en = {
     renameHint: 'Posts in review or approved for the current username need a new review.'
   },
   editorial: {
-    publishingIntro: 'Review, approve, export and record your posts. You plan them in Strategy.',
+    publishingIntro: 'Approve a post, export it, publish it by hand on Instagram, then record it, so that Analytics can follow it. SocialithOS never publishes for you. You plan the posts in Strategy.',
     planned: 'Planned posts',
     unscheduled: 'Without a planned time',
-    noPlanned: 'No posts planned this month.',
-    noUnscheduled: 'No drafts without a planned time.',
+    noPlanned: 'No posts planned this month. Open the editorial plan to decide what goes out and when.',
+    noUnscheduled: 'No drafts without a planned time. A draft you save in Content Studio appears here until it has one.',
     previousMonth: 'Previous month',
     nextMonth: 'Next month',
     currentMonth: 'Today',
@@ -1086,7 +1105,7 @@ export const en = {
     disclaimer: 'A mockup of the current draft. It is not an Instagram screen and nothing is published.',
     mockup: (format: string): string => `Phone mockup, ${format}`,
     noFormat: 'Choose a format to see the draft on a phone.',
-    noMedia: 'No media attached yet. Attach media to see it here.',
+    noMedia: 'No media attached yet. Attach some from the asset library to see it here.',
     noCaption: 'No caption yet.',
     more: 'more',
     less: 'less',
@@ -1096,20 +1115,19 @@ export const en = {
   },
   strategy: {
     section: 'Strategy sections',
-    sections: { brief: 'Brief', plan: 'Editorial plan' },
-    intro: 'Define this workspace’s niche, test it with AI as a hypothesis, then decide go or no-go yourself.',
-    loading: 'Loading the niche brief…',
-    loadError: 'The niche brief could not be loaded.',
+    sections: { brief: 'Strategy', plan: 'Editorial plan', compare: 'Compare niches' },
+    intro: 'Decide what the profile is about, who it is for and what you publish. Ideas, plans and texts start from here. The AI proposes, and a proposal becomes your strategy only when you save it.',
+    loading: 'Loading the strategy…',
+    loadError: 'The strategy could not be loaded.',
     retry: 'Try again',
     accounts: {
       heading: 'Accounts',
-      body: 'The niche brief below is shared by all of them. Use the role to say what each account adds.',
-      empty: 'This workspace has no accounts. They are optional: add the ones this strategy is for, if you want to tell them apart.',
-      noFocus: 'No role set',
+      body: 'They all share this strategy. In Settings you can give each one a role, to say what it adds.',
+      empty: 'No accounts in this workspace. They are optional.',
       manage: 'Manage accounts'
     },
     editor: {
-      heading: 'Niche brief',
+      heading: 'Your strategy',
       niche: 'Niche',
       audience: 'Audience',
       positioning: 'Positioning',
@@ -1130,10 +1148,11 @@ export const en = {
       comparison: 'Linked competitor research',
       noComparison: 'None',
       comparisonOption: (niche: string, date: string, count: number): string => `${niche} · ${date} · ${count} competitors`,
-      save: 'Save brief',
+      save: 'Save strategy',
       saving: 'Saving…',
-      saved: 'Brief saved.',
-      saveError: 'The brief could not be saved. Your edits are still here.',
+      saved: 'Strategy saved.',
+      saveError: 'The strategy could not be saved. Your edits are still here.',
+      replaces: 'Another program saved a strategy in the meantime. This is the AI proposal: if you save it, it replaces that one. Go back to the summary to see it.',
       invalid: 'Fill in every field: 3 to 6 pillars and 3 to 5 complete formats.',
       notSaved: 'Not saved yet',
       unsaved: 'Unsaved changes',
@@ -1146,8 +1165,8 @@ export const en = {
       storedAssessment: 'Saved assessment'
     },
     ai: {
-      heading: 'Generate with AI',
-      hint: 'AI proposes a brief and assesses the niche using only the linked competitor research. Nothing is saved until you apply a proposal and save the brief.',
+      heading: 'Improve with AI',
+      hint: 'The AI gets your strategy, with the changes you have not saved yet, and the competitor research linked to it, without a web search. It proposes changes and assesses the niche. Nothing is saved until you apply a proposal and save.',
       billing: 'Codex runs on your ChatGPT plan quota and Claude Code on your Claude plan quota. OpenRouter is paid on your own OpenRouter account: before each run SocialithOS asks you to confirm the models and their prices.',
       mode: 'Mode',
       modes: { single: 'Single author', panel: 'Panel: Codex and OpenRouter' },
@@ -1169,14 +1188,14 @@ export const en = {
       listTimedOut: 'The model list did not arrive in time. Try again.',
       openRouterMissing: 'OpenRouter is not set up. Add your API key in Settings to use it.',
       openRouterSetup: 'Set up OpenRouter',
-      needsNiche: 'Enter the niche in the brief first.',
-      run: 'Generate',
+      needsNiche: 'Write the niche first.',
+      run: 'Propose improvements',
       running: 'Generating…',
       results: 'Proposals',
       applyAll: 'Apply whole proposal',
       apply: (field: string): string => `Apply ${field.toLowerCase()}`,
       useAssessment: 'Use this assessment',
-      applied: 'Applied to the brief. Save the brief to keep it.',
+      applied: 'Applied to the strategy. Save it to keep the changes.',
       cost: (usd: string): string => `Reported cost: USD ${usd}`,
       costUnavailable: 'Cost unavailable',
       planQuota: { codex: 'ChatGPT plan quota', claude: 'Claude plan quota' },
@@ -1199,7 +1218,7 @@ export const en = {
         insufficient_credits: 'Your OpenRouter account has no credits left.',
         rate_limited: 'The provider is limiting requests. Wait, then try again.',
         provider_error: 'The model provider returned an error. Try again or choose another model.',
-        invalid_result: 'The answer did not match the brief format. Try again or choose another model.'
+        invalid_result: 'The answer did not have the expected format. Try again or choose another model.'
       },
       openRouterOutcomes: {
         not_configured: 'Add your OpenRouter key in Settings first.',
@@ -1220,14 +1239,13 @@ export const en = {
     },
     compare: {
       heading: 'Compare niches',
-      hint: 'Two pilot workspaces side by side. Go or no-go is your decision: AI and MCP clients cannot set it.',
+      hint: 'The strategies of two workspaces side by side, to choose which niche to follow. Go or no-go is your decision: AI and MCP clients cannot set it.',
       first: 'First workspace',
       second: 'Second workspace',
       same: 'Choose two different workspaces.',
-      needsTwo: 'Create a second workspace to compare niches.',
       loading: 'Loading…',
       error: 'The comparison could not be loaded.',
-      noBrief: 'No saved brief yet.',
+      noBrief: 'No saved strategy yet.',
       research: 'Competitor research',
       competitors: (count: number): string => `${count} competitors`,
       noResearch: 'No research linked',
@@ -1243,7 +1261,7 @@ export const en = {
   },
   aiDefaults: {
     heading: 'Default models',
-    intro: 'Every section uses these defaults unless you choose a model for it below. SocialithOS never switches provider on its own and still asks before each paid OpenRouter run.',
+    intro: 'SocialithOS never switches provider on its own and still asks before each paid OpenRouter run.',
     current: 'In use',
     cliDefault: {
       codex: (model?: string): string => model ? `Codex default (${model})` : 'Codex default',
@@ -1262,7 +1280,7 @@ export const en = {
     needsWorkspace: 'Create a workspace first to load the models.',
     sectionsHeading: 'Models by section',
     troubleshooting: 'Log troubleshooting',
-    sectionsHint: 'In Content Studio, Strategy and Logs you can still choose another model for a single run. Plan proposals in Strategy use the Content Studio choice.',
+    sectionsHint: 'Without a choice here, a section uses the Codex default above. In Content Studio, Strategy and Logs you can still choose another model for a single run. Plan proposals in Strategy use the Content Studio choice.',
     sectionsLoad: 'Load the models above to choose one for a section.',
     useDefault: (choice: string): string => `Use default: ${choice}`,
     strategyHint: 'sets the author; the critic uses the provider defaults',
@@ -1276,7 +1294,7 @@ export const en = {
   },
   openRouter: {
     heading: 'OpenRouter',
-    intro: 'Optional paid provider for Content Studio, plan proposals, niche validation and log troubleshooting. Requests are charged to your own OpenRouter account. Once the key is saved, choose the model in Default models, at the end of this page.',
+    intro: 'Optional paid provider for Content Studio, Strategy, plan proposals and log troubleshooting. It does not work in Research. Requests are charged to your own OpenRouter account. Once the key is saved, choose the model in Default models, at the end of this page.',
     configured: 'Key saved',
     notConfigured: 'No key saved',
     encryptionUnavailable: 'Secure storage is not available on this system, so a key cannot be saved.',

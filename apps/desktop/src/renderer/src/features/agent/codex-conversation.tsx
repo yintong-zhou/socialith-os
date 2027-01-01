@@ -19,7 +19,7 @@ const problems = new Set<Outcome>([
 
 /**
  * Free-form Codex turns on a workspace, with operator-selected MCP tools (YIN-46).
- * Not mounted: it moved out of Settings and waits for a work section. Setup lives in Settings → AI agents.
+ * Not mounted: it moved out of Settings and waits for a work section. Setup lives in Settings → AI providers.
  */
 export function CodexConversation({ workspace }: { workspace: StudioWorkspace }) {
   const { locale, m } = useI18n()

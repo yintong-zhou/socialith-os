@@ -1,8 +1,9 @@
 import { ExternalLink } from 'lucide-react'
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useId, useState, type FormEvent } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
+import { InfoNote } from '@/components/ui/info-note'
 import { Input } from '@/components/ui/input'
 import { useI18n } from '@/i18n'
 import { cn } from '@/lib/utils'
@@ -28,6 +29,8 @@ const providers = {
 export function ApiKeySettings({ provider, onChange }: { provider: keyof typeof providers; onChange?: () => void }) {
   const { m } = useI18n()
   const t = m[provider]
+  const notes = m.notes.measure.settings
+  const id = useId()
   const { page, inspect, save: saveKey, clear } = providers[provider]
   const [status, setStatus] = useState<ApiKeyStatus>()
   const [key, setKey] = useState('')
@@ -64,16 +67,23 @@ export function ApiKeySettings({ provider, onChange }: { provider: keyof typeof 
   return (
     <Card className="grid grid-cols-1 gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-card-title">{t.heading}</h2>
+        <div className="flex items-center gap-1">
+          <h2 className="text-card-title">{t.heading}</h2>
+          <InfoNote about={t.heading}><p>{notes[provider]}</p></InfoNote>
+        </div>
         {status && <Badge variant={status.configured ? 'approved' : 'neutral'}>{status.configured ? t.configured : t.notConfigured}</Badge>}
       </div>
       <p className="text-sm text-text-secondary">{t.intro}</p>
       {status && !status.encryptionAvailable && <p className="text-sm text-warning">{t.encryptionUnavailable}</p>}
       <form className="flex flex-wrap items-end gap-2" onSubmit={save}>
-        <label className="grid min-w-0 flex-1 basis-44 gap-1 text-label">{t.key}
-          <Input type="password" autoComplete="off" spellCheck={false} maxLength={1024} value={key} disabled={!canSave || busy}
+        <div className="grid min-w-0 flex-1 basis-44 gap-1">
+          <div className="flex items-center gap-1">
+            <label htmlFor={id} className="text-label">{t.key}</label>
+            <InfoNote about={t.key}><p>{notes.apiKey}</p></InfoNote>
+          </div>
+          <Input id={id} type="password" autoComplete="off" spellCheck={false} maxLength={1024} value={key} disabled={!canSave || busy}
             onChange={(event) => setKey(event.target.value)} />
-        </label>
+        </div>
         <Button type="submit" disabled={!canSave || busy || !key.trim()} loading={busy}>{busy ? t.saving : t.save}</Button>
         {status?.configured && <Button variant="danger" disabled={busy} onClick={() => void act(async () => {
           setStatus(await clear())

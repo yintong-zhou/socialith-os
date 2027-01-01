@@ -1,9 +1,10 @@
-import { ExternalLink, Plus } from 'lucide-react'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { ExternalLink, Lightbulb, Plus } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import { useKeepPage, usePageShown } from '@/components/layout/kept-pages'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
+import { InfoNote } from '@/components/ui/info-note'
 import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -11,11 +12,13 @@ import { useI18n } from '@/i18n'
 import { filterResearchIdeas, IDEA_STATUSES, ideaStatus, normalizeResearchText, type IdeaStatus, type ResearchIdea } from '../../../../shared/research'
 import { IdeaForm } from './idea-form'
 import { IdeaProposals } from './idea-proposals'
-import { CompetitorPanel } from './competitor-panel'
+import { showFilters } from './idea-rules'
 
-function IdeaCard({ idea, focused, onStatus, onSource, onCreateDraft, disabled }: {
+function IdeaCard({ idea, focused, quiet, onStatus, onSource, onCreateDraft, disabled }: {
   idea: ResearchIdea
   focused: boolean
+  /** Another button of the page is the next step. */
+  quiet: boolean
   onStatus: (status: IdeaStatus) => void
   onSource: () => void
   onCreateDraft: () => void
@@ -28,7 +31,7 @@ function IdeaCard({ idea, focused, onStatus, onSource, onCreateDraft, disabled }
     <Card className="flex h-full flex-col gap-3">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 ref={heading} tabIndex={-1} className="break-words text-section-title">{idea.title}</h2>
+          <h3 ref={heading} tabIndex={-1} className="break-words text-card-title">{idea.title}</h3>
           <p className="break-words text-label text-text-secondary">{idea.niche}</p>
           {idea.used && <Badge className="mt-2" data-tooltip={research.usedHint}>{research.used}</Badge>}
         </div>
@@ -39,8 +42,8 @@ function IdeaCard({ idea, focused, onStatus, onSource, onCreateDraft, disabled }
       </div>
       <p className="whitespace-pre-wrap break-words">{idea.evidence}</p>
       <div className="mt-auto flex flex-wrap gap-2">
-        <Button onClick={onCreateDraft}>{research.createDraft}</Button>
-        <Button variant="secondary" title={idea.sourceUrl} onClick={onSource}>
+        <Button variant={quiet ? 'secondary' : 'primary'} onClick={onCreateDraft}>{research.createDraft}</Button>
+        <Button variant="ghost" title={idea.sourceUrl} onClick={onSource}>
           <ExternalLink aria-hidden />{research.openSource}
         </Button>
       </div>
@@ -48,12 +51,16 @@ function IdeaCard({ idea, focused, onStatus, onSource, onCreateDraft, disabled }
   )
 }
 
-export function ResearchPage({ workspaceId, onAddWorkspace, workspaceForm, onCreateDraft, onOpenAgent, onOpenStrategy }: {
-  onOpenAgent: () => void; onOpenStrategy: () => void
-  workspaceId: string; onAddWorkspace: () => void; workspaceForm?: ReactNode; onCreateDraft: (idea: ResearchIdea) => void
+export function ResearchPage({ workspaceId, onChanged, onCreateDraft, onOpenAgent, onOpenStrategy }: {
+  workspaceId: string
+  /** An idea was saved or changed its status. */
+  onChanged: () => void
+  onCreateDraft: (idea: ResearchIdea) => void; onOpenAgent: () => void; onOpenStrategy: () => void
 }) {
-  const { m: { research } } = useI18n()
+  const { m: { research, notes: { research: notes } } } = useI18n()
   const [ideas, setIdeas] = useState<ResearchIdea[]>()
+  /** The next step is in Strategy, so the buttons below step back. */
+  const [blocked, setBlocked] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const [editing, setEditing] = useState(false)
   const [query, setQuery] = useState('')
@@ -84,6 +91,7 @@ export function ResearchPage({ workspaceId, onAddWorkspace, workspaceForm, onCre
     setIdeas((current = []) => current.some(({ id }) => id === idea.id)
       ? current.map((item) => item.id === idea.id ? idea : item)
       : [idea, ...current])
+    onChanged()
   }
 
   async function changeStatus(id: string, next: IdeaStatus): Promise<void> {
@@ -99,31 +107,43 @@ export function ResearchPage({ workspaceId, onAddWorkspace, workspaceForm, onCre
     }
   }
 
-  const niches = new Map(ideas?.map((idea) => [normalizeResearchText(idea.niche), idea.niche]))
-  const visible = filterResearchIdeas(ideas ?? [], query, niche, status)
+  if (!ideas) return error ? <div className="grid justify-items-start gap-3">
+    <p role="alert" className="text-danger">{research.operationFailed}</p>
+    <Button variant="secondary" onClick={() => { setError(false); setAttempt((value) => value + 1) }}>{research.retry}</Button>
+  </div> : <Skeleton label={research.loading} rows={5} className="[&>div]:h-10" />
+
+  const niches = new Map(ideas.map((idea) => [normalizeResearchText(idea.niche), idea.niche]))
+  const visible = filterResearchIdeas(ideas, query, niche, status)
 
   return (
     <section className="space-y-5">
-      <div className="flex flex-wrap justify-end gap-2">
-        {!workspaceForm && <Button variant="secondary" onClick={onAddWorkspace}>{research.newWorkspace}</Button>}
-        {ideas && !editing && <Button onClick={() => { setEditing(true); setSaved(false); setFocused(undefined) }}>
+      <IdeaProposals workspaceId={workspaceId} ideaCount={ideas.length} onSaved={upsert} onBlocked={setBlocked} onOpenAgent={onOpenAgent} onOpenStrategy={onOpenStrategy} />
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-1">
+          <h2 className="text-section-title">{notes.ideas}</h2>
+          <InfoNote about={notes.ideas}>
+            {IDEA_STATUSES.map((value) => <p key={value}><span className="font-medium">{research.statuses[value]}</span>: {notes.statuses[value]}</p>)}
+          </InfoNote>
+        </div>
+        {!editing && <Button variant="secondary" onClick={() => { setEditing(true); setSaved(false); setFocused(undefined) }}>
           <Plus aria-hidden />{research.addIdea}
         </Button>}
       </div>
-      {workspaceForm}
-      <CompetitorPanel workspaceId={workspaceId} onOpenAgent={onOpenAgent} />
-      {ideas && <IdeaProposals workspaceId={workspaceId} ideaCount={ideas.length} onSaved={upsert} onOpenAgent={onOpenAgent} onOpenStrategy={onOpenStrategy} />}
       {editing && <IdeaForm workspaceId={workspaceId} onClose={() => setEditing(false)}
         onSaved={(idea) => { upsert(idea); clearFilters(); setEditing(false); setSaved(true); setFocused(idea.id) }}
         onOpen={(idea) => { upsert(idea); clearFilters(); setFocused(idea.id) }} />}
       {error && <p role="alert" className="text-danger">{research.operationFailed}</p>}
       {saved && <p role="status" className="text-success">{research.saved}</p>}
-      {!ideas && (error ? <Button variant="secondary" onClick={() => { setError(false); setAttempt((value) => value + 1) }}>
-        {research.retry}
-      </Button> : <Skeleton label={research.loading} rows={5} className="[&>div]:h-10" />)}
-      {ideas?.length === 0 && <Card><p className="text-text-secondary">{research.empty}</p></Card>}
-      {Boolean(ideas?.length) && <>
-        <div className="grid gap-3 @md:grid-cols-2 @3xl:grid-cols-[minmax(0,2fr)_1fr_1fr]">
+      {/* No button here: the next step is the one of the card above. */}
+      {ideas.length === 0 && !editing && <Card className="flex items-start gap-4">
+        <span className="grid size-10 shrink-0 place-items-center rounded-button border bg-surface-raised text-text-secondary"><Lightbulb aria-hidden className="size-5" /></span>
+        <div className="min-w-0">
+          <h3 className="text-card-title">{research.empty}</h3>
+          <p className="text-text-secondary">{notes.emptyBody}</p>
+        </div>
+      </Card>}
+      {ideas.length > 0 && <>
+        {showFilters(ideas.length, query, niche, status) && <div className="grid gap-3 @md:grid-cols-2 @3xl:grid-cols-[minmax(0,2fr)_1fr_1fr]">
           <label className="grid gap-1 text-label">
             {research.search}
             <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} />
@@ -142,10 +162,10 @@ export function ResearchPage({ workspaceId, onAddWorkspace, workspaceForm, onCre
               {IDEA_STATUSES.map((value) => <option key={value} value={value}>{research.statuses[value]}</option>)}
             </NativeSelect>
           </label>
-        </div>
+        </div>}
         {visible.length ? <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,22rem),1fr))] gap-3">
           {visible.map((idea) => <li key={idea.id} className="min-w-0">
-            <IdeaCard idea={idea} focused={focused === idea.id} disabled={Boolean(updating)} onCreateDraft={() => onCreateDraft(idea)}
+            <IdeaCard idea={idea} focused={focused === idea.id} quiet={blocked} disabled={Boolean(updating)} onCreateDraft={() => onCreateDraft(idea)}
               onStatus={(next) => void changeStatus(idea.id, next)} onSource={() => {
                 setError(false)
                 void window.socialith.openExternal(idea.sourceUrl).catch(() => setError(true))

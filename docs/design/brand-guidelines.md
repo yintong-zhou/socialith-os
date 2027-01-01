@@ -215,6 +215,7 @@ All pairs meet AA. Re-test any new pair, in both themes and in every state, befo
 | Settings › Skills | `puzzle` |
 | Settings › MCP access | `plug` |
 | AI suggestions | `sparkles` |
+| Information note | `info` |
 
 - Use authorized platform logos; do not redraw social network trademarks as generic icons. Where no logo asset is available, use the platform name as text.
 - Transitions: 120–180ms; panels: 200–240ms; easing `cubic-bezier(.2,.8,.2,1)`.
@@ -240,6 +241,7 @@ All pairs meet AA. Re-test any new pair, in both themes and in every state, befo
 | Checkbox         | 16px, 4px radius, functional border; checked: `--primary` fill, `--on-primary` mark |
 | Date and time    | Native typing; app calendar popover (`DateTimeInput`), never the system picker |
 | Tooltip          | `data-tooltip` (or `title` on `Button`), never a native `title`; 400ms on hover, immediate on keyboard focus |
+| Information note | `InfoNote`: 24 × 24px round button with a 16px `info` icon beside a heading or a label, never inside it; a click opens a popover of 1 to 3 short sentences, Esc or a click outside closes it |
 | Validation       | App bubble under the first failing field: `--danger` border and icon, message in the app language |
 | Confirmation     | Modal window owned by main (ADR 0008): icon, title, question, full detail, Cancel focused first; danger button only for destructive actions |
 | Dialog / drawer  | Title, context, confirm/cancel, focus management, 16px radius, overlay shadow |
@@ -258,7 +260,8 @@ All pairs meet AA. Re-test any new pair, in both themes and in every state, befo
   - Focus: `--primary` border + focus ring.
   - Error: `--danger` border, `aria-invalid`, message below with icon that says how to fix it.
   - Disabled: `--surface-raised` fill, `--border` border, muted text.
-- Prefer one dominant CTA per section.
+- Prefer one dominant CTA per section. Where the AI can do the step, that CTA is the AI action; the way by hand is secondary but always there. Provider, model and other expert choices go under "Advanced options".
+- An information note explains how something works, or what a term means, with an example. What the operator must see before acting stays on the page: errors, warnings, costs, what is sent to the AI, disclaimers, the quality of data. No note where the label already says it all.
 - Focus ring: 2px width and 2px offset; aim for 44px touch targets.
 - Use skeletons for loading (`--surface-raised` blocks, 6px radius), never a full-page spinner. The shared one is `components/ui/skeleton.tsx`: it appears after 150 ms and stays still with reduced motion.
 - Work the operator waits for (AI runs, renders) shows `RunProgress`: current step, elapsed time, steps with their duration, Cancel. A percentage only when the app counts real units, such as frames. Otherwise an indeterminate bar, and past durations labelled as an estimate.
@@ -268,8 +271,9 @@ All pairs meet AA. Re-test any new pair, in both themes and in every state, befo
 ## 9. Information Architecture
 
 - Overview: global status, priority actions, and performance.
-- Research: trends, competitors, audiences, and insights.
-- Strategy: goals, content pillars, campaigns, and briefs.
+- Research: trends, competitors, audiences, and insights. Tabs: Ideas (proposals and backlog), Competitors, Product name.
+- Strategy: goals, content pillars, campaigns, and briefs. Tabs: Strategy (the brief), Editorial plan, Compare niches (with two or more workspaces).
+- Start path: until a workspace has a draft, Overview, Research and Strategy show the four steps to the first post (strategy, ideas, plan, first post) with one action for the current one.
 - Content Studio: ideation, assets, editing, reviews, and approvals.
 - Publishing: calendar, scheduling, queues, and distribution status.
 - Analytics: KPIs, breakdowns, reports, and feedback loops.
@@ -289,12 +293,13 @@ All pairs meet AA. Re-test any new pair, in both themes and in every state, befo
   - Each value carries its count, the missing count and `estimated` where it applies; each column shows its last reading. A source badge says `Entered by hand`.
   - Without accounts (YIN-83) the only column is `All posts`, there is no account filter, and a note with `Manage accounts` says what a username adds and that nothing is connected.
   - Loading, error, no workspace, no posts recorded and no posts in the period are separate states.
+- Start path (12 columns, above the performance): only until the workspace has a draft. The steps come from saved data (`shared/start-path.ts`), never from a stored progress. Meanwhile `Create content` is a secondary button.
 - Next actions (4 columns): real data of the active workspace, never sample rows (YIN-71). Intro "What this workspace needs from you now. Nothing is published without your approval." At most one row per kind, with a count and the most urgent item:
   - Metric readings that are open, or the next one that opens today — `Open metrics`.
   - Approved posts planned for today or overdue — `Open calendar`.
   - Drafts waiting for review — `Review`.
   - Drafts with requested changes that no new version answers yet — `Edit draft`.
-  - Loading, error, no workspace and "Nothing is due right now." are separate states.
+  - Loading, error, no workspace and nothing due are separate states. The last one says when something will appear there.
 - Upcoming content (12 columns): real data of the active workspace, never sample rows (YIN-83). The next five slots and posts from now on, without what is published; columns Title, Schedule, Status; `Open calendar` link.
   - A title opens the review of the post, or the month of an empty slot in the editorial plan.
   - Loading, error, no workspace and nothing planned are separate states.

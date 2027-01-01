@@ -92,9 +92,8 @@ export function AiScenes({ draft: { workspaceId, fields, idea, slot }, format, v
 
   return (
     <details className="group rounded-input border border-border p-3" onToggle={(event) => { if (event.currentTarget.open) void model.open() }}>
-      <summary className="flex cursor-pointer items-center gap-2 text-label"><Sparkles aria-hidden className="size-4" />{t.heading[format]}</summary>
+      <summary className="flex cursor-pointer items-center gap-2 pr-8 text-label"><Sparkles aria-hidden className="size-4" />{t.heading[format]}</summary>
       <div className="mt-3 grid gap-4">
-        <p className="text-caption text-text-secondary">{t.hint[format]}</p>
         <StudioModel model={model} busy={running} />
         {model.ready && nicheBrief !== undefined && <div className="grid gap-1">
           <p className="text-label">{context.context}</p>

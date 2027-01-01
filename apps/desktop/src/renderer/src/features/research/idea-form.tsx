@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
+import { InfoNote } from '@/components/ui/info-note'
 import { controlClass, Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
 import { useI18n } from '@/i18n'
@@ -14,7 +15,8 @@ export function IdeaForm({ workspaceId, onSaved, onOpen, onClose }: {
   onOpen: (idea: ResearchIdea) => void
   onClose: () => void
 }) {
-  const { m: { research, studio } } = useI18n()
+  const { m: { research, studio, notes: { research: notes } } } = useI18n()
+  const id = useId()
   const [fields, setFields] = useState(emptyIdea)
   const [busy, setBusy] = useState(false)
   const [duplicate, setDuplicate] = useState<ResearchIdea>()
@@ -45,7 +47,7 @@ export function IdeaForm({ workspaceId, onSaved, onOpen, onClose }: {
   return (
     <Card>
       <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); void save() }}>
-        <h2 className="text-section-title">{research.addIdea}</h2>
+        <h3 className="text-card-title">{research.addIdea}</h3>
         <div className="grid gap-3 @lg:grid-cols-2">
           <label className="grid min-w-0 gap-1 text-label">
             {research.title}
@@ -56,22 +58,28 @@ export function IdeaForm({ workspaceId, onSaved, onOpen, onClose }: {
             <Input required type="url" maxLength={2048} value={fields.sourceUrl} aria-invalid={error === 'invalidSource'}
               onChange={(event) => change('sourceUrl', event.target.value)} disabled={busy} />
           </label>
-          <label className="grid min-w-0 gap-1 text-label">
-            {research.niche}
-            <Input required maxLength={IDEA_LIMITS.niche} value={fields.niche} onChange={(event) => change('niche', event.target.value)} disabled={busy} />
-          </label>
-          <label className="grid min-w-0 gap-1 text-label">
+          <div className="grid min-w-0 gap-1">
+            <div className="flex items-center gap-1">
+              <label htmlFor={id + '-niche'} className="text-label">{research.niche}</label>
+              <InfoNote about={research.niche}><p>{notes.niche}</p></InfoNote>
+            </div>
+            <Input id={id + '-niche'} required maxLength={IDEA_LIMITS.niche} value={fields.niche} onChange={(event) => change('niche', event.target.value)} disabled={busy} />
+          </div>
+          <label className="grid min-w-0 content-between gap-1 text-label">
             {research.status}
             <NativeSelect value={fields.status} onChange={(event) => change('status', ideaStatus.parse(event.target.value))} disabled={busy}>
               {IDEA_STATUSES.map((status) => <option key={status} value={status}>{research.statuses[status]}</option>)}
             </NativeSelect>
           </label>
         </div>
-        <label className="grid gap-1 text-label">
-          {research.evidence}
-          <textarea className={`${controlClass} h-auto min-h-24 resize-y px-3 py-2`} required maxLength={4000} value={fields.evidence}
+        <div className="grid gap-1">
+          <div className="flex items-center gap-1">
+            <label htmlFor={id + '-evidence'} className="text-label">{research.evidence}</label>
+            <InfoNote about={research.evidence}><p>{notes.evidence}</p></InfoNote>
+          </div>
+          <textarea id={id + '-evidence'} className={`${controlClass} h-auto min-h-24 resize-y px-3 py-2`} required maxLength={4000} value={fields.evidence}
             onChange={(event) => change('evidence', event.target.value)} disabled={busy} />
-        </label>
+        </div>
         {error && <p role="alert" className="text-danger">{research[error]}</p>}
         {duplicate && <div className="flex flex-wrap items-center gap-2">
           <p role="status" className="min-w-0 break-words">{research.duplicate} {duplicate.title}</p>

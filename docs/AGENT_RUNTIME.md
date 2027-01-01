@@ -24,7 +24,7 @@ The main-process entry point is [runClaudeTurn](../apps/desktop/src/main/agents/
 
 ## Runs and page changes
 
-A run goes on when the operator opens another page, section, Research scope or workspace. The page that started it stays mounted, hidden, and shows the result when it is opened again. Only **Cancel**, closing the window or the deadline ends the run.
+A run goes on when the operator opens another page, section, tab or workspace. The page that started it stays mounted, hidden, and shows the result when it is opened again. Only **Cancel**, closing the window or the deadline ends the run.
 
 - **What is kept.** A page left with a run in progress, results not used yet or unsaved edits ([kept-pages.tsx](../apps/desktop/src/renderer/src/components/layout/kept-pages.tsx)). Every other page is unmounted and loads fresh data on the next visit. A kept page reads its saved data again when it is shown.
 - **Where it lives.** In the window's memory only. Closing the app loses runs, unused results and unsaved edits.
@@ -61,9 +61,9 @@ A run goes on when the operator opens another page, section, Research scope or w
 
 | Section | Providers | Where the choice applies |
 | --- | --- | --- |
-| Research | Codex, Claude Code | Main applies it to **Find competitors**, to [idea proposals](#idea-proposals) and to [brand research](#brand-research). The page shows the model in use and links to Settings. |
+| Research | Codex, Claude Code | Main applies it to every competitor search, also the one of the [guided card](#guided-card) in Strategy, to [idea proposals](#idea-proposals) and to [brand research](#brand-research). The page shows the model in use and links to Settings. |
 | Content Studio | Codex, Claude Code, OpenRouter | The picker starts from it, in Content Studio and in **Propose plan** ([Plan proposal](#plan-proposal)). |
-| Strategy | Codex, Claude Code, OpenRouter | It sets the starting provider and model of the single author. Panel mode stays Codex and OpenRouter: there it sets the author on the same provider; the other author starts from its own provider default. The critic always starts from the provider defaults. |
+| Strategy | Codex, Claude Code, OpenRouter | It sets the starting provider and model of the single author, and the suggestion of the [guided card](#guided-card) runs on it. Panel mode stays Codex and OpenRouter: there it sets the author on the same provider; the other author starts from its own provider default. The critic always starts from the provider defaults. |
 | Log troubleshooting | Codex, Claude Code, OpenRouter | The advice panel in **Settings › Logs** starts from it. |
 
 The conversation component is not mounted, so it has no section: its turns keep the Codex default.
@@ -74,13 +74,13 @@ The conversation component is not mounted, so it has no section: its turns keep 
 
 ## Competitor research
 
-The Research page also uses the configured Codex executable and dedicated profile. **Find competitors** sends the entered niche and UI language in an ephemeral turn with no workspace tools. This turn enables Codex's [cached web search](https://learn.chatgpt.com/docs/config-file/config-basic) over its pre-indexed results. Browser and shell tools stay disabled. Research and chat share the session slot and cancellation mechanism. The research deadline is five minutes. The turn uses the [Research model, else the Codex default](#default-models). With a Claude Code model, the run uses Claude Code's live web search instead of the cached index.
+Research has three tabs: **Ideas**, **Competitors** and **Product name**. The first two belong to the active workspace. All three use the configured Codex executable and dedicated profile. **Find competitors**, in the Competitors tab, sends the entered niche and UI language in an ephemeral turn with no workspace tools. This turn enables Codex's [cached web search](https://learn.chatgpt.com/docs/config-file/config-basic) over its pre-indexed results. Browser and shell tools stay disabled. Research and chat share the session slot and cancellation mechanism. The research deadline is five minutes. The turn uses the [Research model, else the Codex default](#default-models). With a Claude Code model, the run uses Claude Code's live web search instead of the cached index.
 
 The app requires a completed search event and validates the [structured answer](https://learn.chatgpt.com/docs/app-server) before saving up to 20 candidates to the selected workspace. A source URL that also appeared in an indexed open-page or find-in-page action, or in Claude Code's search results, is labeled in the table. The other links are labeled as suggestions from the AI. The operator checks whether the pages support the claims. Empty, failed and cancelled searches do not create a comparison.
 
 ## Idea proposals
 
-**Propose ideas** in Research ([YIN-74](https://linear.app/yintong/issue/YIN-74)) suggests up to 10 content ideas for the active workspace, in the same kind of turn as competitor research: Research model, web search, no workspace tools, shared session slot, five-minute deadline. The code is [propose-ideas.ts](../apps/desktop/src/main/services/propose-ideas.ts).
+**Propose ideas** in Research › Ideas ([YIN-74](https://linear.app/yintong/issue/YIN-74)) suggests up to 10 content ideas for the active workspace, in the same kind of turn as competitor research: Research model, web search, no workspace tools, shared session slot, five-minute deadline. The code is [propose-ideas.ts](../apps/desktop/src/main/services/propose-ideas.ts).
 
 - **What is sent.** The renderer passes only the workspace and the language. Main reads the brief's niche, audience, positioning and pillars, and the titles of all existing ideas, archived ones too, newest first. Titles that do not fit the turn limit are left out from the oldest. The panel lists all this before the run. A missing or No-go brief blocks it.
 - **What is accepted.** Each idea needs a one-line title, a pillar copied exactly from the brief, a known kind, evidence and an HTTPS source. Other rows are dropped, and so are titles already in the backlog, including the ones that were not sent. An answer without a search is rejected. Source labels work as in the competitor table, and the operator checks the pages.
@@ -91,7 +91,7 @@ The app requires a completed search event and validates the [structured answer](
 
 ## Brand research
 
-**My profile** in Research ([YIN-5](https://linear.app/yintong/issue/YIN-5)) checks a candidate product name before any workspace exists. The operator enters the name and what the product does. Only those two texts and the UI language go to the AI, in the same kind of turn as competitor research: Research model, web search, no workspace tools, shared session slot, five-minute deadline. The code is [brand-research.ts](../apps/desktop/src/main/services/brand-research.ts).
+Research › **Product name** ([YIN-5](https://linear.app/yintong/issue/YIN-5)) checks a candidate product name. It belongs to the local profile, so it works before any workspace exists. The operator enters the name and what the product does. Only those two texts and the UI language go to the AI, in the same kind of turn as competitor research: Research model, web search, no workspace tools, shared session slot, five-minute deadline. The code is [brand-research.ts](../apps/desktop/src/main/services/brand-research.ts).
 
 - **No workspace.** The turn carries no workspace ID. Main refuses MCP tools in such a turn before it starts a process, and never picks a workspace on its own. The renderer's chat still needs one.
 - **Answer.** Up to 20 competing products (open source, SaaS or other) and up to 20 similar names, each with an HTTPS source. Rows without a valid source are dropped. A search that finds nothing is saved too, because the operator still records the lookups and the decision. If every row of a list is invalid, nothing is saved.
@@ -164,14 +164,28 @@ The cadence is free text that the model interprets, and the proposed times are i
 
 ## Niche validation
 
-The **Strategy** page ([YIN-51](https://linear.app/yintong/issue/YIN-51)) holds one niche brief per workspace: niche, audience, positioning, voice, 3 to 6 content pillars, 3 to 5 recurring formats and an optional link to a saved competitor comparison. The view is [strategy-page.tsx](../apps/desktop/src/renderer/src/features/strategy/strategy-page.tsx); main runs [strategy-ipc.ts](../apps/desktop/src/main/strategy-ipc.ts) and [niche-validation.ts](../apps/desktop/src/main/services/niche-validation.ts).
+The **Strategy** page has three tabs: **Strategy**, **Editorial plan** ([Plan proposal](#plan-proposal)) and, with two or more workspaces, **Compare niches**. The first one ([YIN-51](https://linear.app/yintong/issue/YIN-51)) holds one niche brief per workspace: niche, audience, positioning, voice, 3 to 6 content pillars, 3 to 5 recurring formats and an optional link to a saved competitor comparison. The view is [strategy-page.tsx](../apps/desktop/src/renderer/src/features/strategy/strategy-page.tsx); main runs [strategy-ipc.ts](../apps/desktop/src/main/strategy-ipc.ts) and [niche-validation.ts](../apps/desktop/src/main/services/niche-validation.ts). A workspace without a saved brief starts from the [guided card](#guided-card).
 
-- **Generate with AI.** The panel stays closed until opened, so nothing starts on its own. **Single** runs one author on Codex, Claude Code or OpenRouter. **Panel** runs a Codex author and an OpenRouter author in parallel; they must use different providers because each CLI has one session slot. An optional **critic** reviews each completed proposal one at a time, and a valid review replaces that proposal's assessment.
+- **Improve with AI.** The panel stays closed until opened, so nothing starts on its own. **Single** runs one author on Codex, Claude Code or OpenRouter. **Panel** runs a Codex author and an OpenRouter author in parallel; they must use different providers because each CLI has one session slot. An optional **critic** reviews each completed proposal one at a time, and a valid review replaces that proposal's assessment.
 - **Grounding.** Each author proposes a brief and rates demand, saturation, differentiation and feasibility as low, medium or high, with notes, risks and cited competitors. The linked comparison is the only evidence. The page labels every assessment as an AI hypothesis, not evidence, with its provider, model and role.
+- **What a proposal is asked for.** Plain words, only what one person can keep doing, and formats that together do three jobs: being found by people who do not follow yet, building trust with those who do, and inviting them to the next step. Each format's description says which job it does. The prompt forbids inventing an offer, a price, a link or a proof. Main checks the lengths and counts of the answer, not these requests.
 - **Cost.** Codex runs on the ChatGPT plan quota and Claude Code on the Claude plan quota; neither shows a metered cost. OpenRouter is metered on the user's account: main shows a confirmation window with each model's price per million tokens and the output token cap before any paid call, and refuses a model missing from its current model list (`model_unavailable`) or any run when it cannot fetch that list (`configuration_rejected`). The page shows only the cost OpenRouter reports, or "cost unavailable"; a missing cost is never zero.
 - **Nothing is saved by AI.** Suggestions live in the panel's memory. The operator applies a whole proposal, or one field at a time, into the editor and saves. Applying a whole proposal, or **Use this assessment**, attaches its assessment to the next save; any later edit detaches it, so the saved assessment always matches the saved content. Saving changed content without one drops the stored assessment, because it describes the old content.
-- **Decision.** **Compare niches** shows two workspaces side by side. Go, no-go and reset, each with a note, are operator actions in this page only. Saving changed content or a different comparison resets the decision to undecided.
+- **Decision.** The **Compare niches** tab shows two workspaces side by side. Go, no-go and reset, each with a note, are operator actions in this tab only. Saving changed content or a different comparison resets the decision to undecided.
 - **Claude Code as an MCP client** is a separate path. The operator opens an external MCP client, grants `get_niche_brief` and `update_niche_brief`, and can paste the prompt the page suggests. `update_niche_brief` edits the content only; it cannot set the decision, the assessment or the linked comparison ([MCP_SPEC](MCP_SPEC.md)).
+
+### Guided card
+
+While the workspace has no saved brief, the Strategy tab opens with a card that asks for the topic, the audience and the goal: community, contacts, sales or traffic. One click first checks that the Strategy model is still available, then runs two calls in a row.
+
+1. **Competitor search,** as in [Competitor research](#competitor-research), on the Research model. It sends the topic and the UI language.
+2. **One suggestion,** with a single author and no critic, on the Strategy model. It sends the topic, the audience, one fixed sentence for the goal and, for each competitor found, the name, the relevance and the shortened audience and offer. The evidence and the source URLs stay in the app.
+
+- **No usable candidate.** The search does not stop the second call. The suggestion then runs without competitors, and the prompt asks the assessment to say that the evidence is missing.
+- **What is saved.** The comparison, as after every competitor search. Nothing else until the operator saves the proposal.
+- **A strategy saved meanwhile.** If an MCP client saved a brief while the proposal waited, saving the proposal opens it in the editor instead of replacing that brief.
+- **The goal is not stored.** It only shapes this suggestion: the prompt asks the positioning to say what a follower can do next. Ideas, the plan and the post texts read the brief, never the goal.
+- **Cost.** With an OpenRouter model for Strategy, main still asks for the paid confirmation before the second call.
 
 ## Log troubleshooting
 

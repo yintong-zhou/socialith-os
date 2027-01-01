@@ -1,15 +1,18 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { Sparkles } from 'lucide-react'
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { useKeepPage, usePageShown } from '@/components/layout/kept-pages'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
+import { InfoNote } from '@/components/ui/info-note'
 import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
 import { RunProgress } from '@/features/activity/run-progress'
-import { useChoiceLabel, useCliStatus } from '@/features/agent/model-select'
+import { useCliStatus } from '@/features/agent/model-select'
 import { useI18n } from '@/i18n'
 import { sectionChoice, type AiDefaults } from '../../../../shared/ai-defaults'
 import type { BrandCompetitor } from '../../../../shared/brand'
 import type { Comparison, ComparisonResult, Competitor } from '../../../../shared/competitors'
+import { RunOptions } from './run-options'
 
 /** The link to a source, and whether the search itself recorded it. */
 export function SourceLink({ row, onOpened }: { row: Pick<Competitor, 'sourceUrl' | 'sourceInSearchTrace'>; onOpened: (ok: boolean) => void }) {
@@ -28,10 +31,15 @@ export function SourceLink({ row, onOpened }: { row: Pick<Competitor, 'sourceUrl
 export function ComparisonTable({ rows, caption, onOpened }: {
   rows: (Competitor & Partial<Pick<BrandCompetitor, 'kind'>>)[]; caption: string; onOpened: (ok: boolean) => void
 }) {
-  const { m: { brand, competitors: labels } } = useI18n()
+  const { m: { brand, competitors: labels, notes: { research: notes } } } = useI18n()
+  const heading = useId()
   return <div>
-    <table className="record-table w-full text-left text-sm">
-      <caption className="pb-3 text-left font-semibold">{caption}</caption>
+    {/* Not a caption: the note would become part of the name of the table. */}
+    <div className="flex items-center gap-1 pb-3">
+      <h3 id={heading} className="text-card-title">{caption}</h3>
+      <InfoNote about={caption}><p>{notes.relevance}</p><p>{notes.verify}</p></InfoNote>
+    </div>
+    <table aria-labelledby={heading} className="record-table w-full text-left text-sm">
       <thead><tr>{[labels.competitor, labels.audience, labels.offer, labels.evidence].map((title) =>
         <th key={title} scope="col" className="border-b p-2 text-label">{title}</th>)}</tr></thead>
       <tbody>{rows.map((row, index) =>
@@ -45,16 +53,20 @@ export function ComparisonTable({ rows, caption, onOpened }: {
   </div>
 }
 
-export function CompetitorPanel({ workspaceId, onOpenAgent }: { workspaceId: string; onOpenAgent: () => void }) {
+export function CompetitorPanel({ workspaceId, onOpenAgent, onOpenStrategy }: { workspaceId: string; onOpenAgent: () => void; onOpenStrategy: () => void }) {
   const { locale, m } = useI18n()
   const labels = m.competitors
-  const describe = useChoiceLabel()
+  const notes = m.notes.research
+  const field = useId()
   const cliStatus = useCliStatus()
   const [history, setHistory] = useState<Comparison[]>()
   const [defaults, setDefaults] = useState<AiDefaults>()
   const [attempt, setAttempt] = useState(0)
   const [selectedId, setSelectedId] = useState('')
-  const [niche, setNiche] = useState('')
+  /** Undefined until the operator types: the field then follows the niche of the brief. An emptied field stays empty. */
+  const [typed, setTyped] = useState<string>()
+  const [briefNiche, setBriefNiche] = useState('')
+  const niche = typed ?? briefNiche
   const [running, setRunning] = useState(false)
   /** The last run, also after its end. `turn` is set only while its answer is awaited. */
   const [runId, setRunId] = useState<string>()
@@ -65,14 +77,26 @@ export function CompetitorPanel({ workspaceId, onOpenAgent }: { workspaceId: str
     void Promise.all([window.socialith.listComparisons(workspaceId), window.socialith.readAiDefaults()]).then(([items, saved]) => {
       if (active) { setHistory(items); setDefaults(saved); setSelectedId(items[0]?.id ?? ''); setStatus(undefined) }
     }).catch(() => { if (active) setStatus('error') })
+    // Only a convenience: without it the operator types the niche.
+    void window.socialith.getNicheBrief(workspaceId).then((brief) => { if (active) setBriefNiche(brief?.niche ?? '') }).catch(() => {})
     return () => {
       active = false
       if (turn.current) void window.socialith.cancelAgentTurn(turn.current).catch(() => {})
       turn.current = undefined
     }
   }, [workspaceId, attempt])
-  useKeepPage(running)
-  usePageShown(() => { void window.socialith.readAiDefaults().then(setDefaults).catch(() => {}) })
+  useKeepPage(running || Boolean(typed?.trim()))
+  usePageShown(() => {
+    void window.socialith.readAiDefaults().then(setDefaults).catch(() => {})
+    // During a run the field shows what was asked, and the answer brings its own comparison.
+    if (turn.current) return
+    void Promise.all([window.socialith.getNicheBrief(workspaceId), window.socialith.listComparisons(workspaceId)]).then(([brief, items]) => {
+      if (turn.current) return
+      setBriefNiche(brief?.niche ?? '')
+      setHistory(items)
+      setSelectedId((current) => current || (items[0]?.id ?? ''))
+    }).catch(() => {})
+  })
 
   async function search(event: FormEvent) {
     event.preventDefault()
@@ -98,21 +122,26 @@ export function CompetitorPanel({ workspaceId, onOpenAgent }: { workspaceId: str
   // The panel has no picker of its own: a run always uses the choice read with the page.
   const provider = defaults && sectionChoice(defaults, 'research')?.provider === 'claude' ? 'claude' : 'codex'
   return <Card className="grid min-w-0 grid-cols-1 gap-4">
-    <div className="grid gap-1"><h2 className="text-section-title">{labels.heading}</h2><p className="text-sm text-text-secondary">{labels.hint}</p></div>
+    <div className="grid gap-1">
+      <div className="flex items-center gap-1">
+        <h2 className="text-section-title">{labels.heading}</h2>
+        <InfoNote about={labels.heading}><p>{notes.competitor}</p></InfoNote>
+      </div>
+      <p className="text-sm text-text-secondary">{labels.hint}</p>
+    </div>
     <form className="flex flex-wrap items-end gap-2" onSubmit={(event) => void search(event)}>
-      <label className="grid min-w-0 flex-1 basis-44 gap-1 text-label">{labels.niche}
-        <Input required maxLength={200} value={niche} disabled={running} onChange={(event) => setNiche(event.target.value)} />
-      </label>
-      <Button type="submit" disabled={!history || running || !niche.trim()} loading={running}>
+      <div className="grid min-w-0 flex-1 basis-44 gap-1">
+        <div className="flex items-center gap-1">
+          <label htmlFor={field} className="text-label">{labels.niche}</label>
+          <InfoNote about={labels.niche}><p>{notes.niche}</p><p>{notes.fromStrategy}</p></InfoNote>
+        </div>
+        <Input id={field} required maxLength={200} value={niche} disabled={running} onChange={(event) => setTyped(event.target.value)} />
+      </div>
+      <Button type="submit" disabled={!history || running || !niche.trim()} loading={running}>{!running && <Sparkles aria-hidden />}
         {running ? labels.searching : labels.search}
       </Button>
     </form>
-    {defaults && <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-      <p className="min-w-0 text-sm break-words text-text-secondary">
-        {m.strategy.ai.model}: <span className="text-text">{describe(sectionChoice(defaults, 'research'))}</span>
-      </p>
-      <Button variant="ghost" className="min-h-8 px-2" disabled={running} onClick={onOpenAgent}>{labels.changeModel}</Button>
-    </div>}
+    {defaults && <RunOptions choice={sectionChoice(defaults, 'research')} busy={running} onOpenAgent={onOpenAgent} />}
     <RunProgress runId={runId} />
     {status && status !== 'cancelled' && <p role="status" className="text-sm">{status === 'no_results' || status === 'invalid_result' ? outcomes[status] : outcomes[status] ?? cliStatus(status, provider)}</p>}
     {(status === 'not_configured' || status === 'authentication_required' || status === 'unavailable') &&
@@ -127,6 +156,10 @@ export function CompetitorPanel({ workspaceId, onOpenAgent }: { workspaceId: str
           </option>)}
         </NativeSelect>
       </label>
+      <div className="flex flex-wrap items-center gap-3 rounded-input border p-3">
+        <p className="min-w-0 flex-1 basis-72 text-sm">{notes.comparisonUse}</p>
+        <Button variant="secondary" onClick={onOpenStrategy}>{notes.openStrategy}</Button>
+      </div>
       <ComparisonTable rows={selected.competitors} caption={labels.candidates(selected.competitors.length)} onOpened={(ok) => { if (!ok) setStatus('error') }} />
     </>}
   </Card>

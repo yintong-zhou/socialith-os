@@ -2,6 +2,7 @@ import { Archive, Copy, PencilLine } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { DateTimeInput } from '@/components/ui/date-time-input'
+import { InfoNote } from '@/components/ui/info-note'
 import { NativeSelect } from '@/components/ui/native-select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { AssetPanel } from '@/features/content-studio/asset-panel'
@@ -156,7 +157,10 @@ export function EditorialReviewDialog({ workspace, draftId, onClose, onEdit }: {
       {detail ? (
         <div className="space-y-4">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b pb-3">
-            <StateBadge state={postState(detail.entry)} />
+            <div className="flex min-w-0 items-center gap-1">
+              <StateBadge state={postState(detail.entry)} />
+              <InfoNote about={editorial.review}><p>{m.notes.create.review}</p></InfoNote>
+            </div>
             {isOverdue(detail.entry, now) && <OverdueMark />}
             <span className="text-label">{studio.version(detail.version.number)}</span>
             <PublishedBefore value={detail.entry.publishedBefore} />

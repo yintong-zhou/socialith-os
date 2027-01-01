@@ -1,13 +1,14 @@
-import { ExternalLink } from 'lucide-react'
+import { ExternalLink, Sparkles } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useKeepPage, usePageShown } from '@/components/layout/kept-pages'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
+import { InfoNote } from '@/components/ui/info-note'
 import { Input, controlClass } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { RunProgress } from '@/features/activity/run-progress'
-import { useChoiceLabel, useCliStatus } from '@/features/agent/model-select'
+import { useCliStatus } from '@/features/agent/model-select'
 import { intlLocale, useI18n } from '@/i18n'
 import { cn } from '@/lib/utils'
 import { sectionChoice, type AiDefaults } from '../../../../shared/ai-defaults'
@@ -17,6 +18,7 @@ import {
 } from '../../../../shared/brand'
 import { NICHE_DECISIONS, type NicheDecision } from '../../../../shared/niche'
 import { ComparisonTable, SourceLink } from './competitor-panel'
+import { RunOptions } from './run-options'
 
 const textareaClass = cn(controlClass, 'h-auto min-h-20 resize-y px-3 py-2')
 
@@ -24,7 +26,7 @@ function SimilarNamesTable({ rows, onOpened }: { rows: SimilarName[]; onOpened: 
   const { m: { brand: t, competitors } } = useI18n()
   return <div>
     <table className="record-table w-full text-left text-sm">
-      <caption className="pb-3 text-left font-semibold">{t.similarNames(rows.length)}</caption>
+      <caption className="pb-3 text-left text-card-title">{t.similarNames(rows.length)}</caption>
       <thead><tr>{[t.similarName, t.usedFor, competitors.evidence].map((title) =>
         <th key={title} scope="col" className="border-b p-2 text-label">{title}</th>)}</tr></thead>
       <tbody>{rows.map((row, index) =>
@@ -69,7 +71,10 @@ function ReviewForm({ check, dirty, onDirty, onSaved, onOpened }: {
 
   return <form onSubmit={(event) => void save(event)}>
     <fieldset disabled={saving} className="grid min-w-0 grid-cols-1 gap-4">
-      <div className="grid gap-1"><h3 className="text-card-title">{t.lookupsHeading}</h3><p className="text-sm text-text-secondary">{t.lookupsHint}</p></div>
+      <div className="flex items-center gap-1">
+        <h3 className="text-card-title">{t.lookupsHeading}</h3>
+        <InfoNote about={t.lookupsHeading}><p>{t.lookupsHint}</p></InfoNote>
+      </div>
       <ul className="divide-y border-y">
         {BRAND_LOOKUPS.map((lookup) => <li key={lookup} className="flex flex-wrap items-center gap-2 py-2">
           <span className="min-w-0 flex-1 basis-44 text-sm">{t.lookups[lookup]}</span>
@@ -111,7 +116,6 @@ function ReviewForm({ check, dirty, onDirty, onSaved, onOpened }: {
 export function BrandPanel({ onOpenAgent }: { onOpenAgent: () => void }) {
   const { locale, m } = useI18n()
   const t = m.brand
-  const describe = useChoiceLabel()
   const cliStatus = useCliStatus()
   const [history, setHistory] = useState<BrandCheck[]>()
   const [defaults, setDefaults] = useState<AiDefaults>()
@@ -185,7 +189,10 @@ export function BrandPanel({ onOpenAgent }: { onOpenAgent: () => void }) {
   const onOpened = (ok: boolean) => setLinkError(!ok)
   return <Card className="grid min-w-0 grid-cols-1 gap-4">
     <div className="grid gap-1">
-      <h2 className="text-section-title">{t.heading}</h2>
+      <div className="flex items-center gap-1">
+        <h2 className="text-section-title">{t.heading}</h2>
+        <InfoNote about={t.heading}><p>{m.notes.research.brand}</p></InfoNote>
+      </div>
       <p className="text-sm text-text-secondary">{t.hint}</p>
       <p className="text-sm">{t.disclaimer}</p>
     </div>
@@ -197,14 +204,9 @@ export function BrandPanel({ onOpenAgent }: { onOpenAgent: () => void }) {
         <textarea className={textareaClass} required maxLength={BRAND_LIMITS.description} value={description} disabled={running}
           onChange={(event) => setDescription(event.target.value)} />
       </label>
-      <Button type="submit" className="justify-self-start" disabled={running || !ready} loading={running}>{running ? m.competitors.searching : t.search}</Button>
+      <Button type="submit" className="justify-self-start" disabled={running || !ready} loading={running}>{!running && <Sparkles aria-hidden />}{running ? m.competitors.searching : t.search}</Button>
     </form>
-    {defaults && <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-      <p className="min-w-0 text-sm break-words text-text-secondary">
-        {m.strategy.ai.model}: <span className="text-text">{describe(choice ?? null)}</span>
-      </p>
-      <Button variant="ghost" className="min-h-8 px-2" disabled={running} onClick={onOpenAgent}>{m.competitors.changeModel}</Button>
-    </div>}
+    {defaults && <RunOptions choice={choice ?? null} busy={running} onOpenAgent={onOpenAgent} />}
     <RunProgress runId={runId} />
     {status && status !== 'cancelled' && <p role="status" className="text-sm">
       {status === 'invalid_result' ? t.outcomes[status] : outcomes[status] ?? cliStatus(status, choice?.provider === 'claude' ? 'claude' : 'codex')}
