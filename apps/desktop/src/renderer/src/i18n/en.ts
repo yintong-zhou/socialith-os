@@ -71,7 +71,7 @@ export const en = {
     profileWork: 'Local profile',
     kinds: {
       contentFields: 'Post text', scenes: 'Scenes and slides', weekPlan: 'Editorial plan', ideas: 'Content ideas', competitors: 'Competitor search', brand: 'Brand research',
-      nicheBrief: 'Strategy', logAdvice: 'Log advice', chat: 'Codex message', render: 'Media render', voice: 'Reel voice (ElevenLabs)'
+      nicheBrief: 'Strategy', logAdvice: 'Log advice', chat: 'Codex message', render: 'Media render', voice: 'Reel voice (ElevenLabs)', image: 'Image with AI'
     },
     steps: {
       preparing: 'Preparing the request', confirming: 'Waiting for your confirmation', readingImages: 'Reading the images',
@@ -869,6 +869,33 @@ export const en = {
     templateName: 'Template name',
     saveTemplate: 'Save as template',
     templateSaved: 'Template saved.',
+    aiImage: {
+      heading: 'Create an image with AI',
+      hint: 'Codex makes a new image, or a changed copy of one of this workspace. It goes to the asset library as a file of its own. It joins the post only if you add it, and the original stays as it is.',
+      codexOnly: 'Only Codex can make images. Choose a Codex model.',
+      startFrom: 'Start from',
+      newImage: 'A new image',
+      describe: 'Describe the image',
+      change: 'What should change',
+      useDraft: 'Fill in from this draft',
+      fromDraft: (angle: string, caption: string): string =>
+        ['A photo for an Instagram post.', angle && `Subject: ${angle}`, caption && `Caption of the post: ${caption}`].filter(Boolean).join('\n'),
+      contextPrompt: 'The text above and the format of the post. Nothing else from the draft.',
+      contextImage: (name: string): string => `The image “${name}”, reduced in size and without location data`,
+      quota: 'Uses the limits of your ChatGPT plan. No paid API.',
+      create: 'Create image',
+      changeImage: 'Change image',
+      working: 'Creating…',
+      invalid: 'Codex did not return a usable image, so nothing was saved. Change the description and try again.',
+      tooLarge: 'This image is too large for the AI. Use a file of up to 32 MiB and 64 megapixels.',
+      result: 'New image',
+      saved: (name: string): string => `In the asset library as ${name}. Look at it closely: an AI can add false details, such as marks or writing.`,
+      attach: 'Add to the post',
+      attached: 'Added to the post',
+      changeThis: 'Change this image',
+      labelReminder: 'For images made with AI, check Instagram’s current labelling rules before you publish.',
+      madeFrom: (prompt: string): string => `Made with AI: ${prompt}`
+    },
     /** The AI panel of the render form. What it sends is described with the strings of `ai` above. */
     scenes: {
       heading: { reel: 'Write the scenes with AI', carousel: 'Write the slides with AI' },
@@ -901,7 +928,8 @@ export const en = {
       backgroundPositions: (positions: string): string => `Media positions ${positions}`,
       rightsDeclaration: 'Rights declaration',
       chooseRights: 'Choose your rights',
-      rights: { owned: 'I own the rights', licensed: 'I have a license' },
+      rights: { generated: 'Made with AI, without an imported image', owned: 'I own the rights', licensed: 'I have a license' },
+      aiBackground: 'Background made with AI',
       licenseReference: 'License reference',
       sourceHash: 'Source SHA-256',
       template: 'Render template',

@@ -18,6 +18,8 @@ export function isBackgroundMime(mime: string): mime is BackgroundMime {
 }
 
 const rights = z.discriminatedUnion('type', [
+  /** Only for an image made with AI without an imported image behind it. */
+  z.strictObject({ type: z.literal('generated') }),
   z.strictObject({ type: z.literal('owned') }),
   z.strictObject({ type: z.literal('licensed'), reference: z.string().trim().min(1).max(MAX_LICENSE_REFERENCE_LENGTH) })
 ])
@@ -27,6 +29,8 @@ export type BackgroundProvenance = {
   sourceSha256: string
   sourceName: string | null
   rights: BackgroundRights
+  /** The background was made with AI, whatever the operator declares about its rights. */
+  ai?: true
 }
 
 const topic = z.string().trim().min(1).max(MAX_RENDER_TOPIC_LENGTH)

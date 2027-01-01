@@ -72,7 +72,7 @@ export const it: Messages = {
     profileWork: 'Profilo locale',
     kinds: {
       contentFields: 'Testo del post', scenes: 'Scene e slide', weekPlan: 'Piano editoriale', ideas: 'Idee di contenuto', competitors: 'Ricerca competitor', brand: 'Ricerca sul brand',
-      nicheBrief: 'Strategia', logAdvice: 'Consigli sui log', chat: 'Messaggio a Codex', render: 'Rendering dei media', voice: 'Voce del Reel (ElevenLabs)'
+      nicheBrief: 'Strategia', logAdvice: 'Consigli sui log', chat: 'Messaggio a Codex', render: 'Rendering dei media', voice: 'Voce del Reel (ElevenLabs)', image: 'Immagine con l’AI'
     },
     steps: {
       preparing: 'Preparo la richiesta', confirming: 'In attesa della tua conferma', readingImages: 'Leggo le immagini',
@@ -886,6 +886,33 @@ export const it: Messages = {
     templateName: 'Nome del modello',
     saveTemplate: 'Salva come modello',
     templateSaved: 'Modello salvato.',
+    aiImage: {
+      heading: 'Crea un’immagine con l’AI',
+      hint: 'Codex crea una nuova immagine, oppure una copia modificata di una di questo workspace. Va nella libreria media come file a sé. Entra nel post solo se la aggiungi, e l’originale resta com’è.',
+      codexOnly: 'Solo Codex può creare immagini. Scegli un modello di Codex.',
+      startFrom: 'Parti da',
+      newImage: 'Una nuova immagine',
+      describe: 'Descrivi l’immagine',
+      change: 'Cosa deve cambiare',
+      useDraft: 'Compila da questa bozza',
+      fromDraft: (angle: string, caption: string): string =>
+        ['Una foto per un post di Instagram.', angle && `Soggetto: ${angle}`, caption && `Didascalia del post: ${caption}`].filter(Boolean).join('\n'),
+      contextPrompt: 'Il testo qui sopra e il formato del post. Nient’altro della bozza.',
+      contextImage: (name: string): string => `L’immagine “${name}”, a dimensioni ridotte e senza dati sulla posizione`,
+      quota: 'Usa i limiti del tuo piano ChatGPT. Nessuna API a pagamento.',
+      create: 'Crea immagine',
+      changeImage: 'Modifica immagine',
+      working: 'Creazione in corso…',
+      invalid: 'Codex non ha restituito un’immagine utilizzabile, quindi non è stato salvato nulla. Cambia la descrizione e riprova.',
+      tooLarge: 'Questa immagine è troppo grande per l’AI. Usa un file fino a 32 MiB e 64 megapixel.',
+      result: 'Nuova immagine',
+      saved: (name: string): string => `È nella libreria media come ${name}. Guardala bene: un’AI può aggiungere dettagli falsi, come marchi o scritte.`,
+      attach: 'Aggiungi al post',
+      attached: 'Aggiunta al post',
+      changeThis: 'Modifica questa immagine',
+      labelReminder: 'Per le immagini create con l’AI, controlla le regole attuali di Instagram sull’etichetta prima di pubblicare.',
+      madeFrom: (prompt: string): string => `Creata con l’AI: ${prompt}`
+    },
     scenes: {
       heading: { reel: 'Scrivi le scene con l’AI', carousel: 'Scrivi le slide con l’AI' },
       hint: {
@@ -917,7 +944,8 @@ export const it: Messages = {
       backgroundPositions: (positions: string): string => `Posizioni degli allegati ${positions}`,
       rightsDeclaration: 'Dichiarazione sui diritti',
       chooseRights: 'Indica quali diritti possiedi',
-      rights: { owned: 'Sono titolare dei diritti', licensed: 'Dispongo di una licenza' },
+      rights: { generated: 'Creata con l’AI, senza immagini importate', owned: 'Sono titolare dei diritti', licensed: 'Dispongo di una licenza' },
+      aiBackground: 'Sfondo creato con l’AI',
       licenseReference: 'Riferimento della licenza',
       sourceHash: 'SHA-256 della sorgente',
       template: 'Modello di rendering',

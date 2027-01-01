@@ -8,6 +8,7 @@ import type { BrandCheck, BrandInput, BrandResearchResult, BrandReview } from '.
 import type { Comparison, ComparisonResult } from './competitors'
 import type { NicheBrief, NicheBriefInput, NicheDecision, NicheSide, NicheSuggestionRequest, NicheSuggestionResult } from './niche'
 import type { GenerateFieldsRequest, GenerateFieldsResult, ModelListResult } from './content-fields'
+import type { GenerateImageRequest, GenerateImageResult } from './image-generation'
 import type { LogAdvicePreviewResult, LogAdviceRequest, LogAdviceResult } from './log-advice'
 import type { LogReadResult } from './logs'
 import type { McpAuditEvent, McpSettings, McpTool } from './mcp'
@@ -58,6 +59,7 @@ export const IPC = {
   listGenerationModels: 'studio:list-generation-models',
   generateContentFields: 'studio:generate-fields',
   generateScenes: 'studio:generate-scenes',
+  generateImage: 'studio:generate-image',
   listEditorialCalendar: 'editorial:list-calendar',
   readEditorialDetail: 'editorial:read-detail',
   submitEditorialReview: 'editorial:submit-review',
@@ -185,6 +187,8 @@ export type SocialithApi = {
   generateContentFields: (turnId: string, workspaceId: string, request: GenerateFieldsRequest, locale: 'en' | 'it') => Promise<GenerateFieldsResult>
   /** Text for the render form, and a script when asked. Suggestions only. Cancel with cancelAgentTurn. */
   generateScenes: (turnId: string, workspaceId: string, request: GenerateScenesRequest, locale: 'en' | 'it') => Promise<GenerateScenesResult>
+  /** Saves the image in the asset library and nowhere else. Codex only. Cancel with cancelAgentTurn. */
+  generateImage: (turnId: string, workspaceId: string, request: GenerateImageRequest, locale: 'en' | 'it') => Promise<GenerateImageResult>
   listEditorialCalendar: (workspaceId: string) => Promise<StudioResult<EditorialEntry[]>>
   readEditorialDetail: (workspaceId: string, draftId: string) => Promise<StudioResult<EditorialDetail>>
   submitEditorialReview: (workspaceId: string, ref: EditorialDraftRef, plan: EditorialPlan, accountId: string | null) => Promise<StudioResult<EditorialDetail>>

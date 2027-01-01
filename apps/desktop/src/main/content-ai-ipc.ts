@@ -3,15 +3,19 @@ import { z } from 'zod'
 import type { RunKind } from '../shared/activity'
 import type { ProviderChoice, ProviderRunStatus } from '../shared/ai-provider'
 import { generateFieldsRequest, type GenerateFieldsResult } from '../shared/content-fields'
+import { generateImageRequest, type GenerateImageResult } from '../shared/image-generation'
 import { IPC } from '../shared/ipc'
 import { proposeWeekRequest, type ProposeWeekResult } from '../shared/plan'
 import { generateScenesRequest, type GenerateScenesResult } from '../shared/scenes'
+import { onPageLost } from './agent-ipc'
 import type { SecretStore } from './agents/secret-store'
 import { runJob, type StructuredRunner } from './agents/structured-runner'
 import { createHandler, type IpcHandlers } from './ipc'
 import { createProviderRuns, type Sessions } from './provider-runs'
+import { logProviderOutcome } from './services/app-log'
 import { imageTooLarge, prepareContentFields } from './services/content-fields'
 import { getWorkspace } from './services/drafts'
+import { prepareImage, saveAiImage } from './services/image-generation'
 import { prepareWeek } from './services/plan-week'
 import { readPostImages } from './services/post-images'
 import { statusOutcome, type RunTracker } from './services/run-tracker'
@@ -69,6 +73,34 @@ export function registerContentAi(
       const job = prepareScenes(store, workspaceId, request, language, skills)
       return start(event.sender, turnId, { kind: 'scenes', stage: format, workspaceId, choice, language, skills },
         (runner) => runJob(runner, choice.provider, job))
+    })(event, ...input))
+
+  // Not through `start`: there is no provider to choose and nothing to confirm, because Codex makes images on the plan (ADR 0011).
+  ipc.handle(IPC.generateImage, (event, ...input) => createHandler(origins, z.tuple([id, id, generateImageRequest, locale]),
+    (turnId, workspaceId, request, language): Promise<GenerateImageResult> => {
+      const { model, effort, sourceId } = request
+      const { prompt, aiImage } = prepareImage(store, workspaceId, request)
+      return tracker.track<GenerateImageResult>({ id: turnId, kind: 'image', workspaceId, provider: 'codex', model }, async (report, signal) => {
+        signal.addEventListener('abort', () => sessions.cancel(turnId), { once: true })
+        const unwatch = onPageLost(event.sender, () => tracker.cancel(turnId))
+        try {
+          let image = ''
+          const status = await sessions.start(turnId, { workspaceId, prompt, tools: [], locale: language }, () => {}, {
+            provider: 'codex', model, onStep: report, image: { onImage: (base64) => { image = base64 } }, ...(effort && { effort }),
+            ...(sourceId && { images: () => readPostImages(store, workspaceId, [sourceId]) })
+          })
+          if (status !== 'completed') return { status }
+          report('saving')
+          const asset = await saveAiImage(store, workspaceId, image, aiImage)
+          if (asset) return { status, asset }
+          logProviderOutcome('codex', 'invalid_result')
+          return { status: 'invalid_result' }
+        } catch (error) {
+          return imageTooLarge(error)
+        } finally {
+          unwatch()
+        }
+      }, { outcome: ({ status }) => statusOutcome(status) })
     })(event, ...input))
 
   ipc.handle(IPC.proposeWeek, (event, ...input) => createHandler(origins, z.tuple([id, id, proposeWeekRequest, locale]),

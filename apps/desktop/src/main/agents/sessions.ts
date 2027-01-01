@@ -3,7 +3,7 @@ import type { McpTool } from '../../shared/mcp'
 import type { CliProvider } from '../../shared/ai-provider'
 import type { CodexModel } from '../../shared/content-fields'
 import { logProviderOutcome } from '../services/app-log'
-import type { StructuredTurn } from './codex-protocol'
+import type { ImageTurn, StructuredTurn } from './codex-protocol'
 import type { ReportStep } from '../../shared/activity'
 
 export type CodexSettings = { executable: string; codexHome: string }
@@ -14,13 +14,16 @@ export type PromptImage = { mime: 'image/jpeg'; base64: string }
 export type TurnInput = {
   workspaceId?: string; prompt?: string; images?: PromptImage[]; mcpTools: McpTool[]; model?: string; effort?: string; timeoutMs?: number
 }
-export type TurnObserver = { onText: (delta: string) => void; signal: AbortSignal; structured?: StructuredTurn; onModels?: (models: CodexModel[]) => void; onStep?: ReportStep }
+export type TurnObserver = { onText: (delta: string) => void; signal: AbortSignal; structured?: StructuredTurn; image?: ImageTurn; onModels?: (models: CodexModel[]) => void; onStep?: ReportStep }
 /** Options for main-process features that run their own turns. The renderer's chat never sets them. */
 export type TurnOptions = {
   /** Omitted means Codex. Features pass the provider of the operator's choice. */
   provider?: CliProvider
   onStep?: ReportStep
-  structured?: StructuredTurn; model?: string; effort?: string; onModels?: (models: CodexModel[]) => void
+  structured?: StructuredTurn
+  /** Codex only: Claude Code makes no images and would answer with text. */
+  image?: ImageTurn
+  model?: string; effort?: string; onModels?: (models: CodexModel[]) => void
   /** Sent with the prompt. Read once the turn holds its slot, so that a cancel meanwhile stops it and a busy one reads nothing. */
   images?: () => Promise<PromptImage[]>
 }
@@ -43,7 +46,8 @@ export function createAgentSessions<Settings = CodexSettings>({ provider = 'code
   let active: { id: string; controller: AbortController } | undefined
 
   async function run(
-    turnId: string, request: TurnRequest, onText: (delta: string) => void, { structured, model, effort, onModels, onStep, images: readImages }: TurnOptions
+    turnId: string, request: TurnRequest, onText: (delta: string) => void,
+    { structured, image, model, effort, onModels, onStep, images: readImages }: TurnOptions
   ): Promise<AgentTurnStatus> {
     if (active) return 'busy'
     const controller = new AbortController()
@@ -68,8 +72,8 @@ export function createAgentSessions<Settings = CodexSettings>({ provider = 'code
       if (readImages) onStep?.('starting')
       const result = await runTurn(saved, {
         workspaceId, prompt: request.prompt, mcpTools: tools,
-        ...(images?.length && { images }), ...(model && { model }), ...(effort && { effort }), ...(structured && { timeoutMs: 300_000 })
-      }, { onText, signal: controller.signal, structured, onModels, onStep })
+        ...(images?.length && { images }), ...(model && { model }), ...(effort && { effort }), ...((structured || image) && { timeoutMs: 300_000 })
+      }, { onText, signal: controller.signal, structured, image, onModels, onStep })
       return controller.signal.aborted ? 'cancelled' : result
     } finally {
       active = undefined

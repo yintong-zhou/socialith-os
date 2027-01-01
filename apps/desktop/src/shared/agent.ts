@@ -10,7 +10,7 @@ export type CodexTurnStatus =
   | 'authentication_required'
   | 'configuration_rejected'
   | 'model_unavailable'
-  /** The plan's usage limit is reached. Only Claude Code reports it as such. */
+  /** The plan's usage limit is reached. Codex reports it as such only for images. */
   | 'rate_limited'
   | 'unavailable'
   | 'protocol_error'

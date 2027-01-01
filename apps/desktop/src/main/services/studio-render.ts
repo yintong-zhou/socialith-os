@@ -16,11 +16,16 @@ import { inspectMedia, readVerifiedStudioMedia, StudioFailure } from './studio-m
 async function loadBackground(store: Store, workspaceId: string, request: NonNullable<StudioRenderInput['background']>) {
   const asset = getAsset(store, workspaceId, request.assetId)
   if (!asset) throw new StudioFailure('assetMissing')
-  if (asset.origin !== 'imported' || !isBackgroundMime(asset.mime)) throw new StudioFailure('renderBackgroundInvalid')
+  const { aiImage } = asset
+  // Not a slide the app made before. An image that started from an imported one needs the rights of that one.
+  if ((asset.origin !== 'imported' && !aiImage) || !isBackgroundMime(asset.mime) || (request.rights.type === 'generated' && !aiImage?.onlyAi)) {
+    throw new StudioFailure('renderBackgroundInvalid')
+  }
   const { bytes, mime } = await readVerifiedStudioMedia(store, asset, MAX_BACKGROUND_BYTES, 'renderBackgroundTooLarge')
   if (mime !== asset.mime) throw new StudioFailure('renderBackgroundInvalid')
   const provenance: BackgroundProvenance = {
-    sourceAssetId: asset.id, sourceSha256: asset.sha256, sourceName: studioAsset(asset).originalName, rights: request.rights
+    sourceAssetId: asset.id, sourceSha256: asset.sha256, sourceName: studioAsset(asset).originalName, rights: request.rights,
+    ...(aiImage && { ai: true as const })
   }
   const fingerprint = createHash('sha256').update(JSON.stringify(provenance)).digest('hex')
   const image: BackgroundImage = { bytes, mime, fingerprint: `socialith-background-v1:${fingerprint}` }

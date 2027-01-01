@@ -10,10 +10,13 @@ export type { CodexTurnStatus }
 
 const MAX_LINE_LENGTH = 1024 * 1024
 const STOP_GRACE_MS = 1_000
+/** The largest image a turn can return, decoded. Codex returns about 3 MB. */
+export const MAX_IMAGE_BYTES = 16 * 1024 * 1024
 
-/** `image_generation` is on by default: a text turn could make an image, use plan quota for it and leave a file in the profile (YIN-76). */
+/** On by default: a text turn could make an image, use plan quota for it and leave a file in the profile. Only an image turn has it (ADR 0011). */
+export const IMAGE_FEATURE = 'image_generation'
 export const DISABLED_FEATURES = [
-  'apps', 'plugins', 'hooks', 'shell_tool', 'shell_snapshot', 'view_image', 'image_generation',
+  'apps', 'plugins', 'hooks', 'shell_tool', 'shell_snapshot', 'view_image', IMAGE_FEATURE,
   'browser_use', 'in_app_browser', 'computer_use', 'skill_mcp_dependency_install', 'fast_mode'
 ]
 export const MCP_TOKEN_VARIABLE = 'SOCIALITH_AGENT_MCP_TOKEN'
@@ -64,6 +67,12 @@ export interface StructuredTurn {
   onAnswer: (text: string) => void
 }
 
+/** A turn that may use the image tool, and no other (YIN-76, ADR 0011). */
+export interface ImageTurn {
+  /** Untrusted base64. Called for each image: the last one counts. Never called for what the model only says it made. */
+  onImage: (base64: string) => void
+}
+
 const modelListSchema = z.object({ data: z.array(z.object({
   id: z.string().min(1), displayName: z.string(), hidden: z.boolean(), isDefault: z.boolean(),
   defaultReasoningEffort: z.string().min(1),
@@ -78,6 +87,10 @@ const completedItem = z.object({
     action: z.object({ type: z.string(), url: z.string().nullish() }).nullish()
   })
 })
+const imageItem = z.object({ threadId: z.string(), turnId: z.string(), item: z.object({
+  type: z.literal('imageGeneration'), result: z.string().optional(),
+  failure: z.object({ type: z.string() }).nullish(), inputImages: z.array(z.unknown()).nullish()
+}) })
 // Fields from the CLI-generated ThreadItemsListResponse / WebSearchAction schema.
 const progressItem = z.object({ threadId: z.string(), turnId: z.string(), item: z.object({
   id: z.string().optional(), type: z.string(), query: z.string().optional(), phase: z.string().nullish(),
@@ -93,6 +106,9 @@ interface TurnOptions {
   timeoutMs: number
   onText: (delta: string) => void
   structured?: StructuredTurn
+  image?: ImageTurn
+  /** The thread of the turn, as soon as it exists. */
+  onThread?: (threadId: string) => void
   model?: string
   effort?: string
   /** On a check without a prompt, also lists the models the profile can use. */
@@ -122,6 +138,7 @@ class CodexTurn {
   private readonly commentaryItems = new Set<string>()
   private turnRequested = false
   private interruptSent = false
+  private imageLimited = false
   private stopped: StopStatus | undefined
   private finished: CodexTurnStatus | undefined
   private deadline: NodeJS.Timeout | undefined
@@ -133,7 +150,8 @@ class CodexTurn {
     private readonly options: TurnOptions,
     private readonly complete: (status: CodexTurnStatus) => void
   ) {
-    this.maxLineLength = lineLimit(MAX_LINE_LENGTH, options.images)
+    // An image arrives in one line, as base64.
+    this.maxLineLength = lineLimit(MAX_LINE_LENGTH + (options.image ? Math.ceil(MAX_IMAGE_BYTES / 3) * 4 : 0), options.images)
   }
 
   run(): void {
@@ -170,7 +188,8 @@ class CodexTurn {
     if (this.finished) return
     this.buffer += chunk
     let newline: number
-    while (!this.finished && (newline = this.buffer.indexOf('\n')) !== -1) {
+    // Looks for the end of a line only when one arrived: an image is a single line in many pieces.
+    while (!this.finished && chunk.includes('\n') && (newline = this.buffer.indexOf('\n')) !== -1) {
       if (newline > this.maxLineLength) {
         this.finish('protocol_error')
         return
@@ -209,7 +228,7 @@ class CodexTurn {
     this.request('config/read', { cwd: this.options.cwd, includeLayers: false }, (result) => {
       const parsed = configSchema.safeParse(result)
       if (!parsed.success || parsed.data.config.web_search !== (this.options.structured?.webSearch ? 'cached' : 'disabled')
-        || DISABLED_FEATURES.some((feature) => parsed.data.config.features[feature] !== false)) {
+        || DISABLED_FEATURES.some((feature) => parsed.data.config.features[feature] !== (feature === IMAGE_FEATURE && this.options.image !== undefined))) {
         this.finish('configuration_rejected')
         return
       }
@@ -263,6 +282,7 @@ class CodexTurn {
         return
       }
       this.threadId = thread.data.thread.id
+      this.options.onThread?.(this.threadId)
       this.turnRequested = true
       this.request('turn/start', {
         threadId: this.threadId,
@@ -314,6 +334,14 @@ class CodexTurn {
       if (item.type === 'agentMessage' && item.phase !== 'commentary' && item.text !== undefined) {
         this.options.structured.onAnswer(item.text)
       }
+    } else if (method === 'item/completed' && this.options.image && !this.stopped) {
+      const event = imageItem.safeParse(value)
+      if (!event.success || event.data.threadId !== this.threadId || !this.acceptTurn(event.data.turnId)) return
+      const { result, failure, inputImages } = event.data.item
+      // The app attaches its images as data. A file here means that the model made Codex read one from this computer.
+      if (inputImages?.length) this.finish('protocol_error')
+      else if (result) { this.imageLimited = false; this.options.image.onImage(result) }
+      else if (failure?.type === 'usageLimitExceeded') this.imageLimited = true
     } else if (method === 'item/agentMessage/delta') {
       const event = deltaSchema.parse(value)
       if (event.threadId === this.threadId && this.acceptTurn(event.turnId) && !this.stopped) {
@@ -325,7 +353,7 @@ class CodexTurn {
     } else if (method === 'turn/completed') {
       const event = completedSchema.parse(value)
       if (event.threadId === this.threadId && this.acceptTurn(event.turn.id)) {
-        this.finish(event.turn.status === 'interrupted' ? 'cancelled' : event.turn.status)
+        this.finish(event.turn.status === 'interrupted' ? 'cancelled' : this.imageLimited ? 'rate_limited' : event.turn.status)
       }
     }
   }

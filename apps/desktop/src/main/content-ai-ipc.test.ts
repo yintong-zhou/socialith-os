@@ -1,10 +1,11 @@
 // YIN-60: the Content Studio generations behind the paid gate. The dialog, OpenRouter and both CLIs are mocked; the tracker, the sessions and the store are real.
 import { EventEmitter } from 'node:events'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ProviderChoice } from '../shared/ai-provider'
+import type { GenerateImageResult } from '../shared/image-generation'
 import { IPC } from '../shared/ipc'
 import type { StructuredRunner } from './agents/structured-runner'
 import type { OpenRouterRunOptions } from './agents/openrouter'
@@ -34,7 +35,9 @@ const { ensureWorkspace } = await import('./services/drafts')
 const { saveNicheBrief, setNicheDecision } = await import('./services/niche-validation')
 const { savePlanSlot } = await import('./services/plan-slots')
 const { createRunTracker } = await import('./services/run-tracker')
-const { StudioFailure } = await import('./services/studio-media')
+const { importStudioAsset, StudioFailure } = await import('./services/studio-media')
+const { MAX_IMAGE_BYTES } = await import('./agents/codex-protocol')
+const { listAssets } = await import('./storage/assets')
 const { openStore } = await import('./storage/store')
 
 const origin = 'app://renderer'
@@ -263,6 +266,110 @@ describe('images of a post', () => {
     expect(runs.list(workspaceId).recent[0]?.outcome).toBe('failed')
     expect(runCodex).not.toHaveBeenCalled()
   })
+})
+
+describe('an image made with AI', () => {
+  // A complete PNG of one pixel.
+  const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0ioAAAAASUVORK5CYII='
+  const sized = (width: number) => { const bytes = Buffer.from(png, 'base64'); bytes.writeUInt32BE(width, 16); return bytes.toString('base64') }
+  const request = { model: 'gpt-synthetic', effort: 'low', prompt: 'A lighthouse at dawn', format: 'image', sourceId: null as string | null }
+  const create = (change = {}, { id = crypto.randomUUID() as string, workspace = workspaceId } = {}) =>
+    call(IPC.generateImage, id, workspace, { ...request, ...change }, 'en') as Promise<GenerateImageResult>
+  const returns = (...images: string[]) => runCodex.mockImplementation(async (_store, _settings, _input, { image }) => { images.forEach(image.onImage); return 'completed' })
+  const stored = () => listAssets(store, workspaceId)
+  const input = () => runCodex.mock.lastCall![2] as TurnInput
+
+  it('goes to the library with how it was made, and a changed copy leaves the original alone', async () => {
+    returns('not an image', png)
+    const id = crypto.randomUUID()
+    const first = await create({}, { id })
+    expect(first).toEqual({ status: 'completed', asset: {
+      id: expect.any(String), mime: 'image/png', size: Buffer.from(png, 'base64').length, origin: 'generated',
+      originalName: expect.stringMatching(/^ai-image-[\d-]+\.png$/), aiImage: { prompt: request.prompt, onlyAi: true }
+    } })
+    expect(input()).toMatchObject({ workspaceId, model: 'gpt-synthetic', effort: 'low', mcpTools: [], timeoutMs: 300_000 })
+    expect(input().images).toBeUndefined()
+    expect(input().prompt).toContain('"A lighthouse at dawn"')
+    expect(runs.list(workspaceId).recent[0]).toMatchObject({ id, kind: 'image', provider: 'codex', model: 'gpt-synthetic', outcome: 'completed' })
+    nothingPaid()
+
+    const [original] = stored()
+    readPostImages.mockResolvedValue([{ mime: 'image/jpeg', base64: 'AAAA' }])
+    returns(sized(2))
+    const second = await create({ prompt: 'Make the sky pink', sourceId: original!.id })
+    expect(readPostImages).toHaveBeenCalledWith(store, workspaceId, [original!.id])
+    expect(input().images).toEqual([{ mime: 'image/jpeg', base64: 'AAAA' }])
+    expect(second).toMatchObject({ status: 'completed', asset: { aiImage: { prompt: 'Make the sky pink', onlyAi: true } } })
+    expect(stored()).toHaveLength(2)
+    expect(stored()[0]).toEqual(original)
+    expect(stored()[1]!.aiImage).toEqual({
+      provider: 'codex', model: 'gpt-synthetic', prompt: 'Make the sky pink', source: { assetId: original!.id, sha256: original!.sha256 }, onlyAi: true
+    })
+  })
+
+  it('remembers that an imported image is behind it, also after a second change', async () => {
+    const path = join(folder, 'photo.png')
+    writeFileSync(path, Buffer.from(sized(9), 'base64'))
+    const { id } = await importStudioAsset(store, workspaceId, path)
+    readPostImages.mockResolvedValue([{ mime: 'image/jpeg', base64: 'AAAA' }])
+    returns(sized(3))
+    const first = await create({ sourceId: id })
+    returns(sized(4))
+    expect(await create({ sourceId: first.status === 'completed' && first.asset.id })).toMatchObject({ asset: { aiImage: { onlyAi: false } } })
+  })
+
+  it.each([
+    ['no image, whatever the model says', ''], ['something that is not an image', Buffer.from('<svg>'.repeat(20)).toString('base64')],
+    ['a cut file', Buffer.from(png, 'base64').subarray(0, 60).toString('base64')], ['too many pixels', sized(24_000_001)],
+    ['a video', Buffer.concat([Buffer.from([0, 0, 0, 16]), Buffer.from('ftypisom'), Buffer.alloc(12)]).toString('base64')],
+    ['too many bytes', Buffer.concat([Buffer.from(png, 'base64').subarray(0, 33), Buffer.alloc(MAX_IMAGE_BYTES), Buffer.from(png, 'base64').subarray(-12)]).toString('base64')]
+  ])('saves nothing for %s', async (_name, image) => {
+    returns(...(image ? [image] : []))
+    expect(await create()).toEqual({ status: 'invalid_result' })
+    expect(stored()).toEqual([])
+    expect(readdirSync(folder, { recursive: true }).filter((path) => String(path).includes('image-'))).toEqual([])
+    expect(runs.list(workspaceId).recent[0]).toMatchObject({ kind: 'image', outcome: 'failed' })
+  })
+
+  it('refuses a source of another workspace, a source that is no image, a provider and an empty description, before any turn', async () => {
+    returns(png)
+    const other = ensureWorkspace(store, 'Other').id
+    const foreign = await create({}, { workspace: other })
+    runCodex.mockClear()
+    await expect(create({ sourceId: foreign.status === 'completed' && foreign.asset.id })).rejects.toThrow()
+    const path = join(folder, 'clip.mp4')
+    writeFileSync(path, Buffer.concat([Buffer.from([0, 0, 0, 16]), Buffer.from('ftypisom'), Buffer.alloc(12)]))
+    await expect(create({ sourceId: (await importStudioAsset(store, workspaceId, path)).id })).rejects.toThrow()
+    for (const change of [{ provider: 'openrouter' }, { prompt: '  ' }, { model: '' }]) await expect(create(change)).rejects.toThrow()
+    await expect(create({}, { workspace: crypto.randomUUID() })).rejects.toThrow()
+    expect(runCodex).not.toHaveBeenCalled()
+    expect(readPostImages).not.toHaveBeenCalled()
+  })
+
+  it('stops when the operator cancels, and saves nothing', async () => {
+    runCodex.mockImplementation((_store, _settings, _input, { signal, image }) => new Promise((resolve) => signal.addEventListener('abort', () => {
+      image.onImage(png)
+      resolve('completed')
+    })))
+    const id = crypto.randomUUID()
+    const result = create({}, { id })
+    await vi.waitFor(() => expect(runCodex).toHaveBeenCalled())
+    await call(IPC.cancelAgentTurn, id)
+    expect(await result).toEqual({ status: 'cancelled' })
+    expect(stored()).toEqual([])
+    expect(runs.list(workspaceId).recent[0]).toMatchObject({ kind: 'image', outcome: 'cancelled' })
+  })
+
+  it('passes on the usage limit and a source that is too large', async () => {
+    runCodex.mockResolvedValue('rate_limited')
+    expect(await create()).toEqual({ status: 'rate_limited' })
+    returns(png)
+    const made = await create()
+    readPostImages.mockRejectedValue(new StudioFailure('previewTooLarge'))
+    expect(await create({ sourceId: made.status === 'completed' && made.asset.id })).toEqual({ status: 'image_too_large' })
+  })
+
+  const nothingPaid = () => expect([confirmInApp, openRouterRunner, runClaude].map((mock) => mock.mock.calls.length)).toEqual([0, 0, 0])
 })
 
 it('asks OpenRouter only for schemas its strict mode accepts: every object closed, every property required', async () => {

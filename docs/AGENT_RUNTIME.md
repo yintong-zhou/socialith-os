@@ -12,6 +12,8 @@ Pass `mcpTools` with the operator-approved tool names to give a turn MCP access 
 
 A turn with an explicit `model` first sends `model/list` on the same process. If the profile does not list that model, or the model does not support the requested `effort`, the turn ends as `model_unavailable` before a thread starts. The adapter never falls back to another model or effort. A turn without a model uses the Codex default and skips this check.
 
+Pass `image` for a turn that may use the image tool, and no other ([ADR 0011](adr/0011-ai-images-with-codex.md)). It excludes `mcpTools`. See [AI images](#ai-images).
+
 ## Claude Code adapter
 
 The main-process entry point is [runClaudeTurn](../apps/desktop/src/main/agents/claude-turn.ts) ([ADR 0007](adr/0007-app-driven-claude-code-runs.md)). It runs the official CLI in print mode on the dedicated `claude-home` profile and returns the same statuses as the Codex adapter, plus `rate_limited` when the plan's limit is reached.
@@ -139,6 +141,16 @@ The prompt follows the rules of `ig-caption` and then `ig-human`, unless the ope
 Suggestions live in the panel's memory. **Apply to caption** only fills the caption field. Saving a revision is the write, and approval stays in the editorial review. The prompt forbids invented facts and promises of reach.
 
 Claude Code can also work as an MCP client: the operator runs it with MCP access to the workspace, grants `get_draft` and `update_draft`, and asks it to write into a saved draft's caption. `update_draft` takes the ID of the version that Claude Code read. It adds a version, which Content Studio reports as a newer version, and is refused if the draft changed in the meantime.
+
+## AI images
+
+**Create an image with AI** in Content Studio ([YIN-76](https://linear.app/yintong/issue/YIN-76), [ADR 0011](adr/0011-ai-images-with-codex.md)) makes a new image, or a changed copy of an image of the workspace. Only Codex can do it, on the ChatGPT plan: with another provider selected, the panel says so and starts nothing.
+
+- **What is sent.** The text of the panel, the format of the post and, for a change, the chosen image, reduced as for [the images of a post](#content-fields). **Fill in from this draft** writes the caption and the angle of the planned post into an empty text. It uses no AI.
+- **The turn.** [content-ai-ipc.ts](../apps/desktop/src/main/content-ai-ipc.ts) runs it in the Codex slot, with a deadline of five minutes, and the tracker follows it as the kind `image`. The prompt asks for 4:5, or 9:16 for a Reel, because the tool has no size setting.
+- **The result.** [image-generation.ts](../apps/desktop/src/main/services/image-generation.ts) checks the file and stores it as a new asset, with its text, model and source image. It joins the draft only when the operator adds it. Without a usable image nothing is saved, whatever the model says.
+- **Statuses.** `rate_limited` when the plan has no images left, `invalid_result` without a usable image, `image_too_large` when the source is over 32 MiB or 64 megapixels.
+- **Known limits.** The operator has to look at the result: in a test the model added a fake mark to a pan. Saving the draft or opening another page does not end the run, but opening another draft does, so the app asks first.
 
 ## Scenes and slides
 
