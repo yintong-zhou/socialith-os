@@ -3,7 +3,7 @@
 - **Status:** Accepted by the project owner on 2027-01-01.
 - **Date:** 2027-01-01
 - **Linear:** [YIN-76](https://linear.app/yintong/issue/YIN-76)
-- **Related:** [ADR 0003](0003-local-agent-integration.md) (Codex App Server), [ADR 0006](0006-user-provided-api-providers.md) (paid API rules), [SECURITY](../SECURITY.md) T10 and T19, [DATABASE](../DATABASE.md).
+- **Related:** [ADR 0003](0003-local-agent-integration.md) (Codex App Server), [ADR 0004](0004-publish-media-hosting.md) (files for publishing), [ADR 0006](0006-user-provided-api-providers.md) (paid API rules), [SECURITY](../SECURITY.md) T10 and T19, [DATABASE](../DATABASE.md).
 
 ## Context
 
@@ -45,7 +45,7 @@ The text that the operator wrote, the format of the post and, for a change, the 
 
 - Main treats the bytes like an imported file: it checks size, signature and dimensions, and stores them without decoding. A later change of the same image decodes it, within the limits of SECURITY T19.
 - It is always a new asset. The original of a change is never touched, and the draft gets the image only when the operator adds it.
-- **The PNG is kept as it is.** It carries a signed C2PA record that names OpenAI and the source type `trainedAlgorithmicMedia`, and encoding it again would remove it. The publishing API takes only JPEG, so the publish job will have to convert it, as it must for an imported PNG. The record in the file is then lost, and the one in the database stays.
+- **The PNG is kept as it is.** It carries a signed C2PA record that names OpenAI and the source type `trainedAlgorithmicMedia`, and encoding it again would remove it. The publishing API takes only JPEG, so a PNG, made with AI or imported, needs a JPEG copy before the approval, which has to cover the exact bytes that are uploaded ([ADR 0004](0004-publish-media-hosting.md), decision 7). Nothing makes that copy yet: it belongs to YIN-33. The copy loses the record in the file, and the one in the database stays.
 - `assets.ai_image` records the model, the text, the source image and whether an imported image is behind it. It is a new column, so a migration. The export manifest repeats it.
 
 ### Use as a background
