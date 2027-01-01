@@ -22,6 +22,7 @@ afterEach(() => { store.close(); rmSync(folder, { recursive: true, force: true }
 function provider(answer: string, searched = true, status: 'completed' | 'cancelled' = 'completed') {
   const start = vi.fn<Parameters<typeof researchCompetitors>[1]['start']>(async (_id, request, _text, options) => {
     expect(request.tools).toEqual([])
+    expect(request.prompt).toContain('Never correct, translate, complete or shorten it')
     expect(options?.structured).toMatchObject({ webSearch: true, outputSchema: { required: ['competitors'] } })
     if (searched) options?.structured?.onSearch?.(row.sourceUrl)
     options?.structured?.onAnswer(answer)

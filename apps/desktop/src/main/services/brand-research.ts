@@ -7,7 +7,7 @@ import type { CliProvider } from '../../shared/ai-provider'
 import { brandChecks as checks } from '../storage/schema'
 import type { Store } from '../storage/store'
 import { logProviderOutcome } from './app-log'
-import { byName, candidate, readRows, searchTurn, type ResearchChoice, type Sessions } from './competitor-research'
+import { byName, candidate, exactUrl, readRows, searchTurn, type ResearchChoice, type Sessions } from './competitor-research'
 import { ServiceError } from './drafts'
 
 const product = candidate.extend({ kind: brandCompetitorRow.shape.kind })
@@ -28,7 +28,7 @@ function promptFor(input: BrandInput, locale: 'en' | 'it', provider: CliProvider
     'Describe the audience, the offer and the specific evidence explaining relevance.',
     'similarNames: up to 20 products, companies or projects in software and related fields whose name is identical to the candidate name or close to it in spelling or sound. Say what each name is used for and give the evidence.',
     'Use indexed public sources. Do not scrape platforms or log in.',
-    'Cite a concrete HTTPS page supporting each row. ' + (provider === 'codex' ? 'When possible, open its exact URL in the index.' : 'Copy its exact URL from the search results.') + ' Omit unsupported rows.',
+    'Cite a concrete HTTPS page supporting each row. ' + exactUrl(provider) + ' Omit unsupported rows.',
     'Return fewer rows or empty lists when evidence is insufficient.',
     'Never state that a name, domain, handle or trademark is available, free or cleared.',
     'Write descriptions in ' + (locale === 'it' ? 'Italian.' : 'English.'),

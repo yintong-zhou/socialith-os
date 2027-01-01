@@ -35,7 +35,8 @@ beforeEach(() => {
 afterEach(() => { vi.useRealTimers(); store.close(); rmSync(folder, { recursive: true, force: true }) })
 
 function provider(answer: unknown, searched = true, status: 'completed' | 'cancelled' = 'completed') {
-  return { start: vi.fn<Parameters<typeof proposeIdeas>[1]['start']>(async (_id, _request, _text, options) => {
+  return { start: vi.fn<Parameters<typeof proposeIdeas>[1]['start']>(async (_id, { prompt }, _text, options) => {
+    expect(prompt).toContain('Never correct, translate, complete or shorten it')
     if (searched) options?.structured?.onSearch?.(idea.sourceUrl)
     options?.structured?.onAnswer(typeof answer === 'string' ? answer : JSON.stringify(answer))
     return status

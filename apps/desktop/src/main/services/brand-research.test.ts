@@ -27,6 +27,7 @@ function provider(answer: string, { searches = [product.sourceUrl] as (string | 
   const start = vi.fn<Parameters<typeof researchBrand>[1]['start']>(async (_id, request, _text, options) => {
     expect(request).not.toHaveProperty('workspaceId')
     expect(request.tools).toEqual([])
+    expect(request.prompt).toContain('Never correct, translate, complete or shorten it')
     expect(options?.structured).toMatchObject({ webSearch: true, outputSchema: { required: ['competitors', 'similarNames'] } })
     for (const page of searches) options?.structured?.onSearch?.(page)
     options?.structured?.onAnswer(answer)

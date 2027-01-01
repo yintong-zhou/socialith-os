@@ -11,7 +11,7 @@ import { MAX_PROMPT_LENGTH } from '../agents/codex'
 import { SKILL_RULES } from '../skills/rules'
 import type { Store } from '../storage/store'
 import { logProviderOutcome } from './app-log'
-import { candidate, readRows, searchTurn, type ResearchChoice, type Sessions } from './competitor-research'
+import { candidate, exactUrl, readRows, searchTurn, type ResearchChoice, type Sessions } from './competitor-research'
 import { competitorForPrompt, getNicheBrief, readCompetitors } from './niche-validation'
 import { readPickedReels } from './reels'
 import { listResearchIdeas } from './research'
@@ -68,7 +68,7 @@ export function ideasPrompt(
     'pillar: copied exactly from the pillars of the brief. Spread the ideas over the pillars.',
     'evidence: only what the source says and who says it, in at most 600 characters. Keep your own reasoning and suggestions out of it.'
       + (window ? ' If the source gives a number, quote that number.' : ''),
-    `sourceUrl: a concrete HTTPS page supporting the evidence. ${provider === 'codex' ? 'When possible, open its exact URL in the index.' : 'Copy its exact URL from the search results.'} Omit unsupported ${rows}.`,
+    `sourceUrl: a concrete HTTPS page supporting the evidence. ${exactUrl(provider)} Omit unsupported ${rows}.`,
     ...(window ? ['publishedOn: the date printed on the page or in the search result, as YYYY-MM-DD. Omit a trend or an idea whose date is not known. Never guess a date.'] : []),
     "Take the topic from a source, never its wording. Do not repeat an existing idea, also in other words.",
     ...(rivals.length ? ['For the ideas, look for what the competitors cover little or not at all, or for a different angle on what they cover. Do not imitate them.'] : []),
